@@ -1,8 +1,8 @@
 # FND-04 — Shift + Pattern Quantize
 
-**Status:** Migration implementation specification — derived from the final integrated custom-firmware behavior and source audit.  
+**Status:** Implementation in draft PR #4; derived from the final integrated custom-firmware behavior and source audit.  
 **Implementation branch:** `migration/fnd-04-quantize`  
-**Parent:** FND-03 PR head `bdac8353fcac06843f86c69bcd6a0e981dedbfaa` on `migration/fnd-03-pattern-settings`.  
+**Parent:** `migration/fnd-03-pattern-settings` (FND-03 PR #3); initial fork point `bdac8353fcac06843f86c69bcd6a0e981dedbfaa`.  
 **Feature gate:** `MOD_SHIFT_PATTERN_QUANTIZE`; requires `MOD_PATTERN_SETTINGS`.  
 **Source audit:** [FND-04 — Shift + Pattern Quantize Source Audit](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/01_Research/Source_Audits/FND-04_Shift_Pattern_Quantize.md).
 
