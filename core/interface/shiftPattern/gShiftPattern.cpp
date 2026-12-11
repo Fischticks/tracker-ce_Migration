@@ -167,7 +167,7 @@ void cShiftPattern::refreshValues(bool force)
     if (force || !shownValid || length != shownLength)
     {
         shownLength = length;
-        snprintf(lengthText, sizeof(lengthText), "%u", length);
+        snprintf(lengthText, sizeof(lengthText), "%d", static_cast<int>(length));
         display.setControlText(label[kColLength], "Length");
         display.setControlText2(label[kColLength], lengthText);
         display.refreshControl(label[kColLength]);
@@ -179,7 +179,7 @@ void cShiftPattern::refreshValues(bool force)
     if (force || !shownValid || divider != shownDivider)
     {
         shownDivider = divider;
-        snprintf(dividerText, sizeof(dividerText), "%u", divider);
+        snprintf(dividerText, sizeof(dividerText), "%d", static_cast<int>(divider));
         display.setControlText(label[kColDivider], "Divider");
         display.setControlText2(label[kColDivider], dividerText);
         display.refreshControl(label[kColDivider]);
@@ -199,7 +199,7 @@ void cShiftPattern::refreshValues(bool force)
         }
         else
         {
-            snprintf(bpmText, sizeof(bpmText), "%u", bpm);
+            snprintf(bpmText, sizeof(bpmText), "%d", static_cast<int>(bpm));
         }
         display.setControlText(label[kColBpm], "BPM");
         display.setControlText2(label[kColBpm], bpmText);
