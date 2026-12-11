@@ -2188,6 +2188,9 @@ void functEncoder(int16_t value)
         value = clamp<int>(value, -10, 10);
 
         // przesuwanie gora-dol
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+        sequencer.invalidateStepQuantizePosition();
+#endif
         if (PTE->trackerPattern.actualStep + value < 0)
             PTE->trackerPattern.actualStep = 0;
         else if (PTE->trackerPattern.actualStep + value > PTE->trackerPattern.patternLength - 1)
@@ -3276,6 +3279,9 @@ static void functDeleteBackspace(uint8_t state)
             // backspace
             if (PTE->buttons->isButtonPressed(interfaceButtonShift))
             {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
                 if (state == buttonPress)
                 {
                     sendSelection();
