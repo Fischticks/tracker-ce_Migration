@@ -6,6 +6,7 @@
 #include "fileManagerDefs.h"
 #include "fileTransfer.h"
 #include "patternFileValidation.h"
+#include "patternFileMigration.h"
 
 #include "polyassert.h"
 
@@ -438,28 +439,9 @@ void cFileManager::checkVersionAndTranslate(Sequencer::strPattern* pattern)
         limitTrackLengths(pattern);
     }
 
-    // Reserved-byte initialization is format-version based, never feature-flag based.
-    if (sourceVersion < 7)
-    {
-        pattern->rezerwa1 = 0;
-    }
-    if (sourceVersion < 8)
-    {
-        pattern->rezerwa2 = 0;
-        pattern->rezerwa3 = 0;
-    }
-    if (sourceVersion < 10)
-    {
-        pattern->rezerwa4 = 0;
-    }
-
-    // Promote older formats to v8, but do not downgrade known v9/v10 files.
-    const uint8_t outputVersion =
-      sourceVersion > PATTERN_FILE_VERSION ? sourceVersion : PATTERN_FILE_VERSION;
-    for (uint8_t i = 0; i < 4; ++i)
-    {
-        pattern->header.fileStructureVersion[i] = outputVersion;
-    }
+    // Reserved-byte initialization and header promotion are pure format policy.
+    // Keep this unconditional so feature-off builds preserve the same file compatibility.
+    PatternFileMigration::applyFormatMetadata(*pattern, sourceVersion, PATTERN_FILE_VERSION);
 
     translatePatternWithDifferentTrackCount(pattern);
 }
