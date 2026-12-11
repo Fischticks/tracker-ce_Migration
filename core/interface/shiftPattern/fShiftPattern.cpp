@@ -197,6 +197,7 @@ void cShiftPattern::resetSelectedValue(uint8_t column)
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
     if (category == categoryQuantize)
     {
+        selectedPlace = column;
         if (!isQuantizeColumnEditable(column))
         {
             return;
