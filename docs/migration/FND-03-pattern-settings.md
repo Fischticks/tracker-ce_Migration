@@ -176,6 +176,6 @@ FND-03 is ready for review when:
 
 ## Hardware validation update
 
-**Status: Partial hardware/UI validation passed.** The project owner tested the Stage 03 firmware on hardware and confirmed that the Shift + Pattern screen displays the Pattern Length, Pattern Divider, and Pattern BPM controls. This confirms the screen is present and rendered on the target device.
+**Status: Functional hardware validation passed.** The project owner tested the Stage 03 Pattern Settings + Pattern BPM functions on the target hardware and reported that all controls and functions behave as expected. This includes Pattern Length, Pattern Divider, Pattern BPM, their editing behavior, and Delete-to-reset behavior (Length 32, Divider 4, BPM OFF).
 
-This report does not yet validate full control ranges, increment/decrement behavior, Pattern BPM tempo precedence, Tempo FX Off fallback, pattern-file v6/v8/v9/v10 compatibility, feature-disabled metadata preservation, or live playback behavior while changing Pattern Length. Those remain separate validation items.
+This establishes functional hardware behavior for the Stage 03 controls. It does **not** establish CI/build validation or pattern-file compatibility/round-trip coverage for v6/v8/v9/v10, which remain separate validation items.
