@@ -134,6 +134,20 @@ inline int32_t positionFromPlayer(int32_t step, int32_t uStep)
 
 // Exact grid position remembered between two Step Quantize note entries. It is only reusable while it still belongs to
 // the current grid (same interval and pattern length) and the cursor has not been moved since it was stored.
+// A pending cursor advance is only consumable while Step Quantize is still effective and its grid
+// configuration and pattern length still match the values under which the advance was calculated.
+inline bool pendingAdvanceIsValid(bool pending,
+                                  bool stepQuantizeEnabled,
+                                  int32_t storedInterval,
+                                  int32_t currentInterval,
+                                  int32_t storedTotal,
+                                  int32_t currentTotal,
+                                  int32_t nextPosition)
+{
+    return pending && stepQuantizeEnabled && currentInterval > 0 && storedInterval == currentInterval &&
+           currentTotal > 0 && storedTotal == currentTotal && nextPosition >= 0 && nextPosition < currentTotal;
+}
+
 struct RememberedPosition
 {
     bool valid = false;
