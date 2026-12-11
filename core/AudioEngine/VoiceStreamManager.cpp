@@ -508,9 +508,9 @@ bool VoiceStreamManager::rebuildInstrumentClmt(int instrIdx)
     return clmtOk;
 }
 
-bool VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
+void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
 {
-    return refreshInstrumentSliceCacheInternal(instrIdx);
+    (void)refreshInstrumentSliceCacheInternal(instrIdx);
 }
 
 bool VoiceStreamManager::refreshInstrumentSliceCacheInternal(int instrIdx)
