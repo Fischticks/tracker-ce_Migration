@@ -5,12 +5,13 @@ on:
     branches:
       - migration/fnd-04-quantize
       - migration/preview-session-foundation
+      - migration/sample-boundary-capture
     paths:
       - 'core/**'
       - 'custom-firmware.mk'
       - '.github/workflows/fnd-04-quantize-feature-matrix.yml'
   pull_request:
-    branches: [ migration/fnd-04-quantize ]
+    branches: [ migration/fnd-04-quantize, migration/preview-session-foundation ]
   workflow_dispatch:
 
 permissions:
@@ -94,3 +95,14 @@ jobs:
             echo "::error::Build failed, but not for the expected Quantize dependency error."
             exit 1
           fi
+
+  host-boundary-capture-test:
+    name: Sample Boundary Capture host logic
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+      - name: Compile and run boundary resolution tests
+        run: |
+          g++ -std=c++17 -DMOD_SAMPLE_BOUNDARY_CAPTURE -Icore/source tests/host/test_sampleBoundaryLogic.cpp core/source/sampleBoundaryLogic.cpp -o /tmp/sample-boundary-logic
+          /tmp/sample-boundary-logic
