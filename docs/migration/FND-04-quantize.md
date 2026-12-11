@@ -193,10 +193,10 @@ The port must preserve:
 
 ## 12. Validation update
 
-- **Host tests passed** on commit `9239b344b4147fb374a634d27dd0984955f86bdc` via [FND-04 Quantize Host Tests run #1](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48838584684). The checked-in `test_quantizeGrid` suite completed **11,136,628 checks, 0 failures**; `test_stepQuantize` completed **67,039,246 checks, 0 failures**.
-- **Firmware build validation is in progress** through the temporary validation-only PR #5, which targets `main` to activate the repository's existing build workflow. The run builds Original Tracker, Tracker+, and Tracker Mini with the default feature configuration. It is not a merge candidate.
+- **Host tests passed** on commit `64576d30c93f58cd4d1b56d34444935e520692a9` via [FND-04 Quantize Host Tests run #6](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48839165032). The checked-in `test_quantizeGrid` suite completed **11,136,628 checks, 0 failures**; `test_stepQuantize` completed **67,039,246 checks, 0 failures**; `test_quantizeSettings` completed **27 checks, 0 failures**.
+- **Default firmware build passed** on commit `928681a491b554ff4f5bbcb2769dbfd66d2044f5` via [Build Tracker CE Firmware run #11](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48838361310). Original Tracker, Tracker+, and Tracker Mini compiled with the default feature configuration; firmware and SD-card artifacts were uploaded. Commits after this build added only tests, workflows, and documentation; no firmware source changed.
+- **Feature-flag matrix:** [FND-04 Quantize Feature-Flag Matrix run #1](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48838906468) is running. It covers Quantize with Pattern Settings and Pattern BPM off, Pattern BPM with Quantize off, Pattern Settings only, all custom features disabled, and the expected compile-time failure when Quantize is enabled without Pattern Settings.
 - **Hardware validation:** not yet performed for Quantize.
-- **Feature-flag matrix:** the default configuration is under CI; Pattern BPM-off, Quantize-off, Pattern Settings-only, and invalid dependency combinations remain to be built separately.
 
 ## 13. Completion criteria
 
