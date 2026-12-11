@@ -58,9 +58,9 @@ HARNESS = r"""
 constexpr uint16_t MAX_16BIT = 65535;
 constexpr uint8_t MAX_SLICE_NUMBER = 48;
 struct strInstrument {
-    uint16_t slices[MAX_SLICE_NUMBER]{};
-    uint8_t sliceNumber = 0;
-    uint8_t selectedSlice = 0;
+    uint16_t slices[MAX_SLICE_NUMBER];
+    uint8_t sliceNumber;
+    uint8_t selectedSlice;
 };
 class mtSliceManager {
 public:
