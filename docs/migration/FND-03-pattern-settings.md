@@ -178,4 +178,6 @@ FND-03 is ready for review when:
 
 **Status: Functional hardware validation passed.** The project owner tested the Stage 03 Pattern Settings + Pattern BPM functions on the target hardware and reported that all controls and functions behave as expected. This includes Pattern Length, Pattern Divider, Pattern BPM, their editing behavior, and Delete-to-reset behavior (Length 32, Divider 4, BPM OFF).
 
-This establishes functional hardware behavior for the Stage 03 controls. It does **not** establish CI/build validation or pattern-file compatibility/round-trip coverage for v6/v8/v9/v10, which remain separate validation items.
+This establishes functional hardware behavior for the Stage 03 controls.
+
+**Combined CI/build update:** FND-03 source was included in the combined FND-03 + FND-04 migration build, which passed on commit `928681a491b554ff4f5bbcb2769dbfd66d2044f5` ([Build Tracker CE Firmware run #11](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48838361310)). Original Tracker, Tracker+, and Tracker Mini compiled with the default feature configuration. This is combined-branch evidence, not a standalone FND-03 branch run. Feature-off combinations and pattern-file compatibility/round-trip coverage for v6/v8/v9/v10 remain separate validation items.
