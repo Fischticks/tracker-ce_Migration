@@ -2930,6 +2930,11 @@ bool Sequencer::stepQuantizeTarget(uint8_t track,
 
 bool Sequencer::takeStepQuantizeAdvance(uint8_t& cursorStep)
 {
+    if (!stepQuant.pending)
+    {
+        return false;
+    }
+
     const int32_t currentTotal =
       (getActualPattern()->track[0].length + 1) * quantizeGrid::kTicksPerStep;
     if (!quantizeGrid::pendingAdvanceIsValid(stepQuant.pending,
