@@ -4,6 +4,10 @@
 
 #include <math.h>
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "quantizeSettings.h"
+#endif
+
 #include "core/interface.h"
 #include "core/interfaceMenuPopup.h"
 #include "fileManager.h"
@@ -113,7 +117,17 @@ void cShiftPattern::update()
 
 bool cShiftPattern::isColumnSelectable(uint8_t column) const
 {
-    if (column == kColCategory || column == kColLength || column == kColDivider)
+    if (column == kColCategory)
+    {
+        return true;
+    }
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (category == categoryQuantize)
+    {
+        return column >= kQNoteOff && column <= kQBypass;
+    }
+#endif
+    if (column == kColLength || column == kColDivider)
     {
         return true;
     }
@@ -170,6 +184,30 @@ void cShiftPattern::changeCategory(int16_t value, bool rollOver)
 
 void cShiftPattern::resetSelectedValue(uint8_t column)
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (category == categoryQuantize)
+    {
+        if (!isQuantizeColumnEditable(column))
+        {
+            return;
+        }
+        quantizeSettings::Values& values = quantizeSettings::values;
+        const quantizeSettings::Values defaults;
+        switch (column)
+        {
+            case kQNoteOff: values.noteOff = defaults.noteOff; break;
+            case kQQuantize: values.quantize = defaults.quantize; break;
+            case kQStepQuantize: values.stepQuantize = defaults.stepQuantize; break;
+            case kQDivision: values.division = defaults.division; break;
+            case kQStrength: values.strength = defaults.strength; break;
+            case kQQuarter: values.quarter = defaults.quarter; break;
+            case kQBypass: values.bypass = defaults.bypass; break;
+            default: return;
+        }
+        refreshQuantizeValues();
+        return;
+    }
+#endif
     switch (column)
     {
         case kColLength: setPatternLength(32); break;
@@ -184,6 +222,13 @@ void cShiftPattern::resetSelectedValue(uint8_t column)
 
 void cShiftPattern::changeSelectedValue(int16_t value)
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (category == categoryQuantize)
+    {
+        changeQuantizeValue(value);
+        return;
+    }
+#endif
     switch (selectedPlace)
     {
         case kColLength:
@@ -259,6 +304,15 @@ static void functSelectButton(uint8_t button, uint8_t state)
     {
         return;
     }
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (SP->category == cShiftPattern::categoryQuantize && SP->selectedPlace == button &&
+        button >= cShiftPattern::kQNoteOff && button <= cShiftPattern::kQBypass &&
+        button != cShiftPattern::kQStrength && SP->isQuantizeColumnEditable(button))
+    {
+        SP->cycleQuantizeValue();
+        return;
+    }
+#endif
     if (button == cShiftPattern::kColCategory &&
         SP->selectedPlace == cShiftPattern::kColCategory)
     {
@@ -304,11 +358,19 @@ static void functUp()
     if (SP->selectedPlace == cShiftPattern::kColCategory)
     {
         SP->changeCategory(-1, false);
+        return;
     }
-    else
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (SP->category == cShiftPattern::categoryQuantize &&
+        SP->selectedPlace >= cShiftPattern::kQNoteOff &&
+        SP->selectedPlace <= cShiftPattern::kQBypass &&
+        SP->selectedPlace != cShiftPattern::kQStrength)
     {
-        SP->changeSelectedValue(1);
+        SP->changeSelectedValue(-1);
+        return;
     }
+#endif
+    SP->changeSelectedValue(1);
 }
 
 static void functDown()
@@ -316,11 +378,19 @@ static void functDown()
     if (SP->selectedPlace == cShiftPattern::kColCategory)
     {
         SP->changeCategory(1, false);
+        return;
     }
-    else
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (SP->category == cShiftPattern::categoryQuantize &&
+        SP->selectedPlace >= cShiftPattern::kQNoteOff &&
+        SP->selectedPlace <= cShiftPattern::kQBypass &&
+        SP->selectedPlace != cShiftPattern::kQStrength)
     {
-        SP->changeSelectedValue(-1);
+        SP->changeSelectedValue(1);
+        return;
     }
+#endif
+    SP->changeSelectedValue(-1);
 }
 
 static void functEncoder(int16_t value)
