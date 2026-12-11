@@ -927,6 +927,14 @@ char getHexFromInt(int16_t val, uint8_t index)
 // odczytywanie dlugosci i pozycji odtwarzania aktualnej sekewncji
 void cPatternEditor::readPatternState()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    static int16_t lastQuantizePatternNumber = -1;
+    if (lastQuantizePatternNumber != mtProject.values.actualPattern)
+    {
+        sequencer.invalidateStepQuantizePosition();
+        lastQuantizePatternNumber = mtProject.values.actualPattern;
+    }
+#endif
     seq = sequencer.getPatternToUI();
 
     trackerPattern.patternLength = seq->track[0].length + 1;
@@ -1363,6 +1371,9 @@ void cPatternEditor::changeActualPattern(int16_t value)
 
 void cPatternEditor::setActualPattern(int16_t value)
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     if (sequencer.getSeqState() != sequencer.SEQ_STATE_PLAY_PERFORMANCE)
     {
         newFileManager.saveWorkspacePatternNow(mtProject.values.actualPattern);
@@ -1462,6 +1473,9 @@ void cPatternEditor::applyActualPatternLength(int16_t value)
     trackerPattern.patternLength = pattern->track[0].length + 1;
     if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
     {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+        sequencer.invalidateStepQuantizePosition();
+#endif
         trackerPattern.actualStep = trackerPattern.patternLength - 1;
     }
 
@@ -2577,6 +2591,9 @@ void cPatternEditor::nextTrack()
 
 void cPatternEditor::previousStep()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     uint8_t shiftPressed = buttons->isButtonPressed(interfaceButtonShift);
 
     if (PTE->editMode == 0)
@@ -2648,6 +2665,9 @@ void cPatternEditor::previousStep()
 
 void cPatternEditor::nextStep()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     uint8_t shiftPressed = buttons->isButtonPressed(interfaceButtonShift);
 
     if (PTE->editMode == 0)
