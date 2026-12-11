@@ -2,8 +2,15 @@
 
 #include "shiftPattern/shiftPattern.h"
 
+#include <math.h>
+
 #include "core/interface.h"
 #include "core/interfaceMenuPopup.h"
+#include "fileManager.h"
+#include "mtSequencer.h"
+#include "mtStructs.h"
+#include "patternEditor/patternEditor.h"
+#include "util_math.h"
 
 cShiftPattern shiftPattern;
 static cShiftPattern* SP = &shiftPattern;
@@ -11,6 +18,8 @@ static cShiftPattern* SP = &shiftPattern;
 static void functSwitchModule(uint8_t button);
 static void functReturnToCaller(uint8_t button);
 static void functSelectButton(uint8_t button, uint8_t state);
+static void functPlayAction();
+static void functDeleteAction(uint8_t state);
 static void functLeft();
 static void functRight();
 static void functUp();
@@ -18,23 +27,49 @@ static void functDown();
 static void functEncoder(int16_t value);
 static void functMenu(uint8_t state);
 
+uint8_t cShiftPattern::getPatternLength()
+{
+    return sequencer.getPatternToUI()->track[0].length + 1;
+}
+
+void cShiftPattern::setPatternLength(uint8_t length)
+{
+    length = clamp<uint8_t>(length, 1, Sequencer::MAXSTEP + 1);
+    patternEditor.applyActualPatternLength(length - 1);
+    // Deliberately no restart request: match the stock Pattern Editor's live-boundary behavior.
+}
+
+uint8_t cShiftPattern::getPatternDivider()
+{
+    return mtProject.values.patternDiv + 1;
+}
+
+void cShiftPattern::setPatternDivider(uint8_t divider)
+{
+    divider = clamp<uint8_t>(divider, 1, 16);
+    mtProject.values.patternDiv = divider - 1;
+    newFileManager.setProjectStructChanged();
+}
+
+#ifdef MOD_PATTERN_BPM
+uint16_t cShiftPattern::getBpm()
+{
+    return Sequencer::getPatternBpm(sequencer.getPatternToUI());
+}
+
+void cShiftPattern::setBpm(uint16_t bpm)
+{
+    Sequencer::setPatternBpm(sequencer.getPatternToUI(), bpm);
+    newFileManager.setActualPatternStructChanged();
+}
+#endif
+
 void cShiftPattern::start(uint32_t options)
 {
     (void)options;
-
     moduleRefresh = 1;
+    shownValid = false;
 
-    if (category >= categoryCount)
-    {
-        category = categoryPatternSettings;
-    }
-    if (!isColumnSelectable(selectedPlace))
-    {
-        selectedPlace = kColCategory;
-    }
-
-    // Match the existing module-navigation behavior without adding Shift + Pattern to the
-    // hardware module table. The screen is activated only through its dedicated interface event.
     ip->setButtonObj(interfaceButtonPerformance, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonParams, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonFile, buttonPress, functSwitchModule);
@@ -46,7 +81,8 @@ void cShiftPattern::start(uint32_t options)
     ip->setButtonObj(interfaceButtonSampleLoad, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonSong, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonPattern, buttonPress, functReturnToCaller);
-
+    ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlayAction);
+    ip->setButtonObj(interfaceButtonDelete, functDeleteAction);
     ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
     ip->setButtonObj(interfaceButtonRight, buttonPress, functRight);
@@ -57,7 +93,6 @@ void cShiftPattern::start(uint32_t options)
     {
         ip->setButtonObj(interfaceButton0 + column, functSelectButton);
     }
-
     ip->setPotObj(interfacePot0, functEncoder);
 
     showDefaultScreen();
@@ -70,12 +105,23 @@ void cShiftPattern::stop()
 
 void cShiftPattern::update()
 {
-    // FND-02 is a UI framework only. Category-specific live refresh belongs to later feature stages.
+    if (shownValid)
+    {
+        refreshValues(false);
+    }
 }
 
 bool cShiftPattern::isColumnSelectable(uint8_t column) const
 {
-    return column < 8;
+    if (column == kColCategory || column == kColLength || column == kColDivider)
+    {
+        return true;
+    }
+#ifdef MOD_PATTERN_BPM
+    return column == kColBpm;
+#else
+    return false;
+#endif
 }
 
 void cShiftPattern::selectColumn(uint8_t column)
@@ -84,7 +130,6 @@ void cShiftPattern::selectColumn(uint8_t column)
     {
         return;
     }
-
     selectedPlace = column;
     activateFrame();
     display.synchronizeRefresh();
@@ -92,10 +137,19 @@ void cShiftPattern::selectColumn(uint8_t column)
 
 void cShiftPattern::moveSelection(int8_t direction)
 {
-    const int16_t next = static_cast<int16_t>(selectedPlace) + direction;
-    if (next >= 0 && next < 8)
+    int16_t column = selectedPlace;
+    while (true)
     {
-        selectColumn(static_cast<uint8_t>(next));
+        column += direction;
+        if (column < 0 || column > 7)
+        {
+            return;
+        }
+        if (isColumnSelectable(static_cast<uint8_t>(column)))
+        {
+            selectColumn(static_cast<uint8_t>(column));
+            return;
+        }
     }
 }
 
@@ -110,9 +164,82 @@ void cShiftPattern::changeCategory(int16_t value, bool rollOver)
     {
         next = rollOver ? 0 : categoryCount - 1;
     }
-
     category = static_cast<uint8_t>(next);
     showDefaultScreen();
+}
+
+void cShiftPattern::resetSelectedValue(uint8_t column)
+{
+    switch (column)
+    {
+        case kColLength: setPatternLength(32); break;
+        case kColDivider: setPatternDivider(4); break;
+#ifdef MOD_PATTERN_BPM
+        case kColBpm: setBpm(0); break;
+#endif
+        default: return;
+    }
+    refreshValues(false);
+}
+
+void cShiftPattern::changeSelectedValue(int16_t value)
+{
+    switch (selectedPlace)
+    {
+        case kColLength:
+        {
+            const int16_t next = clamp<int>(static_cast<int>(getPatternLength()) + value, 1,
+                                            Sequencer::MAXSTEP + 1);
+            if (next != getPatternLength())
+            {
+                setPatternLength(static_cast<uint8_t>(next));
+            }
+            break;
+        }
+        case kColDivider:
+        {
+            const int16_t next = clamp<int>(static_cast<int>(getPatternDivider()) + value, 1, 16);
+            if (next != getPatternDivider())
+            {
+                setPatternDivider(static_cast<uint8_t>(next));
+            }
+            break;
+        }
+#ifdef MOD_PATTERN_BPM
+        case kColBpm:
+        {
+            const uint16_t current = getBpm();
+            int16_t next;
+            if (current == 0)
+            {
+                if (value <= 0)
+                {
+                    return;
+                }
+                next = static_cast<int16_t>(lroundf(mtProject.values.globalTempo)) + value - 1;
+            }
+            else
+            {
+                next = static_cast<int16_t>(current) + value;
+                if (next < Sequencer::kPatternBpmMin)
+                {
+                    next = 0;
+                }
+            }
+            if (next != 0)
+            {
+                next = clamp<int>(next, Sequencer::kPatternBpmMin, Sequencer::kPatternBpmMax);
+            }
+            if (next != current)
+            {
+                setBpm(static_cast<uint16_t>(next));
+            }
+            break;
+        }
+#endif
+        default: return;
+    }
+    refreshValues(false);
 }
 
 static void functSwitchModule(uint8_t button)
@@ -132,31 +259,55 @@ static void functSelectButton(uint8_t button, uint8_t state)
     {
         return;
     }
-
     if (button == cShiftPattern::kColCategory &&
         SP->selectedPlace == cShiftPattern::kColCategory)
     {
         SP->changeCategory(1, true);
     }
-
     SP->selectColumn(button);
 }
 
-static void functLeft()
+static void functPlayAction()
 {
-    SP->moveSelection(-1);
+    if (sequencer.getSeqState() == Sequencer::SEQ_STATE_STOP)
+    {
+        sequencer.playPattern();
+    }
+    else
+    {
+        sequencer.stop();
+        patternEditor.trackerPattern.playheadPosition = 0;
+    }
 }
 
-static void functRight()
+static void functDeleteAction(uint8_t state)
 {
-    SP->moveSelection(1);
+    if (state != buttonPress)
+    {
+        return;
+    }
+    for (uint8_t column = 1; column < 8; ++column)
+    {
+        if (mtInterface.getPlatform()->getButtons()->isButtonPressed(interfaceButton0 + column))
+        {
+            SP->resetSelectedValue(column);
+            return;
+        }
+    }
 }
+
+static void functLeft() { SP->moveSelection(-1); }
+static void functRight() { SP->moveSelection(1); }
 
 static void functUp()
 {
     if (SP->selectedPlace == cShiftPattern::kColCategory)
     {
         SP->changeCategory(-1, false);
+    }
+    else
+    {
+        SP->changeSelectedValue(1);
     }
 }
 
@@ -166,13 +317,21 @@ static void functDown()
     {
         SP->changeCategory(1, false);
     }
+    else
+    {
+        SP->changeSelectedValue(-1);
+    }
 }
 
 static void functEncoder(int16_t value)
 {
     if (SP->selectedPlace == cShiftPattern::kColCategory)
     {
-        SP->changeCategory(value, false);
+        SP->changeCategory(interfaceGlobals.invertValForList ? -value : value, false);
+    }
+    else
+    {
+        SP->changeSelectedValue(value);
     }
 }
 
