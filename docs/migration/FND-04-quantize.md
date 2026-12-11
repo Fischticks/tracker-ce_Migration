@@ -189,6 +189,13 @@ The port must preserve:
 - No upstream Polyend changes.
 - No merge without explicit authorization.
 
-## 12. Completion criteria
+## 12. Validation update
+
+- **Host tests passed** on commit `9239b344b4147fb374a634d27dd0984955f86bdc` via [FND-04 Quantize Host Tests run #1](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48838584684). The checked-in `test_quantizeGrid` suite completed **11,136,628 checks, 0 failures**; `test_stepQuantize` completed **67,039,246 checks, 0 failures**.
+- **Firmware build validation is in progress** through the temporary validation-only PR #5, which targets `main` to activate the repository's existing build workflow. The run builds Original Tracker, Tracker+, and Tracker Mini with the default feature configuration. It is not a merge candidate.
+- **Hardware validation:** not yet performed for Quantize.
+- **Feature-flag matrix:** the default configuration is under CI; Pattern BPM-off, Quantize-off, Pattern Settings-only, and invalid dependency combinations remain to be built separately.
+
+## 13. Completion criteria
 
 FND-04 is ready for review when the scoped behavior is integrated without regressing Stage 03, host tests pass, all required feature-flag builds pass on Original/Tracker+/Mini, the source review confirms the target's upstream changes were preserved, and the PR remains unmerged pending explicit owner review and hardware validation.
