@@ -558,6 +558,9 @@ void cPatternEditor::refreshPattern()
         {
             if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
             {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
                 trackerPattern.actualStep = 0;
             }
         }
@@ -581,6 +584,9 @@ void cPatternEditor::refreshPattern()
         {
             if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
             {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
                 trackerPattern.actualStep = 0;
             }
         }
