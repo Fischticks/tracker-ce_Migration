@@ -36,7 +36,7 @@ class cShiftPattern : public ModuleBase
     hControl label[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     hControl frameControl = -1;
     hControl categoryListControl = -1;
-    hControl placeholderControl = -1;
+    hControl blankSpaceCover = -1;
     hControl bgLabel = -1;
 
     strFrameData frameData;

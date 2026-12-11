@@ -73,18 +73,20 @@ void cShiftPattern::initDisplayControls()
         (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
     categoryListControl = display.createControl<cList>(&categoryProperties);
 
-    strControlProperties placeholderProperties;
-    placeholderProperties.text = const_cast<char*>("Framework placeholder");
-    placeholderProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
-    placeholderProperties.value = 0;
-    placeholderProperties.style = controlStyleBackground | controlStyleCenterX |
-                                  controlStyleCenterY | controlStyleFont3 |
-                                  (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
-    placeholderProperties.x = (800 / 8) + 2;
-    placeholderProperties.y = 29;
-    placeholderProperties.w = (800 / 8) * 7 - 4;
-    placeholderProperties.h = 394;
-    placeholderControl = display.createControl<cLabel>(&placeholderProperties);
+    // Match the blank-space cover convention used by the existing Tracker CE screens.
+    // Keep the unused seven-column area clear until later FND stages add their controls.
+    strControlProperties blankSpaceProperties;
+    blankSpaceProperties.text = nullptr;
+    blankSpaceProperties.data = nullptr;
+    blankSpaceProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
+    blankSpaceProperties.value = 0;
+    blankSpaceProperties.style = controlStyleBackground |
+        (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+    blankSpaceProperties.x = (800 / 8) + 2;
+    blankSpaceProperties.y = 29;
+    blankSpaceProperties.w = (800 / 8) * 7 - 3;
+    blankSpaceProperties.h = 394;
+    blankSpaceCover = display.createControl<cLabel>(&blankSpaceProperties);
 }
 
 void cShiftPattern::showDefaultScreen()
@@ -114,8 +116,8 @@ void cShiftPattern::showDefaultScreen()
         display.refreshControl(label[column]);
     }
 
-    display.setControlShow(placeholderControl);
-    display.refreshControl(placeholderControl);
+    display.setControlShow(blankSpaceCover);
+    display.refreshControl(blankSpaceCover);
     activateFrame();
     display.synchronizeRefresh();
 }
