@@ -267,6 +267,9 @@ enum interfaceEvents
     eventToggleActiveModule,
 
     eventActivateInfoViewer,
+#ifdef MOD_PATTERN_SETTINGS
+    eventActivateShiftPattern,
+#endif
     eventActivateGameModule,
 
     eventSetFileTransferMode,
