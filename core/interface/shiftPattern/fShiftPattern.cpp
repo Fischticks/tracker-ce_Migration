@@ -9,6 +9,7 @@ cShiftPattern shiftPattern;
 static cShiftPattern* SP = &shiftPattern;
 
 static void functSwitchModule(uint8_t button);
+static void functReturnToCaller(uint8_t button);
 static void functSelectButton(uint8_t button, uint8_t state);
 static void functLeft();
 static void functRight();
@@ -44,7 +45,7 @@ void cShiftPattern::start(uint32_t options)
     ip->setButtonObj(interfaceButtonSampleRec, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonSampleLoad, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonSong, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonPattern, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonPattern, buttonPress, functReturnToCaller);
 
     ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
@@ -117,6 +118,12 @@ void cShiftPattern::changeCategory(int16_t value, bool rollOver)
 static void functSwitchModule(uint8_t button)
 {
     SP->eventFunct(eventSwitchModule, SP, &button, nullptr);
+}
+
+static void functReturnToCaller(uint8_t button)
+{
+    (void)button;
+    SP->eventFunct(eventSwitchToPreviousModule, SP, nullptr, nullptr);
 }
 
 static void functSelectButton(uint8_t button, uint8_t state)
