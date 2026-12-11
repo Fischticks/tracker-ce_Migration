@@ -3,6 +3,7 @@
 #include "fileManager.h"
 #include "fileManagerDefs.h"
 #include "fileTransfer.h"
+#include "mtSequencer.h"
 
 #if FILEMANAGER_HANDLE_SYNTH == 1
 #include "Synth.h"
@@ -192,6 +193,7 @@ void WorkspaceProjectLoad::loadProjectFromWorkspaceFinish()
     newFileManager.loadProjectValues();
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
     quantizeSettings::resetToDefaults();
+    sequencer.invalidateStepQuantizePosition();
 #endif
 
     if (newFileManager.needImportModFileAfterNewProject())
