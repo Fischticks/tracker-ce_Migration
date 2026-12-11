@@ -181,3 +181,15 @@ FND-03 is ready for review when:
 This establishes functional hardware behavior for the Stage 03 controls.
 
 **Combined CI/build update:** FND-03 source was included in the combined FND-03 + FND-04 migration build, which passed on commit `3434355b125eea2746c0284270a3709c931a214e` ([Build Tracker CE Firmware run #20](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48839814303)). Original Tracker, Tracker+, and Tracker Mini compiled with the default feature configuration. This is combined-branch evidence, not a standalone FND-03 branch run. Feature-off combinations and pattern-file compatibility/round-trip coverage for v6/v8/v9/v10 remain separate validation items.
+
+
+## 11. Automated pattern-file compatibility host checks
+
+A host-testable policy layer now backs the versioned reserved-byte initialization and output-header selection used by `cFileManager::checkVersionAndTranslate()`. The production path calls the same helper that the host tests exercise; the policy remains independent of `MOD_PATTERN_BPM`.
+
+- [FND-03 Pattern-File Compatibility Host Tests run #2](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48849503471) passed: **72 checks, 0 failures**.
+- Covered current-layout validation for v6, v8, v9, and v10; accepted 8/12/16-track sizes; legacy v0–v5 CRC-present and CRC-absent size handling; rejection of v11 and invalid size/version combinations.
+- Covered v6→v8 reserved-byte initialization, v8 metadata preservation, v9 header identity and defined metadata preservation, and v10 header/metadata preservation.
+- A serialized fixture copy confirms the tested header and reserved metadata survive a byte-for-byte buffer round trip.
+
+**Scope limitation:** this is host coverage of the production layout validator and extracted metadata-migration policy. It is not an end-to-end test of the device FileSystem read/write path or a complete real pattern-file binary round trip through `readPatternFile()` and `writePatternFile()`. Those I/O-path checks remain outstanding and must not be represented as passed.
