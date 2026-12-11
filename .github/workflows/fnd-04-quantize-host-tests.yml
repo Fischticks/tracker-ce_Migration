@@ -29,3 +29,10 @@ jobs:
 
       - name: Run Step Quantize cursor tests
         run: /tmp/test_stepQuantize
+
+      - name: Compile Quantize settings tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_quantizeSettings.cpp -o /tmp/test_quantizeSettings
+
+      - name: Run Quantize settings tests
+        run: /tmp/test_quantizeSettings
