@@ -85,7 +85,8 @@ When Step Quantize is effective:
 ### 5.2 Cursor advancement and Step Jump
 
 - For editor actions that ordinarily advance by Step Jump, effective Step Quantize determines the next cursor position.
-- Consume an existing pending grid advance if note/instrument entry created one; otherwise calculate the next grid position from the current cursor.
+- Consume an existing pending grid advance only while Step Quantize remains effective and its stored interval, pattern length, and destination are still valid; discard stale pending advances.
+- Invalidate pending and remembered grid state when Step Quantize, Division, Quarter Note Length, or Bypass changes; after project load; on pattern or Pattern Length changes through any editor path; and on cursor discontinuities such as explicit navigation, Home, edit/record/play transitions, or playhead-follow movement.
 - Preserve the integrated coverage for Delete (all edit parameters), Mini Middle, pad-based note/instrument/FX/volume/micromove edits, one-line parallel-selection advancement, and incoming USB/JACK MIDI note-off cursor advancement.
 - Paste is explicitly excluded: preserve stock Step Jump plus selection-height cursor advancement and do not quantize pasted content.
 - Preserve ordinary Step Jump when Step Quantize is Off or Bypassed.
@@ -125,20 +126,20 @@ While Bypass is On:
 New:
 - `core/source/quantizeGrid.h` — pure integer grid and micromove helpers.
 - `core/source/quantizeSettings.h` — runtime settings, reset, and effective Bypass getters.
-- `core/interface/shiftPattern/gShiftPatternQuantize.cpp` — Quantize category controls, rendering, editing, and dimming.
+- `core/interface/shiftPattern/gShiftPatternQuantize.cpp` — Quantize category controls, rendering, editing, dimming, and invalidation when grid-affecting settings change.
 - `tests/host/test_quantizeGrid.cpp` — grid and micromove tests.
-- `tests/host/test_stepQuantize.cpp` — cursor chain, strength projection, and realtime instrument-pad mapping tests.
+- `tests/host/test_stepQuantize.cpp` — cursor chain, pending-advance validity, strength projection, and realtime instrument-pad mapping tests.
 - `tests/host/test_quantizeSettings.cpp` — defaults, Bypass effective values, and runtime reset tests.
 
 Modified:
 - `core/source/mtSequencer.h` — Quantize state and APIs.
-- `core/source/mtSequencer.cpp` — Live Record Quantize, Note Off gating/guard, Step Quantize engine, and MIDI edit-mode entry.
+- `core/source/mtSequencer.cpp` — Live Record Quantize, Note Off gating/guard, Step Quantize engine, MIDI edit-mode entry, and validation of pending grid advances.
 - `core/source/mtSequencer_patternEdit.cpp` — Step Quantize note destination.
-- `core/interface/patternEditor/fPatternEdit.cpp` — grid-aware cursor advance, pending-state handling, invalidation/cancellation, and paste exclusion.
+- `core/interface/patternEditor/fPatternEdit.cpp` — grid-aware cursor advance, pending-state validation/invalidation across navigation, Home, playhead/mode transitions and all Pattern Length edit paths, plus paste exclusion.
 - `core/interface/shiftPattern/shiftPattern.h` — category and control declarations.
 - `core/interface/shiftPattern/fShiftPattern.cpp` — category dispatch and Quantize input handling.
 - `core/interface/shiftPattern/gShiftPattern.cpp` — category names, screen routing, and display integration.
-- `core/FileManager/WorkspaceProjectLoad.cpp` — reset runtime settings after project load.
+- `core/FileManager/WorkspaceProjectLoad.cpp` — reset runtime settings and invalidate pending grid state after project load.
 - `custom-firmware.mk` — retain the already-present default feature flag; no additional define should be introduced.
 
 The migration-specific specification and source audit are the documentation deliverables; the Stage 03 migration baseline does not contain an existing `docs/custom-firmware/README.md` to update. All shared-file changes must be reconciled against the Stage 03 branch, not copied wholesale from `tracker_ce_CleanEdits`.
@@ -193,9 +194,9 @@ The port must preserve:
 
 ## 12. Validation update
 
-- **Host tests passed** on the current firmware-code head via [FND-04 Quantize Host Tests run #12](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48840442479). The checked-in `test_quantizeGrid` suite completed **11,136,628 checks, 0 failures**; `test_stepQuantize` completed **67,039,246 checks, 0 failures**; `test_quantizeSettings` completed **27 checks, 0 failures**.
-- **Current firmware-source default build passed** on commit `3434355b125eea2746c0284270a3709c931a214e` via [Build Tracker CE Firmware run #20](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48839814303). Original Tracker, Tracker+, and Tracker Mini compiled with the default feature configuration after the final Quantize Delete-reset selection adjustment; firmware and SD-card artifact steps completed.
-- **Current-head feature-flag matrix passed** in [FND-04 Quantize Feature-Flag Matrix run #2](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48839785606). All five jobs passed: Quantize + Pattern Settings without Pattern BPM; Pattern Settings + Pattern BPM without Quantize; Pattern Settings only; all custom features disabled; and the expected compile-time failure when Quantize is enabled without Pattern Settings. Valid configurations built Original Tracker, Tracker+, and Tracker Mini.
+- **Host tests passed** in [FND-04 Quantize Host Tests run #29](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843704366), on sequencer/test commit `6c9eb57baa34fedbd069841a19f7597ce500bb72`. Results: `test_quantizeGrid` **11,136,628 checks, 0 failures**; `test_stepQuantize` **67,039,253 checks, 0 failures** (including pending-advance validity); `test_quantizeSettings` **27 checks, 0 failures**. Subsequent changes were confined to Pattern Editor cursor invalidation and are covered by the firmware build.
+- **Current firmware-code head default build passed** on `841f88c401d666068d61c62fac123bc8469034e2` via [Build Tracker CE Firmware run #31](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843826598). Original Tracker, Tracker+, and Tracker Mini compiled; PTFX builds, PSYN bundling, size/memory summary, SD-card assembly, and firmware/SD-card artifact uploads all succeeded.
+- **Current-head feature-flag matrix** is queued in [FND-04 Quantize Feature-Flag Matrix run #16](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843804403). The expanded six-configuration matrix previously passed in [run #4](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48841792736); run #16 rechecks those configurations after the pending-state hardening.
 - **Hardware validation:** not yet performed for Quantize.
 
 ## 13. Completion criteria
