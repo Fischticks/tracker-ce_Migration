@@ -3,7 +3,6 @@
 #include "fileManager.h"
 #include "fileManagerDefs.h"
 #include "fileTransfer.h"
-#include "mtSequencer.h"
 
 #if FILEMANAGER_HANDLE_SYNTH == 1
 #include "Synth.h"
@@ -12,6 +11,7 @@
 #include "log.h"
 
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "mtSequencer.h"
 #include "quantizeSettings.h"
 #endif
 
