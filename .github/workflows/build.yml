@@ -58,6 +58,10 @@ jobs:
             fi
           fi
 
+      - name: Run Lazy Chop batch insertion host test
+        if: github.ref == 'refs/heads/migration/lazy-chop'
+        run: python3 tests/host/test_lazyChopBatchInsert.py
+
       - name: Build Original Tracker, Tracker+, and Tracker Mini firmware
         run: |
           set -o pipefail
