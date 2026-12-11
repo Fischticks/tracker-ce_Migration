@@ -34,7 +34,7 @@ Settings are runtime-only. They reset on power-up and after a project load/reloa
 - Keep the Stage 03 Shift + Pattern framework, screen construction conventions, and Pattern Settings controls intact.
 - Use the existing eight-column Sample Recorder-style screen.
 - Columns 1–7 expose the controls in the table above.
-- Use compact labels that fit the column width: `Step Quant`, `Division`, `Strength`, and `Quarter Len`.
+- Use compact labels that fit the column width: `Step Quant`, `Division`, `Strength`, and the source implementation's `Qtr.N Len` (the older prose documentation calls this `Quarter Len`).
 - Bypass dims and locks Step Quantize, Division, Strength, and Quarter Note Length; stored values remain visible and unchanged.
 - Note Off and Live Record Quantize remain editable during Bypass.
 - Up/Down and encoder edit the selected control; toggle direction follows the existing Quantize behavior.
@@ -138,10 +138,9 @@ Modified:
 - `core/interface/shiftPattern/fShiftPattern.cpp` — category dispatch and Quantize input handling.
 - `core/interface/shiftPattern/gShiftPattern.cpp` — category names, screen routing, and display integration.
 - `core/FileManager/WorkspaceProjectLoad.cpp` — reset runtime settings after project load.
-- `docs/custom-firmware/README.md` — feature overview and gate/dependency.
 - `custom-firmware.mk` — retain the already-present default feature flag; no additional define should be introduced.
 
-All shared-file changes must be reconciled against the Stage 03 branch, not copied wholesale from `tracker_ce_CleanEdits`.
+The migration-specific specification and source audit are the documentation deliverables; the Stage 03 migration baseline does not contain an existing `docs/custom-firmware/README.md` to update. All shared-file changes must be reconciled against the Stage 03 branch, not copied wholesale from `tracker_ce_CleanEdits`.
 
 ## 9. Stage 03 preservation requirements
 
