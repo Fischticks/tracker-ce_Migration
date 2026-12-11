@@ -2907,6 +2907,15 @@ static void functPattern(uint8_t state)
             return;
         }
 
+#ifdef MOD_PATTERN_SETTINGS
+        // Shift + Pattern opens the dedicated Shift + Pattern module.
+        if (PTE->buttons->isButtonPressed(interfaceButtonShift))
+        {
+            PTE->eventFunct(eventActivateShiftPattern, PTE, nullptr, nullptr);
+            return;
+        }
+#endif
+
         PTE->cancelPopups();
     }
     else if (state == buttonRelease && PTE->patternButtonReleaseActive)
