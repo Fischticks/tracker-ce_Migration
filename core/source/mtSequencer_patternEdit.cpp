@@ -1215,6 +1215,9 @@ void Sequencer::changeSelectionInstrument(int16_t value)
 }
 void Sequencer::setSelectionInstrument(int16_t value, bool advanceCursor)
 {
+#ifndef MOD_SHIFT_PATTERN_QUANTIZE
+    (void)advanceCursor;
+#endif
     assert(value < kTotalInstrumentsCount);
 
     strSelection* sel = &selection;
