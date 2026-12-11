@@ -2934,6 +2934,16 @@ bool Sequencer::takeStepQuantizeAdvance(uint8_t& cursorStep)
     {
         return false;
     }
+    const int32_t currentTotal =
+      (getActualPattern()->track[0].length + 1) * quantizeGrid::kTicksPerStep;
+    if (!quantizeSettings::effectiveStepQuantize() ||
+        stepQuant.interval != quantizeSettings::effectiveInterval() ||
+        stepQuant.total != currentTotal || stepQuant.nextPos < 0 ||
+        stepQuant.nextPos >= currentTotal)
+    {
+        invalidateStepQuantizePosition();
+        return false;
+    }
     stepQuant.pending = false;
     stepQuant.remembered.set(stepQuant.nextPos, stepQuant.interval, stepQuant.total);
     cursorStep = (uint8_t)quantizeGrid::stepOf(stepQuant.nextPos);
