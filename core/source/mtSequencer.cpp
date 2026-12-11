@@ -3299,14 +3299,33 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                     mtInterface.isPatternScreenActive() &&
                     mtPopups.getStepPopupState() == stepPopupNone)
                 {
+                    uint8_t entryStep = sel->firstStep;
+                    int8_t entryMicromove = -2; // -2: not Step Quantized
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                    {
+                        uint8_t sqStep;
+                        int8_t sqMicromove;
+                        if (stepQuantizeTarget(trackIdx, sel->firstStep, sqStep, sqMicromove))
+                        {
+                            entryStep = sqStep;
+                            entryMicromove = sqMicromove;
+                        }
+                    }
+#endif
                     strPattern::strTrack::strStep* step =
-                      &currentPattern->track[trackIdx].step[sel->firstStep];
+                      &currentPattern->track[trackIdx].step[entryStep];
 
                     newFileManager.storePatternUndoRevision();
 
                     step->note = note;
                     step->instrument = changeInstrumentInSpecificOrder(
                       mtProject.values.lastUsedInstrument, 0, !isSampleTrack(trackIdx));
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                    if (entryMicromove != -2)
+                    {
+                        step->micromove = entryMicromove;
+                    }
+#endif
 
                     wasChangeInPattern = true;
 
