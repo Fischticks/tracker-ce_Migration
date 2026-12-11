@@ -215,6 +215,11 @@ void cShiftPattern::resetSelectedValue(uint8_t column)
             case kQBypass: values.bypass = defaults.bypass; break;
             default: return;
         }
+        if (column == kQStepQuantize || column == kQDivision ||
+            column == kQQuarter || column == kQBypass)
+        {
+            sequencer.invalidateStepQuantizePosition();
+        }
         refreshQuantizeValues();
         return;
     }
