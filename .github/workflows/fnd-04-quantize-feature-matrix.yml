@@ -9,6 +9,8 @@ on:
       - 'core/**'
       - 'custom-firmware.mk'
       - '.github/workflows/fnd-04-quantize-feature-matrix.yml'
+  pull_request:
+    branches: [ migration/fnd-04-quantize ]
   workflow_dispatch:
 
 permissions:
