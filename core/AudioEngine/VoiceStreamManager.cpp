@@ -543,53 +543,61 @@ bool VoiceStreamManager::refreshInstrumentSliceCacheInternal(int instrIdx)
 
     if (!isSlicedMode)
     {
-        if (s_instrumentSliceCacheValid[instrIdx] && path[0] != '\0')
+        const bool hadSliceCache = s_instrumentSliceCacheValid[instrIdx];
+        // Invalidate first: if restoring the linear cache fails, no voice may consume stale slice-cache data.
+        s_instrumentSliceCacheValid[instrIdx] = false;
+
+        if (hadSliceCache)
         {
+            if (path[0] == '\0')
+                return false;
+
             uint32_t fullPreCache =
               (totalFrames < mem.ramFrames) ? totalFrames : mem.ramFrames;
             if (fullPreCache > kLinearHalf)
             {
                 auto [isOpen, fh] = fs->openFile(path, FileSystem::kRead);
-                if (isOpen && fh != nullptr)
+                if (!isOpen || fh == nullptr)
+                    return false;
+
+                if (mem.hasValidClmt)
                 {
-                    if (mem.hasValidClmt)
+                    fs->enableFastSeek(fh, s_instrumentClmt[instrIdx], kClmtElementCount);
+                }
+                uint32_t restoreCount = fullPreCache - kLinearHalf;
+                for (int ch = 0; ch < numChannels; ++ch)
+                {
+                    int16_t* dst = mem.address[ch];
+                    if (dst != nullptr)
                     {
-                        fs->enableFastSeek(fh, s_instrumentClmt[instrIdx], kClmtElementCount);
-                    }
-                    uint32_t restoreCount = fullPreCache - kLinearHalf;
-                    for (int ch = 0; ch < numChannels; ++ch)
-                    {
-                        int16_t* dst = mem.address[ch];
-                        if (dst != nullptr)
+                        uint32_t chOffset =
+                          mem.fileDataOffset +
+                          (ch == 1 ? (totalFrames * sizeof(int16_t)) : 0);
+                        if (!fs->seekFile(chOffset + kLinearHalf * sizeof(int16_t), fh))
                         {
-                            uint32_t chOffset =
-                              mem.fileDataOffset +
-                              (ch == 1 ? (totalFrames * sizeof(int16_t)) : 0);
-                            if (fs->seekFile(chOffset + kLinearHalf * sizeof(int16_t), fh))
-                            {
-                                size_t toRead = restoreCount * sizeof(int16_t);
-                                int32_t rd =
-                                  fs->readFile(dst + kLinearHalf, toRead, fh);
-                                if (rd < 0)
-                                {
-                                    fs->closeFile(fh);
-                                    return false;
-                                }
-                                if (static_cast<size_t>(rd) < toRead)
-                                {
-                                    memset(reinterpret_cast<uint8_t*>(dst + kLinearHalf) + rd,
-                                           0,
-                                           toRead - rd);
-                                }
-                            }
+                            fs->closeFile(fh);
+                            return false;
+                        }
+                        size_t toRead = restoreCount * sizeof(int16_t);
+                        int32_t rd = fs->readFile(dst + kLinearHalf, toRead, fh);
+                        if (rd < 0)
+                        {
+                            fs->closeFile(fh);
+                            return false;
+                        }
+                        if (static_cast<size_t>(rd) < toRead)
+                        {
+                            memset(reinterpret_cast<uint8_t*>(dst + kLinearHalf) + rd,
+                                   0,
+                                   toRead - rd);
                         }
                     }
-                    fs->closeFile(fh);
                 }
+                fs->closeFile(fh);
             }
             mem.preCacheFrames = fullPreCache;
         }
-        s_instrumentSliceCacheValid[instrIdx] = false;
+
         memset(s_instrumentSliceCache[instrIdx], 0, sizeof(s_instrumentSliceCache[instrIdx]));
         return true;
     }
