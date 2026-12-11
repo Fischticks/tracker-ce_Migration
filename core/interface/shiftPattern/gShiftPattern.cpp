@@ -15,7 +15,8 @@ uint16_t framePlaces[8][4] = {
     { (800 / 8) * 7 + 1, 31, 800 / 8 - 3, 391 }
 };
 
-const char* const categoryNames[cShiftPattern::categoryCount] = { "Pattern" };
+char patternCategoryName[] = "Pattern";
+char* categoryNames[cShiftPattern::categoryCount] = { patternCategoryName };
 } // namespace
 
 void cShiftPattern::initDisplayControls()
@@ -62,7 +63,7 @@ void cShiftPattern::initDisplayControls()
     categoryList.linesCount = categoryCount;
     categoryList.start = category;
     categoryList.length = categoryCount;
-    categoryList.data = const_cast<char**>(categoryNames);
+    categoryList.data = categoryNames;
     categoryProperties.x = 2;
     categoryProperties.y = 29;
     categoryProperties.w = 800 / 8 - 3;
