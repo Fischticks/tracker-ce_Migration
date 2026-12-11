@@ -336,6 +336,11 @@ class playerEngine
     bool isSamplePlaying();
     bool isSampleReversed();
 #endif
+#ifdef MOD_SAMPLE_BOUNDARY_CAPTURE
+    static uint32_t getForwardLoopMinFrames();
+    // Caller must hold AudioNoInterrupts() across the instrument + live-voice update.
+    void applyCapturedBoundaries(uint8_t instrIdx, uint16_t loopPoint1, uint16_t loopPoint2);
+#endif
     int16_t* getWaveStartAddressIfPlaying(int channel);
     uint32_t getLengthIfPlaying();
     void update();
