@@ -528,17 +528,11 @@ void cPatternEditor::refreshPattern()
         if (sequencer.isPlayingSelectionLooped())
         {
             if (trackerPattern.actualStep != trackerPattern.playheadPosition)
-
             {
-
-            #ifdef MOD_SHIFT_PATTERN_QUANTIZE
-
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
                 sequencer.invalidateStepQuantizePosition();
-
-            #endif
-
+#endif
                 trackerPattern.actualStep = trackerPattern.playheadPosition;
-
             }
             trackerPattern.selectState = 1;
         }
@@ -553,17 +547,11 @@ void cPatternEditor::refreshPattern()
             trackerPattern.playheadStartTrack = 0;
             trackerPattern.playheadEndTrack = getProjectMaxTracks() - 1;
             if (trackerPattern.actualStep != trackerPattern.playheadPosition)
-
             {
-
-            #ifdef MOD_SHIFT_PATTERN_QUANTIZE
-
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
                 sequencer.invalidateStepQuantizePosition();
-
-            #endif
-
+#endif
                 trackerPattern.actualStep = trackerPattern.playheadPosition;
-
             }
         }
         else if (!sequencer.isPlay())
