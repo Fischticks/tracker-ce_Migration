@@ -400,44 +400,65 @@ static void limitTrackLengths(Sequencer::strPattern* pattern)
 
 void cFileManager::checkVersionAndTranslate(Sequencer::strPattern* pattern)
 {
+    // Keep the source version stable while applying migrations. Known v9/v10 files are
+    // accepted by this intermediate v8 stage and must retain their metadata and identity.
+    const uint8_t sourceVersion = pattern->header.fileStructureVersion[0];
 
-    if (pattern->header.fileStructureVersion[0] < PATTERN_FILE_VERSION)
+    if (sourceVersion > PatternFileValidation::kLastSupportedPatternVersion)
     {
-        if (pattern->header.fileStructureVersion[0] <= 5)
+        return; // Defensive guard; read validation rejects this before translation.
+    }
+
+    if (sourceVersion < PATTERN_FILE_VERSION)
+    {
+        if (sourceVersion <= 5)
         {
             translatePatternFromFileVersion5ToFileVersion6(pattern);
         }
-
         limitTrackLengths(pattern);
-
-        if (pattern->header.fileStructureVersion[0] <= 1)
+        if (sourceVersion <= 1)
         {
             translateVolumeFxInPatternFromFileVersion1ToFileVersion2(pattern);
         }
-
-        if (pattern->header.fileStructureVersion[0] <= 2)
+        if (sourceVersion <= 2)
         {
             translateBeatSliceNoteInPatternFromFileVersionLessThan3(pattern);
         }
-
-        if (pattern->header.fileStructureVersion[0] <= 3)
+        if (sourceVersion <= 3)
         {
             translateVolumeFxInPatternFromFileVersion3ToFileVersion4(pattern);
         }
-
-        if (pattern->header.fileStructureVersion[0] <= 4)
+        if (sourceVersion <= 4)
         {
             translatePatternFromFileVersion4ToFileVersion5(pattern);
-        }
-
-        for (uint8_t i = 0; i < 4; i++)
-        {
-            pattern->header.fileStructureVersion[i] = PATTERN_FILE_VERSION;
         }
     }
     else
     {
         limitTrackLengths(pattern);
+    }
+
+    // Reserved-byte initialization is format-version based, never feature-flag based.
+    if (sourceVersion < 7)
+    {
+        pattern->rezerwa1 = 0;
+    }
+    if (sourceVersion < 8)
+    {
+        pattern->rezerwa2 = 0;
+        pattern->rezerwa3 = 0;
+    }
+    if (sourceVersion < 10)
+    {
+        pattern->rezerwa4 = 0;
+    }
+
+    // Promote older formats to v8, but do not downgrade known v9/v10 files.
+    const uint8_t outputVersion =
+      sourceVersion > PATTERN_FILE_VERSION ? sourceVersion : PATTERN_FILE_VERSION;
+    for (uint8_t i = 0; i < 4; ++i)
+    {
+        pattern->header.fileStructureVersion[i] = outputVersion;
     }
 
     translatePatternWithDifferentTrackCount(pattern);
