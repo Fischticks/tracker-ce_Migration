@@ -128,6 +128,7 @@ New:
 - `core/interface/shiftPattern/gShiftPatternQuantize.cpp` — Quantize category controls, rendering, editing, and dimming.
 - `tests/host/test_quantizeGrid.cpp` — grid and micromove tests.
 - `tests/host/test_stepQuantize.cpp` — cursor chain, strength projection, and realtime instrument-pad mapping tests.
+- `tests/host/test_quantizeSettings.cpp` — defaults, Bypass effective values, and runtime reset tests.
 
 Modified:
 - `core/source/mtSequencer.h` — Quantize state and APIs.
@@ -159,6 +160,7 @@ The port must preserve:
 - Verify interval calculations for all eight divisions and Quarter Note Length 4–16.
 - Verify nearest-grid tie-forward, pattern-end wrap, Strength 0/50/100, and every micromove offset 1–47.
 - Verify Step Quantize cursor chains, stale remembered-position invalidation, pattern wrap, and Step Jump precedence.
+- Verify settings defaults, Bypass overrides, stored-value preservation, and `resetToDefaults()`.
 - Verify paste exclusion.
 - Verify step-entry Instrument placement and realtime Instrument-pad precedence/track mapping.
 
