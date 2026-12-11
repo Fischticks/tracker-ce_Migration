@@ -190,6 +190,9 @@ void WorkspaceProjectLoad::loadProjectFromWorkspaceFinish()
 #endif
 
     newFileManager.loadProjectValues();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    quantizeSettings::resetToDefaults();
+#endif
 
     if (newFileManager.needImportModFileAfterNewProject())
     {
