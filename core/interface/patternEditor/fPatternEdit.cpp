@@ -1396,6 +1396,9 @@ const uint8_t changeStepVals[changeLengthVals_elements] = { 0, 1, 2, 4, 8, 16, 3
 void cPatternEditor::changeActualPatternLength(int16_t value)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    const uint8_t previousLength = pattern->track[0].length;
+#endif
 
     if (pattern->track[0].length + value < 0)
         pattern->track[0].length = 0;
@@ -1403,6 +1406,13 @@ void cPatternEditor::changeActualPatternLength(int16_t value)
         pattern->track[0].length = Sequencer::MAXSTEP;
     else
         pattern->track[0].length += value;
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (pattern->track[0].length != previousLength)
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+#endif
 
     for (uint8_t i = 1; i < 8; i++)
         pattern->track[i].length = pattern->track[0].length;
@@ -1421,6 +1431,9 @@ void cPatternEditor::changeActualPatternLength(int16_t value)
 void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    const uint8_t previousLength = pattern->track[0].length;
+#endif
 
     if (dir > 0)
     {
@@ -1444,6 +1457,13 @@ void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
             }
         }
     }
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (pattern->track[0].length != previousLength)
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+#endif
 
     for (uint8_t i = 1; i < 8; i++)
         pattern->track[i].length = pattern->track[0].length;
