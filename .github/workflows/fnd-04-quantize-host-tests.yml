@@ -1,0 +1,31 @@
+name: FND-04 Quantize Host Tests
+
+on:
+  push:
+    branches:
+      - migration/fnd-04-quantize
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quantize-host-tests:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+
+      - name: Compile Quantize grid tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_quantizeGrid.cpp -o /tmp/test_quantizeGrid
+
+      - name: Run Quantize grid tests
+        run: /tmp/test_quantizeGrid
+
+      - name: Compile Step Quantize cursor tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_stepQuantize.cpp -o /tmp/test_stepQuantize
+
+      - name: Run Step Quantize cursor tests
+        run: /tmp/test_stepQuantize
