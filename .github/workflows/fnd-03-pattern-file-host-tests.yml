@@ -1,0 +1,30 @@
+name: FND-03 Pattern-File Compatibility Host Tests
+
+on:
+  push:
+    branches:
+      - migration/fnd-03-pattern-settings
+    paths:
+      - 'core/include/patternFileValidation.h'
+      - 'core/include/patternFileMigration.h'
+      - 'core/FileManager/fileManagerPattern.cpp'
+      - 'tests/host/test_patternFileCompatibility.cpp'
+      - '.github/workflows/fnd-03-pattern-file-host-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pattern-file-compatibility:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout FND-03 migration branch
+        uses: actions/checkout@v4
+
+      - name: Compile pattern-file compatibility tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Icore/include tests/host/test_patternFileCompatibility.cpp -o /tmp/test_patternFileCompatibility
+
+      - name: Run pattern-file compatibility tests
+        run: /tmp/test_patternFileCompatibility
