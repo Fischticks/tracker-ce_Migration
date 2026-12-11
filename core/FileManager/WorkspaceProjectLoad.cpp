@@ -10,6 +10,10 @@
 
 #include "log.h"
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "quantizeSettings.h"
+#endif
+
 #include <cstring>
 
 void WorkspaceProjectLoad::update()
