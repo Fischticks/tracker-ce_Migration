@@ -185,6 +185,10 @@ void cShiftPattern::changeCategory(int16_t value, bool rollOver)
         next = rollOver ? 0 : categoryCount - 1;
     }
     category = static_cast<uint8_t>(next);
+    if (!isColumnSelectable(selectedPlace))
+    {
+        selectedPlace = kColCategory;
+    }
     showDefaultScreen();
 }
 
