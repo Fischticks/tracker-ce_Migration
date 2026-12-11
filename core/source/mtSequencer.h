@@ -349,6 +349,27 @@ class Sequencer
     // 16 tracks
     static_assert(sizeof(strPattern) == k16TracksPatternSize);
 
+#ifdef MOD_PATTERN_BPM
+    // Per-pattern BPM: rezerwa2 is low byte, rezerwa3 high byte; zero means OFF.
+    static constexpr uint16_t kPatternBpmMin = 10;
+    static constexpr uint16_t kPatternBpmMax = 400;
+    static uint16_t getPatternBpm(const strPattern* pattern)
+    {
+        return static_cast<uint16_t>(pattern->rezerwa2) |
+               (static_cast<uint16_t>(pattern->rezerwa3) << 8);
+    }
+    static void setPatternBpm(strPattern* pattern, uint16_t bpm)
+    {
+        if (bpm != 0)
+        {
+            bpm = bpm < kPatternBpmMin ? kPatternBpmMin :
+                  (bpm > kPatternBpmMax ? kPatternBpmMax : bpm);
+        }
+        pattern->rezerwa2 = static_cast<uint8_t>(bpm & 0xFF);
+        pattern->rezerwa3 = static_cast<uint8_t>(bpm >> 8);
+    }
+#endif
+
     struct strPlayer
     {
         bool songMode = 0;

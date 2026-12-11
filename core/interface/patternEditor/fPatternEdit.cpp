@@ -1390,25 +1390,30 @@ void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
     newFileManager.setActualPatternStructChanged();
 }
 
-void cPatternEditor::setActualPatternLength(int16_t value)
+void cPatternEditor::applyActualPatternLength(int16_t value)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
-
     pattern->track[0].length = clamp<int>(value, 0, Sequencer::MAXSTEP);
 
-    for (uint8_t i = 1; i < 8; i++)
+    for (uint8_t i = 1; i < 8; ++i)
+    {
         pattern->track[i].length = pattern->track[0].length;
+    }
 
     trackerPattern.patternLength = pattern->track[0].length + 1;
-
     if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
+    {
         trackerPattern.actualStep = trackerPattern.patternLength - 1;
-
-    showLength();
-
-    refreshPattern();
+    }
 
     newFileManager.setActualPatternStructChanged();
+}
+
+void cPatternEditor::setActualPatternLength(int16_t value)
+{
+    applyActualPatternLength(value);
+    showLength();
+    refreshPattern();
 }
 
 void cPatternEditor::changeActualPatternEditStep(int16_t value)
