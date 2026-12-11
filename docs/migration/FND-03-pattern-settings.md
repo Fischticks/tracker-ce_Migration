@@ -147,13 +147,10 @@ Implementation must keep each later feature's metadata intact and avoid copying 
 - Confirm no Pattern Editor drawing functions are called from the Shift + Pattern setter.
 - Confirm no pattern-length restart request is introduced.
 
-### File-format checks
-- Load legacy v0–v5 patterns through existing conversions.
-- Load v6 and v7 patterns and verify reserved-byte initialization.
-- Load v8 patterns with BPM OFF, minimum, representative, and maximum values.
-- Load and save v9 and v10 patterns; verify header versions and all four reserved bytes are preserved.
-- Reject version 11 and above.
-- Repeat preservation checks with `MOD_PATTERN_BPM` disabled.
+### File-format checks (non-gating)
+- The owner has clarified that backward/forward project-file compatibility is not a concern for this stage.
+- The host checks in Section 11 remain useful regression coverage for the implemented version/metadata policy, but additional legacy-file hardware testing, end-to-end FileSystem I/O testing, and v6/v8/v9/v10 round-trip testing are **not FND-03 completion requirements**.
+- Do not delay FND-03 on those compatibility tests.
 
 ### Runtime/hardware checks
 - Length 1 and 128; cursor clamping.
@@ -169,7 +166,7 @@ No hardware verification is implied by source review or CI success. Record each 
 FND-03 is ready for review when:
 1. Only the scoped controls and required compatibility changes are implemented.
 2. All three feature-flag configurations compile.
-3. Automated/source-level checks cover the accepted format and tempo rules.
+3. Automated/source-level checks cover the implemented behavior; project-file compatibility testing is not a completion gate.
 4. CI passes on this branch.
 5. The PR remains unmerged pending explicit owner approval and hardware testing.
 
@@ -193,3 +190,12 @@ A host-testable policy layer now backs the versioned reserved-byte initializatio
 - A serialized fixture copy confirms the tested header and reserved metadata survive a byte-for-byte buffer round trip.
 
 **Scope limitation:** this is host coverage of the production layout validator and extracted metadata-migration policy. It is not an end-to-end test of the device FileSystem read/write path or a complete real pattern-file binary round trip through `readPatternFile()` and `writePatternFile()`. Those I/O-path checks remain outstanding and must not be represented as passed.
+
+
+## 12. Owner scope clarification and final build validation
+
+The project owner has clarified that backward/forward project-file compatibility is not a concern for this stage. Accordingly, the additional legacy pattern-file hardware tests and end-to-end FileSystem read/write round-trip work previously listed as outstanding are **out of scope and non-blocking** for FND-03. The existing host checks remain as regression coverage only; their limited scope is unchanged and they are not represented as end-to-end file I/O validation.
+
+The standalone FND-03 branch passed the full firmware workflow on commit `043146130628853b43ece52d88ee48ad5baca5df`: [Build Tracker CE Firmware run #32](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48849648596). Original Tracker, Tracker+, and Tracker Mini firmware builds, PTFX plugin builds, PSYN bundling, size/memory summary, SD-card assembly, and firmware/SD-card artifact uploads all succeeded.
+
+Temporary validation PR #7 was closed without merging after this successful build. No implementation PR was merged.
