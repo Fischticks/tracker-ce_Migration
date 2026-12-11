@@ -1,6 +1,6 @@
 # FND-04 — Shift + Pattern Quantize
 
-**Status:** Implementation in draft PR #4; derived from the final integrated custom-firmware behavior and source audit.  
+**Status:** Implementation and validation complete; awaiting owner review and integration authorization.  
 **Implementation branch:** `migration/fnd-04-quantize`  
 **Parent:** `migration/fnd-03-pattern-settings` (FND-03 PR #3); initial fork point `bdac8353fcac06843f86c69bcd6a0e981dedbfaa`.  
 **Feature gate:** `MOD_SHIFT_PATTERN_QUANTIZE`; requires `MOD_PATTERN_SETTINGS`.  
@@ -196,9 +196,9 @@ The port must preserve:
 
 - **Host tests passed** in [FND-04 Quantize Host Tests run #29](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843704366), on sequencer/test commit `6c9eb57baa34fedbd069841a19f7597ce500bb72`. Results: `test_quantizeGrid` **11,136,628 checks, 0 failures**; `test_stepQuantize` **67,039,253 checks, 0 failures** (including pending-advance validity); `test_quantizeSettings` **27 checks, 0 failures**. Subsequent changes were confined to Pattern Editor cursor invalidation and are covered by the firmware build.
 - **Current firmware-code head default build passed** on `841f88c401d666068d61c62fac123bc8469034e2` via [Build Tracker CE Firmware run #31](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843826598). Original Tracker, Tracker+, and Tracker Mini compiled; PTFX builds, PSYN bundling, size/memory summary, SD-card assembly, and firmware/SD-card artifact uploads all succeeded.
-- **Current-head feature-flag matrix** is queued in [FND-04 Quantize Feature-Flag Matrix run #16](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843804403). The expanded six-configuration matrix previously passed in [run #4](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48841792736); run #16 rechecks those configurations after the pending-state hardening.
-- **Hardware validation:** not yet performed for Quantize.
+- **Current-head feature-flag matrix passed** in [FND-04 Quantize Feature-Flag Matrix run #16](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48843804403). All six configurations succeeded, including the expected compile-time failure for Quantize without Pattern Settings.
+- **Tracker Plus hardware validation passed:** the project owner tested the feature and confirmed that all tested behavior matches expectations. This is recorded separately from automated tests and firmware CI.
 
 ## 13. Completion criteria
 
-FND-04 is ready for review when the scoped behavior is integrated without regressing Stage 03, host tests pass, all required feature-flag builds pass on Original/Tracker+/Mini, the source review confirms the target's upstream changes were preserved, and the PR remains unmerged pending explicit owner review and hardware validation.
+FND-04 implementation and validation are complete: the scoped behavior is integrated without regressing Stage 03, host tests pass, the default firmware build and six-configuration feature-flag matrix pass, and the project owner has confirmed the behavior on Tracker Plus hardware. The PR remains unmerged pending explicit owner review and integration authorization.
