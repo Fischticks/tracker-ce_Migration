@@ -799,6 +799,10 @@ class Sequencer
     void recEnable(bool enable);
     void stop(void);
     void stopManualNotes(void);
+#if defined(MOD_LAZY_CHOP) || defined(MOD_SAMPLE_BOUNDARY_CAPTURE)
+    // Read-only: reports the source and instrument for an open manual preview note.
+    bool getManualNoteBinding(uint8_t track, int16_t& source, uint8_t& instrument) const;
+#endif
     void onMaxTracksChanged(uint8_t maxTracks);
     void continueSong(uint8_t songPos);
     void loopCurrentPattern(uint8_t songPos);

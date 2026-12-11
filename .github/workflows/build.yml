@@ -2,10 +2,10 @@ name: Build Tracker CE Firmware
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, migration/preview-session-foundation ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, migration/fnd-04-quantize ]
   workflow_dispatch:
 
 permissions:

@@ -2172,6 +2172,18 @@ uint16_t playerEngine ::getWavePosition()
       ->getPosition(); // should be the same for all channels, so returned the first one
 }
 
+#if defined(MOD_LAZY_CHOP) || defined(MOD_SAMPLE_BOUNDARY_CAPTURE)
+bool playerEngine ::isSamplePlaying()
+{
+    return playMemPtr[0]->isPlaying();
+}
+
+bool playerEngine ::isSampleReversed()
+{
+    return playMemPtr[0]->isReverse();
+}
+#endif
+
 int16_t* playerEngine ::getWaveStartAddressIfPlaying(int channel)
 {
     return playMemPtr[channel]->getStartAddresIfPlaying();
