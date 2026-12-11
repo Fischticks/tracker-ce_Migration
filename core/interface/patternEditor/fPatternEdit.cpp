@@ -527,7 +527,19 @@ void cPatternEditor::refreshPattern()
     {
         if (sequencer.isPlayingSelectionLooped())
         {
-            trackerPattern.actualStep = trackerPattern.playheadPosition;
+            if (trackerPattern.actualStep != trackerPattern.playheadPosition)
+
+            {
+
+            #ifdef MOD_SHIFT_PATTERN_QUANTIZE
+
+                sequencer.invalidateStepQuantizePosition();
+
+            #endif
+
+                trackerPattern.actualStep = trackerPattern.playheadPosition;
+
+            }
             trackerPattern.selectState = 1;
         }
         else if (sequencer.isPlayingSelection())
@@ -540,7 +552,19 @@ void cPatternEditor::refreshPattern()
             trackerPattern.selectState = 1;
             trackerPattern.playheadStartTrack = 0;
             trackerPattern.playheadEndTrack = getProjectMaxTracks() - 1;
-            trackerPattern.actualStep = trackerPattern.playheadPosition;
+            if (trackerPattern.actualStep != trackerPattern.playheadPosition)
+
+            {
+
+            #ifdef MOD_SHIFT_PATTERN_QUANTIZE
+
+                sequencer.invalidateStepQuantizePosition();
+
+            #endif
+
+                trackerPattern.actualStep = trackerPattern.playheadPosition;
+
+            }
         }
         else if (!sequencer.isPlay())
         {
@@ -3057,6 +3081,9 @@ static void functPattern(uint8_t state)
 //-----------------------------------------------------------------------------------
 static void functPlayAction()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     if (sequencer.getSeqState() == Sequencer::SEQ_STATE_STOP)
     {
         if (PTE->buttons->isButtonPressed(interfaceButtonRec))
@@ -3141,6 +3168,9 @@ static void functRecAction(uint8_t state)
         }
         else
         {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            sequencer.invalidateStepQuantizePosition();
+#endif
             if (sequencer.isPlay() && !sequencer.isPlayingSelection())
             {
                 PTE->trackerPattern.selectState = 1;
@@ -3177,6 +3207,9 @@ static void functInsertHome(uint8_t state)
     {
         if (PTE->buttons->isButtonPressed(interfaceButtonShift))
         {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            sequencer.invalidateStepQuantizePosition();
+#endif
             // HOME
             if (isMultiSelection())
             {
