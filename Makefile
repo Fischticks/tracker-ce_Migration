@@ -1,6 +1,11 @@
 # Polyend Tracker Community Edition (CE) - Top-Level Monorepo Makefile
 
 ROOT_DIR      := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+
+# Optional custom firmware features: defaults live in custom-firmware.mk.
+# Export so every recursive firmware build receives the same definitions.
+-include $(ROOT_DIR)/custom-firmware.mk
+export CUSTOM_DEFINES
 ifneq ($(wildcard $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-gcc),)
   TOOLCHAIN   ?= $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-
 else
