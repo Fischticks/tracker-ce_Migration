@@ -839,21 +839,6 @@ void Sequencer::changeSelectionMicromove(int16_t value)
     if (!isSelectionCorrect(sel))
         return;
 
-#ifdef MOD_SHIFT_PATTERN_QUANTIZE
-    cancelStepQuantizeAdvance();
-    int8_t sqMicromove = -2; // -2: not Step Quantized
-    if (isSingleSelection(sel))
-    {
-        uint8_t sqStep;
-        int8_t mm;
-        if (stepQuantizeTarget(sel->firstTrack, sel->firstStep, sqStep, mm))
-        {
-            sqMicromove = mm;
-            sel->firstStep = sel->lastStep = sqStep;
-        }
-    }
-#endif
-
     bool somethingWasChanged = false;
     newFileManager.storePatternUndoRevision();
 
@@ -1326,6 +1311,21 @@ void Sequencer::setSelectionNote(int16_t value)
     strSelection* sel = &selection;
     if (!isSelectionCorrect(sel))
         return;
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    cancelStepQuantizeAdvance();
+    int8_t sqMicromove = -2; // -2: not Step Quantized
+    if (isSingleSelection(sel))
+    {
+        uint8_t sqStep;
+        int8_t mm;
+        if (stepQuantizeTarget(sel->firstTrack, sel->firstStep, sqStep, mm))
+        {
+            sqMicromove = mm;
+            sel->firstStep = sel->lastStep = sqStep;
+        }
+    }
+#endif
 
     bool somethingWasChanged = false;
     newFileManager.storePatternUndoRevision();
