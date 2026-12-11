@@ -3300,8 +3300,8 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                     mtPopups.getStepPopupState() == stepPopupNone)
                 {
                     uint8_t entryStep = sel->firstStep;
-                    int8_t entryMicromove = -2; // -2: not Step Quantized
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                    int8_t entryMicromove = -2; // -2: not Step Quantized
                     {
                         uint8_t sqStep;
                         int8_t sqMicromove;
