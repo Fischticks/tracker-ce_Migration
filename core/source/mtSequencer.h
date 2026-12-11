@@ -1064,12 +1064,14 @@ class Sequencer
     uint8_t recVelocity();
     uint8_t getDestRecordingStep(uint8_t track, bool quantize, bool noteOff = false);
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
+  public:
     void quantizeNoteOn(uint8_t track, uint8_t& destStep, int8_t& micromove, uint8_t& fwdSteps);
     bool stepQuantizeTarget(uint8_t track, uint8_t cursorStep, uint8_t& destStep, int8_t& micromove,
                             bool allowRecording = false, bool rememberAdvance = true);
     bool takeStepQuantizeAdvance(uint8_t& cursorStep);
     void cancelStepQuantizeAdvance();
     void invalidateStepQuantizePosition();
+  private:
 #endif
 
     uint8_t getNextArpNote(strPlayer::strPlayerTrack* playerRow);
