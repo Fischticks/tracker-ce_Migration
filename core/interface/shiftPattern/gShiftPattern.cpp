@@ -74,7 +74,7 @@ void cShiftPattern::initDisplayControls()
     categoryListControl = display.createControl<cList>(&categoryProperties);
 
     strControlProperties placeholderProperties;
-    placeholderProperties.text = const_cast<char*>("Pattern Settings\nFramework placeholder");
+    placeholderProperties.text = const_cast<char*>("Framework placeholder");
     placeholderProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
     placeholderProperties.value = 0;
     placeholderProperties.style = controlStyleBackground | controlStyleCenterX |
@@ -95,7 +95,7 @@ void cShiftPattern::showDefaultScreen()
     categoryList.start = category;
     categoryList.length = categoryCount;
     categoryList.linesCount = categoryCount;
-    categoryList.data = const_cast<char**>(categoryNames);
+    categoryList.data = categoryNames;
     display.setControlData(categoryListControl, &categoryList);
     display.setControlValue(categoryListControl, category);
     display.setControlShow(categoryListControl);
