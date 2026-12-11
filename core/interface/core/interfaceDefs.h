@@ -267,14 +267,14 @@ enum interfaceEvents
     eventToggleActiveModule,
 
     eventActivateInfoViewer,
-#ifdef MOD_PATTERN_SETTINGS
-    eventActivateShiftPattern,
-#endif
     eventActivateGameModule,
 
     eventSetFileTransferMode,
 
     eventActivateTestingProcedure,
+#ifdef MOD_PATTERN_SETTINGS
+    eventActivateShiftPattern,
+#endif
 
     interfaceEventsCount
 };
