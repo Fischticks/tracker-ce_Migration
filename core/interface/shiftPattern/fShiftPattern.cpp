@@ -109,6 +109,12 @@ void cShiftPattern::stop()
 
 void cShiftPattern::update()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (category == categoryQuantize)
+    {
+        return;
+    }
+#endif
     if (shownValid)
     {
         refreshValues(false);
