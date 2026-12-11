@@ -167,6 +167,18 @@ int main()
         }
     }
 
+    // Pending cursor advances must be discarded when Step Quantize is disabled or its grid changes.
+    {
+        const int32_t total = 16 * kTicksPerStep;
+        CHECK(pendingAdvanceIsValid(true, true, 12, 12, total, total, 48));
+        CHECK(!pendingAdvanceIsValid(false, true, 12, 12, total, total, 48));
+        CHECK(!pendingAdvanceIsValid(true, false, 12, 12, total, total, 48));
+        CHECK(!pendingAdvanceIsValid(true, true, 24, 12, total, total, 48));
+        CHECK(!pendingAdvanceIsValid(true, true, 12, 12, total, total + kTicksPerStep, 48));
+        CHECK(!pendingAdvanceIsValid(true, true, 12, 12, total, total, -1));
+        CHECK(!pendingAdvanceIsValid(true, true, 12, 12, total, total, total));
+    }
+
     printf("%ld checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
