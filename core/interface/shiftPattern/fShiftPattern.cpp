@@ -34,7 +34,7 @@ uint8_t cShiftPattern::getPatternLength()
 
 void cShiftPattern::setPatternLength(uint8_t length)
 {
-    length = clamp<uint8_t>(length, 1, Sequencer::MAXSTEP + 1);
+    length = static_cast<uint8_t>(clamp<int>(length, 1, Sequencer::MAXSTEP + 1));
     patternEditor.applyActualPatternLength(length - 1);
     // Deliberately no restart request: match the stock Pattern Editor's live-boundary behavior.
 }
@@ -46,7 +46,7 @@ uint8_t cShiftPattern::getPatternDivider()
 
 void cShiftPattern::setPatternDivider(uint8_t divider)
 {
-    divider = clamp<uint8_t>(divider, 1, 16);
+    divider = static_cast<uint8_t>(clamp<int>(divider, 1, 16));
     mtProject.values.patternDiv = divider - 1;
     newFileManager.setProjectStructChanged();
 }
