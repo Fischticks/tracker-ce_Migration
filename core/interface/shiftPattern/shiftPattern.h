@@ -16,7 +16,12 @@ class cShiftPattern : public ModuleBase
 
     enum Category : uint8_t
     {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+        categoryQuantize = 0,
+        categoryPatternSettings,
+#else
         categoryPatternSettings = 0,
+#endif
         categoryCount
     };
 
@@ -24,6 +29,15 @@ class cShiftPattern : public ModuleBase
     static constexpr uint8_t kColLength = 1;
     static constexpr uint8_t kColDivider = 2;
     static constexpr uint8_t kColBpm = 7;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    static constexpr uint8_t kQNoteOff = 1;
+    static constexpr uint8_t kQQuantize = 2;
+    static constexpr uint8_t kQStepQuantize = 3;
+    static constexpr uint8_t kQDivision = 4;
+    static constexpr uint8_t kQStrength = 5;
+    static constexpr uint8_t kQQuarter = 6;
+    static constexpr uint8_t kQBypass = 7;
+#endif
 
     void showDefaultScreen();
     void showCategory();
@@ -35,6 +49,15 @@ class cShiftPattern : public ModuleBase
     bool isColumnSelectable(uint8_t column) const;
     void changeSelectedValue(int16_t value);
     void resetSelectedValue(uint8_t column);
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    void initQuantizeControls();
+    void hideQuantizeControls();
+    void showQuantizeScreen();
+    void refreshQuantizeValues();
+    void changeQuantizeValue(int16_t value);
+    void cycleQuantizeValue();
+    bool isQuantizeColumnEditable(uint8_t column) const;
+#endif
 
     static uint8_t getPatternLength();
     static uint8_t getPatternDivider();
@@ -66,6 +89,15 @@ class cShiftPattern : public ModuleBase
     uint8_t shownDivider = 0;
     uint16_t shownBpm = 0xFFFF;
     bool shownValid = false;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    hControl qToggle[4] = { -1, -1, -1, -1 };
+    hControl qDivision = -1;
+    hControl qBar[2] = { -1, -1 };
+    strList qToggleList[4];
+    strList qDivisionList;
+    char qStrengthText[8] = {};
+    char qQuarterText[8] = {};
+#endif
 };
 
 extern cShiftPattern shiftPattern;
