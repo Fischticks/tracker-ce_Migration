@@ -11,6 +11,7 @@
 #include <stdio.h>
 
 #include "quantizeSettings.h"
+#include "mtSequencer.h"
 
 namespace
 {
@@ -245,6 +246,13 @@ void cShiftPattern::changeQuantizeValue(int16_t value)
         default: return;
     }
 
+    if (value != 0 &&
+        (selectedPlace == kQStepQuantize || selectedPlace == kQDivision ||
+         selectedPlace == kQQuarter || selectedPlace == kQBypass))
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+
     refreshQuantizeValues();
 }
 
@@ -269,6 +277,12 @@ void cShiftPattern::cycleQuantizeValue()
             v.quarter = (v.quarter >= quantizeGrid::kQuarterMax) ? quantizeGrid::kQuarterMin : v.quarter + 1;
             break;
         default: return;
+    }
+
+    if (selectedPlace == kQStepQuantize || selectedPlace == kQDivision ||
+        selectedPlace == kQQuarter || selectedPlace == kQBypass)
+    {
+        sequencer.invalidateStepQuantizePosition();
     }
 
     refreshQuantizeValues();
