@@ -1,0 +1,57 @@
+name: Lazy Chop Sister Feature Build Matrix
+
+on:
+  push:
+    branches:
+      - migration/lazy-chop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - name: Lazy Chop + Boundary Capture
+            defines: "-DMOD_PATTERN_BPM -DMOD_PATTERN_SETTINGS -DMOD_SAMPLE_BOUNDARY_CAPTURE -DMOD_LAZY_CHOP -DMOD_SHIFT_PATTERN_QUANTIZE -DMOD_MIDI_SLOT_SELECT -DMOD_RETRIGGER_FX"
+          - name: Lazy Chop only
+            defines: "-DMOD_PATTERN_BPM -DMOD_PATTERN_SETTINGS -DMOD_LAZY_CHOP -DMOD_SHIFT_PATTERN_QUANTIZE -DMOD_MIDI_SLOT_SELECT -DMOD_RETRIGGER_FX"
+          - name: Boundary Capture only
+            defines: "-DMOD_PATTERN_BPM -DMOD_PATTERN_SETTINGS -DMOD_SAMPLE_BOUNDARY_CAPTURE -DMOD_SHIFT_PATTERN_QUANTIZE -DMOD_MIDI_SLOT_SELECT -DMOD_RETRIGGER_FX"
+          - name: Neither sister feature
+            defines: "-DMOD_PATTERN_BPM -DMOD_PATTERN_SETTINGS -DMOD_SHIFT_PATTERN_QUANTIZE -DMOD_MIDI_SLOT_SELECT -DMOD_RETRIGGER_FX"
+
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+
+      - name: Cache GNU Arm Embedded Toolchain 10.3-2021.10
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: agt/10.3
+          key: arm-none-eabi-10.3-2021.10-linux-x86_64
+
+      - name: Install GNU Arm Embedded Toolchain 10.3-2021.10
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget bzip2 make python3
+          wget -q https://developer.arm.com/-/media/Files/downloads/gnu-rm/10.3-2021.10/gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2
+          mkdir -p agt/10.3
+          tar -xjf gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2 -C agt/10.3 --strip-components=1
+          rm gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2
+
+      - name: Clean and build all three hardware targets
+        env:
+          CUSTOM_DEFINES: ${{ matrix.defines }}
+        run: |
+          make clean
+          make original plus mini

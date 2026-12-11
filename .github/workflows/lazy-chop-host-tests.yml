@@ -1,0 +1,19 @@
+name: Lazy Chop Batch Insertion Host Tests
+
+on:
+  push:
+    branches:
+      - migration/lazy-chop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  batch-insertion:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+      - name: Run host test against the actual slice-manager function
+        run: python3 tests/host/test_lazyChopBatchInsert.py

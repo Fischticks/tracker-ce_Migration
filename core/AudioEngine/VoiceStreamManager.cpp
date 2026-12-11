@@ -56,6 +56,9 @@ void VoiceStreamManager::init(FileSystem* fileSystem)
         fs = fileSystem;
     }
     currentJob = AsyncJob{};
+#ifdef MOD_LAZY_CHOP
+    pendingSliceCacheRefresh = 0;
+#endif
     for (int v = 0; v < kVoiceCount; ++v)
     {
         voices[v] = VoiceStreamState{};
@@ -505,24 +508,29 @@ bool VoiceStreamManager::rebuildInstrumentClmt(int instrIdx)
     return clmtOk;
 }
 
-void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
+bool VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
+{
+    return refreshInstrumentSliceCacheInternal(instrIdx);
+}
+
+bool VoiceStreamManager::refreshInstrumentSliceCacheInternal(int instrIdx)
 {
     if (fs == nullptr || instrIdx < 0 || instrIdx >= kMaxInstruments)
     {
-        return;
+        return false;
     }
 
     auto& mem = mtProject.sampleMemory[instrIdx];
     if (!mem.isStreamed || mem.ramFrames == 0)
     {
-        return;
+        return false;
     }
 
     const auto& instr = mtProject.instrument[instrIdx];
     uint32_t totalFrames = instr.sample.length;
     if (totalFrames == 0)
     {
-        return;
+        return false;
     }
 
     bool isSlicedMode =
@@ -565,7 +573,7 @@ void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
                                 if (rd < 0)
                                 {
                                     fs->closeFile(fh);
-                                    return;
+                                    return false;
                                 }
                                 if (static_cast<size_t>(rd) < toRead)
                                 {
@@ -583,13 +591,16 @@ void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
         }
         s_instrumentSliceCacheValid[instrIdx] = false;
         memset(s_instrumentSliceCache[instrIdx], 0, sizeof(s_instrumentSliceCache[instrIdx]));
-        return;
+        return true;
     }
 
     if (path[0] == '\0')
     {
-        return;
+        return false;
     }
+
+    // Invalidate before rebuilding; failed reads must never expose a partially rebuilt cache.
+    s_instrumentSliceCacheValid[instrIdx] = false;
 
     uint8_t sliceCount = instr.sliceNumber;
     if (sliceCount > MAX_SLICE_NUMBER)
@@ -611,7 +622,7 @@ void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
     auto [isOpen, fh] = fs->openFile(path, FileSystem::kRead);
     if (!isOpen || fh == nullptr)
     {
-        return;
+        return false;
     }
 
     if (mem.hasValidClmt)
@@ -655,21 +666,23 @@ void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
                 {
                     uint32_t chOffset =
                       mem.fileDataOffset + (ch == 1 ? (totalFrames * sizeof(int16_t)) : 0);
-                    if (fs->seekFile(chOffset + rawStart * sizeof(int16_t), fh))
+                    if (!fs->seekFile(chOffset + rawStart * sizeof(int16_t), fh))
                     {
-                        size_t toRead = count * sizeof(int16_t);
-                        int32_t rd = fs->readFile(dst + bufOff, toRead, fh);
-                        if (rd < 0)
-                        {
-                            fs->closeFile(fh);
-                            return;
-                        }
-                        if (static_cast<size_t>(rd) < toRead)
-                        {
-                            memset(reinterpret_cast<uint8_t*>(dst + bufOff) + rd,
-                                   0,
-                                   toRead - rd);
-                        }
+                        fs->closeFile(fh);
+                        return false;
+                    }
+                    size_t toRead = count * sizeof(int16_t);
+                    int32_t rd = fs->readFile(dst + bufOff, toRead, fh);
+                    if (rd < 0)
+                    {
+                        fs->closeFile(fh);
+                        return false;
+                    }
+                    if (static_cast<size_t>(rd) < toRead)
+                    {
+                        memset(reinterpret_cast<uint8_t*>(dst + bufOff) + rd,
+                               0,
+                               toRead - rd);
                     }
                 }
             }
@@ -681,7 +694,50 @@ void VoiceStreamManager::refreshInstrumentSliceCache(int instrIdx)
 
     fs->closeFile(fh);
     s_instrumentSliceCacheValid[instrIdx] = true;
+    return true;
 }
+
+#ifdef MOD_LAZY_CHOP
+void VoiceStreamManager::requestInstrumentSliceCacheRefresh(int instrIdx)
+{
+    if (instrIdx < 0 || instrIdx >= kMaxInstruments)
+        return;
+    pendingSliceCacheRefresh |= (1ULL << instrIdx);
+}
+
+void VoiceStreamManager::servicePendingSliceCacheRefresh()
+{
+    if (pendingSliceCacheRefresh == 0)
+        return;
+
+    // A job may be using shared buffers, and the filesystem may still have an SD read in flight.
+    if (currentJob.inProgress || fs->isAsyncReadBusy())
+        return;
+
+    for (int instr = 0; instr < kMaxInstruments; instr++)
+    {
+        const uint64_t bit = (1ULL << instr);
+        if (!(pendingSliceCacheRefresh & bit))
+            continue;
+
+        bool inUse = false;
+        for (int v = 0; v < kVoiceCount; v++)
+        {
+            if (voices[v].active && voices[v].instrIdx == instr)
+            {
+                inUse = true;
+                break;
+            }
+        }
+        if (inUse)
+            continue;
+
+        // Keep the request queued if the cache could not be rebuilt (for example, an SD read error).
+        if (refreshInstrumentSliceCacheInternal(instr))
+            pendingSliceCacheRefresh &= ~bit;
+    }
+}
+#endif
 
 void VoiceStreamManager::refreshInstrumentSingleSliceCache(int instrIdx, uint8_t sliceIdx)
 {
@@ -1728,6 +1784,9 @@ void VoiceStreamManager::update()
     {
         return;
     }
+#ifdef MOD_LAZY_CHOP
+    servicePendingSliceCacheRefresh();
+#endif
 
     if (currentJob.inProgress)
     {

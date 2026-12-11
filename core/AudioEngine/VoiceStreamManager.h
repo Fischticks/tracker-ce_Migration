@@ -90,7 +90,11 @@ class VoiceStreamManager
                                     uint32_t dataOffset);
     // For after the card was remounted: the files may have moved on it.
     void rebindAllInstrumentStreamFiles();
-    void refreshInstrumentSliceCache(int instrIdx);
+    bool refreshInstrumentSliceCache(int instrIdx);
+#ifdef MOD_LAZY_CHOP
+    // Deferred variant: remembered until a safe update() pass can rebuild the cache.
+    void requestInstrumentSliceCacheRefresh(int instrIdx);
+#endif
     void refreshInstrumentSingleSliceCache(int instrIdx, uint8_t sliceIdx);
 
     // Blocking read of arbitrary frame range from a streamed instrument's backing file
@@ -158,6 +162,12 @@ class VoiceStreamManager
         uint32_t intraSectorByteOffset = 0;
         uint32_t expectedGeneration = 0;
     };
+
+#ifdef MOD_LAZY_CHOP
+    uint64_t pendingSliceCacheRefresh = 0; // one bit per instrument (48 instruments)
+    void servicePendingSliceCacheRefresh();
+#endif
+    bool refreshInstrumentSliceCacheInternal(int instrIdx);
 
     FileSystem* fs = nullptr;
     VoiceStreamState voices[kVoiceCount];
