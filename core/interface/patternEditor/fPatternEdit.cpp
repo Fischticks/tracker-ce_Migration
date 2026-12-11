@@ -1463,7 +1463,16 @@ void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
 void cPatternEditor::applyActualPatternLength(int16_t value)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    const uint8_t newLength = static_cast<uint8_t>(clamp<int>(value, 0, Sequencer::MAXSTEP));
+    if (newLength != pattern->track[0].length)
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+    pattern->track[0].length = newLength;
+#else
     pattern->track[0].length = clamp<int>(value, 0, Sequencer::MAXSTEP);
+#endif
 
     for (uint8_t i = 1; i < 8; ++i)
     {
