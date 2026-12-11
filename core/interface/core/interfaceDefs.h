@@ -272,6 +272,9 @@ enum interfaceEvents
     eventSetFileTransferMode,
 
     eventActivateTestingProcedure,
+#ifdef MOD_PATTERN_SETTINGS
+    eventActivateShiftPattern,
+#endif
 
     interfaceEventsCount
 };
