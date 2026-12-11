@@ -1,6 +1,6 @@
 # Sample Playback Boundary Capture — Migration Implementation
 
-**Status:** Port implemented; branch build, feature matrix, and host test pending.  
+**Status:** Port implemented; host test, three-target firmware build, and feature-flag matrix passed. Tracker Plus hardware validation pending.  
 **Branch:** [`migration/sample-boundary-capture`](https://github.com/Fischticks/tracker-ce_Migration/tree/migration/sample-boundary-capture)  
 **Parent:** [Preview Session foundation](https://github.com/Fischticks/tracker-ce_Migration/pull/8), based on `migration/fnd-04-quantize`.  
 **Feature gate:** `MOD_SAMPLE_BOUNDARY_CAPTURE` (already enabled in the default `CUSTOM_DEFINES` list).  
@@ -61,8 +61,8 @@ The new audio translation unit is included by the existing recursive `find ./lib
 ## Validation status
 
 - Source comparison against the pinned CleanEdits implementation: completed.
-- Pure boundary-resolution host test: pending.
-- Original / Tracker+ / Mini firmware build: pending.
-- Feature-flag matrix: pending.
-- Tracker Plus hardware validation: not performed or requested yet.
+- Pure boundary-resolution host test: passed — 49 checks, 0 failures (Actions matrix run [#21](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48881913583)).
+- Original / Tracker+ / Mini firmware build: passed (Actions run [#38](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48881912260)).
+- Feature-flag matrix: passed (Actions run [#21](https://github.com/Fischticks/tracker-ce_Migration/actions/runs/48881913583)).
+- Tracker Plus hardware validation: not yet performed; this is the next validation step.
 - PR is intended to remain draft and unmerged pending owner review.
