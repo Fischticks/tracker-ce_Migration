@@ -130,6 +130,11 @@ class AudioPlayMemory : public AudioStream
 #if defined(MOD_LAZY_CHOP) || defined(MOD_SAMPLE_BOUNDARY_CAPTURE)
     bool isReverse() const { return reverseDirectionFlag != 0; }
 #endif
+#ifdef MOD_SAMPLE_BOUNDARY_CAPTURE
+    // Exact-frame live loop update and table-derived forward-loop minimum.
+    static uint32_t getForwardLoopMinFrames();
+    bool applyCapturedBoundaries(uint8_t instrIdx, uint16_t loopPoint1, uint16_t loopPoint2);
+#endif
     //*********
     //************Pitch
     // Tune
