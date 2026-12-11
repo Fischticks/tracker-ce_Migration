@@ -7,6 +7,9 @@
 #include "mtMidi.h"
 #include "mtStructs.h"
 #include "scales.h"
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "quantizeGrid.h"
+#endif
 #include "util_math.h"
 #include <stdint.h>
 
@@ -480,6 +483,9 @@ class Sequencer
             bool noteOpen = 0;
             uint8_t recOpen = 0;
             uint8_t recNoteOnStepIdx = 0;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            uint8_t recQuantFwdSteps = 0;
+#endif
 
             int16_t noteSource = -1;
 
@@ -858,7 +864,7 @@ class Sequencer
     void setSelectionMicromoveByPad(int16_t pad);
     void changeSelectionVolume(int16_t value);
     void setSelectionVolumeByPad(int16_t pad);
-    void setSelectionInstrument(int16_t value);
+    void setSelectionInstrument(int16_t value, bool advanceCursor = false);
     void setSelectionNote(int16_t value);
 
     void setStepRepeater(uint8_t track, int8_t stepRepeat);
@@ -969,6 +975,16 @@ class Sequencer
     };
 
   private:
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    struct strStepQuantize
+    {
+        quantizeGrid::RememberedPosition remembered;
+        bool pending = false;
+        int32_t nextPos = 0;
+        int32_t interval = 0;
+        int32_t total = 0;
+    } stepQuant;
+#endif
     static constexpr int kTicksInStep = 576;
     static constexpr size_t kExternalTempoCounterSize = 24 * 2;
     static constexpr int kExternalClockPpqn = 24;
@@ -1047,6 +1063,16 @@ class Sequencer
     uint8_t recMicrotiming();
     uint8_t recVelocity();
     uint8_t getDestRecordingStep(uint8_t track, bool quantize, bool noteOff = false);
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+  public:
+    void quantizeNoteOn(uint8_t track, uint8_t& destStep, int8_t& micromove, uint8_t& fwdSteps);
+    bool stepQuantizeTarget(uint8_t track, uint8_t cursorStep, uint8_t& destStep, int8_t& micromove,
+                            bool allowRecording = false, bool rememberAdvance = true);
+    bool takeStepQuantizeAdvance(uint8_t& cursorStep);
+    void cancelStepQuantizeAdvance();
+    void invalidateStepQuantizePosition();
+  private:
+#endif
 
     uint8_t getNextArpNote(strPlayer::strPlayerTrack* playerRow);
 

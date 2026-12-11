@@ -1,0 +1,87 @@
+name: FND-04 Quantize Feature-Flag Matrix
+
+on:
+  push:
+    branches:
+      - migration/fnd-04-quantize
+    paths:
+      - 'core/**'
+      - 'custom-firmware.mk'
+      - '.github/workflows/fnd-04-quantize-feature-matrix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  feature-matrix:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Full default feature configuration
+            defines: '-DMOD_PATTERN_BPM -DMOD_PATTERN_SETTINGS -DMOD_SAMPLE_BOUNDARY_CAPTURE -DMOD_LAZY_CHOP -DMOD_SHIFT_PATTERN_QUANTIZE -DMOD_MIDI_SLOT_SELECT -DMOD_RETRIGGER_FX'
+            expected_failure: false
+          - name: Quantize + Pattern Settings, no Pattern BPM
+            defines: '-DMOD_PATTERN_SETTINGS -DMOD_SHIFT_PATTERN_QUANTIZE'
+            expected_failure: false
+          - name: Pattern Settings + Pattern BPM, Quantize disabled
+            defines: '-DMOD_PATTERN_SETTINGS -DMOD_PATTERN_BPM'
+            expected_failure: false
+          - name: Pattern Settings only, BPM and Quantize disabled
+            defines: '-DMOD_PATTERN_SETTINGS'
+            expected_failure: false
+          - name: All custom features disabled
+            defines: ''
+            expected_failure: false
+          - name: Invalid Quantize dependency must fail
+            defines: '-DMOD_SHIFT_PATTERN_QUANTIZE'
+            expected_failure: true
+
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+
+      - name: Cache GNU Arm Embedded Toolchain 10.3-2021.10
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: agt/10.3
+          key: arm-none-eabi-10.3-2021.10-linux-x86_64
+
+      - name: Install GNU Arm Embedded Toolchain 10.3-2021.10
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget bzip2 make python3
+          wget -q https://developer.arm.com/-/media/Files/downloads/gnu-rm/10.3-2021.10/gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2
+          mkdir -p agt/10.3
+          tar -xjf gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2 -C agt/10.3 --strip-components=1
+          rm gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2
+
+      - name: Clean previous objects
+        run: make clean
+
+      - name: Build Original, Tracker+, and Mini with feature combination
+        if: matrix.expected_failure == false
+        run: |
+          set -o pipefail
+          make original plus mini CUSTOM_DEFINES="${{ matrix.defines }}" 2>&1 | tee feature-matrix.log
+
+      - name: Verify invalid dependency fails for the intended reason
+        if: matrix.expected_failure == true
+        run: |
+          set +e
+          make original CUSTOM_DEFINES="${{ matrix.defines }}" 2>&1 | tee feature-matrix.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [[ $status -eq 0 ]]; then
+            echo "::error::Quantize compiled without MOD_PATTERN_SETTINGS; the dependency guard did not fire."
+            exit 1
+          fi
+          if ! grep -Fq "MOD_SHIFT_PATTERN_QUANTIZE requires MOD_PATTERN_SETTINGS" feature-matrix.log; then
+            echo "::error::Build failed, but not for the expected Quantize dependency error."
+            exit 1
+          fi

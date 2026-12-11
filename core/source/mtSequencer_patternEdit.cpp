@@ -2,6 +2,9 @@
 #include "fileManager.h"
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "quantizeSettings.h"
+#endif
 #include "mtStructs.h"
 #include "patternFileValidation.h"
 #include "patternEditor/patternEditor.h"
@@ -1195,14 +1198,37 @@ void Sequencer::changeSelectionInstrument(int16_t value)
         }
     }
 }
-void Sequencer::setSelectionInstrument(int16_t value)
+void Sequencer::setSelectionInstrument(int16_t value, bool advanceCursor)
 {
+#ifndef MOD_SHIFT_PATTERN_QUANTIZE
+    (void)advanceCursor;
+#endif
     assert(value < kTotalInstrumentsCount);
 
     strSelection* sel = &selection;
     bool isSingleSel = isSingleSelection(sel);
     if (!isSelectionCorrect(sel))
         return;
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    cancelStepQuantizeAdvance();
+    int8_t stepQuantizedMicromove = -2; // -2: not Step Quantized
+    if (isSingleSel)
+    {
+        uint8_t quantizedStep;
+        int8_t quantizedMicromove;
+        if (stepQuantizeTarget(sel->firstTrack,
+                               sel->firstStep,
+                               quantizedStep,
+                               quantizedMicromove,
+                               false,
+                               advanceCursor))
+        {
+            stepQuantizedMicromove = quantizedMicromove;
+            sel->firstStep = sel->lastStep = quantizedStep;
+        }
+    }
+#endif
 
     newFileManager.storePatternUndoRevision();
 
@@ -1224,6 +1250,12 @@ void Sequencer::setSelectionInstrument(int16_t value)
                     if (step->isNoteEmpty())
                     {
                         step->note = STEP_NOTE_DEFAULT;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                        if (stepQuantizedMicromove != -2)
+                        {
+                            step->micromove = stepQuantizedMicromove;
+                        }
+#endif
                         somethingWasChanged = true;
                     }
 
@@ -1280,6 +1312,21 @@ void Sequencer::setSelectionNote(int16_t value)
     if (!isSelectionCorrect(sel))
         return;
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    cancelStepQuantizeAdvance();
+    int8_t sqMicromove = -2; // -2: not Step Quantized
+    if (isSingleSelection(sel))
+    {
+        uint8_t sqStep;
+        int8_t mm;
+        if (stepQuantizeTarget(sel->firstTrack, sel->firstStep, sqStep, mm))
+        {
+            sqMicromove = mm;
+            sel->firstStep = sel->lastStep = sqStep;
+        }
+    }
+#endif
+
     bool somethingWasChanged = false;
     newFileManager.storePatternUndoRevision();
 
@@ -1300,6 +1347,12 @@ void Sequencer::setSelectionNote(int16_t value)
                     mtProject.values.lastUsedInstrument = step->instrument;
                 }
                 step->note = value;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                if (sqMicromove != -2)
+                {
+                    step->micromove = sqMicromove;
+                }
+#endif
 
                 somethingWasChanged = true;
             }

@@ -22,8 +22,14 @@ uint16_t framePlaces[8][4] = {
     { (800 / 8) * 7 + 1, 31, 800 / 8 - 3, 391 }
 };
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+char quantizeCategoryName[] = "Quantize";
+char patternCategoryName[] = "Pattern";
+char* categoryNames[cShiftPattern::categoryCount] = { quantizeCategoryName, patternCategoryName };
+#else
 char patternCategoryName[] = "Pattern";
 char* categoryNames[cShiftPattern::categoryCount] = { patternCategoryName };
+#endif
 
 int16_t barLength(uint8_t length)
 {
@@ -134,6 +140,9 @@ void cShiftPattern::initDisplayControls()
     blankProperties.y = 29;
     blankProperties.h = 394;
     blankSpaceCover = display.createControl<cLabel>(&blankProperties);
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    initQuantizeControls();
+#endif
 }
 
 void cShiftPattern::showCategory()
@@ -148,7 +157,12 @@ void cShiftPattern::showCategory()
     display.refreshControl(categoryListControl);
 
     display.setControlText(label[kColCategory], "Category");
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    display.setControlText2(label[kColCategory],
+                            category == categoryQuantize ? "Quantize" : "Pattern");
+#else
     display.setControlText2(label[kColCategory], "Pattern");
+#endif
     display.refreshControl(label[kColCategory]);
 }
 
@@ -217,7 +231,11 @@ void cShiftPattern::refreshValues(bool force)
 void cShiftPattern::showDefaultScreen()
 {
     titleBar->show();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    titleBar->setTitle(category == categoryQuantize ? "Quantize" : "Pattern Settings");
+#else
     titleBar->setTitle("Pattern Settings");
+#endif
 
     for (uint8_t column = 0; column < 8; ++column)
     {
@@ -235,9 +253,29 @@ void cShiftPattern::showDefaultScreen()
     display.refreshControl(bgLabel);
     showCategory();
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (category == categoryQuantize)
+    {
+        display.setControlHide(blankSpaceCover);
+        display.setControlHide(barControl[0]);
+        display.setControlHide(barControl[1]);
+#ifdef MOD_PATTERN_BPM
+        display.setControlHide(barControl[2]);
+#endif
+        showQuantizeScreen();
+    }
+    else
+    {
+        hideQuantizeControls();
+        display.setControlShow(blankSpaceCover);
+        display.refreshControl(blankSpaceCover);
+        refreshValues(true);
+    }
+#else
     display.setControlShow(blankSpaceCover);
     display.refreshControl(blankSpaceCover);
     refreshValues(true);
+#endif
 
     for (uint8_t column = 0; column < 8; ++column)
     {
