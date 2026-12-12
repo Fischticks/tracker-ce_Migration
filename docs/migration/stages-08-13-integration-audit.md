@@ -153,3 +153,10 @@ The previous CI results above apply to the pre-reconciliation heads. Each new re
 ## Merge and hardware status
 
 All stages described here remain unmerged migration work. The user's hardware reports are preserved only where explicitly available above. Do not merge the draft stack without explicit user authorization.
+
+
+## Reconciliation and evidence clarification — 2026-12-12
+
+The branch ancestry described above has since been reconciled through the final Shift + Perform Track-Scoped Pattern Length branch. See [Migration Status and Continuity Record](current-status) for exact current heads, PR status, and latest CI run states. The older successful run numbers in this audit apply to the feature heads at the time they were run, not automatically to the later reconciled heads.
+
+**Hardware evidence discrepancy to resolve:** this audit records user hardware validation as successful for Stage 12 and Stage 13. The execution history in the Tracker CE Migration Master Plan records those stages as not hardware-tested at the time of its updates. Until the underlying user report or later test record is reconciled, do not count Stage 12 or Stage 13 as conclusively hardware-validated. The Track-Scoped Pattern Length result is recorded here as user-reported and should remain labeled that way.

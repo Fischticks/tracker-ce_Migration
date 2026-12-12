@@ -44,3 +44,19 @@ The standard workflow builds Original Tracker, Tracker+, and Tracker Mini, bundl
 ## Integration checkpoint
 
 Lazy Chop is the integration base for Stage 08. Stage 08 originally forked from an earlier Lazy Chop ancestor; the reconciliation commit joins the current Lazy Chop head with the existing Stage 08 implementation. Stages 09–13 and both Shift + Perform branches are then joined in their existing ancestry order. See [Stages 08–13 Integration Audit](stages-08-13-integration-audit) for source lineage, overlap, and validation details.
+
+
+## Current migration status and next planned stages
+
+See [Migration Status and Continuity Record](current-status) before resuming work. It is the current whole-migration checkpoint and records all 15 implementation branches, PR states, validation distinctions, current CI queue, and the post-PR #18 roadmap.
+
+The existing implementation stack ends at PR #18 — Shift + Perform Track-Scoped Pattern Length. The next planned stages from the migration master plan are:
+1. **Stage 14 / FND-05 — Pattern FX Registry Foundation** (registry/ID/index/description/hint-key support only; no new FX behavior).
+2. **Stage 15 / FND-06 — Pattern-Format Migration Chain** (re-audit and validate the v8/v9/v10 metadata/version path).
+3. **Stage 16 — Pattern Flow Control** (historical CleanEdits PR #25).
+4. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
+5. **Stage 18 — Final Integration and Regression**.
+
+These are roadmap entries, not existing migration branches or PRs. FND-05 source audit and specification are the next feature-development deliverables. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
+
+Before starting FND-05 implementation, review the latest reconciled-head CI results, resolve the documented Stage 12/13 hardware-evidence discrepancy, and complete the remaining FND-02 hardware retest when practical. This validation closeout does not change the feature roadmap.

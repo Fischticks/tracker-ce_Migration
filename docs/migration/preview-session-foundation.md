@@ -1,6 +1,6 @@
 # Preview Session Foundation — Implementation Record
 
-**Status:** Implemented on a dedicated migration branch; firmware build validation pending  
+**Status:** Implemented. Earlier full firmware build and feature-flag matrix passed; latest post-reconciliation PR validation is pending.  
 **Branch:** [migration/preview-session-foundation](https://github.com/Fischticks/tracker-ce_Migration/tree/migration/preview-session-foundation)  
 **Base:** FND-04 branch head `e77f4d7089c33e9c377551609b3eea267bae9fb9`  
 **Implementation commit:** `cd52a4260173aec37c24a02dbc78af3af6360202`  
@@ -51,3 +51,7 @@ Each downstream feature will own its own `PreviewSession` instance and its own p
 ## 5. Next work
 
 Run the migration firmware build and feature-flag compile matrix. Only after the foundation passes should Boundary Capture and Lazy Chop be ported as separate dependent stages.
+
+## 6. Migration status update — 2026-12-12
+
+The original implementation-head firmware build and feature-flag matrix passed, as recorded in the migration master plan. The branch is now part of the reconciled PR stack and is represented by draft PR [#8](https://github.com/Fischticks/tracker-ce_Migration/pull/8). Its latest post-reconciliation PR checks were queued at the status date. Re-run/review those exact-head checks before treating the current reconciled branch as freshly validated. The stage remains infrastructure-only; no hardware test is required or claimed.

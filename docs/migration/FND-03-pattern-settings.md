@@ -1,8 +1,8 @@
 # FND-03 — Pattern Settings + Pattern BPM
 
-**Status:** Implementation specification approved for execution by project owner  
+**Specification:** Approved. **Implementation:** Ported on the migration branch; PR #3 remains open/draft. Validation is partial and is recorded separately below.  
 **Implementation branch:** `migration/fnd-03-pattern-settings`  
-**Parent:** `migration/fnd-02-shift-pattern-framework` at `9bcf14a8065fec5864d2aae1b94ba35faad90259`  
+**Original implementation baseline:** FND-02 at `9bcf14a8065fec5864d2aae1b94ba35faad90259`. **Current stacked parent:** reconciled `migration/fnd-02-shift-pattern-framework` (see [build order](build-order)).  
 **Scope:** Pattern Length, Pattern Divider, Pattern BPM, and safe intermediate pattern-file version handling.
 
 ## 1. Purpose
@@ -179,3 +179,16 @@ FND-03 is ready for review when:
 **Status: Partial hardware/UI validation passed.** The project owner tested the Stage 03 firmware on hardware and confirmed that the Shift + Pattern screen displays the Pattern Length, Pattern Divider, and Pattern BPM controls. This confirms the screen is present and rendered on the target device.
 
 This report does not yet validate full control ranges, increment/decrement behavior, Pattern BPM tempo precedence, Tempo FX Off fallback, pattern-file v6/v8/v9/v10 compatibility, feature-disabled metadata preservation, or live playback behavior while changing Pattern Length. Those remain separate validation items.
+
+
+## 11. Migration implementation/status update — 2026-12-12
+
+The specification above remains the authority for intended FND-03 behavior. The implementation is present on `migration/fnd-03-pattern-settings` and represented by draft PR [#3](https://github.com/Fischticks/tracker-ce_Migration/pull/3), based on FND-02. Its current reconciled branch head is recorded in [Migration Status and Continuity Record](current-status).
+
+Evidence distinctions:
+- The implementation and previous three-target firmware build are recorded in the migration master plan.
+- The owner has reported hardware validation of the Shift + Pattern controls and reset behavior. The more specific hardware note above only establishes that the screen and controls rendered; do not imply every range, tempo-precedence case, playback edge case, or pattern-file round trip was exercised.
+- Pattern-file policy host checks passed in the earlier execution record. The owner clarified that full backward/forward project-file compatibility testing is not a gating requirement for this stage; preserve the existing checks as regression coverage.
+- The latest post-reconciliation PR check was queued at the status date; recheck live CI before claiming current-head validation.
+
+The historical FND-02 SHA above is retained as the original implementation baseline, not represented as the current parent SHA. Do not rewrite the historical baseline to match later ancestry reconciliation.
