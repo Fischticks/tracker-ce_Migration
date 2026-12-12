@@ -49,6 +49,8 @@ constexpr const char* const fxHintKeys[FX_COUNT] = {
     "SEND_CC_E",         // FX_TYPE_SEND_CC_E
     "SEND_CC_F",         // FX_TYPE_SEND_CC_F
     "MIDI_CHORD",        // FX_TYPE_MIDI_CHORD
+    "STEP_JUMP",         // FX_TYPE_STEP_JUMP
+    "CONDITION",         // FX_TYPE_CONDITION
     "BREAK_PATTERN",     // FX_TYPE_BREAK_PATTERN
 };
 
