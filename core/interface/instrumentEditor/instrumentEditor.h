@@ -362,9 +362,12 @@ class cInstrumentEditor : public ModuleBase
     void switchToEffectScreen();
     void setEffectScreenFunct();
     void showEffectScreen();
+    void setEffectMoreScreenFunct();
+    void showEffectMoreScreen();
     void showSendScreenFrame();
 
     bool isEffectsWindow;
+    bool isEffectMoreWindow = false;
     uint8_t selectedPlaceSends;
 
     float calcInstrumentVolumeDecybelValue(uint8_t val);
