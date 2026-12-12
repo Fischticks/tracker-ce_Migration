@@ -59,6 +59,7 @@ class cPerformEngine
     const char* getSlotFxName(uint8_t slot);
     int8_t getSelectedRow(uint8_t slot);
     uint8_t getTrackState(uint8_t track);
+    bool hasAnyGlobalFxActive() const;
     uint8_t slotChanged(uint8_t slot);
 
     void fillSlotFxValue(uint8_t slot, uint8_t row, char* value);
