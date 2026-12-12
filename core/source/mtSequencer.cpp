@@ -363,7 +363,8 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         {
             effectiveTrackLength = player.performance.trackLength[row];
         }
-        if (player.selectionMode && player.performance.patternLength[0] > -1)
+        if (player.performanceMode && player.selectionMode &&
+            player.performance.patternLength[0] > -1)
         {
             effectiveTrackLength = player.performance.patternLength[0];
         }
