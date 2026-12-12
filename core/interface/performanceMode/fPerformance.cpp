@@ -115,26 +115,6 @@ void cPerformanceMode::start(uint32_t options)
         performance.readPerfData(mtConfig.general.performanceSource);
     }
 
-    // A pending Shift + Perform recall keeps Pattern Length inactive after
-    // readPerfData() rebinds the slot pointers, but preserves its editable row.
-    if (recallBufferValid)
-    {
-        for (uint8_t slot = 0; slot < 12; slot++)
-        {
-            if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
-            {
-                performance.resetSlotFx(slot);
-                break;
-            }
-        }
-    }
-
-    // czyszczenie afektowania traków
-    for (uint8_t track = 0; track < kPerformanceTracks; track++)
-    {
-        if (!dontClearPerformanceMode && !hasAnyPerformanceFxActive())
-            performance.setTrackState(track, 0); // ustaw na 0
-    }
 
     // prezepisanie aktualnie zaznaczonych wartosci do tablicy wartosci chwilowych
     if (!hasAnyPerformanceFxActive())
@@ -300,30 +280,19 @@ bool cPerformanceMode::hasAnyTrackOptedIn() const
 
 bool cPerformanceMode::hasAnyPerformanceFxActive() const
 {
-    return hasAnyTrackOptedIn() || sequencer.ptrPlayer->performance.patternLength >= 0 ||
-           performance.hasAnyGlobalFxActive();
+    return hasAnyTrackOptedIn() || performance.hasAnyGlobalFxActive();
 }
 
 void cPerformanceMode::onManualTrackOptInChange()
 {
     if (!hasAnyPerformanceFxActive())
-    {
         recallBufferValid = false;
-        recallPatternLength = -1;
-        recallPatternLengthRow = 0;
-        recallPatternLengthValue = 0;
-    }
 }
 
 void cPerformanceMode::onManualGlobalFxChange(int value)
 {
     if (value > 0 && !hasAnyPerformanceFxActive())
-    {
         recallBufferValid = false;
-        recallPatternLength = -1;
-        recallPatternLengthRow = 0;
-        recallPatternLengthValue = 0;
-    }
 }
 
 void cPerformanceMode::shiftPerformRecall()
@@ -333,78 +302,23 @@ void cPerformanceMode::shiftPerformRecall()
         for (uint8_t track = 0; track < kPerformanceTracks; track++)
             recallTrackStates[track] = performance.getTrackState(track);
 
-        // Pattern Length is the sole FX exception in this buffer. Preserve its
-        // selected row and live value only when it is currently selected/active.
-        recallPatternLength = -1;
-        recallPatternLengthRow = 0;
-        recallPatternLengthValue = 0;
-        if (sequencer.ptrPlayer->performance.patternLength >= 0)
-        {
-            for (uint8_t slot = 0; slot < 12; slot++)
-            {
-                if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0 &&
-                    performance.getSelectedRow(slot) > 0)
-                {
-                    recallPatternLength = sequencer.ptrPlayer->performance.patternLength;
-                    performance.captureSlotRecallState(
-                      slot, recallPatternLengthRow, recallPatternLengthValue);
-                    break;
-                }
-            }
-        }
-
-        // Clear every live Performance assignment before marking the recall
-        // buffer valid, so Pattern Length's clear callback is not suppressed.
+        // The buffer stores arming state only. All FX selections and values remain
+        // editable while Performance assignments are temporarily disabled.
         turnOff(false, true);
         recallBufferValid = true;
-
-        // Pattern Length must remain inactive for the entire disarmed interval.
-        // Keep its row editable; loadGlobalFxValue() suppresses activation until
-        // the buffer is restored, and the saved row/value wins if it was active.
-        for (uint8_t slot = 0; slot < 12; slot++)
-        {
-            if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
-            {
-                performance.resetSlotFx(slot);
-                break;
-            }
-        }
     }
     else if (recallBufferValid)
     {
-        uint8_t restoredPatternLengthSlot = 0xFF;
-
-        // Restore only the protected Pattern Length row/value. All other FX
-        // selections and values remain exactly as the performer changed them.
-        if (recallPatternLength >= 0)
-        {
-            for (uint8_t slot = 0; slot < 12; slot++)
-            {
-                if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
-                {
-                    performance.restoreSlotRecallState(
-                      slot, recallPatternLengthRow, recallPatternLengthValue);
-                    sequencer.setPerformancePatternLength(recallPatternLength + 1);
-                    restoredPatternLengthSlot = slot;
-                    break;
-                }
-            }
-        }
-
         for (uint8_t track = 0; track < kPerformanceTracks; track++)
         {
             if (recallTrackStates[track])
                 performance.toggleTrackState(track);
         }
         recallBufferValid = false;
-        recallPatternLength = -1;
-        recallPatternLengthRow = 0;
-        recallPatternLengthValue = 0;
 
-        // Re-enable the current FX selections/values now that the Performance
-        // bypass has ended. This applies the saved Pattern Length exception or
-        // the performer's new Pattern Length selection when none was saved.
-        performance.loadGlobalFxValues(restoredPatternLengthSlot);
+        // Reapply the current global assignments. Per-track FX (including Pattern
+        // Length) are applied by toggleTrackState() using the current slot state.
+        performance.loadGlobalFxValues();
         performance.markRetainedFxActive();
     }
     else
