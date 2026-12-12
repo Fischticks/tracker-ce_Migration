@@ -94,7 +94,7 @@ def main():
     file_manager = read("core/FileManager/fileManagerPattern.cpp")
     validation = read("core/include/patternFileValidation.h")
 
-    check(re.search(r"PATTERN_FILE_VERSION\\s*=\\s*10\\s*;", structs) is not None,
+    check(re.search("const uint8_t PATTERN_FILE_VERSION = 10;", structs) is not None,
           "pattern format must be promoted to v10")
     check("kLastSupportedPatternVersion = 10" in validation,
           "file validation must accept v10")
