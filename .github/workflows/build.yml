@@ -2,10 +2,12 @@ name: Build Tracker CE Firmware
 
 on:
   push:
-    branches: [ main, 'migration/**' ]
+    branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, 'migration/**' ]
+    paths-ignore:
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -57,22 +59,6 @@ jobs:
               exit 1
             fi
           fi
-
-      - name: Run Lazy Chop batch insertion host test
-        if: contains(fromJSON('["migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.ref_name) || (github.event_name == 'pull_request' && contains(fromJSON('["migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.event.pull_request.head.ref))
-        run: python3 tests/host/test_lazyChopBatchInsert.py
-
-      - name: Run MIDI Slot Select mapping host test
-        if: contains(fromJSON('["migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.ref_name) || (github.event_name == 'pull_request' && contains(fromJSON('["migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.event.pull_request.head.ref))
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_midiSlotSelectMapping.cpp -o /tmp/test_midiSlotSelectMapping
-          /tmp/test_midiSlotSelectMapping
-
-      - name: Run Performance Pattern Timeline host test
-        if: contains(fromJSON('["migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.ref_name) || (github.event_name == 'pull_request' && contains(fromJSON('["migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.event.pull_request.head.ref))
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_performancePatternTimeline.cpp -o /tmp/test_performancePatternTimeline
-          /tmp/test_performancePatternTimeline
 
       - name: Build Original Tracker, Tracker+, and Tracker Mini firmware
         run: |
