@@ -798,15 +798,17 @@ void cInstrumentEditor::showEffectMoreScreen()
         display.refreshControl(barControl[i]);
     }
 
-    display.setControlText(label[0], "Instrument");
-    display.setControlText2(label[0], "MIDI Mapping");
-    display.setControlStyle2(label[0],
+    // Page 3 uses the same right-aligned bottom-row layout as pages 1 and 2:
+    // Instrument MIDI Mapping immediately precedes More.
+    display.setControlText(label[6], "Instrument");
+    display.setControlText2(label[6], "MIDI Mapping");
+    display.setControlStyle2(label[6],
                              controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
-    display.setControlColors(label[0], display.getTheme().activeButtonLabelsColors);
+    display.setControlColors(label[6], display.getTheme().activeButtonLabelsColors);
 
-    // Keep unused slots visibly inactive rather than retaining the previous page's
-    // active button fill.
-    for (uint8_t i = 1; i < 7; i++)
+    // Keep the six unused slots visibly inactive rather than retaining the
+    // previous page's active/black button fill.
+    for (uint8_t i = 0; i < 6; i++)
     {
         display.setControlColors(label[i], display.getTheme().inactiveLabelsColors);
     }
@@ -830,8 +832,10 @@ void cInstrumentEditor::showEffectMoreScreen()
     display.setControlShow(bgLabel);
     display.refreshControl(bgLabel);
 
-    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 1 + 1, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 6 - 3, 394);
+    // Match the blank-space treatment above the More button on pages 1 and 2,
+    // spanning the full upper area above the two page-3 bottom-row controls.
+    display.setControlPosition(blankSpaceCover[0], 1, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * 7 - 3, 394);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
