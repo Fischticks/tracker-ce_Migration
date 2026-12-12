@@ -58,6 +58,9 @@ static void functEffectSelectReverb();
 static void functEffectSelectDelay();
 static void functEffectSelectOverdrive();
 static void functEffectSelectBitDepth();
+static void functEffectSelectSampleRateReduction();
+static void functEffectSelectToneFilter();
+static void functEffectMore();
 static void functOpenInstrumentSynthesizer();
 static void functEffectSavePti();
 static void functEffectBack();
@@ -305,6 +308,7 @@ void cInstrumentEditor::start(uint32_t options)
 
 void cInstrumentEditor::stop()
 {
+    returnToEffectMore = false;
     mtPopups.hideInfoPopup();
     keyboardManager.deactivateKeyboard();
     sequencer.stopManualNotes();
@@ -440,6 +444,7 @@ void cInstrumentEditor::clearDefaultScreenFunct()
 void cInstrumentEditor::switchToEffectScreen()
 {
     isEffectsWindow = true;
+    isEffectMoreWindow = false;
     setEffectScreenFunct();
     showEffectScreen();
 }
@@ -448,12 +453,19 @@ void cInstrumentEditor::setEffectScreenFunct()
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->setButtonObj(interfaceButton0, buttonPress, functEffectSelectOverdrive);
     ip->setButtonObj(interfaceButton1, buttonPress, functEffectSelectBitDepth);
-    ip->setButtonObj(interfaceButton2, buttonPress, functEffectSelectReverb);
-    ip->setButtonObj(interfaceButton3, buttonPress, functEffectSelectDelay);
-    ip->setButtonObj(interfaceButton4, buttonPress, functOpenInstrumentSynthesizer);
+    ip->setButtonObj(interfaceButton2, buttonPress, functEffectSelectSampleRateReduction);
+    ip->setButtonObj(interfaceButton3, buttonPress, functEffectSelectToneFilter);
+    ip->setButtonObj(interfaceButton4, buttonPress, functEffectSelectReverb);
+    ip->setButtonObj(interfaceButton5, buttonPress, functEffectSelectDelay);
     ip->setButtonObj(interfaceButton6, buttonPress, functEffectSavePti);
+    ip->setButtonObj(interfaceButton7, buttonPress, functEffectMore);
+}
 
-    ip->setButtonObj(interfaceButton7, buttonPress, functEffectBack);
+void cInstrumentEditor::setEffectMoreScreenFunct()
+{
+    ip->clearButtonsRange(interfaceButton0, interfaceButton7);
+    ip->setButtonObj(interfaceButton6, buttonPress, functOpenInstrumentSynthesizer);
+    ip->setButtonObj(interfaceButton7, buttonPress, functEffectMore);
 }
 
 void cInstrumentEditor::changeParamValue(int value, ValueChangeSource source)
@@ -466,8 +478,10 @@ void cInstrumentEditor::changeParamValue(int value, ValueChangeSource source)
         {
             case 0: cInstrumentEditor::changeParamsOverdrive(value); break;
             case 1: cInstrumentEditor::changeParamsBitDepth(value); break;
-            case 2: cInstrumentEditor::changeParamsReverbSend(value); break;
-            case 3: cInstrumentEditor::changeParamsDelaySend(value); break;
+            case 2: cInstrumentEditor::changeParamsSampleRateReduction(value); break;
+            case 3: cInstrumentEditor::changeParamsToneFilter(value); break;
+            case 4: cInstrumentEditor::changeParamsReverbSend(value); break;
+            case 5: cInstrumentEditor::changeParamsDelaySend(value); break;
             default: break;
         }
         return;
@@ -807,7 +821,19 @@ static void functInstrSynthScreenButtons(uint8_t button, uint8_t state)
     if (button == 7)
     {
         IE->start(1);
-        IE->switchToEffectScreen();
+        if (IE->returnToEffectMore)
+        {
+            IE->returnToEffectMore = false;
+            IE->isEffectsWindow = true;
+            IE->isEffectMoreWindow = true;
+            IE->selectedPlaceSends = 6;
+            IE->setEffectMoreScreenFunct();
+            IE->showEffectMoreScreen();
+        }
+        else
+        {
+            IE->switchToEffectScreen();
+        }
         return;
     }
 
@@ -855,7 +881,7 @@ static void functDown()
 //=========================================================================================================
 static void functLeft()
 {
-    if (IE->frameData.multiSelActiveNum != 0)
+    if (IE->frameData.multiSelActiveNum != 0 || IE->isEffectMoreWindow)
     {
         return;
     }
@@ -887,7 +913,7 @@ static void functLeft()
 
 static void functRight()
 {
-    if (IE->frameData.multiSelActiveNum != 0)
+    if (IE->frameData.multiSelActiveNum != 0 || IE->isEffectMoreWindow)
     {
         return;
     }
@@ -980,8 +1006,10 @@ static void functDelete(uint8_t state)
             {
                 case 0: IE->setDefaultOverdrive(); break;
                 case 1: IE->setDefaultBitDepth(); break;
-                case 2: IE->setDefaultReverbSend(); break;
-                case 3: IE->setDefaultDelaySend(); break;
+                case 2: IE->setDefaultSampleRateReduction(); break;
+                case 3: IE->setDefaultToneFilter(); break;
+                case 4: IE->setDefaultReverbSend(); break;
+                case 5: IE->setDefaultDelaySend(); break;
             }
 
             return;
@@ -2075,6 +2103,50 @@ void cInstrumentEditor::changeParamsBitDepth(int16_t value)
         IE->showParamsBitDepth();
 }
 
+void cInstrumentEditor::changeParamsSampleRateReduction(int16_t value)
+{
+    int16_t nextValue = (int16_t)IE->editorInstrument->sampleRateReduction + value;
+    if (nextValue < 0)
+        nextValue = 0;
+    else if (nextValue > 255)
+        nextValue = 255;
+    IE->editorInstrument->sampleRateReduction = (uint8_t)nextValue;
+
+    for (uint8_t i = 0; i < 8; i++)
+        instrumentPlayer[i].setRefreshBit(SAMPLE_RATE_REDUCTION_MASK);
+
+    newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
+
+    bool isParamVisible = mtInterface.isInstrumentParamsScreenActive() &&
+                          (IE->mode == mtInstrumentEditorMode::mtInstEditModeParams) &&
+                          IE->isEffectsWindow;
+
+    if (isParamVisible)
+        IE->showParamsSampleRateReduction();
+}
+
+void cInstrumentEditor::changeParamsToneFilter(int16_t value)
+{
+    int16_t nextValue = (int16_t)IE->editorInstrument->toneFilter + value;
+    if (nextValue < -100)
+        nextValue = -100;
+    else if (nextValue > 100)
+        nextValue = 100;
+    IE->editorInstrument->toneFilter = (int8_t)nextValue;
+
+    for (uint8_t i = 0; i < 8; i++)
+        instrumentPlayer[i].setRefreshBit(TONE_FILTER_MASK);
+
+    newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
+
+    bool isParamVisible = mtInterface.isInstrumentParamsScreenActive() &&
+                          (IE->mode == mtInstrumentEditorMode::mtInstEditModeParams) &&
+                          IE->isEffectsWindow;
+
+    if (isParamVisible)
+        IE->showParamsToneFilter();
+}
+
 void changeParamsVelocity(int16_t value)
 {
     uint8_t* temp_velocity =
@@ -3153,13 +3225,13 @@ void cInstrumentEditor::setDefaultValue(uint8_t place)
 
 static void functEffectSelectReverb()
 {
-    IE->selectedPlaceSends = 2;
+    IE->selectedPlaceSends = 4;
     IE->showSendScreenFrame();
 }
 
 static void functEffectSelectDelay()
 {
-    IE->selectedPlaceSends = 3;
+    IE->selectedPlaceSends = 5;
     IE->showSendScreenFrame();
 }
 
@@ -3175,14 +3247,30 @@ static void functEffectSelectBitDepth()
     IE->showSendScreenFrame();
 }
 
+static void functEffectSelectSampleRateReduction()
+{
+    IE->selectedPlaceSends = 2;
+    IE->showSendScreenFrame();
+}
+
+static void functEffectSelectToneFilter()
+{
+    IE->selectedPlaceSends = 3;
+    IE->showSendScreenFrame();
+}
+
 static void functOpenInstrumentSynthesizer()
 {
+    if (IE->isEffectMoreWindow)
+        IE->selectedPlaceSends = IE->selectedEffectPlace;
     IE->isEffectsWindow = false;
+    IE->isEffectMoreWindow = false;
 
     IE->clearAllNodes();
     IE->cancelMultiFrame();
 
     IE->start(3);
+    IE->returnToEffectMore = true;
 }
 
 static void functEffectSavePti()
@@ -3228,8 +3316,28 @@ static void functEffectSavePti()
     openGlobalFileBrowser(cfg);
 }
 
+static void functEffectMore()
+{
+    // The More control cycles page 2 -> page 3 -> page 1, matching the Pattern screen.
+    if (IE->isEffectMoreWindow)
+    {
+        // Restore the last effect selection before returning to page 1 so that
+        // page 1 -> page 2 reopens with a valid selection frame.
+        IE->selectedPlaceSends = IE->selectedEffectPlace;
+        functEffectBack();
+        return;
+    }
+
+    IE->selectedEffectPlace = IE->selectedPlaceSends;
+    IE->selectedPlaceSends = 6;
+    IE->isEffectMoreWindow = true;
+    IE->setEffectMoreScreenFunct();
+    IE->showEffectMoreScreen();
+}
+
 static void functEffectBack()
 {
+    IE->isEffectMoreWindow = false;
     IE->isEffectsWindow = false;
     IE->setDefaultScreenFunct();
     IE->showInstrumentParams();
@@ -3357,6 +3465,24 @@ void cInstrumentEditor::setDefaultBitDepth()
     }
     newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
     IE->showParamsBitDepth();
+}
+
+void cInstrumentEditor::setDefaultSampleRateReduction()
+{
+    IE->editorInstrument->sampleRateReduction = defaultInstrumentParams.sampleRateReduction;
+    for (uint8_t i = 0; i < 8; i++)
+        instrumentPlayer[i].setRefreshBit(SAMPLE_RATE_REDUCTION_MASK);
+    newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
+    IE->showParamsSampleRateReduction();
+}
+
+void cInstrumentEditor::setDefaultToneFilter()
+{
+    IE->editorInstrument->toneFilter = defaultInstrumentParams.toneFilter;
+    for (uint8_t i = 0; i < 8; i++)
+        instrumentPlayer[i].setRefreshBit(TONE_FILTER_MASK);
+    newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
+    IE->showParamsToneFilter();
 }
 
 // env screen

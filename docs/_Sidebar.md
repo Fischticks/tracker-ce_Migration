@@ -30,3 +30,4 @@
 - [Preview Session Foundation](migration/preview-session-foundation)
 - [Sample Boundary Capture](migration/sample-boundary-capture)
 - [Lazy Chop](migration/lazy-chop)
+- [Stages 08–13 Integration Audit](migration/stages-08-13-integration-audit)

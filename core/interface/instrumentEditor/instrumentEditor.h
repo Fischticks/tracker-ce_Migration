@@ -239,6 +239,8 @@ class cInstrumentEditor : public ModuleBase
     void showParamsReverbSend();
     void showParamsOverdrive();
     void showParamsBitDepth();
+    void showParamsSampleRateReduction();
+    void showParamsToneFilter();
 
     static void changeParamsVolume(int16_t value);
     static void changeParamsPanning(int16_t value);
@@ -251,6 +253,8 @@ class cInstrumentEditor : public ModuleBase
     static void changeParamsReverbSend(int16_t value);
     static void changeParamsOverdrive(int16_t value);
     static void changeParamsBitDepth(int16_t value);
+    static void changeParamsSampleRateReduction(int16_t value);
+    static void changeParamsToneFilter(int16_t value);
 
     void setDefaultVolume();
     void setDefaultPanning();
@@ -263,6 +267,8 @@ class cInstrumentEditor : public ModuleBase
     void setDefaultReverbSend();
     void setDefaultOverdrive();
     void setDefaultBitDepth();
+    void setDefaultSampleRateReduction();
+    void setDefaultToneFilter();
 
     //----------------------------------
     // envelopes lists
@@ -356,10 +362,15 @@ class cInstrumentEditor : public ModuleBase
     void switchToEffectScreen();
     void setEffectScreenFunct();
     void showEffectScreen();
+    void setEffectMoreScreenFunct();
+    void showEffectMoreScreen();
     void showSendScreenFrame();
 
     bool isEffectsWindow;
+    bool isEffectMoreWindow = false;
+    bool returnToEffectMore = false;
     uint8_t selectedPlaceSends;
+    uint8_t selectedEffectPlace = 0;
 
     float calcInstrumentVolumeDecybelValue(uint8_t val);
     float calcInstrumentSendsDecybelValue(uint8_t val);
