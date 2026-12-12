@@ -45,7 +45,7 @@ The ordered branch stack is:
 | 13 | [#16](https://github.com/Fischticks/tracker-ce_Migration/pull/16) | Stage 13 — Pattern Editor Playhead / Filter Compatibility | `migration/stage-13-pattern-editor-playhead-filter-compat` | `d5170ba` |
 | 14 | [#17](https://github.com/Fischticks/tracker-ce_Migration/pull/17) | Shift + Perform — Arming-Only Buffer | `migration/shift-perform-arming-only-buffer` | `f3cbac2` |
 | 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `9fa2a0f` |
-| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `f90795d` |
+| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `728db15` |
 
 All 16 implementation PRs are open and draft. PR #19 targets PR #18's branch and is the active FND-05 implementation. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
 
@@ -249,4 +249,4 @@ Accepted registry contract:
 
 The source audit covered all 87 `core/interface` and 74 `core/source` C++/header files, plus a targeted eight-file non-core spot-check. No direct registry consumers were found in those eight additional files; this was not a full repository-wide textual search.
 
-**Implementation status:** FND-05 is in progress on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, based on PR #18 head `3c022ff360124779812b7f773db6ecbe1beb9b9a`. Latest firmware-source change: `e7f4a2a422ee7bdfdfc8cfc91257f9f68b94485f`; documentation checkpoint parent: `f90795d9a9f87058f7d149edbae4022e10c964d3`. On that checkpoint, the latest check set contained 25 entries (one skipped Boundary Capture job, 24 queued); the FND-05 host test and inherited firmware/feature regression workflows were queued. No result is being represented as a pass. `migration/main` remains untouched; no merge has been performed.
+**Implementation status:** FND-05 is in progress on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, based on PR #18 head `3c022ff360124779812b7f773db6ecbe1beb9b9a`. Latest firmware-source change: `449f1b431556e761e8c9b29bb1c2523c1e290ba0`; latest host-test source commit: `728db159d4f5c1fe1fc8eb9b32fda56230c19d79`. On the latter checkpoint, the latest check set contained 25 entries (one skipped Boundary Capture job, 24 queued); FND-05 host tests and inherited firmware/feature regression workflows were queued. No result is being represented as a pass. `migration/main` remains untouched; no merge has been performed.
