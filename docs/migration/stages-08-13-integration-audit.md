@@ -141,12 +141,12 @@ Do not split these into independent PRs solely because some individual source fi
 
 The prior branch workflow had two problems: the PR target filters did not include migration branches, and host-test conditions checked only `github.ref` for a branch push. On a pull request, `github.ref` is a PR merge ref, so feature tests could be skipped.
 
-The reconciled workflow:
-- Uses `main` and `migration/**` for both push and pull-request branch filters.
-- Runs Lazy Chop host coverage on Lazy Chop and all descendant branches/PR heads.
-- Runs MIDI Slot Select mapping coverage from Stage 10 onward.
-- Runs Performance Pattern Timeline coverage from Stage 12 onward, including both Shift + Perform follow-ups.
-- Handles push refs and PR head branch names separately.
+The reconciled workflows:
+- The standard firmware build uses `main` and `migration/**` for both push and pull-request branch filters.
+- The FND-04 Quantize host-test and feature-flag matrix workflows run on FND-04 and all descendant migration branches/PRs.
+- The Lazy Chop batch-insertion host-test and sister-feature matrix workflows run on Lazy Chop and all descendant migration branches/PRs.
+- Within the standard build, Lazy Chop host coverage runs on Lazy Chop and all descendants, MIDI Slot Select mapping coverage runs from Stage 10 onward, and Performance Pattern Timeline coverage runs from Stage 12 onward, including both Shift + Perform follow-ups.
+- All relevant PR conditions use the PR head branch name rather than relying on the synthetic `github.ref` merge ref.
 
 The previous CI results above apply to the pre-reconciliation heads. Each new reconciled head must receive a fresh firmware build and applicable host tests. A workflow edit is not validated by an earlier run.
 

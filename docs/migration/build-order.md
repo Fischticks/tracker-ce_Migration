@@ -26,7 +26,7 @@ Migration PRs #11–#18 have been opened as draft PRs. All migration PRs remain 
 
 ## Build-trigger and test policy
 
-The standard firmware workflow must include `main` and `migration/**` under both `push` and `pull_request`. The Lazy Chop host test runs on Lazy Chop and every descendant stage. The MIDI Slot Select mapping test runs from Stage 10 onward. The Performance Pattern Timeline host test runs from Stage 12 onward, including both Shift + Perform refinements. Each condition must handle both push branch names and pull-request head branch names; PR merge refs must not silently skip feature tests.
+The standard firmware workflow must include `main` and `migration/**` under both `push` and `pull_request`. The FND-04 Quantize host tests and feature-flag matrix run on FND-04 and all descendant migration branches/PRs. The Lazy Chop batch-insertion host test and sister-feature matrix run on Lazy Chop and all descendant stages/PRs. Within the standard build, the Lazy Chop host test runs on Lazy Chop and every descendant stage, the MIDI Slot Select mapping test runs from Stage 10 onward, and the Performance Pattern Timeline host test runs from Stage 12 onward, including both Shift + Perform refinements. Conditions handle both push branch names and pull-request head branch names; PR merge refs must not silently skip feature tests.
 
 The standard workflow builds Original Tracker, Tracker+, and Tracker Mini, bundles PTFX and PSYN components, assembles SD-card `System/` content, and publishes firmware/SD-card artifacts.
 
