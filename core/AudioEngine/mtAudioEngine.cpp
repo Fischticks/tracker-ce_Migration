@@ -2184,6 +2184,25 @@ bool playerEngine ::isSampleReversed()
 }
 #endif
 
+#ifdef MOD_SAMPLE_BOUNDARY_CAPTURE
+uint32_t playerEngine ::getForwardLoopMinFrames()
+{
+    return AudioPlayMemory::getForwardLoopMinFrames();
+}
+
+void playerEngine ::applyCapturedBoundaries(uint8_t instrIdx, uint16_t loopPoint1, uint16_t loopPoint2)
+{
+    if (currentInstrument_idx != instrIdx)
+        return;
+
+    // Channel 0 first: a second (right) channel copies its source channel's exact loop points.
+    for (int channel = 0; channel < (int)playMemPtr.size(); channel++)
+    {
+        playMemPtr[channel]->applyCapturedBoundaries(instrIdx, loopPoint1, loopPoint2);
+    }
+}
+#endif
+
 int16_t* playerEngine ::getWaveStartAddressIfPlaying(int channel)
 {
     return playMemPtr[channel]->getStartAddresIfPlaying();
