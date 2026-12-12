@@ -247,4 +247,4 @@ Accepted registry contract:
 
 The source audit covered all 87 `core/interface` and 74 `core/source` C++/header files, plus a targeted eight-file non-core spot-check. No direct registry consumers were found in those eight additional files; this was not a full repository-wide textual search.
 
-**Implementation status:** FND-05 source code has not changed. No FND-05 branch or PR exists. Before executing Task 08, recheck PR #18's live head and CI. The last verified PR #18 head is `c6a3d78fd50a1df4aa7d30de2cb8ed3ebe24642b`. Base the new FND-05 branch on the then-current PR #18 head; do not use or modify `migration/main`.
+**Implementation status:** FND-05 source code has not changed. No FND-05 branch or PR exists. Before executing Task 08, recheck PR #18's live head and CI. The latest PR #18 head after the FND-05 documentation checkpoint is `99f373ec2357151e52550bc32188f51ac4832ad5`. Its latest 23 check runs are queued; none should be reported as passed. Re-poll before starting implementation. Base the new FND-05 branch on the then-current PR #18 head; do not use or modify `migration/main`.
