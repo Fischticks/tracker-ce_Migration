@@ -402,21 +402,33 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                 uint8_t targetPattern = player.sequencialSwitch_pattern;
                 if (targetPattern > 0)
                 {
+                    // Retain a completed preload for this exact destination. If the
+                    // destination changed while another pattern is loading, let the
+                    // File Manager queue the new request rather than restarting the old one.
                     if (!canReuseCurrentPattern(targetPattern) &&
+                        !newFileManager.isPatternPreloaded(targetPattern) &&
                         !newFileManager.isPatternReadyOrLoading(targetPattern))
                     {
-                        loadNextPattern(targetPattern);
+                        if (!player.sequencialSwitch_loaded || !newFileManager.isPatternLoading())
+                            loadNextPattern(targetPattern);
                     }
                     player.sequencialSwitch_loaded = true;
                 }
             }
             else if (player.songMode && !player.selectionModeLooped)
             {
-                uint8_t nextPattern = newFileManager.getNextSongPattern();
-                if (nextPattern > 0 && !canReuseCurrentPattern(nextPattern) &&
-                    !newFileManager.isPatternReadyOrLoading(nextPattern))
+                const bool willCompleteMasterLength =
+                  player.performanceMode ||
+                  (!player.masterLengthInitialPartialCycle &&
+                   player.masterLengthCyclesCompleted + 1 >= player.masterLengthActive);
+                if (willCompleteMasterLength)
                 {
-                    loadNextPattern(nextPattern);
+                    uint8_t nextPattern = newFileManager.getNextSongPattern();
+                    if (nextPattern > 0 && !canReuseCurrentPattern(nextPattern) &&
+                        !newFileManager.isPatternReadyOrLoading(nextPattern))
+                    {
+                        loadNextPattern(nextPattern);
+                    }
                 }
             }
         }
