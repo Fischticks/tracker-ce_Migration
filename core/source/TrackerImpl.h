@@ -3,6 +3,7 @@
 
 #ifdef FEATURE_SYNTH
 #include "Synth.h"
+#include "PsynSelfTest.h"
 #endif
 #include "Tracker.h"
 
@@ -27,6 +28,9 @@ class TrackerImpl final : public Tracker
     Platform* platform;
 #ifdef FEATURE_SYNTH
     Synth synth;
+#if defined(FEATURE_SYNTH_ORIGINAL) && defined(PSYN_SELFTEST)
+    PsynSelfTest psynSelfTest;
+#endif
 #endif
 };
 

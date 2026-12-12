@@ -58,6 +58,9 @@ ifeq ($(ORIGINAL_PSYN),1)
 DEFINES+=-DFEATURE_SYNTH -DFEATURE_SYNTH_ORIGINAL -DPRODUCT_TRACKER_ORIGINAL
 # __fp16 is used by PolySynth/Patch.h; the IMX flags already carry this.
 COMPILER_OPTIONS+=-mfp16-format=ieee
+ifeq ($(ORIGINAL_PSYN_SELFTEST),1)
+DEFINES+=-DPSYN_SELFTEST
+endif
 # Flash is the scarce resource on the Original. Build the non-realtime UI / file code for size
 # (-Os); audio-engine, sequencer, display and libs/Audio code keep -O2.
 ORIGINAL_PSYN_SIZE_DIRS := interface FileManager Exporter effector synth libs/NewDisplay

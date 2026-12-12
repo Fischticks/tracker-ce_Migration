@@ -1,6 +1,7 @@
 #include "Platform.h"
 #include "Profiler.h"
 #include "TrackerImpl.h"
+#include "PsynSelfTest.h"
 #include "mtWavetableEnvelopes.h"
 #include "core/interface.h"
 #include "elapsedMillis.h"
@@ -115,6 +116,9 @@ void TrackerImpl::init(Platform* platform)
     synth.init(platform, [this]() { return sequencer.getCurrentTempo(); });
 
     engine.init(platform, &synth);
+#if defined(FEATURE_SYNTH_ORIGINAL) && defined(PSYN_SELFTEST)
+    psynSelfTest.init(platform, &synth);
+#endif
 #else
     engine.init(platform, nullptr);
 #endif
@@ -176,6 +180,9 @@ void TrackerImpl::update()
     mtInterface.update();
     engine.updateSdStream();
     sequencer.update();
+#if defined(FEATURE_SYNTH_ORIGINAL) && defined(PSYN_SELFTEST)
+    psynSelfTest.update();
+#endif
 }
 
 void TrackerImpl::updateAudioBuffers(void* left, void* right, int length)

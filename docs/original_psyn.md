@@ -74,3 +74,34 @@ Plus/Mini ideas, **documented only, not implemented**:
 * DTCM has only about 13–15 KB free, so hot data cannot follow the code.
 * Voice loops: prefer multiply-accumulate patterns and fewer divides (benefits M7 and M4).
 * Arena/preload limits give little on Plus/Mini: the pool is fixed and SDRAM is nearly full.
+
+## Minimal test path (boot self-test)
+
+Status: **Implemented, build-verified only. Not run on hardware.**
+
+Opt-in, default off. Build with:
+
+    make original ORIGINAL_PSYN=1 ORIGINAL_PSYN_SELFTEST=1
+
+(run `make clean` when switching flags; the flag changes core objects.)
+
+Behaviour (`core/synth/PsynSelfTest.{h,cpp}`, hooked from `TrackerImpl::init/update`):
+1. ~3 s after boot, waits for the SD card, then writes `/<system>/Synths/psyn_selftest.log`
+   (recreated each boot).
+2. Logs every plugin type found in `Synths/*.psyn`, plus audio CPU %, free RAM, max stack.
+3. For each type: loads it on part 0 (4 voices, capped by the plugin's max), plays notes
+   48/60/67 (900 ms on, 1200 ms off) via `Synth::triggerTestNote`, and logs audio CPU %
+   (last/avg/max) while each note is held.
+4. Ends with `DONE`.
+
+Use: build the plugins with `make psyn-all` in PSYN_workshop (`TARGET=original`), copy the
+`-original` `.psyn` files into `Synths/` on the SD card, flash, boot, listen, then read the log.
+No UI is involved (the synth editor is not built on the Original). Project/instrument
+compatibility is deliberately out of scope for this step.
+
+Build evidence (xPack GCC 10.3.1):
+- `ORIGINAL_PSYN=1 ORIGINAL_PSYN_SELFTEST=1`: FLASH 1,033,380 B (98.55%, ~15 KB margin),
+  RAM 188,616 B, SDRAM 16,626,456 B.
+- Flag-off `make original`: FLASH 914,420 / RAM 180,860 / SDRAM 15,686,400 (identical to baseline).
+- `make plus`: builds (exit 0).
+Not verified: loader behaviour on an M4, audio output, CPU figures, SD logging on hardware.
