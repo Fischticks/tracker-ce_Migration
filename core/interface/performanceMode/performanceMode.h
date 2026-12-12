@@ -160,7 +160,6 @@ class cPerformanceMode : public ModuleBase
     bool recallBufferValid = false;
     uint8_t recallTrackStates[kPerformanceTracks] = { 0 };
     int16_t recallPatternLength = -1;
-    uint8_t recallPatternLengthSlot = 0xFF;
     uint8_t recallPatternLengthRow = 0;
     int16_t recallPatternLengthValue = 0;
 
