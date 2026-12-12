@@ -72,14 +72,14 @@ The FND-05 implementation contract is now recorded in:
 
 The registry is 48 entries in FND-05 regardless of `MOD_RETRIGGER_FX`: Step Jump and Condition are appended at visible indexes 45 and 46; Break Pattern remains the hidden final entry at 47. Retrigger ID 53 is reserved but not visible until Stage 17. The new Step Jump and Condition SD help sections require a coordinated version bump to `20261212`. Retrigger help in Stage 17 will follow PR #27's Sample/Synth/MIDI destination semantics.
 
-The next implementation branch should be created from the live PR #18 head after checking its current CI and SHA. The planned branch name is `migration/fnd-05-pattern-fx-registry-foundation`. This is a planned branch only; it has not been created.
+This was the pre-implementation checkpoint. It is superseded by the implementation checkpoint below: branch `migration/fnd-05-pattern-fx-registry-foundation` has since been created from the verified PR #18 head, and draft PR #19 is open.
 
 
 ## FND-05 implementation checkpoint — 2026-12-12
 
 - Branch: `migration/fnd-05-pattern-fx-registry-foundation`
 - Draft PR: [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18's `migration/shift-perform-track-scoped-pattern-length` branch.
-- Latest verified head at this checkpoint: `e7f4a2a422ee7bdfdfc8cfc91257f9f68b94485f`.
+- Latest verified PR head at the current checkpoint: `8fae4a965a68557975c685834da28f6fea594315`.
 - Source changes cover the accepted 48-entry registry, custom IDs, conversion sentinels, registry-driven Random FX selection, count-derived selection/persistence bounds, ordered help keys, two SD help sections, and synchronized System version `20261212`.
 - Host source-contract tests parse the actual firmware declarations and compile/run the extracted numeric mapping under both Retrigger flag configurations. This is not a full firmware translation-unit build.
 - The latest check set contains 34 entries across push and PR events; host tests and firmware/feature regression jobs are queued. Do not report queued checks as passed.
