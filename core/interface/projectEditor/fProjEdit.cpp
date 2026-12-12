@@ -531,7 +531,7 @@ uint8_t cProjectEditor::loadProjectValues()
     if (mtProject.values.lastUsedNote >= 128)
         mtProject.values.lastUsedNote = 48;
 
-    if (mtProject.values.lastUsedFx > FX_MAX)
+    if (mtProject.values.lastUsedFx >= FX_COUNT - FX_COUNT_HIDDEN_FXes)
         mtProject.values.lastUsedFx = 0;
 
     if (mtProject.values.recorderGainUsb > 100)
