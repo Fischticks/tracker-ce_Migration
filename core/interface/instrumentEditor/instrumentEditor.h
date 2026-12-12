@@ -369,6 +369,7 @@ class cInstrumentEditor : public ModuleBase
     bool isEffectsWindow;
     bool isEffectMoreWindow = false;
     uint8_t selectedPlaceSends;
+    uint8_t selectedEffectPlace = 0;
 
     float calcInstrumentVolumeDecybelValue(uint8_t val);
     float calcInstrumentSendsDecybelValue(uint8_t val);
