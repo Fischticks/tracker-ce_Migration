@@ -8,6 +8,7 @@
 #include "log.h"
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
+#include "performancePatternTimeline.h"
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
 #include "quantizeSettings.h"
 #endif
@@ -151,18 +152,21 @@ bool Sequencer::isFirstPatternStep(void)
 
 bool Sequencer::isLastPatternStep(void)
 {
-    int8_t currentPos = 0;
-    int8_t trackLength = getPatternLengthWithSel();
+    uint16_t currentPos = 0;
+    uint8_t trackLength = 0;
     if (player.selectionMode)
     {
         currentPos = player.globalPos;
+        trackLength = getPatternLengthWithSel();
     }
     else
     {
-        currentPos = player.track[0].actual_pos_absolute;
+        currentPos = player.patternPosition;
+        trackLength = currentPattern->track[0].length;
     }
 
-    return player.endOfPattern || currentPos >= trackLength;
+    return player.endOfPattern ||
+           performancePatternTimeline::isAtOrPastLastStep(currentPos, trackLength);
 }
 
 AUDIO_CORE_RAM bool Sequencer::isMetronomeApplicableForActualRecordingSource(void)
@@ -367,18 +371,26 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         static constexpr float kStepsPerMsFactor = kPreloadLookaheadMs / 15000.0f;
         int lookaheadSteps = 1 + static_cast<int>(getCurrentTempo() * kStepsPerMsFactor);
 
-        int remainingSteps;
+        bool shouldPreloadNextPattern = false;
         if (player.selectionModeLooped)
         {
             int lastPos = std::min<int>(player.loopSelection.lastStep, effectiveTrackLength);
-            remainingSteps = lastPos - playerRow.actual_pos;
+            const int remainingSteps = lastPos - playerRow.actual_pos;
+            shouldPreloadNextPattern = remainingSteps < lookaheadSteps;
+        }
+        else if (player.selectionMode)
+        {
+            // Preserve the existing non-looped selection preloader behavior.
+            const int remainingSteps = effectiveTrackLength - playerRow.actual_pos_absolute;
+            shouldPreloadNextPattern = remainingSteps < lookaheadSteps;
         }
         else
         {
-            remainingSteps = effectiveTrackLength - playerRow.actual_pos_absolute;
+            shouldPreloadNextPattern = performancePatternTimeline::shouldPreloadNextPattern(
+              player.patternPosition, currentPattern->track[0].length, lookaheadSteps);
         }
 
-        if (remainingSteps < lookaheadSteps)
+        if (shouldPreloadNextPattern)
         {
             if (player.sequencialSwitch_isArmed > 0)
             {
@@ -1414,6 +1426,7 @@ AUDIO_CORE_RAM void Sequencer::play(uint8_t fromPos)
 
     player.uStep = 1;
     player.globalPos = fromPos;
+    player.patternPosition = fromPos;
     for (int trackIdx = 0; trackIdx < kAllTracks; trackIdx++)
     {
         player.track[trackIdx].uStep = 1;
@@ -2107,6 +2120,14 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             break;
     }
 
+    // Performance Pattern Length controls local track cycles, not the actual pattern boundary.
+    // Selection playback retains its existing selection/track boundary behavior.
+    if (row == kAllTracks - 1 && !player.selectionMode)
+    {
+        player.endOfPattern = performancePatternTimeline::hasReachedPatternEnd(
+          player.patternPosition, currentPattern->track[0].length, player.breakPattern);
+    }
+
     if (player.endOfPattern)
     {
         bool isNextPatternAvailable = 0; // jeśli 0 to song sie skonczyl
@@ -2188,6 +2209,9 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             }
             PM->refreshTrackPattern = 1;
         }
+
+        // A completed natural or forced boundary starts a new actual-pattern timeline.
+        player.patternPosition = 0;
     }
 }
 
@@ -2427,6 +2451,7 @@ AUDIO_CORE_RAM void Sequencer::reset_actual_pos(void)
     }
 
     player.globalPos = 0;
+    player.patternPosition = 0;
 }
 
 AUDIO_CORE_RAM void Sequencer::reset_actual_pos(uint8_t row, uint8_t delta /* = 0 */)
@@ -2573,6 +2598,7 @@ AUDIO_CORE_RAM void Sequencer::inc_uStepGlobal()
     {
         player.uStep = 1;
         player.globalPos++;
+        player.patternPosition++;
 
         if (player.selectionMode && !player.selectionModeLooped)
         {
@@ -4190,6 +4216,7 @@ void Sequencer::handleMidiInStart(bool continuePlay, bool songMode)
             if (startStep > 0)
             {
                 player.globalPos = startStep;
+                player.patternPosition = startStep;
                 for (int trackIdx = 0; trackIdx < kAllTracks; trackIdx++)
                 {
                     player.track[trackIdx].actual_pos = startStep;

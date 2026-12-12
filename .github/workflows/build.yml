@@ -2,7 +2,7 @@ name: Build Tracker CE Firmware
 
 on:
   push:
-    branches: [ main, migration/preview-session-foundation, migration/sample-boundary-capture, migration/lazy-chop, migration/stage-08-sample-instrument-effects, migration/stage-09-sample-instrument-modulation, migration/stage-10-midi-slot-select, migration/stage-11-performance-opt-in-snapshot ]
+    branches: [ main, migration/preview-session-foundation, migration/sample-boundary-capture, migration/lazy-chop, migration/stage-08-sample-instrument-effects, migration/stage-09-sample-instrument-modulation, migration/stage-10-midi-slot-select, migration/stage-11-performance-opt-in-snapshot, migration/stage-12-performance-snapshot-timeline ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, migration/fnd-04-quantize, migration/preview-session-foundation ]
@@ -67,6 +67,12 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_midiSlotSelectMapping.cpp -o /tmp/test_midiSlotSelectMapping
           /tmp/test_midiSlotSelectMapping
+
+      - name: Run Performance Pattern Timeline host test
+        if: github.ref == 'refs/heads/migration/stage-12-performance-snapshot-timeline'
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_performancePatternTimeline.cpp -o /tmp/test_performancePatternTimeline
+          /tmp/test_performancePatternTimeline
 
       - name: Build Original Tracker, Tracker+, and Tracker Mini firmware
         run: |
