@@ -233,6 +233,9 @@ void Sequencer::fillRandomFx(int16_t fxIndex,
         fxIndex = 0;
 
     int16_t fxType = interfaceGlobals.fxNameToId(fxName);
+    // -1 is the Random FX sentinel; reject other invalid positive-index conversions.
+    if (fxType < -1)
+        return;
 
     strPattern::strTrack::strStep* step;
 
