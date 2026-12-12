@@ -12,7 +12,7 @@ This is the first document to consult when resuming migration work. It records t
 
 ## 1. Executive status
 
-The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 15 migration branches and 15 open draft implementation PRs, from FND-01 through the two Shift + Perform refinements.
+The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 16 migration branches and 16 open draft implementation PRs, from FND-01 through FND-05. The first 15 branches are the previously reconciled stack; PR #19 is the new FND-05 descendant.
 
 The latest prior completed implementation stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **FND-05 (PR #19) is now in progress** as the next descendant stage; it is not yet validated or complete. The next planned migration work from the authoritative master plan is:
 
@@ -120,7 +120,7 @@ The next feature work is defined by the accepted migration master plan in [ChatG
 
 ### Stage 14 / FND-05 — Pattern FX Registry Foundation
 
-**This is the next planned migration stage.**
+**This is the active migration stage (draft PR #19).**
 
 Establish the target-baseline registry support required by the custom Pattern FX without yet porting the FX behaviors themselves.
 
@@ -136,11 +136,11 @@ This foundation is required by Step Jump, Condition, and Retrigger. The first-pa
 
 The audit establishes:
 - Stock internal FX IDs remain 0–50; custom IDs are Step Jump 51, Condition 52, and Retrigger 53 when `MOD_RETRIGGER_FX` is enabled.
-- The visible list grows from 46 entries to 48 without Retrigger or 49 with it. Break Pattern remains the final hidden entry.
+- FND-05 fixes the visible list at 48 entries regardless of `MOD_RETRIGGER_FX`; Step Jump and Condition occupy indexes 45 and 46, and Break Pattern remains hidden at index 47. Retrigger ID 53 is reserved but not registered until Stage 17.
 - The target already has the SD help loader and `/System` / `/.system` path abstraction; FND-05 extends the ordered hint-key table and `fx_hints.txt`.
 - Existing conversion/count, random-fill, cycling, Pattern Editor, popup, and Project Editor previous-FX bounds require count-derived corrections.
 - The target already enables `MOD_RETRIGGER_FX` by default; exposing its registry entry before Stage 17 would create a selectable but not-yet-functional FX.
-- The final merged PR #25 help text and PR #27 Retrigger documentation disagree about Retrigger's destination label. The SD content version may also need a coordinated bump.
+- The owner resolved the PR #25/PR #27 Retrigger help discrepancy in favor of PR #27's Sample/Synth/MIDI destinations for Stage 17. The owner also approved the coordinated SD content version bump to `20261212`.
 
 **Implementation status:** FND-05 source changes are on `migration/fnd-05-pattern-fx-registry-foundation`, draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18. The implementation adds Step Jump and Condition registry entries but no execution behavior; Retrigger ID 53 is reserved and hidden. The source-contract host test compiles extracted registry values under both Retrigger flag configurations. Current validation is queued; do not call it passed until the exact PR head completes.
 
