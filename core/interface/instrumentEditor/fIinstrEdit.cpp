@@ -464,7 +464,7 @@ void cInstrumentEditor::setEffectScreenFunct()
 void cInstrumentEditor::setEffectMoreScreenFunct()
 {
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
-    ip->setButtonObj(interfaceButton0, buttonPress, functOpenInstrumentSynthesizer);
+    ip->setButtonObj(interfaceButton6, buttonPress, functOpenInstrumentSynthesizer);
     ip->setButtonObj(interfaceButton7, buttonPress, functEffectMore);
 }
 
