@@ -22,7 +22,7 @@ The latest implemented stage is **Shift + Perform — Track-Scoped Pattern Lengt
 4. **Retrigger Pattern FX — historical CleanEdits PR #27**
 5. **Final integration and regression validation**
 
-These are planned stages, not yet-created migration branches or PRs. Do not invent a Stage 16 feature. FND-05's first-pass source audit is complete; do not create its implementation branch until the open decisions are resolved and its specification is approved. FND-06 remains a later source-audit/specification stage.
+These are planned stages, not yet-created migration branches or PRs. Do not invent a Stage 16 feature. FND-05's source audit is complete, owner decisions are settled, and the specification/host-test plan plus numbered implementation task 08 are published in ChatGPT_Prototyping. No FND-05 implementation branch or PR exists yet. FND-06 remains a later source-audit/specification stage.
 
 ## 2. Current branch and PR inventory
 
@@ -231,3 +231,20 @@ Before answering “where are we?” or “what is next?”:
 ## 9. Repository safety and scope
 
 The active firmware migration workspace is **only** `Fischticks/tracker-ce_Migration`. Keep the clean baseline `migration/main` untouched. The current work belongs on the feature branches in the stack or their explicitly authorized descendants. Do not treat the historical custom firmware repository as the current migration workspace. Do not open upstream Polyend PRs.
+
+
+## 10. FND-05 specification checkpoint — 2026-12-12
+
+FND-05 owner decisions are settled. The authoritative specification and host-test plan are in [FND-05 — Pattern FX Registry Foundation](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/02_Specifications/FND-05_Pattern_FX_Registry_Foundation_Specification.md); the accepted decisions are separately recorded in [FND-05 Design Decisions](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/02_Specifications/FND-05_Design_Decisions.md), and the implementation handoff is [Task 08](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/05_Claude_Tasks/08_FND-05_Pattern_FX_Registry_Foundation.md).
+
+Accepted registry contract:
+- Step Jump = internal ID 51 / visible index 45.
+- Condition = internal ID 52 / visible index 46.
+- Retrigger ID 53 is reserved under `MOD_RETRIGGER_FX` but remains absent from the visible registry, names, pointer tables, and hint keys until Stage 17.
+- FND-05 `FX_COUNT = 48` with `MOD_RETRIGGER_FX` both enabled and disabled; Break Pattern remains hidden at visible index 47.
+- Add `STEP_JUMP` and `CONDITION` help sections and bump both SD content version values from `20261202` to `20261212`.
+- Stage 17 help will use PR #27's Sample/Synth/MIDI destination semantics; PR #25's Pattern wording is treated as inconsistent with the later behavior.
+
+The source audit covered all 87 `core/interface` and 74 `core/source` C++/header files, plus a targeted eight-file non-core spot-check. No direct registry consumers were found in those eight additional files; this was not a full repository-wide textual search.
+
+**Implementation status:** FND-05 source code has not changed. No FND-05 branch or PR exists. Before executing Task 08, recheck PR #18's live head and CI. The last verified PR #18 head is `c6a3d78fd50a1df4aa7d30de2cb8ed3ebe24642b`. Base the new FND-05 branch on the then-current PR #18 head; do not use or modify `migration/main`.
