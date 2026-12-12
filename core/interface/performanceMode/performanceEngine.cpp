@@ -170,6 +170,8 @@ void cPerformEngine::restoreSlotRecallState(uint8_t slot,
 
     slotToRow[slot] = slotToFx[slot] == 0 ? 0 : (selectedRow > 4 ? 4 : selectedRow);
     slotsTempValues[slot] = activeValue;
+    if (slotToRow[slot] > 0 && slotToRow[slot] < 4)
+        *(slotRowToValue + (slot * 4) + slotToRow[slot]) = activeValue;
 
     const uint8_t fx = slotToFx[slot];
     if (fx == 0 || !fxList[fx]->setup->isGlobalFx)
