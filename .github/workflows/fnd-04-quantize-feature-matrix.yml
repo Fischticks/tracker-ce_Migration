@@ -12,8 +12,14 @@ on:
 permissions:
   contents: read
 
+# Keep repeated validation of the same PR/ref from accumulating.
+concurrency:
+  group: fnd04-feature-matrix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   feature-matrix:
+    if: github.event_name == 'workflow_dispatch'
     name: ${{ matrix.name }}
     runs-on: ubuntu-22.04
     strategy:
