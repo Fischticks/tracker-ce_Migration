@@ -1218,6 +1218,8 @@ struct strMtConfig
 };
 
 static_assert(sizeof(strMtConfig::strMIDIValues) == 22, "MIDI config layout must remain 22 bytes including natural alignment");
+static_assert(offsetof(strMtConfig::strMIDIValues, programChangeInMode) == 13);
+static_assert(offsetof(strMtConfig::strMIDIValues, programChangeInChannel) == 14);
 static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectEnabled) == 15);
 static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectMode) == 16);
 static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectStartNote) == 17);
