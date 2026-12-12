@@ -152,6 +152,9 @@ void Sequencer::fillLinearFx(int16_t fxIndex,
         fxIndex = 0;
 
     int16_t fxType = interfaceGlobals.fxNameToId(fxName);
+    // -1 is the Random FX sentinel; reject other invalid positive-index conversions.
+    if (fxType < -1)
+        return;
 
     //	if(fromVal < 0 && toVal <= 0) toVal++;
     //	else if(fromVal >= 0 && toVal > 0) toVal++;
@@ -188,15 +191,30 @@ void Sequencer::fillLinearFx(int16_t fxIndex,
 
 uint8_t Sequencer::generateRandomFx()
 {
-    uint8_t retVal;
-    for (uint8_t a = 0; a < 100; a++)
+    uint8_t candidates[FX_COUNT - FX_COUNT_HIDDEN_FXes];
+    uint8_t candidateCount = 0;
+
+    for (uint8_t visibleIndex = 0;
+         visibleIndex < FX_COUNT - FX_COUNT_HIDDEN_FXes;
+         ++visibleIndex)
     {
-        retVal = utilMathRandom::random(fx.FX_TYPE_OFF + 1, FX_COUNT - FX_COUNT_HIDDEN_FXes + 1);
-        if (retVal != fx.FX_TYPE_TEMPO && retVal != fx.FX_TYPE_BREAK_PATTERN // breaka nie chcemy
-        )
-            break;
+        const uint8_t candidate = interfaceGlobals.fxIDs[visibleIndex];
+        switch (candidate)
+        {
+            case fx.FX_TYPE_NONE:
+            case fx.FX_TYPE_OFF:
+            case fx.FX_TYPE_TEMPO:
+            case fx.FX_TYPE_BREAK_PATTERN:
+            case fx.FX_TYPE_STEP_JUMP:
+            case fx.FX_TYPE_CONDITION: continue;
+            default: candidates[candidateCount++] = candidate; break;
+        }
     }
-    return retVal;
+
+    if (candidateCount == 0)
+        return fx.FX_TYPE_NONE;
+
+    return candidates[utilMathRandom::random(0, candidateCount)];
 }
 
 void Sequencer::fillRandomFx(int16_t fxIndex,
@@ -1020,7 +1038,7 @@ void Sequencer::changeSelectionFxType(uint8_t index, int16_t value)
 
                 uint8_t previousType = _fx->type;
 
-                _fx->type = clamp<int>(interfaceGlobals.fxNameToId(name), 0, 47);
+                _fx->type = clamp<int>(interfaceGlobals.fxNameToId(name), 0, FX_COUNT - FX_COUNT_HIDDEN_FXes - 1);
 
                 if (previousType != _fx->type && !isMultiSelection())
                 {
