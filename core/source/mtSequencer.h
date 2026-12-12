@@ -188,6 +188,13 @@ class Sequencer
             FX_TYPE_R8,
             FX_TYPE_R9,
 
+            // Custom Pattern FX IDs are appended to preserve all stock IDs.
+            FX_TYPE_STEP_JUMP = 51,
+            FX_TYPE_CONDITION = 52,
+#ifdef MOD_RETRIGGER_FX
+            FX_TYPE_RETRIGGER = 53,
+#endif
+
         };
 
         enum enRollPeriod
