@@ -802,16 +802,16 @@ cPerformFx patternPlayModePerfFx(mtPerfPatternPlayMode,
                                  &patternPlayModeSetup);
 
 //########## PATTERN LENGTH ########################################################################
-void patternLengthSet([[maybe_unused]] uint8_t track, int16_t value)
+void patternLengthSet(uint8_t track, int16_t value)
 {
-    sequencer.setPerformancePatternLengthFromFxVal(value);
+    sequencer.setPerformancePatternLengthFromFxVal(track, value);
 }
-void patternLengthClear([[maybe_unused]] uint8_t track)
+void patternLengthClear(uint8_t track)
 {
-    sequencer.setPerformancePatternLengthFromFxVal(0);
+    sequencer.setPerformancePatternLengthFromFxVal(track, 0);
 }
 const char patternLengthPerfLabels[9][4] = { "---", "1", "2", "4", "8", "16", "32", "64", "128" };
-const fxSetup patternLengthSetup = { 0, 8, &patternLengthPerfLabels[0][0], 4, 0, 0, true };
+const fxSetup patternLengthSetup = { 0, 8, &patternLengthPerfLabels[0][0], 4 };
 
 cPerformFx patternLengthPerfFx(mtPerfPatternLength,
                                "Pattern length",

@@ -72,6 +72,8 @@ void Sequencer::init()
 
     std::fill(
       std::begin(player.performance.trackLength), std::end(player.performance.trackLength), 8);
+    std::fill(
+      std::begin(player.performance.patternLength), std::end(player.performance.patternLength), -1);
     liveRecHeldNotesCount = 0;
 }
 
@@ -361,9 +363,10 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         {
             effectiveTrackLength = player.performance.trackLength[row];
         }
-        if (player.performance.patternLength > -1)
+        if (player.performanceMode && player.selectionMode &&
+            player.performance.patternLength[0] > -1)
         {
-            effectiveTrackLength = player.performance.patternLength;
+            effectiveTrackLength = player.performance.patternLength[0];
         }
 
         // stepPeriodMs = 15000 / BPM  =>  200 / stepPeriodMs = BPM * (200 / 15000).
@@ -1972,9 +1975,10 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             trackLength = player.performance.trackLength[row];
     }
 
-    if (player.performance.patternLength > -1)
+    if (player.performanceMode && isPerformanceTrack(row) &&
+        player.performance.patternLength[row] > -1)
     {
-        trackLength = player.performance.patternLength;
+        trackLength = player.performance.patternLength[row];
     }
 
     player.endOfPattern = false;
@@ -3719,7 +3723,8 @@ void Sequencer::exitPerformanceMode()
 void Sequencer::discardPerformanceModeForProjectReplacement()
 {
     player.performanceMode = 0;
-    player.performance.patternLength = -1;
+    std::fill(
+      std::begin(player.performance.patternLength), std::end(player.performance.patternLength), -1);
     player.performanceExitBoundaryPending = false;
     player.performanceExitBoundarySwapCompleted = false;
     player.restoreWorkspacePatternAfterPerformanceExit = false;
@@ -3751,18 +3756,20 @@ void Sequencer::setPerformanceMidiVolume(int track, int value)
     player.track[track].performanceMidiVolumeFx.value = value;
 }
 
-void Sequencer::setPerformancePatternLength(int length)
+void Sequencer::setPerformancePatternLength(uint8_t track, int length)
 {
-    player.performance.patternLength = length - 1;
+    assert(track < kAllTracks);
+    player.performance.patternLength[track] = length - 1;
 }
-void Sequencer::setPerformancePatternLengthFromFxVal(int8_t val)
+void Sequencer::setPerformancePatternLengthFromFxVal(uint8_t track, int8_t val)
 {
     int16_t performancePatternLengthValues[] = { -1, 1, 2, 4, 8, 16, 32, 64, 128 };
     const int lastValue =
       sizeof(performancePatternLengthValues) / sizeof(performancePatternLengthValues[0]) - 1;
 
-    // Stored performance values are loaded without the range of their effect.
-    setPerformancePatternLength(performancePatternLengthValues[clamp<int>(val, 0, lastValue)]);
+    // Stored Performance values are loaded without the range of their effect.
+    setPerformancePatternLength(
+      track, performancePatternLengthValues[clamp<int>(val, 0, lastValue)]);
 }
 // laduje track do bufora i czeka na switch
 void Sequencer::setTrackToLoadOnSwitch(uint8_t track, uint8_t sourcePattern)

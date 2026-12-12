@@ -52,8 +52,6 @@ class cPerformEngine
     void pasteSlotFx(uint8_t slot);
 
     void loadSelectedValuesToTempValues();
-    void captureSlotRecallState(uint8_t slot, uint8_t& selectedRow, int16_t& activeValue) const;
-    void restoreSlotRecallState(uint8_t slot, uint8_t selectedRow, int16_t activeValue);
 
     const uint8_t getFxCount() { return fxCount; }
     const char* getSlotFxName(uint8_t slot);
