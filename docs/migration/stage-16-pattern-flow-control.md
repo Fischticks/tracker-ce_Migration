@@ -99,8 +99,19 @@ On code head `b724db4dda0cf1c5d74ae6e651f1e7b336e6fa7c`:
 - Stage 16 Pattern Flow Control host tests passed (#49040664408).
 - Quantize, Lazy Chop, and Sample Boundary Capture inherited host tests passed.
 - MIDI Slot Select mapping and Performance Pattern Timeline host tests passed within the standard build workflow.
-- The full eight-job feature-flag matrix passed (#49040664399).
+- The feature-flag matrix (eight valid configurations plus the expected invalid-dependency check) passed (#49040664399).
 - Original Tracker, Tracker+, and Tracker Mini firmware builds passed (#49040664387), as did PTFX/PSYN packaging and SD System assembly.
 - [Firmware ZIP](https://nightly.link/Fischticks/tracker-ce_Migration/actions/runs/49040664387/polyend-tracker-ce-firmware.zip) and [matching SD System ZIP](https://nightly.link/Fischticks/tracker-ce_Migration/actions/runs/49040664387/polyend-tracker-ce-sd-card.zip) are available. Tracker+ image: `TrackerPlus_CE_b724db4.ptf`.
 
 Automated validation does not establish hardware behavior. Owner hardware testing remains required before Stage 16 can be marked hardware-validated or the PR merged.
+
+
+## Source-file lineage audit
+
+CleanEdits PR #25 changed 13 files. Six of those changes are already present on the FND-06 parent and are intentionally inherited unchanged by Stage 16:
+
+- `core/interface/core/interfaceDefs.h` and `core/interface/core/interfaceFxDesc.h`: FND-05 registry entries and effect descriptions.
+- `core/interface/patternEditor/fPatternEdit.cpp` and `core/interface/patternEditor/gPatternEdit.cpp`: FND-05 visible FX-index / count guards.
+- `core/FileManager/fileManagerPattern.cpp` and `core/source/mtStructs.h`: the newer FND-06 v10 pattern validation, legacy translation, and shared pattern-format version.
+
+All six files have identical blob SHAs on the FND-06 parent and Stage 16 branch. The historical CleanEdits pattern-file-manager implementation was not copied over the newer v10 migration. Stage 16 ports the separate `core/FileManager/fileManager.cpp` queued-request handling change and adapts the sequencer / Shift + Pattern changes to the migration-side APIs.
