@@ -69,7 +69,7 @@ jobs:
           /tmp/test_midiSlotSelectMapping
 
       - name: Run Performance Pattern Timeline host test
-        if: github.ref == 'refs/heads/migration/stage-12-performance-snapshot-timeline'
+        if: github.ref == 'refs/heads/migration/stage-12-performance-snapshot-timeline' || github.ref == 'refs/heads/migration/shift-perform-arming-only-buffer'
         run: |
           g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_performancePatternTimeline.cpp -o /tmp/test_performancePatternTimeline
           /tmp/test_performancePatternTimeline
