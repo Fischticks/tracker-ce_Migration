@@ -79,7 +79,7 @@ The next implementation branch should be created from the live PR #18 head after
 
 - Branch: `migration/fnd-05-pattern-fx-registry-foundation`
 - Draft PR: [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18's `migration/shift-perform-track-scoped-pattern-length` branch.
-- Latest verified head at this checkpoint: `724358b62691a13afdc475cbf43032d2fc4595e7`.
+- Latest verified head at this checkpoint: `e7f4a2a422ee7bdfdfc8cfc91257f9f68b94485f`.
 - Source changes cover the accepted 48-entry registry, custom IDs, conversion sentinels, registry-driven Random FX selection, count-derived selection/persistence bounds, ordered help keys, two SD help sections, and synchronized System version `20261212`.
 - Host source-contract tests parse the actual firmware declarations and compile/run the extracted numeric mapping under both Retrigger flag configurations. This is not a full firmware translation-unit build.
 - The latest check set contains 34 entries across push and PR events; host tests and firmware/feature regression jobs are queued. Do not report queued checks as passed.
