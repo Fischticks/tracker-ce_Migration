@@ -24,7 +24,7 @@ The live implementation stack currently contains 16 open draft PRs. The dependen
 | 14 | #17 | Shift + Perform — Arming-Only Buffer Refinement — `migration/shift-perform-arming-only-buffer` | Stage 13 |
 | 15 | #18 | Shift + Perform — Track-Scoped Pattern Length — `migration/shift-perform-track-scoped-pattern-length` | Arming Buffer |
 | 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation — `migration/fnd-05-pattern-fx-registry-foundation` | Track-Scoped Pattern Length (PR #18) |
-| 16 | #19 | FND-05 — Pattern FX Registry Foundation — `migration/fnd-05-pattern-fx-registry-foundation` | Track-Scoped Pattern Length |
+
 
 Migration PRs #11–#19 have been opened as draft PRs. All migration PRs remain draft until reviewed and explicitly authorized for merge. Do not merge as part of sequencing work.
 
@@ -56,9 +56,9 @@ See [Migration Status and Continuity Record](current-status) before resuming wor
 
 The pre-FND-05 stack ends at PR #18 — Shift + Perform Track-Scoped Pattern Length. PR #19 is the active Stage 14 / FND-05 descendant. The next planned stages from the migration master plan, after FND-05, are:
 1. **Stage 15 / FND-06 — Pattern-Format Migration Chain** (re-audit and validate the v8/v9/v10 metadata/version path).
-3. **Stage 16 — Pattern Flow Control** (historical CleanEdits PR #25).
-4. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
-5. **Stage 18 — Final Integration and Regression**.
+2. **Stage 16 — Pattern Flow Control** (historical CleanEdits PR #25).
+3. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
+4. **Stage 18 — Final Integration and Regression**.
 
 FND-05 is implemented on branch `migration/fnd-05-pattern-fx-registry-foundation` as draft PR #19, but it is not validated or complete. FND-06 and later entries remain roadmap stages, not existing branches or PRs. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
 
@@ -74,7 +74,7 @@ The FND-05 implementation contract is now recorded in:
 
 The registry is 48 entries in FND-05 regardless of `MOD_RETRIGGER_FX`: Step Jump and Condition are appended at visible indexes 45 and 46; Break Pattern remains the hidden final entry at 47. Retrigger ID 53 is reserved but not visible until Stage 17. The new Step Jump and Condition SD help sections require a coordinated version bump to `20261212`. Retrigger help in Stage 17 will follow PR #27's Sample/Synth/MIDI destination semantics.
 
-This was the pre-implementation checkpoint. It is superseded by the implementation checkpoint below: branch `migration/fnd-05-pattern-fx-registry-foundation` has since been created from the verified PR #18 head, and draft PR #19 is open.
+This was the pre-implementation checkpoint and is retained as design history. It is superseded by the live implementation checkpoint below. PR #19 was opened against PR #18's branch, but its recorded base SHA is now behind the current PR #18 head; see the divergence details below.
 
 
 ## FND-05 live implementation checkpoint — 2026-12-12
