@@ -38,7 +38,7 @@ bool midiSlotSelectBeginNote(uint8_t src,uint8_t ch,uint8_t pitch,bool isRecordi
     if(!midiSlotSelectContextActive())return false;
     slot=midiSlotSelectMapNote(pitch);startSlot=false;recording=false;
     if(auto* old=findHeld(src,ch,pitch)){if(old->count<255)++old->count;slot=old->slot==0xFF?-1:old->slot;recording=old->recording;return true;}
-    auto* entry=allocateHeld();if(!entry){slot=-1;return true;}
+    auto* entry=allocateHeld();if(!entry)return false;
     if(slot<0){*entry={src,ch,pitch,0xFF,1,false,true};return true;}
     bool already=false;
     for(const auto& h:heldSlotNotes)if(h.active&&h.slot==static_cast<uint8_t>(slot)){already=true;recording=h.recording;break;}
