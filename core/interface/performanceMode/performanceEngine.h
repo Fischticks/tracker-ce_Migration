@@ -81,6 +81,7 @@ class cPerformEngine
     void resetGlobalFxValue(int fxIdx);
 
     void loadSlotFxValues(uint8_t slot);
+    void loadGlobalFxValues();
     void loadCCValuesOnAffectedTracks(uint8_t slot);
     void resetOtherSlotsWithSameFx(uint8_t slot);
     void resetSlotsWithBlockedFx(uint8_t slot);
