@@ -115,9 +115,8 @@ void cPerformanceMode::start(uint32_t options)
         performance.readPerfData(mtConfig.general.performanceSource);
     }
 
-    // A pending Shift + Perform recall means Pattern Length was explicitly
-    // bypassed. Reapply that row state after readPerfData(), which rebinds the
-    // slot pointers to the selected Performance data source.
+    // A pending Shift + Perform recall keeps Pattern Length inactive after
+    // readPerfData() rebinds the slot pointers, but preserves its editable row.
     if (recallBufferValid)
     {
         for (uint8_t slot = 0; slot < 12; slot++)
@@ -125,7 +124,6 @@ void cPerformanceMode::start(uint32_t options)
             if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
             {
                 performance.resetSlotFx(slot);
-                performance.setSelectedRow(slot, 0);
                 break;
             }
         }
@@ -322,6 +320,8 @@ void cPerformanceMode::onManualGlobalFxChange(int value)
     {
         recallBufferValid = false;
         recallPatternLength = -1;
+        recallPatternLengthRow = 0;
+        recallPatternLengthValue = 0;
     }
 }
 
@@ -357,13 +357,14 @@ void cPerformanceMode::shiftPerformRecall()
         turnOff(false, true);
         recallBufferValid = true;
 
-        // Pattern Length must remain bypassed for the entire disarmed interval.
+        // Pattern Length must remain inactive for the entire disarmed interval.
+        // Keep its row editable; loadGlobalFxValue() suppresses activation until
+        // the buffer is restored, and the saved row/value wins if it was active.
         for (uint8_t slot = 0; slot < 12; slot++)
         {
             if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
             {
                 performance.resetSlotFx(slot);
-                performance.setSelectedRow(slot, 0);
                 break;
             }
         }
