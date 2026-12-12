@@ -474,6 +474,21 @@ void cPerformEngine::loadSlotFxValues(uint8_t slot)
     }
 }
 
+void cPerformEngine::loadGlobalFxValues()
+{
+    for (uint8_t slot = 0; slot < 12; slot++)
+    {
+        const uint8_t fx = slotToFx[slot];
+        if (fx == 0 || !fxList[fx]->setup->isGlobalFx || slotsState[slot] == 0)
+            continue;
+
+        if (slotToActiveCC[slot])
+            loadCCValuesOnAffectedTracks(slot);
+        else
+            loadSlotFxValues(slot);
+    }
+}
+
 void cPerformEngine::loadCCValuesOnAffectedTracks(uint8_t slot)
 {
     if (!slotToActiveCC[slot])
