@@ -57,6 +57,18 @@ The existing implementation stack ends at PR #18 — Shift + Perform Track-Scope
 4. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
 5. **Stage 18 — Final Integration and Regression**.
 
-These are roadmap entries, not existing migration branches or PRs. The FND-05 first-pass source audit is complete; the approved specification and numbered implementation task are next. No FND-05 branch exists yet. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
+These are roadmap entries, not existing migration branches or PRs. The FND-05 source audit, owner decisions, specification/host-test plan, and numbered implementation task 08 are complete. No FND-05 implementation branch exists yet. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
 
 Before starting FND-05 implementation, review the latest reconciled-head CI results, resolve the documented Stage 12/13 hardware-evidence discrepancy, and complete the remaining FND-02 hardware retest when practical. This validation closeout does not change the feature roadmap.
+
+
+## FND-05 decision and specification checkpoint — 2026-12-12
+
+The FND-05 implementation contract is now recorded in:
+- [Specification and host-test plan](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/02_Specifications/FND-05_Pattern_FX_Registry_Foundation_Specification.md)
+- [Design decisions](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/02_Specifications/FND-05_Design_Decisions.md)
+- [Numbered Claude implementation task 08](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/05_Claude_Tasks/08_FND-05_Pattern_FX_Registry_Foundation.md)
+
+The registry is 48 entries in FND-05 regardless of `MOD_RETRIGGER_FX`: Step Jump and Condition are appended at visible indexes 45 and 46; Break Pattern remains the hidden final entry at 47. Retrigger ID 53 is reserved but not visible until Stage 17. The new Step Jump and Condition SD help sections require a coordinated version bump to `20261212`. Retrigger help in Stage 17 will follow PR #27's Sample/Synth/MIDI destination semantics.
+
+The next implementation branch should be created from the live PR #18 head after checking its current CI and SHA. The planned branch name is `migration/fnd-05-pattern-fx-registry-foundation`. This is a planned branch only; it has not been created.
