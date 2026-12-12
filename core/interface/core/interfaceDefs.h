@@ -338,13 +338,14 @@ class InterfaceGlobals
                 return count;
         }
 
-        return 0;
+        return FX_COUNT;
     }
     int16_t fxNameToId(int16_t name)
     {
         if (name >= FX_COUNT)
         {
-            return 0;
+            // -1 is the Random FX sentinel; keep invalid positive indexes distinct.
+            return -2;
         }
         else if (name >= 0)
             return fxIDs[name];
@@ -353,13 +354,7 @@ class InterfaceGlobals
     }
     uint8_t fxNameCount()
     {
-        for (uint8_t count = 1; count < FX_COUNT; count++)
-        {
-            if (fxIDs[count] == 0)
-                return count;
-        }
-
-        return 0;
+        return FX_COUNT;
     }
 
     static constexpr uint8_t fxIDs[FX_COUNT] = {
@@ -408,6 +403,8 @@ class InterfaceGlobals
         Sequencer::strFxConsts::enFxType::FX_TYPE_SEND_CC_E,
         Sequencer::strFxConsts::enFxType::FX_TYPE_SEND_CC_F,
         Sequencer::strFxConsts::enFxType::FX_TYPE_MIDI_CHORD,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_STEP_JUMP,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_CONDITION,
         Sequencer::strFxConsts::enFxType::FX_TYPE_BREAK_PATTERN,
 
     };
@@ -468,6 +465,8 @@ class InterfaceGlobals
                                                                   "f - CC F",
 #endif
                                                                   "0 - MIDI Chord",
+                                                                  "Q - Step Jump",
+                                                                  "K - Condition FX",
                                                                   "x - Break pattern" };
 
     static constexpr char fxShortNames[FX_COUNT][FX_NAME_SIZE + 4] = { "None",
@@ -524,69 +523,36 @@ class InterfaceGlobals
                                                                        "CC F",
 #endif
                                                                        "MIDI Chord",
+                                                                       "Step Jump",
+                                                                       "Condition FX",
                                                                        "Break pattern" };
 
     static constexpr const char* ptrAllFxNames[FX_COUNT + 1] = {
-        rndFxName,       &fxNames[0][0],  &fxNames[1][0],  &fxNames[2][0],  &fxNames[3][0],
-        &fxNames[4][0],  &fxNames[5][0],  &fxNames[6][0],  &fxNames[7][0],  &fxNames[8][0],
-        &fxNames[9][0],  &fxNames[10][0], &fxNames[11][0], &fxNames[12][0], &fxNames[13][0],
-        &fxNames[14][0], &fxNames[15][0], &fxNames[16][0], &fxNames[17][0], &fxNames[18][0],
-        &fxNames[19][0], &fxNames[20][0], &fxNames[21][0], &fxNames[22][0], &fxNames[23][0],
-        &fxNames[24][0], &fxNames[25][0], &fxNames[26][0], &fxNames[27][0], &fxNames[28][0],
-        &fxNames[29][0], &fxNames[30][0], &fxNames[31][0], &fxNames[32][0], &fxNames[33][0],
-        &fxNames[34][0], &fxNames[35][0], &fxNames[36][0], &fxNames[37][0], &fxNames[38][0],
-        &fxNames[39][0], &fxNames[40][0], &fxNames[41][0], &fxNames[42][0],
-        &fxNames[43][0], &fxNames[44][0], &fxNames[45][0]
+        rndFxName,
+        &fxNames[0][0], &fxNames[1][0], &fxNames[2][0], &fxNames[3][0], &fxNames[4][0],
+        &fxNames[5][0], &fxNames[6][0], &fxNames[7][0], &fxNames[8][0], &fxNames[9][0],
+        &fxNames[10][0], &fxNames[11][0], &fxNames[12][0], &fxNames[13][0], &fxNames[14][0],
+        &fxNames[15][0], &fxNames[16][0], &fxNames[17][0], &fxNames[18][0], &fxNames[19][0],
+        &fxNames[20][0], &fxNames[21][0], &fxNames[22][0], &fxNames[23][0], &fxNames[24][0],
+        &fxNames[25][0], &fxNames[26][0], &fxNames[27][0], &fxNames[28][0], &fxNames[29][0],
+        &fxNames[30][0], &fxNames[31][0], &fxNames[32][0], &fxNames[33][0], &fxNames[34][0],
+        &fxNames[35][0], &fxNames[36][0], &fxNames[37][0], &fxNames[38][0], &fxNames[39][0],
+        &fxNames[40][0], &fxNames[41][0], &fxNames[42][0], &fxNames[43][0], &fxNames[44][0],
+        &fxNames[45][0], &fxNames[46][0], &fxNames[47][0]
     };
 
     static constexpr const char* ptrAllFxNamesShort[FX_COUNT + 1] = {
         rndFxName,
-        &fxShortNames[0][0],
-        &fxShortNames[1][0],
-        &fxShortNames[2][0],
-        &fxShortNames[3][0],
-        &fxShortNames[4][0],
-        &fxShortNames[5][0],
-        &fxShortNames[6][0],
-        &fxShortNames[7][0],
-        &fxShortNames[8][0],
-        &fxShortNames[9][0],
-        &fxShortNames[10][0],
-        &fxShortNames[11][0],
-        &fxShortNames[12][0],
-        &fxShortNames[13][0],
-        &fxShortNames[14][0],
-        &fxShortNames[15][0],
-        &fxShortNames[16][0],
-        &fxShortNames[17][0],
-        &fxShortNames[18][0],
-        &fxShortNames[19][0],
-        &fxShortNames[20][0],
-        &fxShortNames[21][0],
-        &fxShortNames[22][0],
-        &fxShortNames[23][0],
-        &fxShortNames[24][0],
-        &fxShortNames[25][0],
-        &fxShortNames[26][0],
-        &fxShortNames[27][0],
-        &fxShortNames[28][0],
-        &fxShortNames[29][0],
-        &fxShortNames[30][0],
-        &fxShortNames[31][0],
-        &fxShortNames[32][0],
-        &fxShortNames[33][0],
-        &fxShortNames[34][0],
-        &fxShortNames[35][0],
-        &fxShortNames[36][0],
-        &fxShortNames[37][0],
-        &fxShortNames[38][0],
-        &fxShortNames[39][0],
-        &fxShortNames[40][0],
-        &fxShortNames[41][0],
-        &fxShortNames[42][0],
-        &fxShortNames[43][0],
-        &fxShortNames[44][0],
-        &fxShortNames[45][0]
+        &fxShortNames[0][0], &fxShortNames[1][0], &fxShortNames[2][0], &fxShortNames[3][0], &fxShortNames[4][0],
+        &fxShortNames[5][0], &fxShortNames[6][0], &fxShortNames[7][0], &fxShortNames[8][0], &fxShortNames[9][0],
+        &fxShortNames[10][0], &fxShortNames[11][0], &fxShortNames[12][0], &fxShortNames[13][0], &fxShortNames[14][0],
+        &fxShortNames[15][0], &fxShortNames[16][0], &fxShortNames[17][0], &fxShortNames[18][0], &fxShortNames[19][0],
+        &fxShortNames[20][0], &fxShortNames[21][0], &fxShortNames[22][0], &fxShortNames[23][0], &fxShortNames[24][0],
+        &fxShortNames[25][0], &fxShortNames[26][0], &fxShortNames[27][0], &fxShortNames[28][0], &fxShortNames[29][0],
+        &fxShortNames[30][0], &fxShortNames[31][0], &fxShortNames[32][0], &fxShortNames[33][0], &fxShortNames[34][0],
+        &fxShortNames[35][0], &fxShortNames[36][0], &fxShortNames[37][0], &fxShortNames[38][0], &fxShortNames[39][0],
+        &fxShortNames[40][0], &fxShortNames[41][0], &fxShortNames[42][0], &fxShortNames[43][0], &fxShortNames[44][0],
+        &fxShortNames[45][0], &fxShortNames[46][0], &fxShortNames[47][0]
     };
 
     static constexpr const char* const* ptrFxNames = &ptrAllFxNames[1];
