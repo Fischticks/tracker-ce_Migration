@@ -24,3 +24,9 @@
 * **[The Tracker Overflow (Discord)](https://discord.com/invite/uEPTnwckJV)**
 
 - [FND-03 — Pattern Settings + Pattern BPM](migration/FND-03-pattern-settings)
+
+#### Migration Tracking
+- [Migration PR & Build Order](migration/build-order)
+- [Preview Session Foundation](migration/preview-session-foundation)
+- [Sample Boundary Capture](migration/sample-boundary-capture)
+- [Lazy Chop](migration/lazy-chop)
