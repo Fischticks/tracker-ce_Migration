@@ -5,7 +5,7 @@
 #include "mtPadBoard.h"
 #include "mtPadsBacklight.h"
 #include "samplePlayback/samplePlayback.h"
-#include "samplePlayback/sampleMarkers.h" // Boundary Capture hooks (no-ops without the flag)
+#include "samplePlayback/sampleMarkers.h" // Shared Boundary Capture / Lazy Chop hooks
 
 #include "Platform.h"
 #include "core/graphicProcessing.h"
@@ -2409,6 +2409,9 @@ static void modSliceAdjust(int16_t value)
 
 static void functAddSlice()
 {
+    if (sampleMarkers::captureSliceMarker())
+        return; // Lazy Chop captured this audition position; defer the actual insertion.
+
     sliceManager.addSlice(SP->editorInstrument);
     if (mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
         mtProject.sampleMemory[mtProject.values.lastUsedInstrument].isStreamed)
