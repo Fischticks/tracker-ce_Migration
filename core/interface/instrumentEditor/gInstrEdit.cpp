@@ -351,13 +351,17 @@ void cInstrumentEditor::showTitleBar()
     switch (mode)
     {
         case mtInstEditModeParams:
-            if (isEffectsWindow)
+            if (isEffectsWindow && isEffectMoreWindow)
             {
-                label = "Instrument Effects";
+                label = "Instrument Effects 3/3";
+            }
+            else if (isEffectsWindow)
+            {
+                label = "Instrument Effects 2/3";
             }
             else
             {
-                label = "Instrument Parameters 1/2";
+                label = "Instrument Parameters 1/3";
             }
             break;
         case mtInstEditModeEnv: label = "Instrument Automation 2/2"; break;
