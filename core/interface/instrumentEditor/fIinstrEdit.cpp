@@ -444,6 +444,7 @@ void cInstrumentEditor::clearDefaultScreenFunct()
 void cInstrumentEditor::switchToEffectScreen()
 {
     isEffectsWindow = true;
+    isEffectMoreWindow = false;
     setEffectScreenFunct();
     showEffectScreen();
 }
