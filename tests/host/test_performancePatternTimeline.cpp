@@ -16,7 +16,7 @@ static int checks = 0;
         if (!(condition))                                                                 \
         {                                                                                 \
             failures++;                                                                   \
-            std::printf("FAIL %s:%d  %s\\n", __FILE__, __LINE__, #condition);             \
+            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition);             \
         }                                                                                 \
     } while (0)
 
@@ -61,6 +61,6 @@ int main()
     CHECK(stepsRemaining(128, 63) == -65);
     CHECK(shouldPreloadNextPattern(128, 63, 1));
 
-    std::printf("%d checks, %d failures\\n", checks, failures);
+    std::printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }
