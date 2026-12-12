@@ -368,6 +368,7 @@ class cInstrumentEditor : public ModuleBase
 
     bool isEffectsWindow;
     bool isEffectMoreWindow = false;
+    bool returnToEffectMore = false;
     uint8_t selectedPlaceSends;
     uint8_t selectedEffectPlace = 0;
 
