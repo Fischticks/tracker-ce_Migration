@@ -347,9 +347,6 @@ void cPerformanceMode::resetForProjectReplacement()
     if (wasPerformanceMode)
         engine.performanceModeEndAll();
     recallBufferValid = false;
-    recallPatternLength = -1;
-    recallPatternLengthRow = 0;
-    recallPatternLengthValue = 0;
     for (uint8_t track = 0; track < kPerformanceTracks; track++)
         recallTrackStates[track] = 0;
     dontClearPerformanceMode = 0;
