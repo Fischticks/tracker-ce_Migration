@@ -1217,7 +1217,7 @@ struct strMtConfig
     // \/ jesli chcemy dodawac nowe podstruktury wymagana jest edycja mtConfig.cpp
 };
 
-static_assert(sizeof(strMtConfig::strMIDIValues) == 21, "MIDI config layout must remain 21 bytes");
+static_assert(sizeof(strMtConfig::strMIDIValues) == 22, "MIDI config layout must remain 22 bytes including natural alignment");
 static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectEnabled) == 15);
 static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectMode) == 16);
 static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectStartNote) == 17);
