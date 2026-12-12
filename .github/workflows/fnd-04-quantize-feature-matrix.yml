@@ -96,6 +96,7 @@ jobs:
 
   host-boundary-capture-test:
     name: Sample Boundary Capture host logic
+    if: contains(fromJSON('["migration/sample-boundary-capture","migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.ref_name) || (github.event_name == 'pull_request' && contains(fromJSON('["migration/sample-boundary-capture","migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length"]'), github.event.pull_request.head.ref))
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout migration branch
