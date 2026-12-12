@@ -41,6 +41,16 @@ int16_t barDivider(uint8_t divider)
     return ((divider - 1) * 100) / (kDividerMax - 1);
 }
 
+int16_t barMasterLength(uint8_t multiplier)
+{
+    return ((multiplier - 1) * 100) / (Sequencer::kMasterLengthMax - 1);
+}
+
+int16_t barPatternChange(uint8_t mode)
+{
+    return mode == Sequencer::kPatternChangeConditionReset ? 100 : 0;
+}
+
 #ifdef MOD_PATTERN_BPM
 int16_t barBpm(uint16_t bpm)
 {
@@ -123,6 +133,10 @@ void cShiftPattern::initDisplayControls()
     barProperties.x = (800 / 8) * kColBpm + 2;
     barControl[2] = display.createControl<cBar>(&barProperties);
 #endif
+    barProperties.x = (800 / 8) * kColMasterLength + 2;
+    barControl[3] = display.createControl<cBar>(&barProperties);
+    barProperties.x = (800 / 8) * kColPatternChange + 2;
+    barControl[4] = display.createControl<cBar>(&barProperties);
 
     strControlProperties blankProperties;
     blankProperties.value = 0;
@@ -131,11 +145,11 @@ void cShiftPattern::initDisplayControls()
     blankProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
     blankProperties.style = controlStyleBackground |
         (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
-    blankProperties.x = (800 / 8) * 3 + 2;
+    blankProperties.x = (800 / 8) * 5 + 2;
 #ifdef MOD_PATTERN_BPM
-    blankProperties.w = (800 / 8) * 4 - 3; // columns 3..6
+    blankProperties.w = (800 / 8) * 2 - 3; // columns 5..6
 #else
-    blankProperties.w = (800 / 8) * 5 - 3; // columns 3..7
+    blankProperties.w = (800 / 8) * 3 - 3; // columns 5..7
 #endif
     blankProperties.y = 29;
     blankProperties.h = 394;
@@ -202,6 +216,33 @@ void cShiftPattern::refreshValues(bool force)
         display.refreshControl(barControl[1]);
     }
 
+    const uint8_t masterLength = getMasterLength();
+    if (force || !shownValid || masterLength != shownMasterLength)
+    {
+        shownMasterLength = masterLength;
+        snprintf(masterLengthText, sizeof(masterLengthText), "%dx", masterLength);
+        display.setControlText(label[kColMasterLength], "Master Len");
+        display.setControlText2(label[kColMasterLength], masterLengthText);
+        display.refreshControl(label[kColMasterLength]);
+        display.setControlValue(barControl[3], barMasterLength(masterLength));
+        display.setControlShow(barControl[3]);
+        display.refreshControl(barControl[3]);
+    }
+
+    const uint8_t patternChange = getPatternChange();
+    if (force || !shownValid || patternChange != shownPatternChange)
+    {
+        shownPatternChange = patternChange;
+        snprintf(patternChangeText, sizeof(patternChangeText), "%s",
+                 patternChange == Sequencer::kPatternChangeConditionReset ? "Cond.Reset" : "Normal");
+        display.setControlText(label[kColPatternChange], "Pat Change");
+        display.setControlText2(label[kColPatternChange], patternChangeText);
+        display.refreshControl(label[kColPatternChange]);
+        display.setControlValue(barControl[4], barPatternChange(patternChange));
+        display.setControlShow(barControl[4]);
+        display.refreshControl(barControl[4]);
+    }
+
 #ifdef MOD_PATTERN_BPM
     const uint16_t bpm = getBpm();
     if (force || !shownValid || bpm != shownBpm)
@@ -259,6 +300,8 @@ void cShiftPattern::showDefaultScreen()
         display.setControlHide(blankSpaceCover);
         display.setControlHide(barControl[0]);
         display.setControlHide(barControl[1]);
+        display.setControlHide(barControl[3]);
+        display.setControlHide(barControl[4]);
 #ifdef MOD_PATTERN_BPM
         display.setControlHide(barControl[2]);
 #endif

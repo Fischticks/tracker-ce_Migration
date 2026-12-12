@@ -446,6 +446,13 @@ class Sequencer
         // Actual pattern timeline, independent of track-local Performance loops.
         uint16_t patternPosition = 0;
 
+        // Master Length counts completed physical pattern cycles, not track-local loops.
+        uint8_t masterLengthCyclesCompleted = 0;
+        uint8_t masterLengthActive = 1;
+        bool masterLengthInitialPartialCycle = false;
+        bool conditionResetEvent = false;
+        bool patternLengthRestartPending = false;
+
         bool breakPattern = 0; // stops pattern after current step
         bool endOfPattern = false;
 
@@ -551,6 +558,13 @@ class Sequencer
             uint8_t cancelStep = 0;
             uint32_t passCount = 0;
             bool lastCondFired = true;
+
+            // Pattern Flow Control state is independent of stock Chance grouping.
+            uint32_t conditionFxPhase = 0;
+            bool conditionFxEvaluated = false;
+            bool conditionFxResult = true;
+            bool pendingStepJump = false;
+            uint8_t pendingStepJumpDestination = 0;
 
             struct strRollFx
             {
@@ -889,6 +903,7 @@ class Sequencer
     void clearSingleTrack(strPattern::strTrack* track);
     void clearPattern(strPattern* patt);
     void setPatternHeader(strPattern* patt);
+    void requestPatternLengthRestart();
     void clearStep(strPattern::strTrack::strStep*);
     void clearStep(strPattern::strTrack::strStep* step, uint8_t);
     void clearSelected(strSelection* sel, uint8_t elements);
@@ -1072,6 +1087,9 @@ class Sequencer
     void reset_actual_pos(uint8_t row, uint8_t delta = 0);
     void resetChanceState(void);
     bool evaluateChanceFx(uint8_t row, uint8_t value);
+    bool evaluateChanceFxReadOnly(uint8_t row, uint8_t value);
+    void resetPatternFlowTrackState(void);
+    bool evaluateConditionFx(uint8_t row, uint8_t value);
 
     void play_microStep(int row);
     void inc_uStep(uint8_t row);

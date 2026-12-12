@@ -28,6 +28,8 @@ class cShiftPattern : public ModuleBase
     static constexpr uint8_t kColCategory = 0;
     static constexpr uint8_t kColLength = 1;
     static constexpr uint8_t kColDivider = 2;
+    static constexpr uint8_t kColMasterLength = 3;
+    static constexpr uint8_t kColPatternChange = 4;
     static constexpr uint8_t kColBpm = 7;
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
     static constexpr uint8_t kQNoteOff = 1;
@@ -61,8 +63,12 @@ class cShiftPattern : public ModuleBase
 
     static uint8_t getPatternLength();
     static uint8_t getPatternDivider();
+    static uint8_t getMasterLength();
+    static uint8_t getPatternChange();
     void setPatternLength(uint8_t length);
     void setPatternDivider(uint8_t divider);
+    void setMasterLength(uint8_t multiplier);
+    void setPatternChange(uint8_t mode);
 #ifdef MOD_PATTERN_BPM
     static uint16_t getBpm();
     void setBpm(uint16_t bpm);
@@ -75,7 +81,7 @@ class cShiftPattern : public ModuleBase
     hControl bgLabel = -1;
     hControl frameControl = -1;
     hControl categoryListControl = -1;
-    hControl barControl[3] = { -1, -1, -1 };
+    hControl barControl[5] = { -1, -1, -1, -1, -1 };
     hControl blankSpaceCover = -1;
 
     strFrameData frameData;
@@ -83,10 +89,14 @@ class cShiftPattern : public ModuleBase
 
     char lengthText[8] = {};
     char dividerText[8] = {};
+    char masterLengthText[8] = {};
+    char patternChangeText[12] = {};
     char bpmText[8] = {};
 
     uint8_t shownLength = 0;
     uint8_t shownDivider = 0;
+    uint8_t shownMasterLength = 0;
+    uint8_t shownPatternChange = 0xFF;
     uint16_t shownBpm = 0xFFFF;
     bool shownValid = false;
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE

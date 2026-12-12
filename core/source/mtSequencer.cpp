@@ -307,6 +307,8 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
 
         //		playerRow.micromove.isActive = 0;
         playerRow.cancelStep = 0;
+        playerRow.conditionFxEvaluated = false;
+        playerRow.conditionFxResult = true;
     }
 
     //	******************************************************************************
@@ -438,7 +440,61 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
     if (!playerRow.isActive)
         return;
     if (isTrackEngineMuted(row))
+    {
+        // Muted tracks execute only a bounded control-FX pass. They advance their own
+        // Condition phase and may schedule Step Jump, but never execute note/instrument FX
+        // or mutate stock Chance grouping state.
+        if (!player.selectionMode && !player.performanceMode && playerRow.uStep == 1)
+        {
+            bool stepJumpFound = false;
+            bool chanceFound = false;
+            bool conditionFound = false;
+            uint8_t stepJumpValue = 0;
+            uint8_t chanceValue = 0;
+            uint8_t conditionValue = 0;
+            for (int8_t fxIndex = 1; fxIndex >= 0; fxIndex--)
+            {
+                const auto& mutedFx = stepToSend.fx[fxIndex];
+                if (!stepJumpFound && mutedFx.type == fx.FX_TYPE_STEP_JUMP)
+                {
+                    stepJumpFound = true;
+                    stepJumpValue = mutedFx.value;
+                }
+                else if (!chanceFound && mutedFx.type == fx.FX_TYPE_CHANCE)
+                {
+                    chanceFound = true;
+                    chanceValue = mutedFx.value;
+                }
+                else if (!conditionFound && mutedFx.type == fx.FX_TYPE_CONDITION)
+                {
+                    conditionFound = true;
+                    conditionValue = mutedFx.value;
+                }
+            }
+            if (conditionFound)
+            {
+                playerRow.conditionFxEvaluated = true;
+                playerRow.conditionFxResult = true;
+                // A muted Condition advances its phase even when it is not paired with
+                // Step Jump; its gate has no audible step content to suppress.
+                if (stepJumpFound && stepJumpValue >= 1 && stepJumpValue <= 128)
+                    playerRow.conditionFxResult = evaluateConditionFx(row, conditionValue);
+                playerRow.conditionFxPhase++;
+            }
+            if (stepJumpFound && stepJumpValue >= 1 && stepJumpValue <= 128)
+            {
+                const bool chancePassed =
+                  !chanceFound || evaluateChanceFxReadOnly(row, chanceValue);
+                const bool conditionPassed = !conditionFound || playerRow.conditionFxResult;
+                if (chancePassed && conditionPassed && !playerRow.pendingStepJump)
+                {
+                    playerRow.pendingStepJump = true;
+                    playerRow.pendingStepJumpDestination = stepJumpValue - 1;
+                }
+            }
+        }
         return;
+    }
 
     // ************************************
     // 		 PRE EFEKTY i operacje na uStep == 1
@@ -481,7 +537,8 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         uint8_t setBreakPattern = 0;
         uint8_t offsetValue = 0;
 
-        // pętla na potrzeby wszechnadrzędnego FX_TYPE_CHANCE
+        // Evaluate independent Pattern Flow conditions before dependent step content.
+        const bool patternFlowEnabled = !player.selectionMode && !player.performanceMode;
         bool chanceEvaluated = false;
         for (int8_t fxIndex = 1; fxIndex >= 0; fxIndex--)
         {
@@ -500,7 +557,20 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                         if (!evaluateChanceFx(row, _fx.value))
                             playerRow.cancelStep = 1;
                     }
+                    break;
 
+                case fx.FX_TYPE_CONDITION:
+                    // The reverse scan gives FX column 1 precedence when both slots
+                    // contain Condition. Evaluate once per step and keep it out of the
+                    // stock Chance grouping state.
+                    if (patternFlowEnabled && !playerRow.conditionFxEvaluated)
+                    {
+                        playerRow.conditionFxEvaluated = true;
+                        playerRow.conditionFxResult = evaluateConditionFx(row, _fx.value);
+                        playerRow.conditionFxPhase++;
+                        if (!playerRow.conditionFxResult)
+                            playerRow.cancelStep = 1;
+                    }
                     break;
             }
         }
@@ -573,6 +643,16 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
             uint8_t ccIndex = 0;
             switch (_fx.type)
             {
+                case fx.FX_TYPE_STEP_JUMP:
+                    // Reverse scan order gives FX column 1 precedence when both slots
+                    // contain Step Jump. Apply the destination only after this step ends.
+                    if (patternFlowEnabled && playerRow.conditionFxResult &&
+                        !playerRow.pendingStepJump && _fx.value >= 1 && _fx.value <= 128)
+                    {
+                        playerRow.pendingStepJump = true;
+                        playerRow.pendingStepJumpDestination = _fx.value - 1;
+                    }
+                    break;
 
                 case fx.FX_TYPE_MICROMOVE:
                 {
@@ -793,7 +873,11 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                 // wysyłam tylko fxa jeśli nie ma nuty
                 switch (_fx.type)
                 {
-                    case fx.FX_TYPE_NONE: break;
+                    case fx.FX_TYPE_NONE:
+                    case fx.FX_TYPE_STEP_JUMP:
+                    case fx.FX_TYPE_CONDITION:
+                        // Pattern Flow control was consumed by the pre-pass.
+                        break;
                     case fx.FX_TYPE_ROLL:
                         killFxOnSlot(row, fxIndex);
 
@@ -1430,6 +1514,7 @@ AUDIO_CORE_RAM void Sequencer::play(uint8_t fromPos)
     player.uStep = 1;
     player.globalPos = fromPos;
     player.patternPosition = fromPos;
+    player.masterLengthInitialPartialCycle = fromPos > 0;
     for (int trackIdx = 0; trackIdx < kAllTracks; trackIdx++)
     {
         player.track[trackIdx].uStep = 1;
@@ -2124,81 +2209,189 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             break;
     }
 
-    // Performance Pattern Length controls local track cycles, not the actual pattern boundary.
-    // Selection playback retains its existing selection/track boundary behavior.
+    bool didPatternLengthRestart = false;
+    if (row == kAllTracks - 1 && player.patternLengthRestartPending &&
+        !player.breakPattern && !player.sequencialSwitch_isArmed)
+    {
+        // Apply an active length edit after the current step completes and all tracks
+        // have advanced. This is a clock restart, not a Condition Reset event.
+        player.patternLengthRestartPending = false;
+        player.globalPos = 0;
+        player.patternPosition = 0;
+        player.masterLengthCyclesCompleted = 0;
+        player.masterLengthInitialPartialCycle = false;
+        player.conditionResetEvent = false;
+        for (uint8_t trackIdx = 0; trackIdx < kAllTracks; trackIdx++)
+        {
+            strPlayer::strPlayerTrack& track = player.track[trackIdx];
+            track.actual_pos = 0;
+            track.actual_pos_absolute = 0;
+            track.conditionFxPhase = 0;
+            track.conditionFxEvaluated = false;
+            track.conditionFxResult = true;
+            track.pendingStepJump = false;
+            track.pendingStepJumpDestination = 0;
+            if (isCustomPlayMode(trackIdx))
+                applyRowCustomFx(trackIdx, 0);
+        }
+        didPatternLengthRestart = true;
+    }
+
+    const bool isPhysicalBoundary =
+      !didPatternLengthRestart && !player.breakPattern &&
+      player.patternPosition > currentPattern->track[0].length;
+    const bool willConditionReset =
+      isPhysicalBoundary && !player.selectionMode && !player.performanceMode &&
+      !player.masterLengthInitialPartialCycle &&
+      (player.masterLengthCyclesCompleted + 1 >= player.masterLengthActive);
+    const bool patternChangeWaitsForConditionReset =
+      !player.selectionMode && !player.performanceMode &&
+      Sequencer::getPatternChange(currentPattern) == Sequencer::kPatternChangeConditionReset;
+    const bool queuedTargetReady =
+      player.sequencialSwitch_isArmed &&
+      (canReuseCurrentPattern(player.sequencialSwitch_pattern) ||
+       newFileManager.isPatternPreloaded(player.sequencialSwitch_pattern));
+    const bool willCommitSequentialSwitch =
+      isPhysicalBoundary && queuedTargetReady &&
+      (!patternChangeWaitsForConditionReset || willConditionReset);
+
+    // Step Jump overrides the normal play-mode result after the current step completes.
+    // It is discarded at Condition Reset, Pattern Break, or a committed pattern transition.
+    if (player.track[row].pendingStepJump)
+    {
+        if (!player.selectionMode && !player.performanceMode && !player.breakPattern &&
+            !willConditionReset && !willCommitSequentialSwitch)
+        {
+            player.track[row].actual_pos =
+              std::min<int>(player.track[row].pendingStepJumpDestination, trackLength);
+        }
+        player.track[row].pendingStepJump = false;
+        player.track[row].pendingStepJumpDestination = 0;
+    }
+
     if (row == kAllTracks - 1 && !player.selectionMode)
     {
-        player.endOfPattern = performancePatternTimeline::hasReachedPatternEnd(
-          player.patternPosition, currentPattern->track[0].length, player.breakPattern);
+        player.conditionResetEvent = false;
+        bool conditionResetBoundary = false;
+        if (isPhysicalBoundary)
+        {
+            player.globalPos = 0;
+            player.patternPosition = 0;
+            if (player.performanceMode)
+            {
+                // Pattern Flow is bypassed in Performance Mode.
+                conditionResetBoundary = true;
+            }
+            else if (player.masterLengthInitialPartialCycle)
+            {
+                player.masterLengthInitialPartialCycle = false;
+            }
+            else
+            {
+                player.masterLengthCyclesCompleted++;
+                if (player.masterLengthCyclesCompleted >= player.masterLengthActive)
+                {
+                    conditionResetBoundary = true;
+                    player.conditionResetEvent = true;
+                }
+            }
+        }
+        player.endOfPattern = player.breakPattern || conditionResetBoundary ||
+                              willCommitSequentialSwitch;
     }
 
     if (player.endOfPattern)
     {
-        bool isNextPatternAvailable = 0; // jeśli 0 to song sie skonczyl
+        bool isNextPatternAvailable = 0;
         bool patternSwitched = false;
+        const bool wasPatternBreak = player.breakPattern;
+        const bool wasConditionReset = player.conditionResetEvent;
         player.breakPattern = 0;
 
-        if (player.sequencialSwitch_isArmed && player.sequencialSwitch_loaded)
+        if (player.sequencialSwitch_isArmed &&
+            (player.sequencialSwitch_loaded || wasPatternBreak))
         {
-            uint8_t targetPattern = player.sequencialSwitch_pattern;
-            bool reuseCurrent = canReuseCurrentPattern(targetPattern);
+            const uint8_t targetPattern = player.sequencialSwitch_pattern;
+            const bool reuseCurrent = canReuseCurrentPattern(targetPattern);
             if (!reuseCurrent && !newFileManager.isPatternPreloaded(targetPattern))
             {
-                stopForMissingNextPattern();
-                return;
-            }
-
-            player.songMode = 0;
-
-            reset_actual_pos();
-            if (reuseCurrent)
-            {
-                cancelFxes();
+                if (wasPatternBreak || !newFileManager.isPatternLoading())
+                {
+                    stopForMissingNextPattern();
+                    return;
+                }
+                // The most recent destination is still loading. Keep the current pattern
+                // active and retry; never switch to unrelated buffer contents.
+                player.sequencialSwitch_loaded = false;
             }
             else
             {
-                switchRamPatternsNow();
-            }
-            patternSwitched = true;
+                player.songMode = 0;
+                reset_actual_pos();
+                if (reuseCurrent)
+                    cancelFxes();
+                else
+                    switchRamPatternsNow();
+                patternSwitched = true;
 
-            uint16_t pendingPattern = player.sequencialSwitch_pendingPattern;
-            sequencialSwitch_Reset();
-            if (pendingPattern > 0)
-            {
-                player.sequencialSwitch_pattern = pendingPattern;
-                player.sequencialSwitch_isArmed = true;
+                const uint16_t pendingPattern = player.sequencialSwitch_pendingPattern;
+                sequencialSwitch_Reset();
+                if (pendingPattern > 0)
+                {
+                    player.sequencialSwitch_pattern = pendingPattern;
+                    player.sequencialSwitch_isArmed = true;
+                }
             }
+        }
+        else if (player.sequencialSwitch_isArmed && !wasPatternBreak)
+        {
+            // A queued destination owns this boundary. Do not advance Song Mode while
+            // its latest destination is not yet available.
         }
         else if (player.songMode)
         {
-            uint8_t nextPattern = newFileManager.getNextSongPattern();
-            bool reuseCurrent = canReuseCurrentPattern(nextPattern);
+            const uint8_t nextPattern = newFileManager.getNextSongPattern();
+            const bool reuseCurrent = canReuseCurrentPattern(nextPattern);
             if (!reuseCurrent && !newFileManager.isPatternPreloaded(nextPattern))
             {
                 stopForMissingNextPattern();
                 return;
             }
-
             isNextPatternAvailable = newFileManager.switchNextPatternInSong();
-
             reset_actual_pos();
             if (reuseCurrent)
-            {
                 cancelFxes();
-            }
             else
-            {
                 switchRamPatternsNow();
-            }
             patternSwitched = true;
 
             if (player.performanceMode)
             {
                 for (uint8_t a = 0; a < kPerformanceTracks; a++)
-                {
                     player.performance.trackLength[a] = getActualPattern()->track[0].length;
-                }
             }
+        }
+
+        if (!player.selectionMode && !player.performanceMode && wasConditionReset &&
+            !patternSwitched)
+        {
+            // Condition Reset synchronizes all tracks only when no pattern transition
+            // replaces the current pattern. Pattern Break is not a Condition Reset.
+            player.globalPos = 0;
+            player.patternPosition = 0;
+            for (uint8_t trackIdx = 0; trackIdx < kAllTracks; trackIdx++)
+            {
+                player.track[trackIdx].actual_pos = 0;
+                player.track[trackIdx].actual_pos_absolute = 0;
+                if (isCustomPlayMode(trackIdx))
+                    applyRowCustomFx(trackIdx, 0);
+            }
+            resetPatternFlowTrackState();
+        }
+        else if (patternSwitched)
+        {
+            // The incoming pattern starts with its own Master Length and Condition phases.
+            resetPatternFlowTrackState();
         }
 
         player.onPatternOrSelectionEnd();
@@ -2208,14 +2401,12 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
         if (patternSwitched && mtInterface.isPerformanceModeScreenActive())
         {
             for (uint8_t a = 0; a < kPerformanceTracks; a++)
-            {
                 mtProject.perfTracksPatterns[a] = mtProject.values.actualPattern;
-            }
             PM->refreshTrackPattern = 1;
         }
 
-        // A completed natural or forced boundary starts a new actual-pattern timeline.
         player.patternPosition = 0;
+        player.conditionResetEvent = false;
     }
 }
 
@@ -2485,6 +2676,48 @@ AUDIO_CORE_RAM void Sequencer::resetChanceState(void)
         player.track[row].passCount = 0;
         player.track[row].lastCondFired = true;
     }
+    player.conditionResetEvent = false;
+    resetPatternFlowTrackState();
+}
+
+AUDIO_CORE_RAM void Sequencer::resetPatternFlowTrackState(void)
+{
+    player.masterLengthCyclesCompleted = 0;
+    player.masterLengthActive = getPatternMasterLength(currentPattern);
+    player.masterLengthInitialPartialCycle = false;
+    player.patternLengthRestartPending = false;
+    for (int row = 0; row < kAllTracks; row++)
+    {
+        strPlayer::strPlayerTrack& track = player.track[row];
+        track.conditionFxPhase = 0;
+        track.conditionFxEvaluated = false;
+        track.conditionFxResult = true;
+        track.pendingStepJump = false;
+        track.pendingStepJumpDestination = 0;
+    }
+}
+
+AUDIO_CORE_RAM bool Sequencer::evaluateConditionFx(uint8_t row, uint8_t value)
+{
+    assert(row < kAllTracks);
+    const uint32_t phase = player.track[row].conditionFxPhase;
+    if (value <= 100)
+        return utilMathRandom::random(0, fx.CHANCE_PROB_MAX) < value;
+    if (value >= 101 && value <= 136)
+    {
+        const uint8_t idx = value - 101;
+        const uint8_t playCount = 1 + idx / 6;
+        const uint8_t skipCount = 1 + idx % 6;
+        return (phase % (playCount + skipCount)) < playCount;
+    }
+    if (value >= 137 && value <= 172)
+    {
+        const uint8_t idx = value - 137;
+        const uint8_t skipCount = 1 + idx / 6;
+        const uint8_t playCount = 1 + idx % 6;
+        return (phase % (skipCount + playCount)) >= skipCount;
+    }
+    return true;
 }
 
 AUDIO_CORE_RAM bool Sequencer::evaluateChanceFx(uint8_t row, uint8_t value)
@@ -2525,6 +2758,34 @@ AUDIO_CORE_RAM bool Sequencer::evaluateChanceFx(uint8_t row, uint8_t value)
         return fired;
     }
 
+    return true;
+}
+
+AUDIO_CORE_RAM bool Sequencer::evaluateChanceFxReadOnly(uint8_t row, uint8_t value)
+{
+    assert(row < kAllTracks);
+    const strPlayer::strPlayerTrack& playerRow = player.track[row];
+    // Muted Step Jump may use stock Chance as a gate but must not change lastCondFired.
+    if (value <= fx.CHANCE_PROB_MAX)
+        return utilMathRandom::random(0, fx.CHANCE_PROB_MAX) < value;
+    if (value == fx.CHANCE_GROUP_WITH_LAST)
+        return playerRow.lastCondFired;
+    if (value == fx.CHANCE_NOT_LAST)
+        return !playerRow.lastCondFired;
+    if (value >= fx.CHANCE_PLAY_SKIP_START && value <= fx.CHANCE_PLAY_SKIP_END)
+    {
+        const uint8_t idx = value - fx.CHANCE_PLAY_SKIP_START;
+        const uint8_t n = 1 + idx / fx.CHANCE_CYCLE_STEPS;
+        const uint8_t m = 1 + idx % fx.CHANCE_CYCLE_STEPS;
+        return (playerRow.passCount % (n + m)) < n;
+    }
+    if (value >= fx.CHANCE_SKIP_PLAY_START && value <= fx.CHANCE_SKIP_PLAY_END)
+    {
+        const uint8_t idx = value - fx.CHANCE_SKIP_PLAY_START;
+        const uint8_t n = 1 + idx / fx.CHANCE_CYCLE_STEPS;
+        const uint8_t m = 1 + idx % fx.CHANCE_CYCLE_STEPS;
+        return (playerRow.passCount % (n + m)) >= n;
+    }
     return true;
 }
 
@@ -4031,8 +4292,14 @@ void Sequencer::sequencialSwitch_changeNextPattern(int8_t delta)
     }
 
     assert(player.sequencialSwitch_pattern > 0);
-    player.sequencialSwitch_pattern =
+    const uint16_t nextPattern =
       clamp<int>(player.sequencialSwitch_pattern + delta, PATTERN_INDEX_MIN, PATTERN_INDEX_MAX);
+    if (nextPattern != player.sequencialSwitch_pattern)
+    {
+        player.sequencialSwitch_pattern = nextPattern;
+        // A preload for the previous destination cannot authorize this destination.
+        player.sequencialSwitch_loaded = newFileManager.isPatternPreloaded(nextPattern);
+    }
 }
 
 void Sequencer::sequencialSwitch_queuePattern(uint8_t patternNumber)
@@ -4364,6 +4631,14 @@ bool Sequencer::copyCurrentPatternToBuff(uint8_t* destBuff)
       crcCalculator->calculate32bitCrc(destBuff, sizeof(Sequencer::strPattern) - sizeof(uint32_t));
 
     return true;
+}
+
+void Sequencer::requestPatternLengthRestart()
+{
+    DISABLE_GLOBAL_INTERRUPTS();
+    if (player.isPlay && !player.selectionMode && !player.performanceMode)
+        player.patternLengthRestartPending = true;
+    ENABLE_GLOBAL_INTERRUPTS();
 }
 
 void Sequencer::setCrcCalculator(CrcCalculator* crcCalculator)

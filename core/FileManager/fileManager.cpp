@@ -340,9 +340,8 @@ void cFileManager::startRequestedPatternLoad()
         return;
     }
 
-    stopAutosave(); // TODO: sprawdzic czy nie opoznia ladowania patternu
-
-    // to wyjatek który moze byc wywolywany podczas exportu songa
+    // Do not consume the request until the File Manager can accept it. A request made
+    // while another SD operation is active must remain queued for a later update().
     if (status != fmIdle && status != fmExportingSoundSong && status != fmExportingSoundSongStems &&
         status != fmSavingProjectToWorkspace)
         return;
@@ -354,11 +353,10 @@ void cFileManager::startRequestedPatternLoad()
     uint8_t index = requestedPattern;
     requestedPattern = 0;
     ENABLE_GLOBAL_INTERRUPTS();
-
     if (index == 0)
-    {
         return;
-    }
+
+    stopAutosave(); // TODO: sprawdzic czy nie opoznia ladowania patternu
 
     currentPattern = index;
 
