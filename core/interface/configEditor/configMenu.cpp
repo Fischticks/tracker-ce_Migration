@@ -3,6 +3,9 @@
 
 #include "configEditor/configMenuActions.h"
 #include "ThemeManager.h"
+#ifdef MOD_MIDI_SLOT_SELECT
+#include "mtMidiSlotSelect.h"
+#endif
 
 #include "infoViewer/infoViewerDefs.h"
 
@@ -218,7 +221,15 @@ const strItemTypeListText programChangeInModeSetup{ &mtConfig.midi.programChange
 const strItemTypeListText programChangeInChannelSetup{ &mtConfig.midi.programChangeInChannel,
                                                        17,
                                                        notesChannel };
+#ifdef MOD_MIDI_SLOT_SELECT
+const strItemTypeListTextWithAction middleCSetup{ &mtConfig.midi.middleC, 4, middleC, midiSlotSelectRefreshLabels };
+const strItemTypeListText midiSlotSelectEnabledSetup{ &mtConfig.midi.midiSlotSelectEnabled, 2, onOffStateTexts };
+const strItemTypeListText midiSlotSelectModeSetup{ &mtConfig.midi.midiSlotSelectMode, 3, midiSlotSelectModeTexts };
+const strItemTypeListText drumKeyStartSetup{ &mtConfig.midi.midiSlotSelectStartNote, 128, midiSlotSelectNoteLabels };
+const strItemTypeListText whiteKeyOctaveSetup{ &mtConfig.midi.midiSlotSelectWhiteKeyOctave, 11, midiSlotSelectOctaveLabels };
+#else
 const strItemTypeListText middleCSetup{ &mtConfig.midi.middleC, 4, middleC };
+#endif
 const strItemTypeListTextWithAction slaveClockCompSetup{ &mtConfig.midi.slaveClockComp, std::size(slaveClockComp),  slaveClockComp, setSlaveClockCompValue };
 
 cMenuItem melClockIn(menuMidi, "Clock in", nullptr, menuTypeItemListText, &clockInSetup);
@@ -256,7 +267,15 @@ cMenuItem melProgramChangeInChannel(menuMidi,
                                     programChangeInDesc,
                                     menuTypeItemListText,
                                     &programChangeInChannelSetup);
+#ifdef MOD_MIDI_SLOT_SELECT
+cMenuItem melMiddleC(menuMidi, "Middle C", nullptr, menuTypeItemListTextWithAction, &middleCSetup);
+cMenuItem melMidiSlotSelect(menuMidi, "MIDI Slot Select", nullptr, menuTypeItemListText, &midiSlotSelectEnabledSetup);
+cMenuItem melSlotSelectMode(menuMidi, "Slot Select Mode", nullptr, menuTypeItemListText, &midiSlotSelectModeSetup);
+cMenuItem melDrumKeyStart(menuMidi, "Drum/Key Start", nullptr, menuTypeItemListText, &drumKeyStartSetup);
+cMenuItem melWhiteKeyOctave(menuMidi, "White Key Octave", nullptr, menuTypeItemListText, &whiteKeyOctaveSetup);
+#else
 cMenuItem melMiddleC(menuMidi, "Middle C", nullptr, menuTypeItemListText, &middleCSetup);
+#endif
 cMenuItem melSlaveClockComp(menuMidi,
                             "Clock sync correction",
                             slaveClockCompDesc,

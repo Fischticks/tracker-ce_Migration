@@ -229,6 +229,7 @@ const char* const middleC[4] = {
     "C-5",
     "C-6",
 };
+const char* const midiSlotSelectModeTexts[3] = { "Drum", "Key", "White Keys Only" };
 
 const char* const notesChannel[17] = {
     "ALL", "CH1",  "CH2",  "CH3",  "CH4",  "CH5",  "CH6",  "CH7",  "CH8",
