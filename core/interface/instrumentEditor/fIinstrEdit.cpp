@@ -3249,6 +3249,8 @@ static void functEffectSelectToneFilter()
 
 static void functOpenInstrumentSynthesizer()
 {
+    if (IE->isEffectMoreWindow)
+        IE->selectedPlaceSends = IE->selectedEffectPlace;
     IE->isEffectsWindow = false;
     IE->isEffectMoreWindow = false;
 
@@ -3303,6 +3305,8 @@ static void functEffectSavePti()
 
 static void functEffectMore()
 {
+    IE->selectedEffectPlace = IE->selectedPlaceSends;
+    IE->selectedPlaceSends = 6;
     IE->isEffectMoreWindow = true;
     IE->setEffectMoreScreenFunct();
     IE->showEffectMoreScreen();
@@ -3310,6 +3314,7 @@ static void functEffectMore()
 
 static void functEffectMoreBack()
 {
+    IE->selectedPlaceSends = IE->selectedEffectPlace;
     IE->isEffectMoreWindow = false;
     IE->setEffectScreenFunct();
     IE->showEffectScreen();
