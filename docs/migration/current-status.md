@@ -5,7 +5,7 @@
 **Accepted clean baseline:** `main` at `95333a0870c2722c15795f7596425e8e882ec3e1`  
 **Last feature-code integration commit:** `9fa2a0fb8b85f8c75a6d53f2a101f85299d72f4e`  
 **Continuity documentation:** added after the feature-code endpoint in the December 12 documentation-only commit; use the live [PR #18 head](https://github.com/Fischticks/tracker-ce_Migration/pull/18) as the current branch SHA.  
-**Current stack endpoint:** PR [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18)  
+**Current stack endpoint:** PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) — FND-05, draft and in progress  
 **Merge policy:** All implementation PRs remain draft and unmerged. Do not merge without explicit owner authorization.
 
 This is the first document to consult when resuming migration work. It records the current state of the whole migration, not just the branch or feature discussed most recently. Update it whenever branch order, implementation status, validation, PR state, or the next planned stage changes.
@@ -14,7 +14,7 @@ This is the first document to consult when resuming migration work. It records t
 
 The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 15 migration branches and 15 open draft implementation PRs, from FND-01 through the two Shift + Perform refinements.
 
-The latest implemented stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. The branch stack has been structurally reconciled through that endpoint. The next planned migration work from the authoritative master plan is:
+The latest prior completed implementation stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **FND-05 (PR #19) is now in progress** as the next descendant stage; it is not yet validated or complete. The next planned migration work from the authoritative master plan is:
 
 1. **FND-05 — Pattern FX registry foundation**
 2. **FND-06 — Pattern-format migration chain**
@@ -22,7 +22,7 @@ The latest implemented stage is **Shift + Perform — Track-Scoped Pattern Lengt
 4. **Retrigger Pattern FX — historical CleanEdits PR #27**
 5. **Final integration and regression validation**
 
-These are planned stages, not yet-created migration branches or PRs. Do not invent a Stage 16 feature. FND-05's source audit is complete, owner decisions are settled, and the specification/host-test plan plus numbered implementation task 08 are published in ChatGPT_Prototyping. No FND-05 implementation branch or PR exists yet. FND-06 remains a later source-audit/specification stage.
+Do not invent a Stage 16 feature. FND-05 is now implemented on a focused draft branch/PR, with validation pending. FND-06 remains the next planned source-audit/specification stage after FND-05 review and acceptance.
 
 ## 2. Current branch and PR inventory
 
@@ -45,8 +45,9 @@ The ordered branch stack is:
 | 13 | [#16](https://github.com/Fischticks/tracker-ce_Migration/pull/16) | Stage 13 — Pattern Editor Playhead / Filter Compatibility | `migration/stage-13-pattern-editor-playhead-filter-compat` | `d5170ba` |
 | 14 | [#17](https://github.com/Fischticks/tracker-ce_Migration/pull/17) | Shift + Perform — Arming-Only Buffer | `migration/shift-perform-arming-only-buffer` | `f3cbac2` |
 | 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `9fa2a0f` |
+| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `724358b` |
 
-All 15 implementation PRs were confirmed open and draft at the status date. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
+All 16 implementation PRs are open and draft. PR #19 targets PR #18's branch and is the active FND-05 implementation. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
 
 ## 3. What the ancestry reconciliation actually did
 
@@ -89,6 +90,7 @@ The table separates implementation from validation. “Previous validation” me
 | Stage 13 — Playhead / Filter compatibility | Port implemented | Three-target build passed; no dedicated host test. **Hardware evidence conflict:** the integration audit says user hardware validation passed, while the master-plan execution record says it had not been performed. Resolve this before counting it as hardware-verified. |
 | Shift + Perform — Arming Buffer | Refinement implemented | Inherited timeline test and previous build are recorded as passed. No dedicated recall-buffer host test; hardware validation is not established. |
 | Shift + Perform — Track-Scoped Pattern Length | Refinement implemented | Inherited timeline test and previous build are recorded as passed. Integration audit records user hardware validation as successful; keep the evidence explicitly user-reported. |
+| FND-05 — Pattern FX Registry Foundation | Source changes implemented on PR #19; draft, not complete | Registry IDs/count, names, pointer tables, hint keys, selection guards, random-fill candidate mapping, SD help and version bump are in the branch. Host source-contract tests, feature matrix, Quantize/Lazy Chop regression tests, and three-target firmware builds are queued on the current head. Hardware validation outstanding. |
 
 ### Latest CI state after branch reconciliation
 
@@ -140,7 +142,7 @@ The audit establishes:
 - The target already enables `MOD_RETRIGGER_FX` by default; exposing its registry entry before Stage 17 would create a selectable but not-yet-functional FX.
 - The final merged PR #25 help text and PR #27 Retrigger documentation disagree about Retrigger's destination label. The SD content version may also need a coordinated bump.
 
-**Next deliverable:** resolve these owner decisions and approve the FND-05 specification and host-test plan. No FND-05 migration branch or firmware implementation exists yet. Do not add Step Jump, Condition, or Retrigger execution behavior in this foundation stage.
+**Implementation status:** FND-05 source changes are on `migration/fnd-05-pattern-fx-registry-foundation`, draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18. The implementation adds Step Jump and Condition registry entries but no execution behavior; Retrigger ID 53 is reserved and hidden. The source-contract host test compiles extracted registry values under both Retrigger flag configurations. Current validation is queued; do not call it passed until the exact PR head completes.
 
 ### Stage 15 / FND-06 — Pattern-Format Migration Chain
 
@@ -247,4 +249,4 @@ Accepted registry contract:
 
 The source audit covered all 87 `core/interface` and 74 `core/source` C++/header files, plus a targeted eight-file non-core spot-check. No direct registry consumers were found in those eight additional files; this was not a full repository-wide textual search.
 
-**Implementation status:** FND-05 source code has not changed. No FND-05 branch or PR exists. Before executing Task 08, recheck PR #18's live head and CI. The latest PR #18 head after the FND-05 documentation checkpoint is `99f373ec2357151e52550bc32188f51ac4832ad5`. Its latest 23 check runs are queued; none should be reported as passed. Re-poll before starting implementation. Base the new FND-05 branch on the then-current PR #18 head; do not use or modify `migration/main`.
+**Implementation status:** FND-05 is in progress on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, based on PR #18 head `3c022ff360124779812b7f773db6ecbe1beb9b9a`. Latest FND-05 head at this checkpoint: `724358b62691a13afdc475cbf43032d2fc4595e7`. The latest check set contains 34 entries across push/PR events; the FND-05 host tests and firmware/feature regression jobs are queued. No result is being represented as a pass. `migration/main` remains untouched; no merge has been performed.
