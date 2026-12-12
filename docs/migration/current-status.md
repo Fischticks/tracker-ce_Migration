@@ -45,7 +45,7 @@ The ordered branch stack is:
 | 13 | [#16](https://github.com/Fischticks/tracker-ce_Migration/pull/16) | Stage 13 — Pattern Editor Playhead / Filter Compatibility | `migration/stage-13-pattern-editor-playhead-filter-compat` | `d5170ba` |
 | 14 | [#17](https://github.com/Fischticks/tracker-ce_Migration/pull/17) | Shift + Perform — Arming-Only Buffer | `migration/shift-perform-arming-only-buffer` | `f3cbac2` |
 | 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `9fa2a0f` |
-| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `728db15` |
+| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `58b4067` |
 
 All 16 implementation PRs are open and draft. PR #19 targets PR #18's branch and is the active FND-05 implementation. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
 
@@ -142,7 +142,7 @@ The audit establishes:
 - The target already enables `MOD_RETRIGGER_FX` by default; exposing its registry entry before Stage 17 would create a selectable but not-yet-functional FX.
 - The owner resolved the PR #25/PR #27 Retrigger help discrepancy in favor of PR #27's Sample/Synth/MIDI destinations for Stage 17. The owner also approved the coordinated SD content version bump to `20261212`.
 
-**Implementation status:** FND-05 source changes are on `migration/fnd-05-pattern-fx-registry-foundation`, draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18. The implementation adds Step Jump and Condition registry entries but no execution behavior; Retrigger ID 53 is reserved and hidden. The source-contract host test compiles extracted registry values under both Retrigger flag configurations. Current validation is queued; do not call it passed until the exact PR head completes.
+**Implementation status:** FND-05 source changes are on `migration/fnd-05-pattern-fx-registry-foundation`, draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18. The implementation adds Step Jump and Condition registry entries but no execution behavior; Retrigger ID 53 is reserved and hidden. The source-contract host test compiles extracted registry values under both Retrigger flag configurations. Current validation is queued; do not call it passed until the exact PR head completes. See the [FND-05 implementation reference](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/03_Implementation/FND-05_Implementation_Reference.md) and [host-test report](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/07_Testing/FND-05_Host_Test_Report.md) for file-level changes and validation status.
 
 ### Stage 15 / FND-06 — Pattern-Format Migration Chain
 
