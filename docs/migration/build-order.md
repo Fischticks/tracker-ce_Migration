@@ -81,12 +81,12 @@ This was the pre-implementation checkpoint and is retained as design history. It
 
 - Branch: `migration/fnd-05-pattern-fx-registry-foundation`
 - Draft PR: [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18's `migration/shift-perform-track-scoped-pattern-length` branch.
-- Current PR head: `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2`.
+- Current PR head: `f2f23828ec151721b60f81caa0e6cbabd1306abb`.
 - Current PR #18 head: `3b7354277ba7858fab2c503597bf33d857e7de8e`; PR #19's recorded base SHA is `3c022ff360124779812b7f773db6ecbe1beb9b9a`.
-- Current branch comparison: `diverged`, 45 commits ahead and 5 behind PR #18; GitHub PR metadata reports `mergeable: false`. Ancestry reconciliation is outstanding; no rebase, merge, or force update has been made.
+- Current branch comparison: `diverged`, 49 commits ahead and 5 behind PR #18; GitHub PR metadata reports `mergeable: false`. Ancestry reconciliation is outstanding; no rebase, merge, or force update has been made.
 - Source changes cover the accepted 48-entry registry, custom IDs, conversion sentinels, registry-driven Random FX selection, count-derived selection/persistence bounds, ordered help keys, two SD help sections, and synchronized System version `20261212`.
 - Host source-contract tests parse the actual firmware declarations and compile/run the extracted numeric mapping under both Retrigger flag configurations. This is not a full firmware translation-unit build.
-- The source/test commit named in the PR description (`5e2f0650ddb02bd5043d6228730d79019077f3a0`) has cancelled FND-05 host, Quantize/Lazy Chop regression, firmware, and feature-matrix runs. No workflow runs were returned for current head `ee37ddb...`; CI is not verified on the current PR head.
+- The source/test commit named in the PR description (`5e2f0650ddb02bd5043d6228730d79019077f3a0`) has cancelled FND-05 host, Quantize/Lazy Chop regression, firmware, and feature-matrix runs. No workflow runs were returned for current head `f2f2382...`; CI is not verified on the current PR head.
 - Hardware validation remains outstanding. PR #19 remains draft and unmerged.
 
 FND-05 is registry infrastructure only. Step Jump/Condition execution remains Stage 16; Retrigger remains hidden until Stage 17.
