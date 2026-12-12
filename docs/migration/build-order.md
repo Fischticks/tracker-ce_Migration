@@ -86,7 +86,7 @@ The pre-FND-05 stack ends at PR #18 — Shift + Perform Track-Scoped Pattern Len
 3. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
 4. **Stage 18 — Final Integration and Regression**.
 
-FND-05 is implemented on branch `migration/fnd-05-pattern-fx-registry-foundation` as draft PR #19, and its ancestry is reconciled; it is not validated or complete. FND-06 and later entries remain roadmap stages, not existing branches or PRs. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
+FND-05 is implemented on branch `migration/fnd-05-pattern-fx-registry-foundation` as draft PR #19. The owner reports successful builds and that the Step Jump / Condition entries appear in the expected FX selection surfaces; this confirms the registry/UI foundation, not runtime FX behavior. FND-06 is now in progress on branch `migration/fnd-06-pattern-format-migration` as draft PR #20, based on FND-05. Stage 16 will be a separate descendant of FND-06. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan.
 
 FND-05 ancestry has now been reconciled with the current PR #18 head. Before declaring it complete, review the final diff for scope, obtain successful exact-head CI, and complete owner hardware validation. The unrelated Stage 12/13 evidence discrepancy and FND-02 hardware retest remain separate migration-wide closeout items.
 
@@ -131,3 +131,8 @@ This checkpoint supersedes the earlier pre-validation statements in this documen
 The branch compares as 61 commits ahead and 0 behind PR #18's `migration/shift-perform-track-scoped-pattern-length` head. GitHub reports mergeable. PR #19 remains draft and unmerged.
 
 The successful default-configuration three-target build does not satisfy the separate full-firmware feature-flag matrix requirement. The FND-05 host test does compile/run extracted registry conversion/count methods under both Retrigger flag states, but it does not build the firmware targets under both states. Also, the current host test is a source-contract test; the specification's proposed UI boundary-behavior exercises and Synth/missing-SD help-fallback checks are not established by that test. Hardware validation remains outstanding. Keep these evidence categories separate and do not mark FND-05 complete until the remaining acceptance work is resolved.
+
+
+## FND-06 implementation branch
+
+Stage 15 / FND-06 is implemented in progress on `migration/fnd-06-pattern-format-migration` (draft PR #20, based on PR #19). It promotes the shared pattern format from v8 to v10 while preserving the v7 Master Multiplier / v9 Master Length byte lineage, v8 Pattern BPM bytes, and v10 Pattern Change byte. See [fnd-06-pattern-format-migration](fnd-06-pattern-format-migration) for the source audit, byte ownership, and validation scope. Stage 16 remains dependent on this branch and will use CleanEdits PR #25 as the implementation reference.

@@ -400,8 +400,9 @@ static void limitTrackLengths(Sequencer::strPattern* pattern)
 
 void cFileManager::checkVersionAndTranslate(Sequencer::strPattern* pattern)
 {
-    // Keep the source version stable while applying migrations. Known v9/v10 files are
-    // accepted by this intermediate v8 stage and must retain their metadata and identity.
+    // Keep the original source version stable while applying the ordered pattern-format
+    // migrations. v7 owns the legacy Master Length byte, v8 owns Pattern BPM, v9 defines
+    // the extended 1×–8× Master Length range, and v10 defines Pattern Change in rezerwa4.
     const uint8_t sourceVersion = pattern->header.fileStructureVersion[0];
 
     if (sourceVersion > PatternFileValidation::kLastSupportedPatternVersion)
@@ -453,7 +454,8 @@ void cFileManager::checkVersionAndTranslate(Sequencer::strPattern* pattern)
         pattern->rezerwa4 = 0;
     }
 
-    // Promote older formats to v8, but do not downgrade known v9/v10 files.
+    // Promote legacy files to the current shared v10 format without changing the source
+    // version used to decide which reserved bytes are valid.
     const uint8_t outputVersion =
       sourceVersion > PATTERN_FILE_VERSION ? sourceVersion : PATTERN_FILE_VERSION;
     for (uint8_t i = 0; i < 4; ++i)

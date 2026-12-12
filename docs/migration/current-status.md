@@ -27,14 +27,14 @@ The FND-05 standard build workflow was corrected to run the inherited Lazy Chop,
 
 The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 16 migration branches and 16 open draft implementation PRs. PRs #1–18 form the prior feature stack; PR #19 adds the FND-05 registry foundation as its descendant. All 16 implementation PRs are open, draft, and unmerged.
 
-The latest prior integrated feature stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **Stage 14 / FND-05 (PR #19) has source implementation committed and its ancestry reconciled; it remains in progress pending fresh CI and hardware validation.** The next planned migration work after FND-05 is:
+The latest prior integrated feature stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **Stage 14 / FND-05 (PR #19) has its registry implementation and build/UI presence reported by the owner; runtime execution for Step Jump and Condition remains Stage 16.** Stage 15 / FND-06 is now in progress on draft PR #20, based on PR #19. Stage 16 will be built as a separate descendant after the format chain.
 
-1. **Stage 15 / FND-06 — Pattern-format migration chain**
-2. **Stage 16 — Pattern Flow Control — historical CleanEdits PR #25**
-3. **Stage 17 — Retrigger Pattern FX — historical CleanEdits PR #27**
-4. **Stage 18 — Final integration and regression validation**
+1. **Stage 15 / FND-06 — Pattern-format migration chain** — in progress, draft PR [#20](https://github.com/Fischticks/tracker-ce_Migration/pull/20).
+2. **Stage 16 — Pattern Flow Control** — next, using [CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25) as the implementation guide.
+3. **Stage 17 — Retrigger Pattern FX** — historical CleanEdits PR #27.
+4. **Stage 18 — Final integration and regression validation**.
 
-Do not invent a Stage 16 feature. FND-05 is the active implementation stage; FND-06 is the next planned source-audit/specification and implementation stage after FND-05 review and acceptance.
+Do not restart Quantize or alter the agreed stage order. FND-06 and Stage 16 remain separate stacked changes; no PR is to be merged without explicit authorization.
 
 ## 2. Current branch and PR inventory
 
@@ -306,3 +306,13 @@ The implementation is consistent with the FND-05 scope and registry contract on 
 - Decide whether to add focused behavioral tests for the UI selection/persistence paths or explicitly accept the present source-contract checks as the available host-test scope.
 - Run full firmware feature-flag builds with `MOD_RETRIGGER_FX` both absent and present if the FND-05 acceptance requirement is to be satisfied literally.
 - PR #19 remains open, draft, and unmerged. No merge is authorized. `migration/main`, CleanEdits, and upstream Polyend remain untouched.
+
+
+## FND-06 implementation checkpoint — 2026-12-12
+
+- Branch: `migration/fnd-06-pattern-format-migration`.
+- Draft PR: [#20](https://github.com/Fischticks/tracker-ce_Migration/pull/20), based on FND-05 PR #19.
+- The target baseline was verified at pattern format v8. The existing `PatternFileValidation` already accepts v10 layouts, and `fileManagerPattern.cpp` already preserves the original source version and version-gates reserved-byte initialization. FND-06 completes the shared v10 promotion and formalizes the metadata accessors without changing `strPattern` size or offsets.
+- v7 `rezerwa1` legacy Master Multiplier remains compatible; v8 `rezerwa2/3` Pattern BPM is preserved; v9 defines Master Length 1×–8× in `rezerwa1`; v10 defines Pattern Change Normal/Cond.Reset in `rezerwa4`.
+- Host tests compile the actual metadata helper bodies and check byte ownership/version rules. This is not a full file migration/CRC round-trip or hardware test.
+- Stage 16 remains a separate descendant, with CleanEdits PR #25 as its source implementation guide. No PR has been merged.

@@ -44,7 +44,10 @@ const char firmwareVersionLabelFormatBeta[] = "%d.%d.%db " FW_EDITION_NAME;
 
 const uint8_t PROJECT_FILE_VERSION = 18;   // wersja struktury pliku projektu
 const uint8_t INSTRUMENT_FILE_VERSION = 11; // Sample FX + Instrument Modulation extension
-const uint8_t PATTERN_FILE_VERSION = 8;
+// Shared pattern format across feature configurations. v7 retained the historical Master Multiplier
+// in rezerwa1 (legacy 1×–4× values); v8 added Pattern BPM in rezerwa2/3; v9 extends Master Length
+// to 1×–8×; v10 adds Pattern Change timing in rezerwa4.
+const uint8_t PATTERN_FILE_VERSION = 10;
 
 const uint8_t CONFIG_STRUCT_VER = 10;
 

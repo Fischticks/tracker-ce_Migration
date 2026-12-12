@@ -359,6 +359,41 @@ class Sequencer
     // 16 tracks
     static_assert(sizeof(strPattern) == k16TracksPatternSize);
 
+    // Per-pattern Master Length uses the historical Master Multiplier byte in rezerwa1.
+    // Raw values 0–7 represent 1×–8×; legacy v7 values 0–3 remain compatible.
+    static constexpr uint8_t kMasterLengthMin = 1;
+    static constexpr uint8_t kMasterLengthMax = 8;
+    static uint8_t getPatternMasterLength(const strPattern* pattern)
+    {
+        return pattern->rezerwa1 <= (kMasterLengthMax - 1)
+                 ? static_cast<uint8_t>(pattern->rezerwa1 + 1)
+                 : kMasterLengthMin;
+    }
+    static void setPatternMasterLength(strPattern* pattern, uint8_t value)
+    {
+        if (value < kMasterLengthMin)
+            value = kMasterLengthMin;
+        else if (value > kMasterLengthMax)
+            value = kMasterLengthMax;
+        pattern->rezerwa1 = static_cast<uint8_t>(value - 1);
+    }
+
+    // Pattern Change is pattern-level metadata in rezerwa4: 0 = Normal, 1 = Cond.Reset.
+    static constexpr uint8_t kPatternChangeNormal = 0;
+    static constexpr uint8_t kPatternChangeConditionReset = 1;
+    static uint8_t getPatternChange(const strPattern* pattern)
+    {
+        return pattern->rezerwa4 == kPatternChangeConditionReset
+                 ? kPatternChangeConditionReset
+                 : kPatternChangeNormal;
+    }
+    static void setPatternChange(strPattern* pattern, uint8_t mode)
+    {
+        pattern->rezerwa4 = mode == kPatternChangeConditionReset
+                             ? kPatternChangeConditionReset
+                             : kPatternChangeNormal;
+    }
+
 #ifdef MOD_PATTERN_BPM
     // Per-pattern BPM: rezerwa2 is low byte, rezerwa3 high byte; zero means OFF.
     static constexpr uint16_t kPatternBpmMin = 10;
