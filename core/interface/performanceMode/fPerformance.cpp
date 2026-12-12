@@ -371,6 +371,8 @@ void cPerformanceMode::shiftPerformRecall()
     }
     else if (recallBufferValid)
     {
+        uint8_t restoredPatternLengthSlot = 0xFF;
+
         // Restore only the protected Pattern Length row/value. All other FX
         // selections and values remain exactly as the performer changed them.
         if (recallPatternLength >= 0)
@@ -382,6 +384,7 @@ void cPerformanceMode::shiftPerformRecall()
                     performance.restoreSlotRecallState(
                       slot, recallPatternLengthRow, recallPatternLengthValue);
                     sequencer.setPerformancePatternLength(recallPatternLength + 1);
+                    restoredPatternLengthSlot = slot;
                     break;
                 }
             }
@@ -400,7 +403,7 @@ void cPerformanceMode::shiftPerformRecall()
         // Re-enable the current FX selections/values now that the Performance
         // bypass has ended. This applies the saved Pattern Length exception or
         // the performer's new Pattern Length selection when none was saved.
-        performance.loadGlobalFxValues();
+        performance.loadGlobalFxValues(restoredPatternLengthSlot);
         performance.markRetainedFxActive();
     }
     else
