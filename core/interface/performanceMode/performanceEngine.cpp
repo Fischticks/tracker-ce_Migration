@@ -474,10 +474,13 @@ void cPerformEngine::loadSlotFxValues(uint8_t slot)
     }
 }
 
-void cPerformEngine::loadGlobalFxValues()
+void cPerformEngine::loadGlobalFxValues(uint8_t skipSlot)
 {
     for (uint8_t slot = 0; slot < 12; slot++)
     {
+        if (slot == skipSlot)
+            continue;
+
         const uint8_t fx = slotToFx[slot];
         if (fx == 0 || !fxList[fx]->setup->isGlobalFx || slotsState[slot] == 0)
             continue;
