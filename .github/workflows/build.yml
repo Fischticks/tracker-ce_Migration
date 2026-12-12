@@ -2,7 +2,7 @@ name: Build Tracker CE Firmware
 
 on:
   push:
-    branches: [ main, migration/preview-session-foundation, migration/sample-boundary-capture, migration/lazy-chop, migration/stage-08-sample-instrument-effects ]
+    branches: [ main, migration/preview-session-foundation, migration/sample-boundary-capture, migration/lazy-chop, migration/stage-08-sample-instrument-effects, migration/stage-09-sample-instrument-modulation ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, migration/fnd-04-quantize, migration/preview-session-foundation ]
