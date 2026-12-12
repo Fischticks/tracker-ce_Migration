@@ -149,7 +149,7 @@ AUDIO_CORE_FLASH audio_block_t* AudioPlayMemory::updateWavetable()
                 }
                 if (iPitchCounter >= wavetableWindowSize)
                 {
-                    iPitchCounter -= wavetableWindowSize;
+                    iPitchCounter %= wavetableWindowSize;
                 }
             }
 
@@ -167,14 +167,14 @@ AUDIO_CORE_FLASH audio_block_t* AudioPlayMemory::updateWavetable()
                     if (pitchSmoothingControlCounter <= constrainsInSamples.pitchSmoothing)
                     {
                         pitchControl += pitchSmoothingControl;
-                        if (pitchControl > wt_notes[MAX_NOTE - 1])
+                        if (pitchControl > wt_PM_PITCH_HI(notes))
                         {
-                            pitchControl = wt_notes[MAX_NOTE - 1];
+                            pitchControl = wt_PM_PITCH_HI(notes);
                             pitchSmoothingControlCounter = constrainsInSamples.pitchSmoothing;
                         }
-                        else if (pitchControl < wt_notes[MIN_NOTE])
+                        else if (pitchControl < wt_PM_PITCH_LO(notes))
                         {
-                            pitchControl = wt_notes[MIN_NOTE];
+                            pitchControl = wt_PM_PITCH_LO(notes);
                             pitchSmoothingControlCounter = constrainsInSamples.pitchSmoothing;
                         }
                         castPitchControl = (int32_t)pitchControl;
@@ -208,7 +208,7 @@ AUDIO_CORE_FLASH audio_block_t* AudioPlayMemory::updateWavetable()
 
                 if (iPitchCounter >= wavetableWindowSize)
                 {
-                    iPitchCounter -= wavetableWindowSize;
+                    iPitchCounter %= wavetableWindowSize;
                 }
             }
         }
