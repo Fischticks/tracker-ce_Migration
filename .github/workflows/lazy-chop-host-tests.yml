@@ -3,6 +3,10 @@ name: Lazy Chop Batch Insertion Host Tests
 on:
   pull_request:
     branches: [ 'migration/**' ]
+    paths:
+      - 'core/**'
+      - 'tests/host/test_lazyChopBatchInsert.py'
+      - '.github/workflows/lazy-chop-host-tests.yml'
   workflow_dispatch:
 
 permissions:
