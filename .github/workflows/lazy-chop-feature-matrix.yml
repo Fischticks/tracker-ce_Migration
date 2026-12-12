@@ -3,7 +3,9 @@ name: Lazy Chop Sister Feature Build Matrix
 on:
   push:
     branches:
-      - migration/lazy-chop
+      - 'migration/**'
+  pull_request:
+    branches: [ 'migration/**' ]
   workflow_dispatch:
 
 permissions:

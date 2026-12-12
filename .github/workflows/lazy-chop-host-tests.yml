@@ -3,7 +3,9 @@ name: Lazy Chop Batch Insertion Host Tests
 on:
   push:
     branches:
-      - migration/lazy-chop
+      - 'migration/**'
+  pull_request:
+    branches: [ 'migration/**' ]
   workflow_dispatch:
 
 permissions:
