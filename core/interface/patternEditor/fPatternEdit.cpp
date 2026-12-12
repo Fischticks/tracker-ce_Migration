@@ -4551,7 +4551,7 @@ void cPatternEditor::lightUpPadBoard()
                                                             .step[trackerPattern.actualStep]
                                                             .fx[fx_index]
                                                             .type); // typ
-                            if (show_fx >= FX_COUNT)
+                            if (show_fx >= FX_COUNT - FX_COUNT_HIDDEN_FXes)
                                 break;
                         }
                         else
