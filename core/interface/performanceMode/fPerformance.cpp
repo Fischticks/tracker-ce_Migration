@@ -396,6 +396,7 @@ void cPerformanceMode::turnOffAtEndOfPattern()
     }
 
     dontClearPerformanceMode = 1;
+    sequencer.schedulePerformanceModeExit();
     if (!sequencer.isSongMode())
     {
         // force pattern reload to clear changed tracks
