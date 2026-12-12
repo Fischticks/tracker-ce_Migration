@@ -155,9 +155,9 @@ def main():
 
     # Verify long/short names under both FEATURE_SYNTH preprocessor branches.
     for synth_enabled in (False, True):
-        long_body = select_feature_branch(initializer(defs_h, "static constexpr char fxNames[FX_COUNT] ="),
+        long_body = select_feature_branch(initializer(defs_h, "static constexpr char fxNames[FX_COUNT][FX_NAME_SIZE + 4] ="),
                                           synth_enabled)
-        short_body = select_feature_branch(initializer(defs_h, "static constexpr char fxShortNames[FX_COUNT] ="),
+        short_body = select_feature_branch(initializer(defs_h, "static constexpr char fxShortNames[FX_COUNT][FX_NAME_SIZE + 4] ="),
                                            synth_enabled)
         long_names = string_entries(long_body)
         short_names = string_entries(short_body)
