@@ -3,6 +3,7 @@
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
+#include "patternFileValidation.h"
 #include "patternEditor/patternEditor.h"
 
 #include "ctype.h"
@@ -1389,6 +1390,12 @@ void Sequencer::clearSelected(strSelection* selection, uint8_t elements)
 
 void Sequencer::setPatternHeader(strPattern* patt)
 {
+    const uint8_t existingVersion = patt->header.fileStructureVersion[0];
+    const uint8_t outputVersion =
+      (existingVersion > PATTERN_FILE_VERSION &&
+       existingVersion <= PatternFileValidation::kLastSupportedPatternVersion)
+        ? existingVersion
+        : PATTERN_FILE_VERSION;
     patt->header.id_file[0] = 'K';
     patt->header.id_file[1] = 'S';
 
@@ -1399,10 +1406,10 @@ void Sequencer::setPatternHeader(strPattern* patt)
 
     patt->header.type = fileTypePattern;
 
-    patt->header.fileStructureVersion[0] = PATTERN_FILE_VERSION;
-    patt->header.fileStructureVersion[1] = PATTERN_FILE_VERSION;
-    patt->header.fileStructureVersion[2] = PATTERN_FILE_VERSION;
-    patt->header.fileStructureVersion[3] = PATTERN_FILE_VERSION;
+    patt->header.fileStructureVersion[0] = outputVersion;
+    patt->header.fileStructureVersion[1] = outputVersion;
+    patt->header.fileStructureVersion[2] = outputVersion;
+    patt->header.fileStructureVersion[3] = outputVersion;
 
     patt->header.size = sizeof(strPattern);
 }
@@ -1415,6 +1422,7 @@ void Sequencer::clearPattern(strPattern* patt)
     patt->rezerwa2 = 0;
     patt->rezerwa3 = 0;
     patt->rezerwa4 = 0;
+    memset(patt->header.fileStructureVersion, 0, sizeof(patt->header.fileStructureVersion));
 
     setPatternHeader(patt);
 

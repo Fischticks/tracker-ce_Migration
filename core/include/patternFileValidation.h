@@ -7,6 +7,7 @@
 namespace PatternFileValidation
 {
 constexpr uint8_t kLastLegacyPatternVersion = 5;
+constexpr uint8_t kLastSupportedPatternVersion = 10;
 constexpr uint16_t k8TracksPatternSizeV5 = 6184;
 constexpr uint16_t k12TracksPatternSizeV5 = 9260;
 constexpr uint16_t k16TracksPatternSizeV5 = 12336;
@@ -27,6 +28,11 @@ inline bool isKnownPatternSize(uint8_t version, uint16_t size)
     {
         return size == k8TracksPatternSizeV5 || size == k12TracksPatternSizeV5 ||
                size == k16TracksPatternSizeV5;
+    }
+
+    if (version > kLastSupportedPatternVersion)
+    {
+        return false;
     }
 
     return size == k8TracksPatternSize || size == k12TracksPatternSize ||

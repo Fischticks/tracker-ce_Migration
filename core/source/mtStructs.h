@@ -42,7 +42,7 @@ const char firmwareVersionLabelFormatBeta[] = "%d.%d.%db " FW_EDITION_NAME;
 
 const uint8_t PROJECT_FILE_VERSION = 18;   // wersja struktury pliku projektu
 const uint8_t INSTRUMENT_FILE_VERSION = 9; // wersja struktury pliku instrumentu
-const uint8_t PATTERN_FILE_VERSION = 6;
+const uint8_t PATTERN_FILE_VERSION = 8;
 
 const uint8_t CONFIG_STRUCT_VER = 10;
 

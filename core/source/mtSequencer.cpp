@@ -589,6 +589,10 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                 case fx.FX_TYPE_OFF:
                     killFxOnSlot(row, fxIndex);
                     atLeastOneFx = 1;
+#ifdef MOD_PATTERN_BPM
+                    // Cancel active Tempo FX; getCurrentTempo() restores Pattern BPM or Project BPM.
+                    player.tempoFx.isActive = 0;
+#endif
 
                     if (fxIndex == playerRow.roll.fxSlot)
                     {
@@ -2490,6 +2494,13 @@ float Sequencer::getCurrentTempo()
         }
         else
         {
+#ifdef MOD_PATTERN_BPM
+            const uint16_t patternBpm = getPatternBpm(currentPattern);
+            if (patternBpm != 0)
+            {
+                return static_cast<float>(patternBpm);
+            }
+#endif
             return mtProject.values.globalTempo;
         }
     }

@@ -2,8 +2,15 @@
 
 #include "shiftPattern/shiftPattern.h"
 
+#include <stdio.h>
+
+#include "mtSequencer.h"
+
 namespace
 {
+constexpr uint8_t kLengthMax = Sequencer::MAXSTEP + 1;
+constexpr uint8_t kDividerMax = 16;
+
 uint16_t framePlaces[8][4] = {
     { 1, 31, 800 / 8 - 3, 391 },
     { (800 / 8) * 1 + 1, 31, 800 / 8 - 3, 391 },
@@ -17,22 +24,43 @@ uint16_t framePlaces[8][4] = {
 
 char patternCategoryName[] = "Pattern";
 char* categoryNames[cShiftPattern::categoryCount] = { patternCategoryName };
+
+int16_t barLength(uint8_t length)
+{
+    return ((length - 1) * 100) / (kLengthMax - 1);
+}
+
+int16_t barDivider(uint8_t divider)
+{
+    return ((divider - 1) * 100) / (kDividerMax - 1);
+}
+
+#ifdef MOD_PATTERN_BPM
+int16_t barBpm(uint16_t bpm)
+{
+    if (bpm == 0)
+    {
+        return 0;
+    }
+    return 1 + ((bpm - Sequencer::kPatternBpmMin) * 99) /
+                 (Sequencer::kPatternBpmMax - Sequencer::kPatternBpmMin);
+}
+#endif
 } // namespace
 
 void cShiftPattern::initDisplayControls()
 {
     strControlProperties labelProperties;
-    labelProperties.value = 1;
-    labelProperties.colors = display.getTheme().activeLabelsColors;
-    labelProperties.text = const_cast<char*>("");
-    labelProperties.style = controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
-    labelProperties.y = 424;
-    labelProperties.h = 55;
-
     for (uint8_t column = 0; column < 8; ++column)
     {
+        labelProperties.value = 1;
+        labelProperties.colors = display.getTheme().activeLabelsColors;
+        labelProperties.text = const_cast<char*>("");
+        labelProperties.style = controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
         labelProperties.x = (800 / 8) * column + (800 / 16);
         labelProperties.w = 800 / 8 - 6;
+        labelProperties.y = 424;
+        labelProperties.h = 55;
         label[column] = display.createControl<cLabel>(&labelProperties);
     }
 
@@ -73,27 +101,43 @@ void cShiftPattern::initDisplayControls()
         (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
     categoryListControl = display.createControl<cList>(&categoryProperties);
 
-    // Match the blank-space cover convention used by the existing Tracker CE screens.
-    // Keep the unused seven-column area clear until later FND stages add their controls.
-    strControlProperties blankSpaceProperties;
-    blankSpaceProperties.text = nullptr;
-    blankSpaceProperties.data = nullptr;
-    blankSpaceProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
-    blankSpaceProperties.value = 0;
-    blankSpaceProperties.style = controlStyleBackground |
+    strControlProperties barProperties;
+    barProperties.x = (800 / 8) * kColLength + 2;
+    barProperties.y = 29;
+    barProperties.w = 800 / 8 - 3;
+    barProperties.h = 394;
+    barProperties.colors = nullptr;
+    barProperties.style = controlStyleShow | controlStyleValue_0_100 | controlStyleBackground |
+        (display.getTheme().barShadow > 0 ? controlStyleGradient : 0) |
         (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
-    blankSpaceProperties.x = (800 / 8) + 2;
-    blankSpaceProperties.y = 29;
-    blankSpaceProperties.w = (800 / 8) * 7 - 3;
-    blankSpaceProperties.h = 394;
-    blankSpaceCover = display.createControl<cLabel>(&blankSpaceProperties);
+    barControl[0] = display.createControl<cBar>(&barProperties);
+    barProperties.x = (800 / 8) * kColDivider + 2;
+    barControl[1] = display.createControl<cBar>(&barProperties);
+#ifdef MOD_PATTERN_BPM
+    barProperties.x = (800 / 8) * kColBpm + 2;
+    barControl[2] = display.createControl<cBar>(&barProperties);
+#endif
+
+    strControlProperties blankProperties;
+    blankProperties.value = 0;
+    blankProperties.data = nullptr;
+    blankProperties.text = nullptr;
+    blankProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
+    blankProperties.style = controlStyleBackground |
+        (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+    blankProperties.x = (800 / 8) * 3 + 2;
+#ifdef MOD_PATTERN_BPM
+    blankProperties.w = (800 / 8) * 4 - 3; // columns 3..6
+#else
+    blankProperties.w = (800 / 8) * 5 - 3; // columns 3..7
+#endif
+    blankProperties.y = 29;
+    blankProperties.h = 394;
+    blankSpaceCover = display.createControl<cLabel>(&blankProperties);
 }
 
-void cShiftPattern::showDefaultScreen()
+void cShiftPattern::showCategory()
 {
-    titleBar->show();
-    titleBar->setTitle("Shift + Pattern");
-
     categoryList.start = category;
     categoryList.length = categoryCount;
     categoryList.linesCount = categoryCount;
@@ -105,21 +149,7 @@ void cShiftPattern::showDefaultScreen()
 
     display.setControlText(label[kColCategory], "Category");
     display.setControlText2(label[kColCategory], "Pattern");
-    display.setControlShow(label[kColCategory]);
     display.refreshControl(label[kColCategory]);
-
-    for (uint8_t column = 1; column < 8; ++column)
-    {
-        display.setControlText(label[column], "");
-        display.setControlText2(label[column], "");
-        display.setControlShow(label[column]);
-        display.refreshControl(label[column]);
-    }
-
-    display.setControlShow(blankSpaceCover);
-    display.refreshControl(blankSpaceCover);
-    activateFrame();
-    display.synchronizeRefresh();
 }
 
 void cShiftPattern::activateFrame()
@@ -127,6 +157,96 @@ void cShiftPattern::activateFrame()
     display.setControlValue(frameControl, selectedPlace);
     display.setControlShow(frameControl);
     display.refreshControl(frameControl);
+}
+
+void cShiftPattern::refreshValues(bool force)
+{
+    const uint8_t length = getPatternLength();
+    const uint8_t divider = getPatternDivider();
+
+    if (force || !shownValid || length != shownLength)
+    {
+        shownLength = length;
+        snprintf(lengthText, sizeof(lengthText), "%d", static_cast<int>(length));
+        display.setControlText(label[kColLength], "Length");
+        display.setControlText2(label[kColLength], lengthText);
+        display.refreshControl(label[kColLength]);
+        display.setControlValue(barControl[0], barLength(length));
+        display.setControlShow(barControl[0]);
+        display.refreshControl(barControl[0]);
+    }
+
+    if (force || !shownValid || divider != shownDivider)
+    {
+        shownDivider = divider;
+        snprintf(dividerText, sizeof(dividerText), "%d", static_cast<int>(divider));
+        display.setControlText(label[kColDivider], "Divider");
+        display.setControlText2(label[kColDivider], dividerText);
+        display.refreshControl(label[kColDivider]);
+        display.setControlValue(barControl[1], barDivider(divider));
+        display.setControlShow(barControl[1]);
+        display.refreshControl(barControl[1]);
+    }
+
+#ifdef MOD_PATTERN_BPM
+    const uint16_t bpm = getBpm();
+    if (force || !shownValid || bpm != shownBpm)
+    {
+        shownBpm = bpm;
+        if (bpm == 0)
+        {
+            snprintf(bpmText, sizeof(bpmText), "OFF");
+        }
+        else
+        {
+            snprintf(bpmText, sizeof(bpmText), "%d", static_cast<int>(bpm));
+        }
+        display.setControlText(label[kColBpm], "BPM");
+        display.setControlText2(label[kColBpm], bpmText);
+        display.refreshControl(label[kColBpm]);
+        display.setControlValue(barControl[2], barBpm(bpm));
+        display.setControlShow(barControl[2]);
+        display.refreshControl(barControl[2]);
+    }
+#endif
+
+    shownValid = true;
+    display.synchronizeRefresh();
+}
+
+void cShiftPattern::showDefaultScreen()
+{
+    titleBar->show();
+    titleBar->setTitle("Pattern Settings");
+
+    for (uint8_t column = 0; column < 8; ++column)
+    {
+        display.setControlText(label[column], "");
+        display.setControlText2(label[column], "");
+        display.setControlStyle(label[column],
+                                controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
+        display.setControlStyle2(label[column],
+                                 controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
+        display.setControlColors(label[column], display.getTheme().activeLabelsColors);
+        display.setControlValue(label[column], 1);
+    }
+
+    display.setControlValue(bgLabel, 255);
+    display.refreshControl(bgLabel);
+    showCategory();
+
+    display.setControlShow(blankSpaceCover);
+    display.refreshControl(blankSpaceCover);
+    refreshValues(true);
+
+    for (uint8_t column = 0; column < 8; ++column)
+    {
+        display.setControlShow(label[column]);
+        display.refreshControl(label[column]);
+    }
+
+    activateFrame();
+    display.synchronizeRefresh();
 }
 
 #endif // MOD_PATTERN_SETTINGS

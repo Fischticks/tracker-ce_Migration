@@ -22,3 +22,5 @@
 * **[tracker-lib Repo](https://github.com/polyend/tracker-lib)**
 * **[Polyend Backstage](https://backstage.polyend.com/)**
 * **[The Tracker Overflow (Discord)](https://discord.com/invite/uEPTnwckJV)**
+
+- [FND-03 — Pattern Settings + Pattern BPM](migration/FND-03-pattern-settings)
