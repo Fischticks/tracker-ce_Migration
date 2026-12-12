@@ -5,8 +5,8 @@
 **Accepted clean baseline:** `main` at `95333a0870c2722c15795f7596425e8e882ec3e1`  
 **Last reconciled feature-stack integration commit before FND-05:** `9fa2a0fb8b85f8c75a6d53f2a101f85299d72f4e`  
 **Current PR #18 head:** `3b7354277ba7858fab2c503597bf33d857e7de8e`  
-**Current PR #19 head:** `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2`  
-**Current stack endpoint:** draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), FND-05; its branch is 45 commits ahead and 5 behind the current PR #18 branch and GitHub reports it as not mergeable.  
+**Current PR #19 head:** `f2f23828ec151721b60f81caa0e6cbabd1306abb`  
+**Current stack endpoint:** draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), FND-05; its branch is 49 commits ahead and 5 behind the current PR #18 branch and GitHub reports it as not mergeable.  
 **Merge policy:** All implementation PRs remain draft and unmerged. Do not merge without explicit owner authorization.
 
 This is the first document to consult when resuming migration work. It records the current state of the whole migration, not just the branch or feature discussed most recently. Update it whenever branch order, implementation status, validation, PR state, or the next planned stage changes.
@@ -108,7 +108,7 @@ The following status comes from workflow runs queried against each currently rep
 | #11 Stage 08 | No exact-head workflow run returned in this query. |
 | #12 Stage 09 | No exact-head workflow run returned in this query. |
 | #13–18 | Firmware build, Quantize host tests, Lazy Chop host tests, and migration feature matrix completed successfully on each queried head. |
-| #19 FND-05 | No workflow run returned for current head `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2`. Runs associated with source/test commit `5e2f0650ddb02bd5043d6228730d79019077f3a0` were cancelled, including FND-05 host tests, Quantize/Lazy Chop regression tests, firmware builds, and feature matrices. |
+| #19 FND-05 | No workflow run returned for current head `f2f23828ec151721b60f81caa0e6cbabd1306abb`. Runs associated with source/test commit `5e2f0650ddb02bd5043d6228730d79019077f3a0` were cancelled, including FND-05 host tests, Quantize/Lazy Chop regression tests, firmware builds, and feature matrices. |
 
 PR #19's current head is therefore **not CI-verified**. Do not describe its cancelled runs as failures, passes, or pending checks. The branch's source implementation and its automated validation status are separate facts.
 
@@ -266,4 +266,4 @@ The PR reports 45 commits in its head history. The current branch comparison aga
 
 **Live implementation status:** FND-05 source implementation is present on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, current head `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2`. PR #19 targets PR #18's branch, but its recorded base SHA is `3c022ff360124779812b7f773db6ecbe1beb9b9a`, while the current PR #18 head is `3b7354277ba7858fab2c503597bf33d857e7de8e`. Comparing the current branches reports `diverged`, 45 commits ahead and 5 behind; GitHub PR metadata reports `mergeable: false`. The branch therefore needs an explicit ancestry/integration review before it can be considered aligned with its current parent. No rebase, merge, or force update has been performed here.
 
-The latest source/test commit named in the PR description, `5e2f0650ddb02bd5043d6228730d79019077f3a0`, has cancelled runs for the FND-05 registry host workflow, Quantize and Lazy Chop regression workflows, firmware build, and feature matrices. The current head `ee37ddb...` has no workflow runs returned by the exact-head query. CI is therefore **not verified** on the current PR head. Hardware validation remains outstanding. `migration/main` remains untouched; no PR has been merged.
+The latest source/test commit named in the PR description, `5e2f0650ddb02bd5043d6228730d79019077f3a0`, has cancelled runs for the FND-05 registry host workflow, Quantize and Lazy Chop regression workflows, firmware build, and feature matrices. The current head `f2f2382...` has no workflow runs returned by the exact-head query. CI is therefore **not verified** on the current PR head. Hardware validation remains outstanding. `migration/main` remains untouched; no PR has been merged.
