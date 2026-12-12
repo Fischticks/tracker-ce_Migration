@@ -7,6 +7,9 @@
 #include "cr_section_macros.h"
 #include "mtGridEditor.h"
 #include "mtPadsBacklight.h"
+#ifdef MOD_MIDI_SLOT_SELECT
+#include "mtMidiSlotSelect.h"
+#endif
 
 __NOINIT(EXTERNAL_RAM) static char s_configHintBuf[640];
 __NOINIT(EXTERNAL_RAM) static char s_aboutTextBuf[2048];
@@ -501,6 +504,9 @@ void cConfigEditor::hideConfigItemDesctription()
 
 void cConfigEditor::reloadConfigLabels()
 {
+#ifdef MOD_MIDI_SLOT_SELECT
+    midiSlotSelectRefreshLabels();
+#endif
     for (uint8_t i = 0; i < 8; i++)
     {
         display.setControlColors(label[i], display.getTheme().activeLabelsColors);

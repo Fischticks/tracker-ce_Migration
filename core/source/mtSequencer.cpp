@@ -3496,8 +3496,14 @@ void Sequencer::handleNoteOff(byte channel, // pochodzenie grida np. GRID_OUTSID
             for (uint8_t tr = 0; tr < kAllTracks; tr++)
             {
                 uint8_t destinationStep = getDestRecordingStep(tr, !recMicrotiming(), true);
-                bool shouldOff = (player.track[tr].recOpen || player.track[tr].noteOpen) &&
-                                 player.track[tr].stepSent.note == note;
+                const bool matchesRelease =
+                  padInstrumentEdit
+                    ? (player.track[tr].stepSent.instrument == source ||
+                       player.track[tr].stepSent.instrument ==
+                         MIDI_INSTRUMENTS_START_IDX + (source % kMidiInstrumentsCount))
+                    : (player.track[tr].stepSent.note == note);
+                bool shouldOff =
+                  (player.track[tr].recOpen || player.track[tr].noteOpen) && matchesRelease;
 
                 if (shouldOff)
                 {

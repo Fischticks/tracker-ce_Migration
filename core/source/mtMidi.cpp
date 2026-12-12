@@ -1,4 +1,7 @@
 #include "mtSequencer.h"
+#ifdef MOD_MIDI_SLOT_SELECT
+#include "mtMidiSlotSelect.h"
+#endif
 
 #include "configEditor/configEditor.h"
 #include "instrumentEditor/instrumentEditor.h"
@@ -89,6 +92,28 @@ uint8_t isIncomingChannelDesired(uint8_t chan)
     return (mtConfig.midi.notesInChannel == chan || mtConfig.midi.notesInChannel == 0);
 }
 
+#ifdef MOD_MIDI_SLOT_SELECT
+static bool handleMidiSlotSelectNoteOn(uint8_t src,uint8_t channel,uint8_t rawPitch,uint8_t velocity)
+{
+    int16_t slot=-1;bool startSlot=false,recording=false;
+    if(!midiSlotSelectBeginNote(src,channel,rawPitch,sequencer.isRec(),slot,startSlot,recording))return false;
+    if(slot<0||!startSlot)return true;
+    sendSelection();mtProject.values.lastUsedInstrument=static_cast<uint8_t>(slot);
+    if(recording)sequencer.handleNoteOn(Sequencer::GRID_INSIDE_PATTERN_INSTRUMENT,Sequencer::STEP_NOTE_DEFAULT,velocity,slot);
+    else{const int inst=PTE->isSelectionOrCursorInMidiTracks()?MIDI_INSTRUMENTS_START_IDX+(slot%kMidiInstrumentsCount):slot;sequencer.setSelectionInstrument(inst);}
+    patternEditor.refreshPatternFromOutsideModule();return true;
+}
+static bool handleMidiSlotSelectNoteOff(uint8_t src,uint8_t channel,uint8_t rawPitch)
+{
+    int16_t slot=-1;bool release=false,recording=false;
+    if(midiSlotSelectEndNote(src,channel,rawPitch,slot,release,recording)){
+        if(release&&recording&&sequencer.isRec()&&slot>=0){sendSelection();sequencer.handleNoteOff(Sequencer::GRID_INSIDE_PATTERN_INSTRUMENT,Sequencer::STEP_NOTE_DEFAULT,0,slot);patternEditor.refreshPatternFromOutsideModule();}
+        return true;
+    }
+    return midiSlotSelectContextActive()&&sequencer.getMidiInVoiceMode()==sequencer.midiInVoiceMode_sequencer;
+}
+#endif
+
 void handleJackNoteOn(byte channel, byte pitch, byte velocity)
 {
     //	Serial.printf("ON\tch: %d, pitch: %d, velo: %d \r\n", channel, pitch,
@@ -108,11 +133,18 @@ void handleJackNoteOn(byte channel, byte pitch, byte velocity)
         if (isIncomingChannelDesired(channel))
         {
 
+#ifdef MOD_MIDI_SLOT_SELECT
+            const uint8_t rawPitch = pitch;
+#endif
             int8_t transp = 12 * (mtConfig.midi.middleC - 2);
             pitch = clamp(pitch + transp, 0, 127);
 
             if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_sequencer)
             {
+#ifdef MOD_MIDI_SLOT_SELECT
+                if (handleMidiSlotSelectNoteOn(kMidiSlotSelectInputJack, channel, rawPitch, velocity))
+                    return;
+#endif
                 sendSelection();
 
                 sequencer.handleNoteOn(
@@ -152,11 +184,18 @@ void handleUsbNoteOn(byte channel, byte pitch, byte velocity)
     {
         if (isIncomingChannelDesired(channel))
         {
+#ifdef MOD_MIDI_SLOT_SELECT
+            const uint8_t rawPitch = pitch;
+#endif
             int8_t transp = 12 * (mtConfig.midi.middleC - 2);
             pitch = clamp(pitch + transp, 0, 127);
 
             if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_sequencer)
             {
+#ifdef MOD_MIDI_SLOT_SELECT
+                if (handleMidiSlotSelectNoteOn(kMidiSlotSelectInputUsb, channel, rawPitch, velocity))
+                    return;
+#endif
                 sendSelection();
 
                 sequencer.handleNoteOn(
@@ -182,6 +221,10 @@ void handleUsbNoteOn(byte channel, byte pitch, byte velocity)
 
 void handleJackNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
 {
+#ifdef MOD_MIDI_SLOT_SELECT
+    if (handleMidiSlotSelectNoteOff(kMidiSlotSelectInputJack, channel, pitch))
+        return;
+#endif
 
     //	Serial.printf("OFF\tch: %d, pitch: %d, velo: %d\r\n", channel, pitch,
     //					velocity);
@@ -228,6 +271,10 @@ void handleJackNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
 
 void handleUsbNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
 {
+#ifdef MOD_MIDI_SLOT_SELECT
+    if (handleMidiSlotSelectNoteOff(kMidiSlotSelectInputUsb, channel, pitch))
+        return;
+#endif
 
     //	Serial.printf("OFF\tch: %d, pitch: %d, velo: %d\r\n", channel, pitch,
     //					velocity);

@@ -4,6 +4,8 @@
 #include "config.h"
 #include "mtEnvelopeGenerator.h"
 #include <stdint.h>
+#include <stddef.h>
+#include "mtMidiSlotSelectMapping.h"
 
 //=====================================================================
 //=====================================================================
@@ -1116,6 +1118,12 @@ struct strMtConfig
         uint8_t slaveClockComp;
         uint8_t programChangeInMode;
         uint8_t programChangeInChannel;
+        uint8_t midiSlotSelectEnabled;
+        uint8_t midiSlotSelectMode;
+        uint8_t midiSlotSelectStartNote;
+        uint8_t midiSlotSelectWhiteKeyOctave;
+        uint8_t midiSlotSelectConfigMarker;
+        uint8_t midiSlotSelectReserved;
     } midi;
 
     struct strGlobalValues
@@ -1208,6 +1216,14 @@ struct strMtConfig
     // /\ dodawac nowe wartosci do podstruktur powyżej na końcach każdej ze struktur
     // \/ jesli chcemy dodawac nowe podstruktury wymagana jest edycja mtConfig.cpp
 };
+
+static_assert(sizeof(strMtConfig::strMIDIValues) == 21, "MIDI config layout must remain 21 bytes");
+static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectEnabled) == 15);
+static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectMode) == 16);
+static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectStartNote) == 17);
+static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectWhiteKeyOctave) == 18);
+static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectConfigMarker) == 19);
+static_assert(offsetof(strMtConfig::strMIDIValues, midiSlotSelectReserved) == 20);
 
 //----------------------------------------------------------------------------------
 struct strRecentFile
