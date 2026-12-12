@@ -52,6 +52,17 @@ DEFINES += $(FW_VERSION_DEFINES) $(CUSTOM_DEFINES)
 
 ifeq ($(PLATFORM), MK66)
 COMPILER_OPTIONS+=-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 
+# Experimental: .psyn synth host on the Original Tracker (MK66). Off by default.
+#   make original ORIGINAL_PSYN=1
+ifeq ($(ORIGINAL_PSYN),1)
+DEFINES+=-DFEATURE_SYNTH -DFEATURE_SYNTH_ORIGINAL -DPRODUCT_TRACKER_ORIGINAL
+# __fp16 is used by PolySynth/Patch.h; the IMX flags already carry this.
+COMPILER_OPTIONS+=-mfp16-format=ieee
+# Flash is the scarce resource on the Original. Build the non-realtime UI / file code for size
+# (-Os); audio-engine, sequencer, display and libs/Audio code keep -O2.
+ORIGINAL_PSYN_SIZE_DIRS := interface FileManager Exporter effector synth libs/NewDisplay
+$(foreach d,$(ORIGINAL_PSYN_SIZE_DIRS),$(eval $(OBJ_DIR)/$(d)/%.o: COMPILER_OPTIONS+=-Os))
+endif
 else ifeq ($(PLATFORM), IMX)
 COMPILER_OPTIONS+=-mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfp16-format=ieee
 DEFINES+=-DPLATFORM_IMX -DFEATURE_SYNTH

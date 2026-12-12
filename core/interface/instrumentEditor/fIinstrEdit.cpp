@@ -2168,7 +2168,7 @@ void changeParamsCCF(int16_t value)
 
 void cInstrumentEditor::onControlChangeReceive(int param, int value)
 {
-#ifdef FEATURE_SYNTH
+#if GUI_HANDLE_SYNTH
     if (isSynthInstrument(mtProject.values.lastUsedInstrument))
     {
         int synthIdx = instrumentIdxToSynthIdx(mtProject.values.lastUsedInstrument);
@@ -2197,7 +2197,7 @@ void cInstrumentEditor::onControlChangeReceive(int param, int value)
                              getControlChangeDelta(SampleInstrumentParamsCC(param), value));
 }
 
-#ifdef FEATURE_SYNTH
+#if GUI_HANDLE_SYNTH
 void cInstrumentEditor::handleSynthParamControlChange(int synthPartIdx,
                                                       SynthInstrumentParamsCC paramCcId,
                                                       int value)

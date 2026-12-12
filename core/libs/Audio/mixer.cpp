@@ -171,7 +171,7 @@ template class AudioMixer<7>;
 template class AudioMixer<8>;
 template class AudioMixer<10>;
 template class AudioMixer<18>;
-#ifdef PLATFORM_IMX
+#if defined(PLATFORM_IMX) || defined(FEATURE_SYNTH)
 template class AudioMixer<11>;
 template class AudioMixer<21>;
 #endif

@@ -14,7 +14,7 @@
 
 #define FEATURE_SEQUENCER
 
-#elif defined(PRODUCT_PLAY_PLUS) || defined(PRODUCT_TRACKER_PLUS)
+#elif defined(PRODUCT_PLAY_PLUS) || defined(PRODUCT_TRACKER_PLUS) || defined(PRODUCT_TRACKER_ORIGINAL)
 
 #else
 #error "No product configuration defined"

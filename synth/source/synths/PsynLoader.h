@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PolySynth/FileSystem.h"
+#include "PolySynth/MemoryBudget.h"
 #include "PolySynth/Synth.h"
 #include "instrument/InstrumentTypeRegistry.h"
 
@@ -12,8 +13,9 @@ namespace polysynth
 class PsynLoader
 {
   public:
-    static constexpr size_t kArenaSize = 3 * 640 * 1024; // 1,920 KB in external SDRAM
-    static constexpr size_t kMaxPreloadBytes = 1024 * 1024; // Preload up to 1 MB of .psyn images at boot
+    // External SDRAM arena and preload cap; per-product values live in PolySynth/MemoryBudget.h
+    static constexpr size_t kArenaSize = budget::kArenaBytes;
+    static constexpr size_t kMaxPreloadBytes = budget::kMaxPreloadBytes;
 
     struct RescanResult
     {

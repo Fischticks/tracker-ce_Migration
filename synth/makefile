@@ -90,6 +90,9 @@ endif
 ifeq ($(PRODUCT), TrackerPlus)
 DEFINES:=$(DEFINES) -DPRODUCT_TRACKER_PLUS
 endif
+ifeq ($(PRODUCT), TrackerOriginal)
+DEFINES:=$(DEFINES) -DPRODUCT_TRACKER_ORIGINAL
+endif
 
 COMPILER_OPTIONS=-Wall -Wextra -Werror -c -fno-builtin -fno-common -ffunction-sections -fdata-sections -ffreestanding -fsingle-precision-constant -ffast-math
 CPP_OPTIONS=-std=c++20 -includecstdint -felide-constructors -includecstdint -Wno-psabi
@@ -114,16 +117,25 @@ endif
 DEFINES:=$(DEFINES) -DTEST_DATA_PATH=\"$(CURDIR)/tests-data/regression\"
 REGRESSION_LD_FLAGS=-lsndfile
 else
-DEFINES+=-DCPU_MIMXRT1051CVL5B -DCPU_MIMXRT1051CVL5B_cm7 -DFSL_RTOS_BM -DSDK_OS_BAREMETAL -DSDK_DEBUGCONSOLE=0 -D__MCUXPRESSO -D__USE_CMSIS -D__NEWLIB__ -DFMT_STATIC_THOUSANDS_SEPARATOR="','"
+ifeq ($(PLATFORM), IMX)
+DEFINES+=-DCPU_MIMXRT1051CVL5B -DCPU_MIMXRT1051CVL5B_cm7 -DFSL_RTOS_BM -DSDK_OS_BAREMETAL -DSDK_DEBUGCONSOLE=0 -D__MCUXPRESSO -D__USE_CMSIS
+endif
+DEFINES+=-D__NEWLIB__ -DFMT_STATIC_THOUSANDS_SEPARATOR="','"
 CPP_OPTIONS+=-fno-exceptions -fno-rtti
 ifdef DEBUG
 COMPILER_OPTIONS+=-Og -DDEBUG
 else
+# The host is control-plane code (loader, patches, stores); DSP lives in the plugins.
+# On the Original (MK66) flash is the scarce resource, so optimise the host for size.
+ifeq ($(PLATFORM), MK66)
+COMPILER_OPTIONS+=-Os -DNDEBUG
+else
 COMPILER_OPTIONS+=-O3 -DNDEBUG
+endif
 endif
 COMPILER_OPTIONS+=-g -mfloat-abi=hard -mthumb -fstack-usage -specs=nano.specs
 ifeq ($(PLATFORM), MK66)
-COMPILER_OPTIONS+=-mcpu=cortex-m4 -mfpu=fpv4-sp-d16
+COMPILER_OPTIONS+=-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfp16-format=ieee
 else ifeq ($(PLATFORM), IMX)
 COMPILER_OPTIONS+=-mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfp16-format=ieee
 else 

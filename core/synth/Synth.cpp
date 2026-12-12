@@ -27,6 +27,7 @@
 #include "util.h"
 #include "util_math.h"
 
+#include "PolySynth/MemoryBudget.h"
 #include "PolySynth/Patch.h"
 #include "cr_section_macros.h"
 #include "fileManager.h"
@@ -38,6 +39,8 @@
 
 __NOINIT(EXTERNAL_RAM) alignas(32) static uint8_t s_psynRamPool[PSYN_RAM_POOL_SIZE];
 static std::size_t s_psynRamPoolOffset = 0;
+static_assert(PSYN_RAM_POOL_SIZE >= polysynth::budget::kPoolBytes,
+              "PSYN_RAM_POOL_SIZE must cover the polysynth::budget pool");
 
 namespace
 {
@@ -164,7 +167,7 @@ void Synth::init(Platform* platform, std::function<tiny_optional<float>()> getTe
       std::make_unique<FileSystemAdapter>(samplesDir + "/", filesystem));
 
     sampleStore = synth->createSampleStore(polysynth::Synth::FileSystemId::kSamples);
-    synth->initSamplePool(4 * 1024 * 1024, sampleStore);
+    synth->initSamplePool(polysynth::budget::kSynthSamplePoolBytes, sampleStore);
 
     synthTypes.clear();
     const auto availableIds = synth->getInstrumentTypeIds();

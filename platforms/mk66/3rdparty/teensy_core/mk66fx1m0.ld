@@ -123,8 +123,8 @@ SECTIONS
 		. = ALIGN(4);
 		_sbss = .;
 		__bss_start__ = .;
-		*(EXCLUDE_FILE(*libTracker.a:*) .bss*)
-		*(EXCLUDE_FILE(*libTracker.a:*) COMMON)
+		*(EXCLUDE_FILE(*libTracker.a:* *libPolySynth.a:*) .bss*)
+		*(EXCLUDE_FILE(*libTracker.a:* *libPolySynth.a:*) COMMON)
 		. = ALIGN(4);
 	} > RAM
 

@@ -383,7 +383,12 @@ void patchThumbMovwMovt(uint8_t* loc, uint16_t imm16)
 
 void syncInstructionCache([[maybe_unused]] void* addr, [[maybe_unused]] size_t size)
 {
-#if defined(__arm__) || defined(__thumb__)
+#if defined(PRODUCT_TRACKER_ORIGINAL)
+    // Cortex-M4 (MK66): no instruction/data cache control registers. The LMEM code cache only
+    // covers the code bus (flash/SRAM_L), not the SDRAM arena, so barriers are sufficient.
+    asm volatile("dsb 0xf" ::: "memory");
+    asm volatile("isb 0xf" ::: "memory");
+#elif defined(__arm__) || defined(__thumb__)
     asm volatile("dsb 0xf" ::: "memory");
     asm volatile("isb 0xf" ::: "memory");
 

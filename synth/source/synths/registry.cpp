@@ -75,7 +75,7 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
     registry.addInstrumentType(static_cast<int>(InstrumentTypeId::kMidiOut), createMidiOut());
     registry.addInstrumentType(1, PsynLoader::createFallbackSynth());
 #ifndef UNIT_TESTS
-#if !defined(PRODUCT_PLAY_PLUS) && !defined(PRODUCT_TRACKER_PLUS)
+#if !defined(PRODUCT_PLAY_PLUS) && !defined(PRODUCT_TRACKER_PLUS) && !defined(PRODUCT_TRACKER_ORIGINAL)
     registry.addInstrumentType(static_cast<int>(InstrumentTypeId::kDelay),
                                createDelay(largeBuffersAlloc));
     registry.addInstrumentType(static_cast<int>(InstrumentTypeId::kReverb),

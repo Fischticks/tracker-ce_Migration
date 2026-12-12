@@ -197,7 +197,7 @@ class cInstrumentEditor : public ModuleBase
     int16_t getControlChangeDelta(SampleInstrumentParamsCC param, int cc_value);
     void changeControlChangeParam(SampleInstrumentParamsCC param, int16_t delta);
     int getEnvelopeIdx(SampleInstrumentParamsCC param);
-#ifdef FEATURE_SYNTH
+#if GUI_HANDLE_SYNTH
     void handleSynthParamControlChange(int synthPartIdx,
                                        SynthInstrumentParamsCC paramCcId,
                                        int value);

@@ -1,0 +1,76 @@
+# Experimental `.psyn` synth host on the Original Tracker (MK66)
+
+Status: **experimental, off by default, build-verified only. Not run on hardware.**
+Branch: `claude/original-psyn-host` (based on `main`). Companion plugin builds:
+`Fischticks/PSYN_workshop`, branch `claude/psyn-original-plus-targets` (`make psyn TARGET=original`).
+
+## Build
+
+```
+make original                    # unchanged: stock Original firmware
+make original ORIGINAL_PSYN=1    # experimental: libPolySynth linked, FEATURE_SYNTH on
+```
+
+`ORIGINAL_PSYN=1` builds `libPolySynth` for MK66 (`PLATFORM=MK66 PRODUCT=TrackerOriginal`, Cortex-M4F, FPv4-SP,
+`-Os`), compiles core with `-DFEATURE_SYNTH -DFEATURE_SYNTH_ORIGINAL -DPRODUCT_TRACKER_ORIGINAL`, and links it.
+
+## What was verified (xPack arm-none-eabi-gcc 10.3.1-2.3, clean builds)
+
+| Build | FLASH (1 MB) | RAM (256 KB) | SDRAM (16 MB) |
+|---|---|---|---|
+| `make original` (this branch) | 914,420 B (87.21%) | 180,860 B | 15,686,400 B |
+| `make original ORIGINAL_PSYN=1` | 1,031,636 B (98.38%) | 188,552 B | 16,626,456 B (99.10%) |
+
+* The flag-off Original numbers are identical to `main` before the change.
+* `make plus` still builds (exit 0). Plus/Mini binary size was not compared against `main`.
+* Not done: any run on hardware, any audio, any test of the loader on an M4.
+
+## Changes
+
+* `synth/makefile`: MK66 branch fixed (IMX-only defines moved under `PLATFORM=IMX`, `-mfp16-format=ieee`, `-Os` on MK66),
+  new product `TrackerOriginal`.
+* `synth/config/config.h`, `registry.cpp`: `PRODUCT_TRACKER_ORIGINAL` treated like Plus for synth config.
+* `synth/include/PolySynth/MemoryBudget.h` (new): per-product SDRAM budgets. Plus/Mini values unchanged (6 MB pool);
+  Original: arena 512 KB, preload cap 256 KB, synth sample pool 256 KB, misc 128 KB = 896 KB.
+* `PsynLoader.cpp`: Cortex-M7 cache-register code is skipped for the Original (barriers only).
+* `core/makefile`, `Makefile`, `platforms/mk66/makefile`: `ORIGINAL_PSYN` flag and linking. Core UI/file/synth glue
+  (`interface FileManager Exporter effector synth libs/NewDisplay`) is built `-Os` in this mode only; audio code stays `-O2`.
+* `core/source/mtStructs.h`: `PSYN_RAM_POOL_SIZE` for MK66 comes from the budget; `SAMPLE_MEMORY_SIZE` untouched.
+* `core/libs/Audio/mixer.cpp`: `AudioMixer<11>/<21>` instantiated whenever `FEATURE_SYNTH` is set.
+* `fIinstrEdit.cpp`, `instrumentEditor.h`: three synth blocks guarded by `GUI_HANDLE_SYNTH` (same value as before on Plus/Mini).
+* `mk66fx1m0.ld`: `libPolySynth.a` `.bss` goes to the upper SRAM block like `libTracker.a` (SRAM_L is full).
+* `platforms/mk66/source/psyn_syscalls.cpp` (new): weak `_gettimeofday` from the RTC.
+
+## Not done / open
+
+* **No synth UI on the Original** (`GUI_HANDLE_SYNTH` is 0). A `.psyn` has no way to be selected or played yet; the next
+  step is a minimal test path (M1).
+* **Persistence not analysed.** `mtStructs.h` has `FEATURE_SYNTH` regions (instrument counts) that change struct layouts.
+  With the flag on, Original projects may not be compatible with stock Original firmware. Must be checked before use.
+* **Audio path not verified:** synth voices are mixed through `AudioMixer<11>/<21>` on the Original's mixer; untested.
+* **Flash margin is about 17 KB.** Further growth needs cuts (candidates: fmt `format.o` 27 KB, unused sequencer/arp/grid
+  classes ~25 KB, `PsynLoader` 19 KB).
+* SDRAM headroom is about 150 KB; the pool is a static array, so the linker enforces it.
+* Plugin code executes from SDRAM (system bus). Its speed is unmeasured.
+* No `.psyn` target/CPU field in the header, so an M7 image is not rejected on the Original (faults on FPv5 instructions).
+
+## Optimization notes
+
+Implemented: smaller arena/preload/sample-pool limits (MemoryBudget.h); `-Os` host; `fpv4-sp-d16` plugins from PSYN_workshop.
+
+Findings that changed the plan:
+* **Hot code in SRAM does not fit as-is.** Moving `PolySynth::update` (2.2 KB) to `.fastrun` made `.data` push SRAM_L past
+  0x20000000 (link error), so the lower SRAM block has under ~2 KB spare. The "79 KB free" is in the upper block, which the
+  `.data` copy cannot use without a linker-script change. I removed that experiment. Next idea: a dedicated section in the
+  upper SRAM block loaded by an explicit copy at startup.
+* **A mono path already exists** in `synth_PolySynth.cpp` (`monoPart`, `reuseUnmodifiedMono`); mono plugins already skip the
+  stereo work. Nothing further was added.
+* **`format.o` (fmt) is the biggest single host object.** Replacing float formatting would save about 20 KB.
+
+Plus/Mini ideas, **documented only, not implemented**:
+* Place the hottest plugin functions in ITCM (about 66 KB free per `docs/memory_map.md`): needs a self-contained hot section
+  or `-mlong-calls` (SDRAM and ITCM are far apart) and a per-plugin budget with eviction. Profile first; the M7 caches may
+  already hide most of the cost.
+* DTCM has only about 13–15 KB free, so hot data cannot follow the code.
+* Voice loops: prefer multiply-accumulate patterns and fewer divides (benefits M7 and M4).
+* Arena/preload limits give little on Plus/Mini: the pool is fixed and SDRAM is nearly full.

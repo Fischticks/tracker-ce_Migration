@@ -38,14 +38,25 @@ original:
 	@echo " Building Original Tracker (MK66) - $(EDITION_NAME) $(ORIGINAL_VER_MAJOR).$(ORIGINAL_VER_MINOR).$(ORIGINAL_VER_PATCH)$(ORIGINAL_BETA_SUFFIX) ($(BUILD_TAG))"
 	@echo "=================================================================="
 	@rm -f "$(MK66_DIR)/build/obj/source/PlatformImpl.o"
+ifeq ($(ORIGINAL_PSYN),1)
+	@echo " (experimental) .psyn synth host enabled for the Original (ORIGINAL_PSYN=1)"
+	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
+		TOOLCHAIN="$(TOOLCHAIN)" \
+		PLATFORM=MK66 PRODUCT=TrackerOriginal \
+		POLYUTIL_DIR="$(UTIL_DIR)" \
+		POLYDSP_DIR="$(SYNTH_DIR)"
+endif
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=MK66 PRODUCT=ORIGINAL \
+		ORIGINAL_PSYN="$(ORIGINAL_PSYN)" \
 		POLYUTIL_DIR="$(UTIL_DIR)" \
 		POLYSYNTH_DIR="$(SYNTH_DIR)"
 	$(MAKE) -C "$(MK66_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		TRACKER_DIR="$(CORE_DIR)" \
+		ORIGINAL_PSYN="$(ORIGINAL_PSYN)" \
+		POLYSYNTH_DIR="$(SYNTH_DIR)" \
 		PRODUCT=ORIGINAL \
 		TARGET_POSTFIX="$(ORIGINAL_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
