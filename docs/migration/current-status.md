@@ -3,7 +3,8 @@
 **Status date:** 2026-12-12  
 **Current migration repository:** [Fischticks/tracker-ce_Migration](https://github.com/Fischticks/tracker-ce_Migration)  
 **Accepted clean baseline:** `main` at `95333a0870c2722c15795f7596425e8e882ec3e1`  
-**Current integration tip:** `migration/shift-perform-track-scoped-pattern-length` at `9fa2a0fb8b85f8c75a6d53f2a101f85299d72f4e`  
+**Last feature-code integration commit:** `9fa2a0fb8b85f8c75a6d53f2a101f85299d72f4e`  
+**Continuity documentation:** added after the feature-code endpoint in the December 12 documentation-only commit; use the live [PR #18 head](https://github.com/Fischticks/tracker-ce_Migration/pull/18) as the current branch SHA.  
 **Current stack endpoint:** PR [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18)  
 **Merge policy:** All implementation PRs remain draft and unmerged. Do not merge without explicit owner authorization.
 
