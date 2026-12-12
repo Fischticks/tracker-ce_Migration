@@ -1,16 +1,15 @@
 name: Lazy Chop Sister Feature Build Matrix
 
 on:
-  pull_request:
-    branches: [ 'migration/**' ]
-    paths:
-      - 'core/**'
-      - 'custom-firmware.mk'
-      - '.github/workflows/lazy-chop-feature-matrix.yml'
+  # This is an opt-in diagnostic matrix, not a routine per-PR build.
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: lazy-chop-feature-matrix-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
