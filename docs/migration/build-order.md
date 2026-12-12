@@ -91,3 +91,17 @@ This was the pre-implementation checkpoint and is retained as design history. It
 - Hardware validation remains outstanding. PR #19 remains draft and unmerged.
 
 FND-05 is registry infrastructure only. Step Jump/Condition execution remains Stage 16; Retrigger remains hidden until Stage 17.
+
+## FND-05 exact-head validation checkpoint — 2026-12-12
+
+This checkpoint supersedes the earlier pre-validation statements in this document. On PR #19 head `e7afa1bdd42a3924d8f549cc9e491460eefdd958`:
+
+- FND-05 FX Registry Host Tests #47: passed.
+- FND-04 Quantize Host Tests #226: passed.
+- Lazy Chop Batch Insertion Host Tests #188: passed.
+- Build Tracker CE Firmware #379: passed for Original Tracker, Tracker+, and Tracker Mini; PTFX/PSYN packaging and SD-card assembly succeeded; firmware and SD artifacts were uploaded and PR download links posted.
+- Migration Feature-Flag Matrix #171: skipped because it is configured for manual dispatch.
+
+The branch compares as 61 commits ahead and 0 behind PR #18's `migration/shift-perform-track-scoped-pattern-length` head. GitHub reports mergeable. PR #19 remains draft and unmerged.
+
+The successful default-configuration three-target build does not satisfy the separate full-firmware feature-flag matrix requirement. The FND-05 host test does compile/run extracted registry conversion/count methods under both Retrigger flag states, but it does not build the firmware targets under both states. Also, the current host test is a source-contract test; the specification's proposed UI boundary-behavior exercises and Synth/missing-SD help-fallback checks are not established by that test. Hardware validation remains outstanding. Keep these evidence categories separate and do not mark FND-05 complete until the remaining acceptance work is resolved.
