@@ -133,7 +133,7 @@ void cInstrumentEditor::initDisplayControls()
     labelArrow.bitmaps[1].xValue = (800 / 8) * 1 + (800 / 16) + 10;
     labelArrow.bitmaps[1].yValue = 450;
 
-    labelDataMore.dotIndicator.count = 2;
+    labelDataMore.dotIndicator.count = 3;
     labelDataMore.dotIndicator.current = 0;
 
     strControlProperties prop3;
@@ -895,7 +895,7 @@ void cInstrumentEditor::showInstrumentParams()
     display.setControlText2(label[6], "");
     display.setControlText2(label[7], "");
 
-    labelDataMore.dotIndicator.count = 2;
+    labelDataMore.dotIndicator.count = 3;
     labelDataMore.dotIndicator.current = 0;
     display.setControlData(label[7], &labelDataMore);
 
