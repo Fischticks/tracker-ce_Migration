@@ -804,7 +804,14 @@ void cInstrumentEditor::showEffectMoreScreen()
                              controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
     display.setControlColors(label[0], display.getTheme().activeButtonLabelsColors);
 
-    display.setControlText(label[7], "Back");
+    // Keep unused slots visibly inactive rather than retaining the previous page's
+    // active button fill.
+    for (uint8_t i = 1; i < 7; i++)
+    {
+        display.setControlColors(label[i], display.getTheme().inactiveLabelsColors);
+    }
+
+    display.setControlText(label[7], "More");
     labelDataMore.dotIndicator.count = 3;
     labelDataMore.dotIndicator.current = 2;
     display.setControlData(label[7], &labelDataMore);
