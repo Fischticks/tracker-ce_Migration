@@ -162,45 +162,6 @@ void cPerformEngine::loadSelectedValuesToTempValues()
     }
 }
 
-void cPerformEngine::captureSlotRecallState(uint8_t slot,
-                                               uint8_t& selectedRow,
-                                               int16_t& activeValue) const
-{
-    if (slot >= 12)
-    {
-        selectedRow = 0;
-        activeValue = 0;
-        return;
-    }
-
-    selectedRow = slotToRow[slot];
-    activeValue = slotsTempValues[slot];
-}
-
-void cPerformEngine::restoreSlotRecallState(uint8_t slot,
-                                             uint8_t selectedRow,
-                                             int16_t activeValue)
-{
-    if (slot >= 12)
-        return;
-
-    slotToRow[slot] = slotToFx[slot] == 0 ? 0 : (selectedRow > 4 ? 4 : selectedRow);
-    slotsTempValues[slot] = activeValue;
-    if (slotToRow[slot] > 0 && slotToRow[slot] < 4)
-        *(slotRowToValue + (slot * 4) + slotToRow[slot]) = activeValue;
-
-    const uint8_t fx = slotToFx[slot];
-    if (fx == 0 || !fxList[fx]->setup->isGlobalFx)
-        return;
-
-    // Restore this one protected global assignment directly. This intentionally
-    // bypasses manual-change invalidation while the Shift + Perform buffer is valid.
-    if (slotToRow[slot] > 0)
-        fxList[fx]->setFunct(0, activeValue);
-    else
-        fxList[fx]->clearFunct(0);
-}
-
 void cPerformEngine::toggleTrackState(uint8_t track)
 {
     if (track >= getProjectMaxTracks())
