@@ -110,7 +110,7 @@ static bool handleMidiSlotSelectNoteOff(uint8_t src,uint8_t channel,uint8_t rawP
         if(release&&recording&&sequencer.isRec()&&slot>=0){sendSelection();sequencer.handleNoteOff(Sequencer::GRID_INSIDE_PATTERN_INSTRUMENT,Sequencer::STEP_NOTE_DEFAULT,0,slot);patternEditor.refreshPatternFromOutsideModule();}
         return true;
     }
-    return midiSlotSelectContextActive()&&sequencer.getMidiInVoiceMode()==sequencer.midiInVoiceMode_sequencer;
+    return false; // Unmatched Note-Off may belong to a regular note started before Slot Select activated.
 }
 #endif
 
