@@ -527,7 +527,13 @@ void cPatternEditor::refreshPattern()
     {
         if (sequencer.isPlayingSelectionLooped())
         {
-            trackerPattern.actualStep = trackerPattern.playheadPosition;
+            if (trackerPattern.actualStep != trackerPattern.playheadPosition)
+            {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
+                trackerPattern.actualStep = trackerPattern.playheadPosition;
+            }
             trackerPattern.selectState = 1;
         }
         else if (sequencer.isPlayingSelection())
@@ -540,12 +546,21 @@ void cPatternEditor::refreshPattern()
             trackerPattern.selectState = 1;
             trackerPattern.playheadStartTrack = 0;
             trackerPattern.playheadEndTrack = getProjectMaxTracks() - 1;
-            trackerPattern.actualStep = trackerPattern.playheadPosition;
+            if (trackerPattern.actualStep != trackerPattern.playheadPosition)
+            {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
+                trackerPattern.actualStep = trackerPattern.playheadPosition;
+            }
         }
         else if (!sequencer.isPlay())
         {
             if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
             {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
                 trackerPattern.actualStep = 0;
             }
         }
@@ -569,6 +584,9 @@ void cPatternEditor::refreshPattern()
         {
             if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
             {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
                 trackerPattern.actualStep = 0;
             }
         }
@@ -927,6 +945,14 @@ char getHexFromInt(int16_t val, uint8_t index)
 // odczytywanie dlugosci i pozycji odtwarzania aktualnej sekewncji
 void cPatternEditor::readPatternState()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    static int16_t lastQuantizePatternNumber = -1;
+    if (lastQuantizePatternNumber != mtProject.values.actualPattern)
+    {
+        sequencer.invalidateStepQuantizePosition();
+        lastQuantizePatternNumber = mtProject.values.actualPattern;
+    }
+#endif
     seq = sequencer.getPatternToUI();
 
     trackerPattern.patternLength = seq->track[0].length + 1;
@@ -1016,13 +1042,56 @@ void cPatternEditor::focusOnActual()
       clamp<int8_t>(trackerPattern.firstVisibleTrack, 0, maxFirstVisible);
 }
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+static bool takeOrCreateStepQuantizeAdvance(uint8_t& cursorStep)
+{
+    if (sequencer.takeStepQuantizeAdvance(cursorStep))
+    {
+        return true;
+    }
+
+    // Populate the sequencer's pending grid advance even when this action did not place a note.
+    uint8_t targetStep = 0;
+    int8_t targetMicromove = -1;
+    if (!sequencer.stepQuantizeTarget(PTE->trackerPattern.actualTrack,
+                                      PTE->trackerPattern.actualStep,
+                                      targetStep,
+                                      targetMicromove))
+    {
+        return false;
+    }
+
+    return sequencer.takeStepQuantizeAdvance(cursorStep);
+}
+#endif
+
 void cPatternEditor::moveCursorByStep()
 {
+    // The shared path also creates a grid advance when this action did not place a note.
     moveCursorByStep(0);
 }
 
-void cPatternEditor::moveCursorByStep(uint8_t val)
+void cPatternEditor::moveCursorByStep(uint8_t val, bool useStepQuantize)
 {
+#ifndef MOD_SHIFT_PATTERN_QUANTIZE
+    (void)useStepQuantize;
+#endif
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    uint8_t gridStep;
+    if (useStepQuantize && takeOrCreateStepQuantizeAdvance(gridStep))
+    {
+        // This path is reserved for ordinary Step Jump-based editor actions; paste opts out.
+        const int16_t patternLength = sequencer.getPatternToUI()->track[0].length;
+        trackerPattern.actualStep = static_cast<uint8_t>(
+          quantizeGrid::cursorStepAfterGridAdvance(gridStep, patternLength + 1));
+
+        PTE->trackerPattern.selectState = 1;
+        PTE->trackerPattern.selectColumn = 0;
+        PTE->isSelectingNow = 0;
+        return;
+    }
+    sequencer.invalidateStepQuantizePosition();
+#endif
     if (mtProject.values.patternEditStep + val <= 0)
         return;
 
@@ -1054,6 +1123,22 @@ void cPatternEditor::moveCursorByStepParallel()
         return;
     }
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    uint8_t gridStep;
+    if (takeOrCreateStepQuantizeAdvance(gridStep))
+    {
+        const int16_t patternLength = sequencer.getPatternToUI()->track[0].length;
+        trackerPattern.actualStep = static_cast<uint8_t>(
+          quantizeGrid::cursorStepAfterGridAdvance(gridStep, patternLength + 1));
+        PTE->trackerPattern.selectStartStep = trackerPattern.actualStep;
+        PTE->trackerPattern.selectEndStep = trackerPattern.actualStep;
+        PTE->trackerPattern.selectState = 2;
+        PTE->trackerPattern.selectColumn = 0;
+        PTE->isSelectingNow = 0;
+        return;
+    }
+    sequencer.invalidateStepQuantizePosition();
+#endif
     if (mtProject.values.patternEditStep <= 0)
         return;
 
@@ -1304,6 +1389,9 @@ void cPatternEditor::changeActualPattern(int16_t value)
 
 void cPatternEditor::setActualPattern(int16_t value)
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     if (sequencer.getSeqState() != sequencer.SEQ_STATE_PLAY_PERFORMANCE)
     {
         newFileManager.saveWorkspacePatternNow(mtProject.values.actualPattern);
@@ -1326,6 +1414,9 @@ const uint8_t changeStepVals[changeLengthVals_elements] = { 0, 1, 2, 4, 8, 16, 3
 void cPatternEditor::changeActualPatternLength(int16_t value)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    const uint8_t previousLength = pattern->track[0].length;
+#endif
 
     if (pattern->track[0].length + value < 0)
         pattern->track[0].length = 0;
@@ -1333,6 +1424,13 @@ void cPatternEditor::changeActualPatternLength(int16_t value)
         pattern->track[0].length = Sequencer::MAXSTEP;
     else
         pattern->track[0].length += value;
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (pattern->track[0].length != previousLength)
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+#endif
 
     for (uint8_t i = 1; i < 8; i++)
         pattern->track[i].length = pattern->track[0].length;
@@ -1351,6 +1449,9 @@ void cPatternEditor::changeActualPatternLength(int16_t value)
 void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    const uint8_t previousLength = pattern->track[0].length;
+#endif
 
     if (dir > 0)
     {
@@ -1375,6 +1476,13 @@ void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
         }
     }
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (pattern->track[0].length != previousLength)
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+#endif
+
     for (uint8_t i = 1; i < 8; i++)
         pattern->track[i].length = pattern->track[0].length;
 
@@ -1393,7 +1501,16 @@ void cPatternEditor::changeActualPatternLengthByDefinedValues(int16_t dir)
 void cPatternEditor::applyActualPatternLength(int16_t value)
 {
     Sequencer::strPattern* pattern = sequencer.getPatternToUI();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    const uint8_t newLength = static_cast<uint8_t>(clamp<int>(value, 0, Sequencer::MAXSTEP));
+    if (newLength != pattern->track[0].length)
+    {
+        sequencer.invalidateStepQuantizePosition();
+    }
+    pattern->track[0].length = newLength;
+#else
     pattern->track[0].length = clamp<int>(value, 0, Sequencer::MAXSTEP);
+#endif
 
     for (uint8_t i = 1; i < 8; ++i)
     {
@@ -1403,6 +1520,9 @@ void cPatternEditor::applyActualPatternLength(int16_t value)
     trackerPattern.patternLength = pattern->track[0].length + 1;
     if (trackerPattern.actualStep > trackerPattern.patternLength - 1)
     {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+        sequencer.invalidateStepQuantizePosition();
+#endif
         trackerPattern.actualStep = trackerPattern.patternLength - 1;
     }
 
@@ -2106,6 +2226,9 @@ void functEncoder(int16_t value)
         value = clamp<int>(value, -10, 10);
 
         // przesuwanie gora-dol
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+        sequencer.invalidateStepQuantizePosition();
+#endif
         if (PTE->trackerPattern.actualStep + value < 0)
             PTE->trackerPattern.actualStep = 0;
         else if (PTE->trackerPattern.actualStep + value > PTE->trackerPattern.patternLength - 1)
@@ -2518,6 +2641,9 @@ void cPatternEditor::nextTrack()
 
 void cPatternEditor::previousStep()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     uint8_t shiftPressed = buttons->isButtonPressed(interfaceButtonShift);
 
     if (PTE->editMode == 0)
@@ -2589,6 +2715,9 @@ void cPatternEditor::previousStep()
 
 void cPatternEditor::nextStep()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     uint8_t shiftPressed = buttons->isButtonPressed(interfaceButtonShift);
 
     if (PTE->editMode == 0)
@@ -2946,6 +3075,9 @@ static void functPattern(uint8_t state)
 //-----------------------------------------------------------------------------------
 static void functPlayAction()
 {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    sequencer.invalidateStepQuantizePosition();
+#endif
     if (sequencer.getSeqState() == Sequencer::SEQ_STATE_STOP)
     {
         if (PTE->buttons->isButtonPressed(interfaceButtonRec))
@@ -3030,6 +3162,9 @@ static void functRecAction(uint8_t state)
         }
         else
         {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            sequencer.invalidateStepQuantizePosition();
+#endif
             if (sequencer.isPlay() && !sequencer.isPlayingSelection())
             {
                 PTE->trackerPattern.selectState = 1;
@@ -3066,6 +3201,9 @@ static void functInsertHome(uint8_t state)
     {
         if (PTE->buttons->isButtonPressed(interfaceButtonShift))
         {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            sequencer.invalidateStepQuantizePosition();
+#endif
             // HOME
             if (isMultiSelection())
             {
@@ -3155,7 +3293,7 @@ static void functCopyPaste(uint8_t state)
             {
                 sendPasteSelection();
                 sequencer.pasteFromBuffer(getSelectedElement());
-                PTE->moveCursorByStep(sequencer.getCopySelectionHeight() - 1);
+                PTE->moveCursorByStep(sequencer.getCopySelectionHeight() - 1, false);
 
                 newFileManager.setActualPatternStructChanged();
             }
@@ -3188,6 +3326,9 @@ static void functDeleteBackspace(uint8_t state)
             // backspace
             if (PTE->buttons->isButtonPressed(interfaceButtonShift))
             {
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                sequencer.invalidateStepQuantizePosition();
+#endif
                 if (state == buttonPress)
                 {
                     sendSelection();
@@ -4841,7 +4982,7 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
                           PTE->isSelectionOrCursorInMidiTracks()
                             ? MIDI_INSTRUMENTS_START_IDX + (pad % kMidiInstrumentsCount)
                             : pad;
-                        sequencer.setSelectionInstrument(instrumentToSet);
+                        sequencer.setSelectionInstrument(instrumentToSet, true);
                     }
                 }
                 break;

@@ -10,6 +10,11 @@
 
 #include "log.h"
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "mtSequencer.h"
+#include "quantizeSettings.h"
+#endif
+
 #include <cstring>
 
 void WorkspaceProjectLoad::update()
@@ -186,6 +191,10 @@ void WorkspaceProjectLoad::loadProjectFromWorkspaceFinish()
 #endif
 
     newFileManager.loadProjectValues();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    quantizeSettings::resetToDefaults();
+    sequencer.invalidateStepQuantizePosition();
+#endif
 
     if (newFileManager.needImportModFileAfterNewProject())
     {
