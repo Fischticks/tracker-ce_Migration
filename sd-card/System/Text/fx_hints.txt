@@ -577,6 +577,16 @@ After 057B, inversions:
 038: Maj/1st  059: Maj/2nd
 049: Min/1st  058: Min/2nd
 
+[STEP_JUMP]
+Destination: Track
+
+Schedules the next step position for this track after the current step completes. Values 1-128 select the destination step.
+
+[CONDITION]
+Destination: Track
+
+Applies an independent probability or counted Play/Skip condition to this step. Does not change note duration or stock Chance grouping.
+
 [BREAK_PATTERN]
 Destination: Pattern 
 
