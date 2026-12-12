@@ -1,9 +1,6 @@
 name: FND-04 Quantize Host Tests
 
 on:
-  push:
-    branches:
-      - 'migration/**'
   pull_request:
     branches: [ 'migration/**' ]
   workflow_dispatch:
