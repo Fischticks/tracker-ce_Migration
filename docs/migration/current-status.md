@@ -340,7 +340,7 @@ This verifies the FND-06 host contract and default firmware build on that exact 
 - Stage 16 host tests passed on code head `b724db4dda0cf1c5d74ae6e651f1e7b336e6fa7c` (run #49040664408).
 - Quantize Host Tests #49040664497, Lazy Chop Batch Insertion Host Tests #49040664385, and the inherited Sample Boundary Capture host test (job #150846022157) passed.
 - The standard firmware build #49040664387 passed for Original Tracker, Tracker+, and Tracker Mini. The build also passed the inherited MIDI Slot Select mapping and Performance Pattern Timeline host tests, built PTFX/PSYN content, assembled SD System content, and uploaded firmware and SD artifacts.
-- Migration Feature-Flag Matrix #49040664399 passed all eight configuration jobs plus the expected invalid-dependency check, including full default, BPM/Quantize-off, all-features-off, and the expected invalid-dependency check.
+- Migration Feature-Flag Matrix #49040664399 passed all seven valid configuration builds plus the expected invalid-dependency check. The separate Sample Boundary Capture host-logic job also passed.
 - PR #21 remains open, draft, and unmerged. Hardware validation remains owner-controlled and separate.
 
 
