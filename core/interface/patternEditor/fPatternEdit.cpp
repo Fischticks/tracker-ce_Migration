@@ -1188,8 +1188,10 @@ void cPatternEditor::cancelPopups()
                         // jesli na stepie jest juz jakis fx
                         //{
                         sendSelection();
-                        sequencer.setSelectionFxType(fx_index,
-                                                     interfaceGlobals.fxIDs[getPreviousUsedFx()]);
+                        uint8_t previousFx = getPreviousUsedFx();
+                        if (previousFx >= FX_COUNT - FX_COUNT_HIDDEN_FXes)
+                            previousFx = 0;
+                        sequencer.setSelectionFxType(fx_index, interfaceGlobals.fxIDs[previousFx]);
                         // todo: dostęp do interfaceGlobals.fxIDs w ten sposób może być
                         // niebezpieczny, lepiej użyć fxIdToName i odwrotnej
                         //}
@@ -4549,7 +4551,7 @@ void cPatternEditor::lightUpPadBoard()
                                                             .step[trackerPattern.actualStep]
                                                             .fx[fx_index]
                                                             .type); // typ
-                            if (show_fx > FX_MAX)
+                            if (show_fx >= FX_COUNT)
                                 break;
                         }
                         else
@@ -4752,8 +4754,10 @@ static void functMiniMiddle(uint8_t state)
                        interfaceButtonFx2))) //&& mtPopups.getStepPopupState() == stepPopupNone)
                 {
                     PTE->dontShowPopupsUntilButtonRelease = 1;
-                    sequencer.setSelectionFxType(fx_index,
-                                                 interfaceGlobals.fxIDs[PTE->getPreviousUsedFx()]);
+                    uint8_t previousFx = PTE->getPreviousUsedFx();
+                    if (previousFx >= FX_COUNT - FX_COUNT_HIDDEN_FXes)
+                        previousFx = 0;
+                    sequencer.setSelectionFxType(fx_index, interfaceGlobals.fxIDs[previousFx]);
                 }
                 else
                 {
@@ -4790,7 +4794,7 @@ static void functMiniMiddle(uint8_t state)
 // The pad board has more pads than there are FX; the last pads select nothing.
 static void setSelectionFxTypeFromPad(uint8_t fxIndex, uint8_t pad)
 {
-    if (pad >= FX_COUNT)
+    if (pad >= FX_COUNT - FX_COUNT_HIDDEN_FXes)
     {
         return;
     }
@@ -5424,12 +5428,14 @@ void cPatternEditor::refreshActualActionButtonPage()
 
 void cPatternEditor::setPreviousUsedFx(uint8_t newValue)
 {
-    mtProject.values.lastUsedFx = newValue;
+    mtProject.values.lastUsedFx =
+      (newValue < FX_COUNT - FX_COUNT_HIDDEN_FXes) ? newValue : 0;
 }
 
 uint8_t cPatternEditor::getPreviousUsedFx()
 {
-    return mtProject.values.lastUsedFx;
+    const uint8_t previousFx = mtProject.values.lastUsedFx;
+    return (previousFx < FX_COUNT - FX_COUNT_HIDDEN_FXes) ? previousFx : 0;
 }
 
 void cPatternEditor::setPreviousUsedFxValue(uint8_t newValue)
