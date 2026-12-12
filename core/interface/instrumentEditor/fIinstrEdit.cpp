@@ -465,7 +465,7 @@ void cInstrumentEditor::setEffectMoreScreenFunct()
 {
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->setButtonObj(interfaceButton0, buttonPress, functOpenInstrumentSynthesizer);
-    ip->setButtonObj(interfaceButton7, buttonPress, functEffectMoreBack);
+    ip->setButtonObj(interfaceButton7, buttonPress, functEffectMore);
 }
 
 void cInstrumentEditor::changeParamValue(int value, ValueChangeSource source)
@@ -821,7 +821,19 @@ static void functInstrSynthScreenButtons(uint8_t button, uint8_t state)
     if (button == 7)
     {
         IE->start(1);
-        IE->switchToEffectScreen();
+        if (IE->returnToEffectMore)
+        {
+            IE->returnToEffectMore = false;
+            IE->isEffectsWindow = true;
+            IE->isEffectMoreWindow = true;
+            IE->selectedPlaceSends = 6;
+            IE->setEffectMoreScreenFunct();
+            IE->showEffectMoreScreen();
+        }
+        else
+        {
+            IE->switchToEffectScreen();
+        }
         return;
     }
 
@@ -3258,6 +3270,7 @@ static void functOpenInstrumentSynthesizer()
     IE->cancelMultiFrame();
 
     IE->start(3);
+    IE->returnToEffectMore = true;
 }
 
 static void functEffectSavePti()
@@ -3305,6 +3318,13 @@ static void functEffectSavePti()
 
 static void functEffectMore()
 {
+    // The More control cycles page 2 -> page 3 -> page 1, matching the Pattern screen.
+    if (IE->isEffectMoreWindow)
+    {
+        functEffectBack();
+        return;
+    }
+
     IE->selectedEffectPlace = IE->selectedPlaceSends;
     IE->selectedPlaceSends = 6;
     IE->isEffectMoreWindow = true;
