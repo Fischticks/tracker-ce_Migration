@@ -105,36 +105,71 @@ def parse_fx_enum(source):
     return values
 
 
-def compile_registry_contract(ids):
-    # Compile the exact numeric registry values parsed from the firmware source.
-    # Both flag configurations must retain the same visible count and mappings.
+def compile_registry_contract(ids, defs_source):
+    # Compile the actual conversion/count method bodies extracted from
+    # InterfaceGlobals, not a second hand-written implementation of them.
+    def method_body(signature):
+        start = defs_source.find(signature)
+        check(start >= 0, f"missing method: {signature}")
+        brace = defs_source.find("{", start)
+        check(brace >= 0, f"missing method body: {signature}")
+        depth = 0
+        in_string = False
+        escaped = False
+        for i in range(brace, len(defs_source)):
+            ch = defs_source[i]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+            if ch == '"':
+                in_string = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return defs_source[brace + 1:i]
+        raise AssertionError(f"unterminated method body: {signature}")
+
+    id_to_name = method_body("uint8_t fxIdToName(uint8_t id)")
+    name_to_id = method_body("int16_t fxNameToId(int16_t name)")
+    name_count = method_body("uint8_t fxNameCount()")
     source = f"""
-#include <array>
 #include <cassert>
 #include <cstdint>
 constexpr int FX_COUNT = 48;
 constexpr int FX_COUNT_HIDDEN_FXes = 1;
-constexpr std::array<uint8_t, FX_COUNT> fxIDs = {{{", ".join(str(value) for value in ids)}}};
-constexpr int fxIdToName(uint8_t id) {{
-    for (int i = 0; i < FX_COUNT; ++i) if (fxIDs[i] == id) return i;
-    return FX_COUNT;
-}}
-constexpr int fxNameToId(int name) {{
-    if (name >= FX_COUNT) return -2;
-    if (name >= 0) return fxIDs[name];
-    return name;
-}}
+struct InterfaceGlobals {{
+    static constexpr uint8_t fxIDs[FX_COUNT] = {{{", ".join(str(value) for value in ids)}}};
+    uint8_t fxIdToName(uint8_t id) {{{id_to_name}}}
+    int16_t fxNameToId(int16_t name) {{{name_to_id}}}
+    uint8_t fxNameCount() {{{name_count}}}
+}};
 static_assert(FX_COUNT == 48);
 static_assert(FX_COUNT_HIDDEN_FXes == 1);
-static_assert(fxIDs[45] == 51 && fxIDs[46] == 52 && fxIDs[47] == 13);
-static_assert(fxIdToName(51) == 45 && fxIdToName(52) == 46 && fxIdToName(13) == 47);
-static_assert(fxIdToName(250) == FX_COUNT);
-static_assert(fxNameToId(-1) == -1 && fxNameToId(48) == -2);
 int main() {{
+    InterfaceGlobals globals;
+    assert(globals.fxNameCount() == FX_COUNT);
     for (int i = 0; i < FX_COUNT; ++i) {{
-        assert(fxIdToName(fxNameToId(i)) == i);
+        assert(globals.fxIdToName(globals.fxNameToId(i)) == i);
     }}
-    assert(fxNameToId(47) == 13);
+    assert(globals.fxIdToName(51) == 45);
+    assert(globals.fxIdToName(52) == 46);
+    assert(globals.fxIdToName(13) == 47);
+    assert(globals.fxIdToName(250) == FX_COUNT);
+    assert(globals.fxIdToName(255) == FX_COUNT);
+    assert(globals.fxNameToId(-1) == -1);
+    assert(globals.fxNameToId(-2) == -2);
+    assert(globals.fxNameToId(46) == 52);
+    assert(globals.fxNameToId(47) == 13);
+    assert(globals.fxNameToId(48) == -2);
+    assert(globals.fxNameToId(49) == -2);
+    assert(globals.fxNameToId(32767) == -2);
     return 0;
 }}
 """
@@ -183,7 +218,7 @@ def main():
     check(len(set(ids)) == len(ids), "visible registry contains duplicate internal IDs")
     check(ids[45] == 51 and ids[46] == 52 and ids[47] == 13,
           "indexes 45/46/47 must be Step Jump/Condition/hidden Break Pattern")
-    compile_registry_contract(ids)
+    compile_registry_contract(ids, defs_h)
     check(id_names[:45] == [
         "FX_TYPE_NONE", "FX_TYPE_OFF", "FX_TYPE_VOLUME", "FX_TYPE_PANNING",
         "FX_TYPE_MICROTUNING", "FX_TYPE_GLIDE", "FX_TYPE_TEMPO", "FX_TYPE_SWING",
