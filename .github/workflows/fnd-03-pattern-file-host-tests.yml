@@ -1,15 +1,13 @@
 name: FND-03 Pattern-File Compatibility Host Tests
 
 on:
-  push:
-    branches:
-      - migration/fnd-03-pattern-settings
+  pull_request:
+    branches: [ 'migration/**' ]
     paths:
       - 'core/include/patternFileValidation.h'
       - 'core/include/patternFileMigration.h'
       - 'core/FileManager/fileManagerPattern.cpp'
       - 'tests/host/test_patternFileCompatibility.cpp'
-      - '.github/workflows/fnd-03-pattern-file-host-tests.yml'
   workflow_dispatch:
 
 permissions:
