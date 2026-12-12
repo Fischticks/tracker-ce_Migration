@@ -3320,6 +3320,9 @@ static void functEffectMore()
     // The More control cycles page 2 -> page 3 -> page 1, matching the Pattern screen.
     if (IE->isEffectMoreWindow)
     {
+        // Restore the last effect selection before returning to page 1 so that
+        // page 1 -> page 2 reopens with a valid selection frame.
+        IE->selectedPlaceSends = IE->selectedEffectPlace;
         functEffectBack();
         return;
     }
