@@ -2309,7 +2309,7 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
         player.breakPattern = 0;
 
         if (player.sequencialSwitch_isArmed &&
-            (player.sequencialSwitch_loaded || wasPatternBreak))
+            (player.sequencialSwitch_loaded || wasPatternBreak || queuedTargetReady))
         {
             const uint8_t targetPattern = player.sequencialSwitch_pattern;
             const bool reuseCurrent = canReuseCurrentPattern(targetPattern);
@@ -2340,6 +2340,9 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
                 {
                     player.sequencialSwitch_pattern = pendingPattern;
                     player.sequencialSwitch_isArmed = true;
+                    player.sequencialSwitch_loaded =
+                      canReuseCurrentPattern(pendingPattern) ||
+                      newFileManager.isPatternPreloaded(pendingPattern);
                 }
             }
         }
@@ -4298,7 +4301,8 @@ void Sequencer::sequencialSwitch_changeNextPattern(int8_t delta)
     {
         player.sequencialSwitch_pattern = nextPattern;
         // A preload for the previous destination cannot authorize this destination.
-        player.sequencialSwitch_loaded = newFileManager.isPatternPreloaded(nextPattern);
+        player.sequencialSwitch_loaded = canReuseCurrentPattern(nextPattern) ||
+                                        newFileManager.isPatternPreloaded(nextPattern);
     }
 }
 
@@ -4319,6 +4323,8 @@ void Sequencer::sequencialSwitch_queuePattern(uint8_t patternNumber)
 
     player.sequencialSwitch_pendingPattern = 0;
     player.sequencialSwitch_pattern = clampedPattern;
+    player.sequencialSwitch_loaded = canReuseCurrentPattern(clampedPattern) ||
+                                    newFileManager.isPatternPreloaded(clampedPattern);
 
     if (!newFileManager.isPatternLoading() && !isLastPatternStep())
     {

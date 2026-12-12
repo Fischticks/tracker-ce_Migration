@@ -136,3 +136,8 @@ The successful default-configuration three-target build does not satisfy the sep
 ## FND-06 implementation branch
 
 Stage 15 / FND-06 is implemented in progress on `migration/fnd-06-pattern-format-migration` (draft PR #20, based on PR #19). It promotes the shared pattern format from v8 to v10 while preserving the v7 Master Multiplier / v9 Master Length byte lineage, v8 Pattern BPM bytes, and v10 Pattern Change byte. See [fnd-06-pattern-format-migration](fnd-06-pattern-format-migration) for the source audit, byte ownership, and validation scope. Stage 16 remains dependent on this branch and will use CleanEdits PR #25 as the implementation reference.
+
+
+## Stage 16 — Pattern Flow Control
+
+Stage 16 is being migrated on `migration/stage-16-pattern-flow-control` as draft PR #21, based on FND-06 PR #20. Its working implementation reference is [CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25). The port retains the migration target's Performance Pattern Timeline, queued pattern-switch state, current-pattern reuse, and Quantize-aware Shift + Pattern screen. See [stage-16-pattern-flow-control](stage-16-pattern-flow-control) for behavior, source lineage, changed files, and verification requirements. Do not merge without explicit authorization.

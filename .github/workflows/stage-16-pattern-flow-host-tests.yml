@@ -1,0 +1,28 @@
+name: Stage 16 Pattern Flow Control Host Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - migration/fnd-06-pattern-format-migration
+    paths:
+      - "core/source/mtSequencer.h"
+      - "core/source/mtSequencer.cpp"
+      - "core/source/mtSequencer_patternEdit.cpp"
+      - "core/FileManager/fileManager.cpp"
+      - "core/interface/shiftPattern/**"
+      - "tests/host/test_patternFlowControl.py"
+      - ".github/workflows/stage-16-pattern-flow-host-tests.yml"
+
+jobs:
+  pattern-flow-host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Run Stage 16 Pattern Flow tests
+        run: python tests/host/test_patternFlowControl.py
