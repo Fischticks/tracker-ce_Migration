@@ -1,13 +1,15 @@
-name: FND-04 Quantize Feature-Flag Matrix
+name: Migration Feature-Flag Matrix
 
 on:
   push:
     branches:
-      - migration/fnd-04-quantize
+      - 'migration/**'
     paths:
       - 'core/**'
       - 'custom-firmware.mk'
       - '.github/workflows/fnd-04-quantize-feature-matrix.yml'
+  pull_request:
+    branches: [ 'migration/**' ]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +34,12 @@ jobs:
             expected_failure: false
           - name: Pattern Settings only, BPM and Quantize disabled
             defines: '-DMOD_PATTERN_SETTINGS'
+            expected_failure: false
+          - name: Sample Boundary Capture only
+            defines: '-DMOD_SAMPLE_BOUNDARY_CAPTURE'
+            expected_failure: false
+          - name: Lazy Chop only
+            defines: '-DMOD_LAZY_CHOP'
             expected_failure: false
           - name: All custom features disabled
             defines: ''
@@ -85,3 +93,14 @@ jobs:
             echo "::error::Build failed, but not for the expected Quantize dependency error."
             exit 1
           fi
+
+  host-boundary-capture-test:
+    name: Sample Boundary Capture host logic
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+      - name: Compile and run boundary resolution tests
+        run: |
+          g++ -std=c++17 -DMOD_SAMPLE_BOUNDARY_CAPTURE -Icore/source tests/host/test_sampleBoundaryLogic.cpp core/source/sampleBoundaryLogic.cpp -o /tmp/sample-boundary-logic
+          /tmp/sample-boundary-logic
