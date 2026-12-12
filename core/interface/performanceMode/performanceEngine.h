@@ -52,13 +52,14 @@ class cPerformEngine
     void pasteSlotFx(uint8_t slot);
 
     void loadSelectedValuesToTempValues();
-    void captureFxRecallState(uint8_t selectedRows[12], int16_t activeValues[12]) const;
-    void restoreFxRecallState(const uint8_t selectedRows[12], const int16_t activeValues[12]);
+    void captureSlotRecallState(uint8_t slot, uint8_t& selectedRow, int16_t& activeValue) const;
+    void restoreSlotRecallState(uint8_t slot, uint8_t selectedRow, int16_t activeValue);
 
     const uint8_t getFxCount() { return fxCount; }
     const char* getSlotFxName(uint8_t slot);
     int8_t getSelectedRow(uint8_t slot);
     uint8_t getTrackState(uint8_t track);
+    bool hasAnyGlobalFxActive() const;
     uint8_t slotChanged(uint8_t slot);
 
     void fillSlotFxValue(uint8_t slot, uint8_t row, char* value);
@@ -81,6 +82,7 @@ class cPerformEngine
     void resetGlobalFxValue(int fxIdx);
 
     void loadSlotFxValues(uint8_t slot);
+    void loadGlobalFxValues(uint8_t skipSlot = 0xFF);
     void loadCCValuesOnAffectedTracks(uint8_t slot);
     void resetOtherSlotsWithSameFx(uint8_t slot);
     void resetSlotsWithBlockedFx(uint8_t slot);
