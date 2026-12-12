@@ -22,7 +22,7 @@ This document is the authoritative integration sequence for the staged Tracker C
 | 14 | #17 | Shift + Perform — Arming-Only Buffer Refinement — `migration/shift-perform-arming-only-buffer` | Stage 13 |
 | 15 | #18 | Shift + Perform — Track-Scoped Pattern Length — `migration/shift-perform-track-scoped-pattern-length` | Arming Buffer |
 
-The PR identifiers above are reserved for the draft stack being prepared. All migration PRs remain draft until reviewed and explicitly authorized for merge. Do not merge as part of sequencing work.
+Migration PRs #11–#18 have been opened as draft PRs. All migration PRs remain draft until reviewed and explicitly authorized for merge. Do not merge as part of sequencing work.
 
 ## Build-trigger and test policy
 
