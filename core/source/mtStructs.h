@@ -41,7 +41,7 @@ const char firmwareVersionLabelFormat[] = "%d.%d.%d " FW_EDITION_NAME;
 const char firmwareVersionLabelFormatBeta[] = "%d.%d.%db " FW_EDITION_NAME;
 
 const uint8_t PROJECT_FILE_VERSION = 18;   // wersja struktury pliku projektu
-const uint8_t INSTRUMENT_FILE_VERSION = 9; // wersja struktury pliku instrumentu
+const uint8_t INSTRUMENT_FILE_VERSION = 10; // wersja struktury pliku instrumentu
 const uint8_t PATTERN_FILE_VERSION = 8;
 
 const uint8_t CONFIG_STRUCT_VER = 10;
@@ -247,6 +247,8 @@ constexpr uint32_t LFO_FINETUNE_SEND_MASK = 0b00000000000010000000000000000000;
 constexpr uint32_t REVERB_SEND_MASK = 0b00000000000100000000000000000000;
 constexpr uint32_t OVERDRIVE_MASK = 0b00000000001000000000000000000000;
 constexpr uint32_t BIT_DEPTH_MASK = 0b00000000010000000000000000000000;
+constexpr uint32_t SAMPLE_RATE_REDUCTION_MASK = 0b00000000100000000000000000000000;
+constexpr uint32_t TONE_FILTER_MASK = 0b00000001000000000000000000000000;
 
 const uint8_t MIN_NOTE_OFFSET = 0;
 const uint8_t MAX_NOTE_OFFSET = 13;
@@ -676,6 +678,11 @@ struct strInstrument
     uint8_t bitDepth; // = BIT_DEPTH_MAX;
     int8_t tuneResample;
 
+    // Static sample-instrument effects; appended for backward-compatible .pti migration.
+    uint8_t sampleRateReduction;
+    int8_t toneFilter;
+    uint8_t sampleEffectsReserved[2];
+
     // Bitmasks for envelope[envWtPos / envGranLen].enable so legacy .pti files (which only ever
     // set bit 0 = 0x01 for Wavetable Position) never unintendedly enable Granular Length automation.
     static constexpr uint8_t kEnvEnableWtPosBit = 0x01;
@@ -731,7 +738,7 @@ struct strInstrument
         }
     }
 };
-static_assert(sizeof(strInstrument) == 372, "strInstrument size must remain 372 bytes");
+static_assert(sizeof(strInstrument) == 376, "strInstrument size must remain 376 bytes");
 
 //----------------------------------------------------------------------------------
 const strInstrument defaultInstrumentParams = {
@@ -775,6 +782,9 @@ const strInstrument defaultInstrumentParams = {
     .overdrive = 0,
     .bitDepth = 16,
     .tuneResample = 0,
+    .sampleRateReduction = 0,
+    .toneFilter = 0,
+    .sampleEffectsReserved = { 0, 0 },
 };
 
 //----------------------------------------------------------------------------------
