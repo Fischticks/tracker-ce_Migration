@@ -74,7 +74,7 @@ The FND-05 implementation contract is now recorded in:
 
 The registry is 48 entries in FND-05 regardless of `MOD_RETRIGGER_FX`: Step Jump and Condition are appended at visible indexes 45 and 46; Break Pattern remains the hidden final entry at 47. Retrigger ID 53 is reserved but not visible until Stage 17. The new Step Jump and Condition SD help sections require a coordinated version bump to `20261212`. Retrigger help in Stage 17 will follow PR #27's Sample/Synth/MIDI destination semantics.
 
-This was the pre-implementation checkpoint and is retained as design history. It is superseded by the live implementation checkpoint below. PR #19 was opened against PR #18's branch, but its recorded base SHA is now behind the current PR #18 head; see the divergence details below.
+This was the pre-implementation checkpoint and is retained as design history. Its statement about PR #19 being behind PR #18 was accurate at that checkpoint but was superseded by the ancestry reconciliation recorded in the live implementation checkpoint below.
 
 
 ## FND-05 live implementation checkpoint — 2026-12-12
