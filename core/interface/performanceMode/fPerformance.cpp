@@ -395,6 +395,12 @@ void cPerformanceMode::shiftPerformRecall()
         recallPatternLength = -1;
         recallPatternLengthRow = 0;
         recallPatternLengthValue = 0;
+
+        // Re-enable the current FX selections/values now that the Performance
+        // bypass has ended. This applies the saved Pattern Length exception or
+        // the performer's new Pattern Length selection when none was saved.
+        for (uint8_t slot = 0; slot < 12; slot++)
+            performance.loadSlotFxValues(slot);
         performance.markRetainedFxActive();
     }
     else
