@@ -4,6 +4,8 @@ This document is the authoritative integration sequence for the staged Tracker C
 
 ## Ordered stack
 
+The live implementation stack currently contains 16 open draft PRs. The dependency sequence is listed below; see the status record for current head SHAs and exact-head validation.
+
 | Order | Migration PR | Feature / branch | PR base |
 |---:|---:|---|---|
 | 1 | #1 | FND-01 — `migration/fnd-01-build-config` | `main` |
@@ -21,6 +23,7 @@ This document is the authoritative integration sequence for the staged Tracker C
 | 13 | #16 | Stage 13 — Pattern Editor Playhead and Filter Compatibility — `migration/stage-13-pattern-editor-playhead-filter-compat` | Stage 12 |
 | 14 | #17 | Shift + Perform — Arming-Only Buffer Refinement — `migration/shift-perform-arming-only-buffer` | Stage 13 |
 | 15 | #18 | Shift + Perform — Track-Scoped Pattern Length — `migration/shift-perform-track-scoped-pattern-length` | Arming Buffer |
+| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation — `migration/fnd-05-pattern-fx-registry-foundation` | Track-Scoped Pattern Length (PR #18) |
 | 16 | #19 | FND-05 — Pattern FX Registry Foundation — `migration/fnd-05-pattern-fx-registry-foundation` | Track-Scoped Pattern Length |
 
 Migration PRs #11–#19 have been opened as draft PRs. All migration PRs remain draft until reviewed and explicitly authorized for merge. Do not merge as part of sequencing work.
@@ -49,18 +52,17 @@ Lazy Chop is the integration base for Stage 08. Stage 08 originally forked from 
 
 ## Current migration status and next planned stages
 
-See [Migration Status and Continuity Record](current-status) before resuming work. It is the current whole-migration checkpoint and records all 15 implementation branches, PR states, validation distinctions, current CI queue, and the post-PR #18 roadmap.
+See [Migration Status and Continuity Record](current-status) before resuming work. It is the current whole-migration checkpoint and records all 16 implementation branches, PR states, validation distinctions, exact-head CI state, and the post-PR #19 roadmap.
 
-The existing pre-FND-05 implementation stack ended at PR #18 — Shift + Perform Track-Scoped Pattern Length. PR #19 is the active FND-05 descendant. The next planned stages from the migration master plan are:
-1. **Stage 14 / FND-05 — Pattern FX Registry Foundation** (registry/ID/index/description/hint-key support only; no new FX behavior).
-2. **Stage 15 / FND-06 — Pattern-Format Migration Chain** (re-audit and validate the v8/v9/v10 metadata/version path).
+The pre-FND-05 stack ends at PR #18 — Shift + Perform Track-Scoped Pattern Length. PR #19 is the active Stage 14 / FND-05 descendant. The next planned stages from the migration master plan, after FND-05, are:
+1. **Stage 15 / FND-06 — Pattern-Format Migration Chain** (re-audit and validate the v8/v9/v10 metadata/version path).
 3. **Stage 16 — Pattern Flow Control** (historical CleanEdits PR #25).
 4. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
 5. **Stage 18 — Final Integration and Regression**.
 
-FND-05 is now on branch `migration/fnd-05-pattern-fx-registry-foundation` as draft PR #19. It is in progress; validation is pending. FND-06 and later entries remain roadmap stages, not existing branches or PRs. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
+FND-05 is implemented on branch `migration/fnd-05-pattern-fx-registry-foundation` as draft PR #19, but it is not validated or complete. FND-06 and later entries remain roadmap stages, not existing branches or PRs. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
 
-Before declaring FND-05 complete, review exact-head CI, inspect the final diff for scope, and complete owner hardware validation. The unrelated Stage 12/13 evidence discrepancy and FND-02 hardware retest remain separate migration-wide closeout items.
+Before declaring FND-05 complete, reconcile its branch ancestry with the current PR #18 head, review the final diff for scope, obtain successful exact-head CI, and complete owner hardware validation. The unrelated Stage 12/13 evidence discrepancy and FND-02 hardware retest remain separate migration-wide closeout items.
 
 
 ## FND-05 decision and specification checkpoint — 2026-12-12
@@ -75,14 +77,16 @@ The registry is 48 entries in FND-05 regardless of `MOD_RETRIGGER_FX`: Step Jump
 This was the pre-implementation checkpoint. It is superseded by the implementation checkpoint below: branch `migration/fnd-05-pattern-fx-registry-foundation` has since been created from the verified PR #18 head, and draft PR #19 is open.
 
 
-## FND-05 implementation checkpoint — 2026-12-12
+## FND-05 live implementation checkpoint — 2026-12-12
 
 - Branch: `migration/fnd-05-pattern-fx-registry-foundation`
 - Draft PR: [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18's `migration/shift-perform-track-scoped-pattern-length` branch.
-- Latest verified PR head at the current checkpoint: `8fae4a965a68557975c685834da28f6fea594315`.
+- Current PR head: `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2`.
+- Current PR #18 head: `3b7354277ba7858fab2c503597bf33d857e7de8e`; PR #19's recorded base SHA is `3c022ff360124779812b7f773db6ecbe1beb9b9a`.
+- Current branch comparison: `diverged`, 45 commits ahead and 5 behind PR #18; GitHub PR metadata reports `mergeable: false`. Ancestry reconciliation is outstanding; no rebase, merge, or force update has been made.
 - Source changes cover the accepted 48-entry registry, custom IDs, conversion sentinels, registry-driven Random FX selection, count-derived selection/persistence bounds, ordered help keys, two SD help sections, and synchronized System version `20261212`.
 - Host source-contract tests parse the actual firmware declarations and compile/run the extracted numeric mapping under both Retrigger flag configurations. This is not a full firmware translation-unit build.
-- The latest check set contains 34 entries across push and PR events; host tests and firmware/feature regression jobs are queued. Do not report queued checks as passed.
+- The source/test commit named in the PR description (`5e2f0650ddb02bd5043d6228730d79019077f3a0`) has cancelled FND-05 host, Quantize/Lazy Chop regression, firmware, and feature-matrix runs. No workflow runs were returned for current head `ee37ddb...`; CI is not verified on the current PR head.
 - Hardware validation remains outstanding. PR #19 remains draft and unmerged.
 
 FND-05 is registry infrastructure only. Step Jump/Condition execution remains Stage 16; Retrigger remains hidden until Stage 17.
