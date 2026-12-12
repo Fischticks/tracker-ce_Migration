@@ -1,0 +1,39 @@
+name: FND-05 FX Registry Host Tests
+
+on:
+  push:
+    branches:
+      - migration/fnd-05-pattern-fx-registry-foundation
+  pull_request:
+    branches:
+      - migration/shift-perform-track-scoped-pattern-length
+    paths:
+      - "core/source/mtSequencer.h"
+      - "core/source/mtStructs.h"
+      - "core/source/mtSequencer_patternEdit.cpp"
+      - "core/interface/core/interfaceDefs.h"
+      - "core/interface/core/interfaceFxDesc.h"
+      - "core/interface/core/interfacePopups.cpp"
+      - "core/interface/patternEditor/fPatternEdit.cpp"
+      - "core/interface/patternEditor/gPatternEdit.cpp"
+      - "core/interface/projectEditor/fProjEdit.cpp"
+      - "core/include/SdPaths.h"
+      - "sd-card/System/Text/fx_hints.txt"
+      - "sd-card/System/version.txt"
+      - "tests/host/test_fxRegistry.py"
+      - ".github/workflows/fnd-05-fx-registry-host-tests.yml"
+
+jobs:
+  fx-registry-host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Run FND-05 registry source-contract tests
+        run: python tests/host/test_fxRegistry.py
