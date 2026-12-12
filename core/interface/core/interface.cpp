@@ -139,6 +139,7 @@ void Interface::begin(Platform* platform, Synth* synth)
 void Interface::update()
 {
     processOperatingMode();
+    performanceMode.updateRetainedFxCC();
 
     if (platform != nullptr)
     {

@@ -18,6 +18,7 @@
 #include "core/songTimer.h"
 
 #include "patternEditor/patternEditor.h"
+#include "performanceMode/performanceMode.h"
 
 #include "core/interfacePopups.h"
 
@@ -1677,7 +1678,6 @@ void Sequencer::stop(void)
 void Sequencer::stop(StopContext context)
 {
     LOG("sequencer stop");
-
     songTimer.stop();
     stopAllOpenNotes();
     cancelFxes();
@@ -1701,20 +1701,14 @@ void Sequencer::stop(StopContext context)
     internalTickClock.reset();
 
     if (player.onPatternOrSelectionEnd == cbkTurnOffPerformanceMode)
-    {
         player.onPatternOrSelectionEnd();
-        if (sequencialSwitch_GetNext() > 0)
-        {
-            if (context == StopContext::audioCallback)
-            {
-                player.reloadPatternAfterStop = true;
-            }
-            else
-            {
-                newFileManager.loadWorkspacePatternNow(mtProject.values.actualPattern);
-                sequencer.switchRamPatternsNow();
-            }
-        }
+
+    if (player.restoreWorkspacePatternAfterPerformanceExit)
+    {
+        if (context == StopContext::audioCallback)
+            player.reloadPatternAfterStop = true;
+        else
+            restoreWorkspacePatternAfterPerformanceExit();
     }
     player.onGlobalStep = nullCallback;
 
@@ -1745,19 +1739,25 @@ void Sequencer::stop(StopContext context)
     }
 }
 
-void Sequencer::reloadPatternAfterStop()
+void Sequencer::restoreWorkspacePatternAfterPerformanceExit()
 {
-    if (!player.reloadPatternAfterStop)
-    {
+    if (!player.restoreWorkspacePatternAfterPerformanceExit || isPlay())
         return;
-    }
     player.reloadPatternAfterStop = false;
-
     newFileManager.loadWorkspacePatternNow(mtProject.values.actualPattern);
-    // Playback may have been started again since the stop.
     DISABLE_GLOBAL_INTERRUPTS();
     switchRamPatternsNow();
     ENABLE_GLOBAL_INTERRUPTS();
+}
+
+void Sequencer::reloadPatternAfterStop()
+{
+    if (!player.reloadPatternAfterStop &&
+        !player.restoreWorkspacePatternAfterPerformanceExit)
+        return;
+    if (isPlay())
+        return;
+    restoreWorkspacePatternAfterPerformanceExit();
 }
 
 void Sequencer::requestStoppedPatternSwitch(uint8_t patternNumber)
@@ -1918,7 +1918,8 @@ void Sequencer::recEnable(bool enable)
 
 AUDIO_CORE_RAM uint8_t Sequencer::isCustomPlayMode(uint8_t row)
 {
-    return player.performanceMode && player.track[row].performancePlayMode >= PLAYMODE_CUSTOM_1;
+    // Pattern Play Mode is track-owned and remains active while its FX value is retained.
+    return player.track[row].performancePlayMode >= PLAYMODE_CUSTOM_1;
 }
 
 void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności od trybu grania
@@ -1950,10 +1951,12 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
         }
     }
 
-    if (player.performanceMode && isPerformanceTrack(row))
+    // Track play mode is track-owned; its Performance-specific length remains screen-mode scoped.
+    if (isPerformanceTrack(row))
     {
         playMode = player.track[row].performancePlayMode;
-        trackLength = player.performance.trackLength[row];
+        if (player.performanceMode)
+            trackLength = player.performance.trackLength[row];
     }
 
     if (player.performance.patternLength > -1)
@@ -2036,8 +2039,6 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
                     player.track[row].performanceSourcePattern = -1;
                 }
 
-                if ((player.onPatternOrSelectionEnd != NULL) && (row == kAllTracks - 1))
-                    player.onPatternOrSelectionEnd();
             }
             break;
 
@@ -3660,16 +3661,48 @@ AUDIO_CORE_RAM void Sequencer::killFxOnSlot(uint8_t row, uint8_t slot)
 void Sequencer::enterPerformanceMode()
 {
     player.performanceMode = 1;
-
+    player.performanceExitBoundaryPending = false;
+    player.performanceExitBoundarySwapCompleted = false;
     for (uint8_t a = 0; a < kAllTracks; a++)
-    {
         player.performance.trackLength[a] = getActualPattern()->track[0].length;
-    }
-
     if (player.onPatternOrSelectionEnd == cbkTurnOffPerformanceMode)
-    {
         player.onPatternOrSelectionEnd = nullCallback;
+}
+
+void Sequencer::schedulePerformanceModeExit()
+{
+    player.performanceExitBoundaryPending = true;
+    player.performanceExitBoundarySwapCompleted = false;
+}
+
+void Sequencer::exitPerformanceMode()
+{
+    const bool restoredAtBoundary = player.performanceExitBoundarySwapCompleted;
+    player.performanceMode = 0;
+    player.performanceExitBoundaryPending = false;
+    player.performanceExitBoundarySwapCompleted = false;
+    for (uint8_t track = 0; track < kPerformanceTracks; track++)
+    {
+        player.track[track].performanceSourcePattern = -1;
+        mtProject.perfTracksPatterns[track] = mtProject.values.actualPattern;
     }
+    if (!restoredAtBoundary)
+        player.restoreWorkspacePatternAfterPerformanceExit = true;
+}
+
+void Sequencer::discardPerformanceModeForProjectReplacement()
+{
+    player.performanceMode = 0;
+    player.performance.patternLength = -1;
+    player.performanceExitBoundaryPending = false;
+    player.performanceExitBoundarySwapCompleted = false;
+    player.restoreWorkspacePatternAfterPerformanceExit = false;
+    player.reloadPatternAfterStop = false;
+    sequencialSwitch_Reset();
+    if (player.onPatternOrSelectionEnd == cbkTurnOffPerformanceMode)
+        player.onPatternOrSelectionEnd = nullCallback;
+    for (uint8_t track = 0; track < kPerformanceTracks; track++)
+        player.track[track].performanceSourcePattern = -1;
 }
 
 void Sequencer::setPerformanceMidiTune(uint8_t tr, int8_t value)
@@ -3838,6 +3871,21 @@ void Sequencer::switchRamPatternsNow()
     cancelFxes();
     std::swap(currentPattern, bufferPattern);
 
+    if (player.performanceExitBoundaryPending)
+    {
+        player.performanceExitBoundaryPending = false;
+        player.performanceExitBoundarySwapCompleted = true;
+    }
+    player.restoreWorkspacePatternAfterPerformanceExit = false;
+    player.reloadPatternAfterStop = false;
+
+    if (player.performanceExitBoundaryPending)
+    {
+        player.performanceExitBoundaryPending = false;
+        player.performanceExitBoundarySwapCompleted = true;
+    }
+    player.restoreWorkspacePatternAfterPerformanceExit = false;
+    player.reloadPatternAfterStop = false;
     int bufferPatternIdx = newFileManager.getLoadedPatternIndex();
     assert(bufferPatternIdx >= 0);
     // The buffer pattern now holds what was playing.
