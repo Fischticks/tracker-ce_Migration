@@ -45,9 +45,35 @@ The standard workflow builds Original Tracker, Tracker+, and Tracker Mini, bundl
 7. Never force-update a branch as a routine restack operation. This reconciliation uses fast-forward ref updates and explicit two-parent integration commits.
 8. Do not merge without explicit user authorization.
 
-## Integration checkpoint
+## Full-stack ancestry repair — 2026-12-12
 
-Lazy Chop is the integration base for Stage 08. Stage 08 originally forked from an earlier Lazy Chop ancestor; the reconciliation commit joins the current Lazy Chop head with the existing Stage 08 implementation. Stages 09–13 and both Shift + Perform branches are then joined in their existing ancestry order. See [Stages 08–13 Integration Audit](stages-08-13-integration-audit) for source lineage, overlap, and validation details.
+The 16 implementation branches now form a verified cumulative ancestry chain across all 15 adjacent stage boundaries. Each child branch received a two-parent integration commit: first parent = the child's previous head (preserving its stage implementation), second parent = the current head of its immediately preceding stage. Each branch ref was advanced with a non-force, expected-SHA fast-forward update. No feature commit was rewritten, and no PR was merged.
+
+The pre-repair parent-only differences across every adjacent pair were confined to `.github/workflows/`; no firmware-source files were parent-only. The integration commits deliberately retain each child's complete pre-repair tree, including stage-specific workflow evolution (for example, FND-04's tests replacing the earlier FND-03-only host workflow). The resulting GitHub comparisons now report **0 commits behind** at all 15 links.
+
+| Parent → child | Integration commit |
+|---|---|
+| FND-01 → FND-02 | `e4512f6c57d7038c509283620d272152d9a1e910` |
+| FND-02 → FND-03 | `3fce9b5906bf9fff1859de79f0344937d0a4da13` |
+| FND-03 → FND-04 | `761ff7f500c52df4150532c46bed3eb63d882072` |
+| FND-04 → Preview Session | `8d56a0d84879139d589e903710a21d3d2f0c20e1` |
+| Preview Session → Boundary Capture | `3739874a0cf22d6ceea7150521ad86560e30feda` |
+| Boundary Capture → Lazy Chop | `d384a75da16bfb68a3bc5cd74825a2f0af75d6b6` |
+| Lazy Chop → Stage 08 | `434ba89d91100c6474dfc0735ee5e89f89685574` |
+| Stage 08 → Stage 09 | `7d1f30cd8d9111dd4bcb0129896ac18678f8a0a6` |
+| Stage 09 → Stage 10 | `de875c6a9fcc1ab8a59e5a365a44ab567e4e0257` |
+| Stage 10 → Stage 11 | `5ffc0e27bd1c695e381f184dfe5135cdadb89eae` |
+| Stage 11 → Stage 12 | `440de1e6428d01b51b98eb9f3dc842fef9b836f8` |
+| Stage 12 → Stage 13 | `b0993686f18ae1c23d9ee9be1cc8ffe45f3e76e5` |
+| Stage 13 → Shift + Perform Arming | `efd1f264a7420d36b707ef054d789d74af2f721f` |
+| Arming → Track-Scoped Pattern Length | `31731b6227bfd9188ccfb0231e9c7b21bb1e337a` |
+| Track-Scoped Pattern Length → FND-05 | `1777ad66851a1617cd711da10bd7972f88243758` |
+
+The resulting endpoint is FND-05 PR #19. Its current branch head is `79682c0be0500faf6da1fea6fd4088cc37b7d38b` after the cumulative-regression workflow correction below. PR #19 remains based on PR #18; both remain open, draft, and unmerged.
+
+The FND-05 standard build workflow now includes the FND-05 branch in the inherited Lazy Chop, MIDI Slot Select, and Performance Pattern Timeline regression-test conditions. This corrects the previous omission. Fresh exact-head CI is required after the ancestry and workflow changes; earlier build results do not validate this new head.
+
+See [Stages 08–13 Integration Audit](stages-08-13-integration-audit) for historical source lineage, overlap, and validation details.
 
 
 ## Current migration status and next planned stages
