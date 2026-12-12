@@ -9,6 +9,8 @@ from pathlib import Path
 import ast
 import re
 import sys
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -103,6 +105,51 @@ def parse_fx_enum(source):
     return values
 
 
+def compile_registry_contract(ids):
+    # Compile the exact numeric registry values parsed from the firmware source.
+    # Both flag configurations must retain the same visible count and mappings.
+    source = f"""
+#include <array>
+#include <cassert>
+#include <cstdint>
+constexpr int FX_COUNT = 48;
+constexpr int FX_COUNT_HIDDEN_FXes = 1;
+constexpr std::array<uint8_t, FX_COUNT> fxIDs = {{{", ".join(str(value) for value in ids)}}};
+constexpr int fxIdToName(uint8_t id) {{
+    for (int i = 0; i < FX_COUNT; ++i) if (fxIDs[i] == id) return i;
+    return FX_COUNT;
+}}
+constexpr int fxNameToId(int name) {{
+    if (name >= FX_COUNT) return -2;
+    if (name >= 0) return fxIDs[name];
+    return name;
+}}
+static_assert(FX_COUNT == 48);
+static_assert(FX_COUNT_HIDDEN_FXes == 1);
+static_assert(fxIDs[45] == 51 && fxIDs[46] == 52 && fxIDs[47] == 13);
+static_assert(fxIdToName(51) == 45 && fxIdToName(52) == 46 && fxIdToName(13) == 47);
+static_assert(fxIdToName(250) == FX_COUNT);
+static_assert(fxNameToId(-1) == -1 && fxNameToId(48) == -2);
+int main() {{
+    for (int i = 0; i < FX_COUNT; ++i) {{
+        assert(fxIdToName(fxNameToId(i)) == i);
+    }}
+    assert(fxNameToId(47) == 13);
+    return 0;
+}}
+"""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cpp = Path(temp_dir) / "fx_registry_contract.cpp"
+        cpp.write_text(source, encoding="utf-8")
+        for flag in ([], ["-DMOD_RETRIGGER_FX"]):
+            binary = Path(temp_dir) / ("fx_registry_flag_on" if flag else "fx_registry_flag_off")
+            subprocess.run(
+                ["g++", "-std=c++17", "-Wall", "-Wextra", *flag, str(cpp), "-o", str(binary)],
+                check=True,
+            )
+            subprocess.run([str(binary)], check=True)
+
+
 def main():
     sequencer_h = read("core/source/mtSequencer.h")
     structs_h = read("core/source/mtStructs.h")
@@ -136,6 +183,7 @@ def main():
     check(len(set(ids)) == len(ids), "visible registry contains duplicate internal IDs")
     check(ids[45] == 51 and ids[46] == 52 and ids[47] == 13,
           "indexes 45/46/47 must be Step Jump/Condition/hidden Break Pattern")
+    compile_registry_contract(ids)
     check(id_names[:45] == [
         "FX_TYPE_NONE", "FX_TYPE_OFF", "FX_TYPE_VOLUME", "FX_TYPE_PANNING",
         "FX_TYPE_MICROTUNING", "FX_TYPE_GLIDE", "FX_TYPE_TEMPO", "FX_TYPE_SWING",
