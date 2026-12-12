@@ -308,6 +308,7 @@ void cInstrumentEditor::start(uint32_t options)
 
 void cInstrumentEditor::stop()
 {
+    returnToEffectMore = false;
     mtPopups.hideInfoPopup();
     keyboardManager.deactivateKeyboard();
     sequencer.stopManualNotes();
