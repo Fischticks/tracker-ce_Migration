@@ -123,8 +123,7 @@ bool cPerformEngine::hasAnyGlobalFxActive() const
     for (uint8_t slot = 0; slot < 12; slot++)
     {
         const uint8_t fx = slotToFx[slot];
-        if (fx == 0 || !fxList[fx]->setup->isGlobalFx || slotsState[slot] == 0 ||
-            slotToRow[slot] == 0)
+        if (fx == 0 || !fxList[fx]->setup->isGlobalFx || slotToRow[slot] == 0)
             continue;
 
         // Row 4 is the temporary MIDI-CC selection and is active only while a
@@ -499,13 +498,23 @@ void cPerformEngine::loadGlobalFxValues(uint8_t skipSlot)
             continue;
 
         const uint8_t fx = slotToFx[slot];
-        if (fx == 0 || !fxList[fx]->setup->isGlobalFx || slotsState[slot] == 0)
+        if (fx == 0 || !fxList[fx]->setup->isGlobalFx)
             continue;
 
-        if (slotToActiveCC[slot])
+        if (slotToRow[slot] == 0)
+        {
+            slotsTempValues[slot] = 0;
+            resetSlotFx(slot);
+        }
+        else if (slotToActiveCC[slot])
+        {
             loadCCValuesOnAffectedTracks(slot);
-        else
-            loadSlotFxValues(slot);
+        }
+        else if (slotToRow[slot] < 4)
+        {
+            slotsTempValues[slot] = *(slotRowToValue + (slot * 4) + slotToRow[slot]);
+            loadGlobalFxValue(fx, slotsTempValues[slot]);
+        }
     }
 }
 
