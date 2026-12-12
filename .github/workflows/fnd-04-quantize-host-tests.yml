@@ -1,11 +1,13 @@
 name: FND-04 Quantize Host Tests
 
 on:
-  push:
-    branches:
-      - 'migration/**'
   pull_request:
     branches: [ 'migration/**' ]
+    paths:
+      - 'core/**'
+      - 'tests/host/test_quantizeGrid.cpp'
+      - 'tests/host/test_stepQuantize.cpp'
+      - 'tests/host/test_quantizeSettings.cpp'
   workflow_dispatch:
 
 permissions:
