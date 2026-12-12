@@ -118,6 +118,23 @@ uint8_t cPerformEngine::getTrackState(uint8_t track)
     return tracksPerformanceState[track];
 }
 
+bool cPerformEngine::hasAnyGlobalFxActive() const
+{
+    for (uint8_t slot = 0; slot < 12; slot++)
+    {
+        const uint8_t fx = slotToFx[slot];
+        if (fx == 0 || !fxList[fx]->setup->isGlobalFx || slotsState[slot] == 0 ||
+            slotToRow[slot] == 0)
+            continue;
+
+        // Row 4 is the temporary MIDI-CC selection and is active only while a
+        // controller assignment is selected for this slot.
+        if (slotToRow[slot] < 4 || slotToActiveCC[slot])
+            return true;
+    }
+    return false;
+}
+
 uint8_t cPerformEngine::slotChanged(uint8_t slot)
 {
     uint8_t flag = slotChangeFlag[slot];
