@@ -6,16 +6,16 @@
 **Last reconciled feature-stack integration commit before FND-05:** `9fa2a0fb8b85f8c75a6d53f2a101f85299d72f4e`  
 **Current PR #18 head:** `3b7354277ba7858fab2c503597bf33d857e7de8e`  
 **FND-05 source implementation commit:** `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2` (subsequent PR #19 commits update documentation; use the live PR link for the current branch head).  
-**Current stack endpoint:** draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), FND-05; its branch is diverged and behind the current PR #18 branch, and GitHub reports it as not mergeable.  
+**Current stack endpoint:** draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), FND-05; ancestry is reconciled with PR #18 at merge commit `572035727f480a05ffc9a5aa04ca933f496d66df`. The branch is 55 commits ahead and 0 behind PR #18; GitHub reports the PR as mergeable.  
 **Merge policy:** All implementation PRs remain draft and unmerged. Do not merge without explicit owner authorization.
 
 This is the first document to consult when resuming migration work. It records the current state of the whole migration, not just the branch or feature discussed most recently. Update it whenever branch order, implementation status, validation, PR state, or the next planned stage changes.
 
 ## 1. Executive status
 
-The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 16 migration branches and 16 open draft implementation PRs. PRs #1–18 form the prior feature stack; PR #19 adds the FND-05 registry foundation as its intended descendant. All 16 implementation PRs are open, draft, and unmerged.
+The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 16 migration branches and 16 open draft implementation PRs. PRs #1–18 form the prior feature stack; PR #19 adds the FND-05 registry foundation as its descendant. All 16 implementation PRs are open, draft, and unmerged.
 
-The latest prior integrated feature stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **Stage 14 / FND-05 (PR #19) has source implementation committed and is in progress, but is not validated or complete.** The next planned migration work after FND-05 is:
+The latest prior integrated feature stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **Stage 14 / FND-05 (PR #19) has source implementation committed and its ancestry reconciled; it remains in progress pending fresh CI and hardware validation.** The next planned migration work after FND-05 is:
 
 1. **Stage 15 / FND-06 — Pattern-format migration chain**
 2. **Stage 16 — Pattern Flow Control — historical CleanEdits PR #25**
@@ -45,9 +45,9 @@ The ordered branch stack is:
 | 13 | [#16](https://github.com/Fischticks/tracker-ce_Migration/pull/16) | Stage 13 — Pattern Editor Playhead / Filter Compatibility | `migration/stage-13-pattern-editor-playhead-filter-compat` | `728c8fe` |
 | 14 | [#17](https://github.com/Fischticks/tracker-ce_Migration/pull/17) | Shift + Perform — Arming-Only Buffer | `migration/shift-perform-arming-only-buffer` | `cad4667` |
 | 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `3b73542` |
-| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `ee37ddb` |
+| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `5720357` |
 
-All 16 implementation PRs are open and draft. PR #19 targets PR #18's branch and is the active FND-05 implementation. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
+All 16 implementation PRs are open and draft. PR #19 targets PR #18's branch and is the active FND-05 implementation. Its ancestry now includes PR #18's current head. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
 
 ## 3. What the ancestry reconciliation actually did
 
@@ -90,7 +90,7 @@ The table separates implementation from validation. “Previous validation” me
 | Stage 13 — Playhead / Filter compatibility | Port implemented | Three-target build passed; no dedicated host test. **Hardware evidence conflict:** the integration audit says user hardware validation passed, while the master-plan execution record says it had not been performed. Resolve this before counting it as hardware-verified. |
 | Shift + Perform — Arming Buffer | Refinement implemented | Inherited timeline test and previous build are recorded as passed. No dedicated recall-buffer host test; hardware validation is not established. |
 | Shift + Perform — Track-Scoped Pattern Length | Refinement implemented | Inherited timeline test and previous build are recorded as passed. Integration audit records user hardware validation as successful; keep the evidence explicitly user-reported. |
-| FND-05 — Pattern FX Registry Foundation | Source implementation committed on PR #19; draft, not complete | Registry IDs/count, names, pointer tables, hint keys, selection guards, random-fill candidate mapping, SD help and version bump are present. The source/test commit `5e2f065` had its FND-05 host test, Quantize/Lazy Chop regressions, feature matrices, and firmware runs cancelled. No workflow runs were returned for current PR head `ee37ddb`. Hardware validation outstanding. Branch ancestry is currently diverged from PR #18 (45 ahead / 5 behind); GitHub reports the PR as not mergeable. |
+| FND-05 — Pattern FX Registry Foundation | Source implementation committed on PR #19; ancestry reconciled; draft, not complete | Registry IDs/count, names, pointer tables, hint keys, selection guards, random-fill candidate mapping, SD help and version bump are present. The source/test commit `5e2f065` had its FND-05 host test, Quantize/Lazy Chop regressions, feature matrices, and firmware runs cancelled. After ancestry reconciliation, current PR head is `572035727f480a05ffc9a5aa04ca933f496d66df`; no exact-head workflow runs had been returned immediately after the update. Hardware validation outstanding. Branch comparison against PR #18 is 55 ahead / 0 behind; GitHub reports the PR as mergeable. |
 
 ### Latest exact-head CI state — live refresh, December 12
 
@@ -108,7 +108,7 @@ The following status comes from workflow runs queried against each currently rep
 | #11 Stage 08 | No exact-head workflow run returned in this query. |
 | #12 Stage 09 | No exact-head workflow run returned in this query. |
 | #13–18 | Firmware build, Quantize host tests, Lazy Chop host tests, and migration feature matrix completed successfully on each queried head. |
-| #19 FND-05 | No workflow run was returned for the latest documentation-updated PR head at this refresh. Runs associated with source/test commit `5e2f0650ddb02bd5043d6228730d79019077f3a0` were cancelled, including FND-05 host tests, Quantize/Lazy Chop regression tests, firmware builds, and feature matrices. |
+| #19 FND-05 | Ancestry merge commit `572035727f480a05ffc9a5aa04ca933f496d66df` was just pushed; no exact-head workflow run had been returned at the immediate post-update poll. Earlier runs on source/test commit `5e2f0650ddb02bd5043d6228730d79019077f3a0` were cancelled. Re-poll for fresh CI results. |
 
 PR #19's current head is therefore **not CI-verified**. Do not describe its cancelled runs as failures, passes, or pending checks. The branch's source implementation and its automated validation status are separate facts.
 
@@ -120,7 +120,7 @@ The next feature work is defined by the accepted migration master plan in [ChatG
 
 ### Stage 14 / FND-05 — Pattern FX Registry Foundation
 
-**Implemented on draft PR #19; still in progress pending ancestry reconciliation, CI, and hardware validation.**
+**Implemented on draft PR #19; ancestry reconciled, still in progress pending CI and hardware validation.**
 
 Establish the target-baseline registry support required by the custom Pattern FX without yet porting the FX behaviors themselves.
 
@@ -142,7 +142,7 @@ The audit establishes:
 - The target already enables `MOD_RETRIGGER_FX` by default; exposing its registry entry before Stage 17 would create a selectable but not-yet-functional FX.
 - The owner resolved the PR #25/PR #27 Retrigger help discrepancy in favor of PR #27's Sample/Synth/MIDI destinations for Stage 17. The owner also approved the coordinated SD content version bump to `20261212`.
 
-**Implementation status:** FND-05 source changes are on `migration/fnd-05-pattern-fx-registry-foundation`, draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18. The implementation adds Step Jump and Condition registry entries but no execution behavior; Retrigger ID 53 is reserved and hidden. The source-contract host test compiles extracted registry values under both Retrigger flag configurations. Current PR-head validation is not verified: the source/test commit's runs were cancelled, and no runs were returned for the current head. See the [FND-05 implementation reference](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/03_Implementation/FND-05_Implementation_Reference.md) and [host-test report](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/07_Testing/FND-05_Host_Test_Report.md) for file-level changes and validation status.
+**Implementation status:** FND-05 source changes are on `migration/fnd-05-pattern-fx-registry-foundation`, draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), based on PR #18. The implementation adds Step Jump and Condition registry entries but no execution behavior; Retrigger ID 53 is reserved and hidden. The source-contract host test compiles extracted registry values under both Retrigger flag configurations. Current PR-head validation is not yet verified: the source/test commit's earlier runs were cancelled, and fresh runs for the reconciled head must be confirmed. See the [FND-05 implementation reference](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/03_Implementation/FND-05_Implementation_Reference.md) and [host-test report](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/07_Testing/FND-05_Host_Test_Report.md) for file-level changes and validation status.
 
 ### Stage 15 / FND-06 — Pattern-Format Migration Chain
 
@@ -262,8 +262,8 @@ The PR description and implementation record identify these changes:
 - `core/include/SdPaths.h` and `sd-card/System/version.txt`: coordinated System content version update to `20261212`.
 - `tests/host/test_fxRegistry.py` and `.github/workflows/fnd-05-fx-registry-host-tests.yml`: source-contract host checks that inspect firmware declarations and compile/run extracted mapping/count logic for Retrigger flag-on and flag-off configurations.
 
-The PR reports 45 commits in its head history. The current branch comparison against PR #18 lists changes in 21 paths, including the files above and workflow/test/documentation updates. The implementation does **not** add Step Jump or Condition execution behavior, Retrigger runtime/scheduler behavior, pattern/project serialization changes, or a pattern-format version change. It does not modify `migration/main`, CleanEdits, or upstream Polyend.
+The PR reports 45 commits in its head history. The current branch comparison against PR #18 lists changes in 20 paths, including the files above and workflow/test/documentation updates. The implementation does **not** add Step Jump or Condition execution behavior, Retrigger runtime/scheduler behavior, pattern/project serialization changes, or a pattern-format version change. It does not modify `migration/main`, CleanEdits, or upstream Polyend.
 
-**Live implementation status:** FND-05 source implementation is present on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, current head `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2`. PR #19 targets PR #18's branch, but its recorded base SHA is `3c022ff360124779812b7f773db6ecbe1beb9b9a`, while the current PR #18 head is `3b7354277ba7858fab2c503597bf33d857e7de8e`. Comparing the current branches reports `diverged`, 45 commits ahead and 5 behind; GitHub PR metadata reports `mergeable: false`. The branch therefore needs an explicit ancestry/integration review before it can be considered aligned with its current parent. No rebase, merge, or force update has been performed here.
+**Live implementation status:** FND-05 source implementation is present on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, current head `572035727f480a05ffc9a5aa04ca933f496d66df`. The ancestry reconciliation is a two-parent merge commit whose first parent is the previous PR #19 head `f145004ddcd7974959ebec66d759dc136b7d9527` and whose second parent is PR #18 head `3b7354277ba7858fab2c503597bf33d857e7de8e`. The merge commit retains PR #19's complete tree, including its versions of the five workflow files, as explicitly approved by the owner. Comparing PR #18's current head to PR #19 now reports 55 commits ahead and 0 behind; GitHub reports `mergeable: true`. No force update was used.
 
-The latest source/test commit named in the PR description, `5e2f0650ddb02bd5043d6228730d79019077f3a0`, has cancelled runs for the FND-05 registry host workflow, Quantize and Lazy Chop regression workflows, firmware build, and feature matrices. The documentation-updated PR head has no successful exact-head validation recorded; its underlying source/test runs were cancelled. CI is therefore **not verified** on the current PR head. Hardware validation remains outstanding. `migration/main` remains untouched; no PR has been merged.
+The latest source/test commit named in the PR description, `5e2f0650ddb02bd5043d6228730d79019077f3a0`, had cancelled runs for the FND-05 registry host workflow, Quantize and Lazy Chop regression workflows, firmware build, and feature matrices. The reconciled head `572035727f480a05ffc9a5aa04ca933f496d66df` had no workflow runs returned at the immediate post-update poll. CI is therefore **not yet verified** on the current PR head; recheck after GitHub Actions has had time to schedule the pull-request synchronization runs. Hardware validation remains outstanding. `migration/main` remains untouched; no PR has been merged.
