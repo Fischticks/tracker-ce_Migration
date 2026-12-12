@@ -3,7 +3,9 @@ name: FND-04 Quantize Host Tests
 on:
   push:
     branches:
-      - migration/fnd-04-quantize
+      - 'migration/**'
+  pull_request:
+    branches: [ 'migration/**' ]
   workflow_dispatch:
 
 permissions:
