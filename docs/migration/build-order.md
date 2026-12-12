@@ -88,7 +88,7 @@ The pre-FND-05 stack ends at PR #18 — Shift + Perform Track-Scoped Pattern Len
 
 FND-05 is implemented on branch `migration/fnd-05-pattern-fx-registry-foundation` as draft PR #19. The owner reports successful builds and that the Step Jump / Condition entries appear in the expected FX selection surfaces; this confirms the registry/UI foundation, not runtime FX behavior. FND-06 is now in progress on branch `migration/fnd-06-pattern-format-migration` as draft PR #20, based on FND-05. Stage 16 will be a separate descendant of FND-06. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan.
 
-FND-05 ancestry has now been reconciled with the current PR #18 head. Before declaring it complete, review the final diff for scope, obtain successful exact-head CI, and complete owner hardware validation. The unrelated Stage 12/13 evidence discrepancy and FND-02 hardware retest remain separate migration-wide closeout items.
+FND-05 ancestry has now been reconciled with the current PR #18 head. The owner reports successful builds and confirms that Step Jump / Condition appear in the expected FX selection surfaces; this is registry/UI confirmation, not runtime validation. Stage 16 supplies their runtime behavior. The unrelated Stage 12/13 evidence discrepancy and FND-02 hardware retest remain separate migration-wide closeout items.
 
 
 ## FND-05 decision and specification checkpoint — 2026-12-12
@@ -141,3 +141,6 @@ Stage 15 / FND-06 is implemented in progress on `migration/fnd-06-pattern-format
 ## Stage 16 — Pattern Flow Control
 
 Stage 16 is being migrated on `migration/stage-16-pattern-flow-control` as draft PR #21, based on FND-06 PR #20. Its working implementation reference is [CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25). The port retains the migration target's Performance Pattern Timeline, queued pattern-switch state, current-pattern reuse, and Quantize-aware Shift + Pattern screen. See [stage-16-pattern-flow-control](stage-16-pattern-flow-control) for behavior, source lineage, changed files, and verification requirements. Do not merge without explicit authorization.
+
+
+Stage 16 exact-head CI passed on code head `b724db4dda0cf1c5d74ae6e651f1e7b336e6fa7c`: Stage 16 host tests, Quantize, Lazy Chop, Sample Boundary Capture, MIDI Slot Select, Performance Pattern Timeline, all eight feature-matrix jobs, and the Original / Tracker+ / Mini firmware build. The firmware and matching SD System artifacts are linked in [PR #21](https://github.com/Fischticks/tracker-ce_Migration/pull/21). Do not mark Stage 16 hardware-validated until the owner tests the generated build on hardware.

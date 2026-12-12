@@ -1,6 +1,6 @@
 # Stage 16 — Pattern Flow Control
 
-**Status:** In Progress — implementation on migration/stage-16-pattern-flow-control  
+**Status:** Implemented; automated validation passed — owner hardware validation pending  
 **Prerequisites:** FND-02 Shift + Pattern framework; FND-05 Pattern FX Registry; FND-06 Pattern-Format Migration Chain  
 **Working implementation reference:** [Fischticks/tracker_ce_CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25)
 
@@ -91,3 +91,16 @@ Acceptance requires:
 - Owner hardware validation of Master Length, Condition Reset, both Pattern Change modes, Step Jump, Condition, muted-track behavior, and queued destination changes.
 
 Build success and host tests are not hardware validation.
+
+
+## Validation checkpoint — 2026-12-12
+
+On code head `b724db4dda0cf1c5d74ae6e651f1e7b336e6fa7c`:
+- Stage 16 Pattern Flow Control host tests passed (#49040664408).
+- Quantize, Lazy Chop, and Sample Boundary Capture inherited host tests passed.
+- MIDI Slot Select mapping and Performance Pattern Timeline host tests passed within the standard build workflow.
+- The full eight-job feature-flag matrix passed (#49040664399).
+- Original Tracker, Tracker+, and Tracker Mini firmware builds passed (#49040664387), as did PTFX/PSYN packaging and SD System assembly.
+- [Firmware ZIP](https://nightly.link/Fischticks/tracker-ce_Migration/actions/runs/49040664387/polyend-tracker-ce-firmware.zip) and [matching SD System ZIP](https://nightly.link/Fischticks/tracker-ce_Migration/actions/runs/49040664387/polyend-tracker-ce-sd-card.zip) are available. Tracker+ image: `TrackerPlus_CE_b724db4.ptf`.
+
+Automated validation does not establish hardware behavior. Owner hardware testing remains required before Stage 16 can be marked hardware-validated or the PR merged.

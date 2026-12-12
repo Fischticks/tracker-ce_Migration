@@ -13,19 +13,19 @@ This is the first document to consult when resuming migration work. It records t
 
 ## Latest full-stack repair checkpoint — 2026-12-12
 
-The complete 16-branch chain has now been ancestry-reconciled at every adjacent boundary. Each child branch received a two-parent integration commit, with the child's prior head as first parent and the current preceding-stage head as second parent. Each merge commit retained the child's exact pre-repair tree; branch refs were advanced with expected-SHA, non-force updates. No feature commit was rewritten and no PR was merged.
+The original 16-branch chain has now been ancestry-reconciled at every adjacent boundary. Each child branch received a two-parent integration commit, with the child's prior head as first parent and the current preceding-stage head as second parent. Each merge commit retained the child's exact pre-repair tree; branch refs were advanced with expected-SHA, non-force updates. No feature commit was rewritten and no PR was merged.
 
 The parent-only diffs across the 15 adjacent comparisons were limited to workflow files under `.github/workflows/`; no firmware-source files were missing from a child branch. The resulting 15 parent-to-child comparisons all report **0 commits behind**. Full commit IDs are recorded in [build-order.md](build-order).
 
 The current PR #18 head is `31731b6227bfd9188ccfb0231e9c7b21bb1e337a`. The current PR #19 head at the FND-06 base checkpoint is `f79faab2148bedb07ddb309ce1e21eae2ef56017`. PR #20 adds FND-06 and PR #21 adds Stage 16 as stacked descendants. All implementation PRs remain open, draft, and unmerged.
 
-The FND-05 standard build workflow was corrected to run the inherited Lazy Chop, MIDI Slot Select, and Performance Pattern Timeline host tests on the FND-05 branch. Fresh CI is required on the updated PR #19 head; previous-head results remain historical and do not validate the repair commit.
+The owner reports that the FND-05 builds passed and confirms Step Jump and Condition appear in the expected FX selection surfaces. This confirms registry/UI presence, not runtime execution. Stage 16 below supplies the runtime implementation. The inherited Lazy Chop, MIDI Slot Select, and Performance Pattern Timeline regression checks are now also retained on the FND-06 and Stage 16 descendants.
 
 `migration/main` remains untouched. No force-push, PR merge, CleanEdits change, or upstream Polyend change was made.
 
 ## 1. Executive status
 
-The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 18 migration branches and 18 open draft implementation PRs once PR #21 is created. PRs #1–18 form the earlier feature stack; PR #19 adds FND-05, PR #20 adds FND-06, and PR #21 adds Stage 16. All 16 implementation PRs are open, draft, and unmerged.
+The migration is **not at Quantize** and is **not at the beginning of the feature port**. The current staged implementation chain contains 18 migration branches and 18 open draft implementation PRs. PRs #1–18 form the earlier feature stack; PR #19 adds FND-05, PR #20 adds FND-06, and PR #21 adds Stage 16. All 18 implementation PRs are open, draft, and unmerged.
 
 The latest prior integrated feature stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **Stage 14 / FND-05 (PR #19) has its registry implementation and build/UI presence reported by the owner; runtime execution for Step Jump and Condition remains Stage 16.** Stage 15 / FND-06 is implemented on draft PR #20, based on PR #19. Stage 16 is now in progress on draft PR #21, based on PR #20.
 
@@ -59,7 +59,7 @@ The ordered branch stack is:
 | 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `31731b62` |
 | 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `f79faab2` |
 | 17 | [#20](https://github.com/Fischticks/tracker-ce_Migration/pull/20) | Stage 15 / FND-06 — Pattern-Format Migration Chain | `migration/fnd-06-pattern-format-migration` | `cf24be83` |
-| 18 | [#21](https://github.com/Fischticks/tracker-ce_Migration/pull/21) | Stage 16 — Pattern Flow Control | `migration/stage-16-pattern-flow-control` | live PR head |
+| 18 | [#21](https://github.com/Fischticks/tracker-ce_Migration/pull/21) | Stage 16 — Pattern Flow Control | `migration/stage-16-pattern-flow-control` | live PR head (code validated at `b724db4d`) |
 
 All 18 implementation PRs are open and draft. PR #19 targets PR #18, PR #20 targets PR #19, and PR #21 targets PR #20. Its ancestry now includes PR #18's current head. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
 
@@ -337,4 +337,31 @@ This verifies the FND-06 host contract and default firmware build on that exact 
 - Draft PR: [#21](https://github.com/Fischticks/tracker-ce_Migration/pull/21), based on FND-06 PR #20.
 - CleanEdits PR #25 is the working implementation guide. The port adapts its sequencer behavior to the migration target's newer Performance Pattern Timeline, pending queued-pattern state, preload API, and Quantize-aware Shift + Pattern screen; it does not copy CleanEdits files wholesale.
 - Runtime scope includes Master Length 1×–8×, Condition Reset, Pattern Change Normal/Cond.Reset, Step Jump, Condition, muted-track read-only Chance gating, queued destination reliability, active-length restart synchronization, and Shift + Pattern controls.
-- Host and firmware validation are pending on the Stage 16 head. Hardware validation remains owner-controlled and separate.
+- Stage 16 host tests passed on code head `b724db4dda0cf1c5d74ae6e651f1e7b336e6fa7c` (run #49040664408).
+- Quantize Host Tests #49040664497, Lazy Chop Batch Insertion Host Tests #49040664385, and the inherited Sample Boundary Capture host test (job #150846022157) passed.
+- The standard firmware build #49040664387 passed for Original Tracker, Tracker+, and Tracker Mini. The build also passed the inherited MIDI Slot Select mapping and Performance Pattern Timeline host tests, built PTFX/PSYN content, assembled SD System content, and uploaded firmware and SD artifacts.
+- Migration Feature-Flag Matrix #49040664399 passed all eight jobs, including full default, BPM/Quantize-off, all-features-off, and the expected invalid-dependency check.
+- PR #21 remains open, draft, and unmerged. Hardware validation remains owner-controlled and separate.
+
+
+## Stage 16 exact-head validation checkpoint — 2026-12-12
+
+Code head: `b724db4dda0cf1c5d74ae6e651f1e7b336e6fa7c`. The subsequent documentation checkpoint changes only migration documents and does not change firmware source.
+
+| Validation | Run / job | Result |
+|---|---:|---|
+| Stage 16 Pattern Flow Control Host Tests | #49040664408 | **Passed** |
+| FND-04 Quantize Host Tests | #49040664497 | **Passed** |
+| Lazy Chop Batch Insertion Host Tests | #49040664385 | **Passed** |
+| Sample Boundary Capture host logic | job #150846022157 | **Passed** |
+| MIDI Slot Select mapping | Build #49040664387 | **Passed** |
+| Performance Pattern Timeline | Build #49040664387 | **Passed** |
+| Migration Feature-Flag Matrix | #49040664399 | **Passed — all 8 jobs** |
+| Build Tracker CE Firmware | #49040664387 | **Passed — Original, Tracker+, Tracker Mini; PTFX/PSYN packaging and SD System assembly** |
+
+Build artifacts (Build `b724db4`):
+- [Firmware ZIP — Original Tracker, Tracker+, Tracker Mini](https://nightly.link/Fischticks/tracker-ce_Migration/actions/runs/49040664387/polyend-tracker-ce-firmware.zip)
+- [Matching SD Card System ZIP](https://nightly.link/Fischticks/tracker-ce_Migration/actions/runs/49040664387/polyend-tracker-ce-sd-card.zip)
+- Tracker+ firmware filename: `TrackerPlus_CE_b724db4.ptf`.
+
+The build and automated tests do not establish hardware behavior. Owner testing remains outstanding for Master Length 1×/2×/8×, Condition Reset phase synchronization, Normal versus Cond.Reset queued changes, Step Jump targets, Condition probability/count modes, muted-track Chance behavior, active-length restart, and queued-destination changes during preload. PR #21 remains draft and unmerged.
