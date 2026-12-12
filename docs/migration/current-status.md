@@ -3,13 +3,25 @@
 **Status date:** 2026-12-12 (live repository refresh)  
 **Current migration repository:** [Fischticks/tracker-ce_Migration](https://github.com/Fischticks/tracker-ce_Migration)  
 **Accepted clean baseline:** `main` at `95333a0870c2722c15795f7596425e8e882ec3e1`  
-**Last reconciled feature-stack integration commit before FND-05:** `9fa2a0fb8b85f8c75a6d53f2a101f85299d72f4e`  
-**Current PR #18 head:** `3b7354277ba7858fab2c503597bf33d857e7de8e`  
+**Current PR #18 integration head:** `31731b6227bfd9188ccfb0231e9c7b21bb1e337a`  
+**Current PR #18 head:** `31731b6227bfd9188ccfb0231e9c7b21bb1e337a`  
 **FND-05 source implementation commit:** `ee37ddb752d16198f5cb2aeb27d7fa1c9ca3c8f2` (subsequent PR #19 commits update documentation; use the live PR link for the current branch head).  
-**Current stack endpoint:** draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), FND-05; ancestry is reconciled with PR #18 at merge commit `572035727f480a05ffc9a5aa04ca933f496d66df`. At the reconciliation commit it was 55 commits ahead and 0 behind; subsequent documentation-only commits have advanced it further. The live PR metadata currently reports it as mergeable.  
+**Current stack endpoint:** draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), FND-05, head `79682c0be0500faf6da1fea6fd4088cc37b7d38b`; its first parent preserves the prior FND-05 tree and its second parent integrates PR #18 head `31731b6227bfd9188ccfb0231e9c7b21bb1e337a`. It is 65 commits ahead and 0 behind PR #18; GitHub reports it mergeable.  
 **Merge policy:** All implementation PRs remain draft and unmerged. Do not merge without explicit owner authorization.
 
 This is the first document to consult when resuming migration work. It records the current state of the whole migration, not just the branch or feature discussed most recently. Update it whenever branch order, implementation status, validation, PR state, or the next planned stage changes.
+
+## Latest full-stack repair checkpoint — 2026-12-12
+
+The complete 16-branch chain has now been ancestry-reconciled at every adjacent boundary. Each child branch received a two-parent integration commit, with the child's prior head as first parent and the current preceding-stage head as second parent. Each merge commit retained the child's exact pre-repair tree; branch refs were advanced with expected-SHA, non-force updates. No feature commit was rewritten and no PR was merged.
+
+The parent-only diffs across the 15 adjacent comparisons were limited to workflow files under `.github/workflows/`; no firmware-source files were missing from a child branch. The resulting 15 parent-to-child comparisons all report **0 commits behind**. Full commit IDs are recorded in [build-order.md](build-order).
+
+The current PR #18 head is `31731b6227bfd9188ccfb0231e9c7b21bb1e337a`. The current PR #19 head is `79682c0be0500faf6da1fea6fd4088cc37b7d38b`, 65 commits ahead and 0 behind PR #18. All implementation PRs remain open, draft, and unmerged.
+
+The FND-05 standard build workflow was corrected to run the inherited Lazy Chop, MIDI Slot Select, and Performance Pattern Timeline host tests on the FND-05 branch. Fresh CI is required on the updated PR #19 head; previous-head results remain historical and do not validate the repair commit.
+
+`migration/main` remains untouched. No force-push, PR merge, CleanEdits change, or upstream Polyend change was made.
 
 ## 1. Executive status
 
@@ -31,27 +43,27 @@ The ordered branch stack is:
 | Order | PR | Stage | Branch | Current head |
 |---:|---:|---|---|---|
 | 1 | [#1](https://github.com/Fischticks/tracker-ce_Migration/pull/1) | FND-01 — Build configuration | `migration/fnd-01-build-config` | `10ba0e9` |
-| 2 | [#2](https://github.com/Fischticks/tracker-ce_Migration/pull/2) | FND-02 — Shift + Pattern framework | `migration/fnd-02-shift-pattern-framework` | `eea736c` |
-| 3 | [#3](https://github.com/Fischticks/tracker-ce_Migration/pull/3) | FND-03 — Pattern Settings + Pattern BPM | `migration/fnd-03-pattern-settings` | `cfe9c8b` |
-| 4 | [#4](https://github.com/Fischticks/tracker-ce_Migration/pull/4) | FND-04 — Quantize | `migration/fnd-04-quantize` | `89853c5` |
-| 5 | [#8](https://github.com/Fischticks/tracker-ce_Migration/pull/8) | Preview Session foundation | `migration/preview-session-foundation` | `d7ed657` |
-| 6 | [#9](https://github.com/Fischticks/tracker-ce_Migration/pull/9) | Sample Playback Boundary Capture | `migration/sample-boundary-capture` | `91c6dd8` |
-| 7 | [#10](https://github.com/Fischticks/tracker-ce_Migration/pull/10) | Lazy Chop | `migration/lazy-chop` | `8127c0f` |
-| 8 | [#11](https://github.com/Fischticks/tracker-ce_Migration/pull/11) | Stage 08 — Sample Instrument Effects | `migration/stage-08-sample-instrument-effects` | `6c10e33` |
-| 9 | [#12](https://github.com/Fischticks/tracker-ce_Migration/pull/12) | Stage 09 — Sample Instrument Modulation | `migration/stage-09-sample-instrument-modulation` | `1229f1d` |
-| 10 | [#13](https://github.com/Fischticks/tracker-ce_Migration/pull/13) | Stage 10 — MIDI Slot Select | `migration/stage-10-midi-slot-select` | `405f6a6` |
-| 11 | [#14](https://github.com/Fischticks/tracker-ce_Migration/pull/14) | Stage 11 — Performance FX Opt-In / Shift + Perform Recall | `migration/stage-11-performance-opt-in-snapshot` | `809138a` |
-| 12 | [#15](https://github.com/Fischticks/tracker-ce_Migration/pull/15) | Stage 12 — Performance Snapshot / Actual Pattern Timeline | `migration/stage-12-performance-snapshot-timeline` | `3a1662e` |
-| 13 | [#16](https://github.com/Fischticks/tracker-ce_Migration/pull/16) | Stage 13 — Pattern Editor Playhead / Filter Compatibility | `migration/stage-13-pattern-editor-playhead-filter-compat` | `728c8fe` |
-| 14 | [#17](https://github.com/Fischticks/tracker-ce_Migration/pull/17) | Shift + Perform — Arming-Only Buffer | `migration/shift-perform-arming-only-buffer` | `cad4667` |
-| 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `3b73542` |
-| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | live PR head |
+| 2 | [#2](https://github.com/Fischticks/tracker-ce_Migration/pull/2) | FND-02 — Shift + Pattern framework | `migration/fnd-02-shift-pattern-framework` | `e4512f6c` |
+| 3 | [#3](https://github.com/Fischticks/tracker-ce_Migration/pull/3) | FND-03 — Pattern Settings + Pattern BPM | `migration/fnd-03-pattern-settings` | `3fce9b59` |
+| 4 | [#4](https://github.com/Fischticks/tracker-ce_Migration/pull/4) | FND-04 — Quantize | `migration/fnd-04-quantize` | `761ff7f5` |
+| 5 | [#8](https://github.com/Fischticks/tracker-ce_Migration/pull/8) | Preview Session foundation | `migration/preview-session-foundation` | `8d56a0d8` |
+| 6 | [#9](https://github.com/Fischticks/tracker-ce_Migration/pull/9) | Sample Playback Boundary Capture | `migration/sample-boundary-capture` | `3739874a` |
+| 7 | [#10](https://github.com/Fischticks/tracker-ce_Migration/pull/10) | Lazy Chop | `migration/lazy-chop` | `d384a75d` |
+| 8 | [#11](https://github.com/Fischticks/tracker-ce_Migration/pull/11) | Stage 08 — Sample Instrument Effects | `migration/stage-08-sample-instrument-effects` | `434ba89d` |
+| 9 | [#12](https://github.com/Fischticks/tracker-ce_Migration/pull/12) | Stage 09 — Sample Instrument Modulation | `migration/stage-09-sample-instrument-modulation` | `7d1f30cd` |
+| 10 | [#13](https://github.com/Fischticks/tracker-ce_Migration/pull/13) | Stage 10 — MIDI Slot Select | `migration/stage-10-midi-slot-select` | `de875c6a` |
+| 11 | [#14](https://github.com/Fischticks/tracker-ce_Migration/pull/14) | Stage 11 — Performance FX Opt-In / Shift + Perform Recall | `migration/stage-11-performance-opt-in-snapshot` | `5ffc0e27` |
+| 12 | [#15](https://github.com/Fischticks/tracker-ce_Migration/pull/15) | Stage 12 — Performance Snapshot / Actual Pattern Timeline | `migration/stage-12-performance-snapshot-timeline` | `440de1e6` |
+| 13 | [#16](https://github.com/Fischticks/tracker-ce_Migration/pull/16) | Stage 13 — Pattern Editor Playhead / Filter Compatibility | `migration/stage-13-pattern-editor-playhead-filter-compat` | `b0993686` |
+| 14 | [#17](https://github.com/Fischticks/tracker-ce_Migration/pull/17) | Shift + Perform — Arming-Only Buffer | `migration/shift-perform-arming-only-buffer` | `efd1f264` |
+| 15 | [#18](https://github.com/Fischticks/tracker-ce_Migration/pull/18) | Shift + Perform — Track-Scoped Pattern Length | `migration/shift-perform-track-scoped-pattern-length` | `31731b62` |
+| 16 | [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19) | Stage 14 / FND-05 — Pattern FX Registry Foundation | `migration/fnd-05-pattern-fx-registry-foundation` | `79682c0b` |
 
 All 16 implementation PRs are open and draft. PR #19 targets PR #18's branch and is the active FND-05 implementation. Its ancestry now includes PR #18's current head. Validation-only PRs #5, #6, and #7 are closed and are not part of the implementation stack. No implementation PR is merged.
 
-## 3. What the ancestry reconciliation actually did
+## 3. Earlier partial ancestry reconciliation (historical checkpoint)
 
-The December 12 reconciliation was a **Git ancestry and shared-documentation/workflow operation**, not a feature-completion audit.
+This section records the earlier partial reconciliation only. It was not the complete chain repair; the latest full-stack repair checkpoint above supersedes it. The earlier December 12 operation was a **Git ancestry and shared-documentation/workflow operation**, not a feature-completion audit.
 
 It:
 - Connected the existing Stage 08–13 and Shift + Perform branches to their intended immediate parents.
