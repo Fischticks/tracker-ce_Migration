@@ -300,7 +300,8 @@ bool cPerformanceMode::hasAnyTrackOptedIn() const
 
 bool cPerformanceMode::hasAnyPerformanceFxActive() const
 {
-    return hasAnyTrackOptedIn() || sequencer.ptrPlayer->performance.patternLength >= 0;
+    return hasAnyTrackOptedIn() || sequencer.ptrPlayer->performance.patternLength >= 0 ||
+           performance.hasAnyGlobalFxActive();
 }
 
 void cPerformanceMode::onManualTrackOptInChange()
