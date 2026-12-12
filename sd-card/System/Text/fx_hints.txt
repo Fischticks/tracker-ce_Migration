@@ -580,7 +580,7 @@ After 057B, inversions:
 [STEP_JUMP]
 Destination: Track
 
-Schedules the next step position for this track after the current step completes. Values 1-128 select the destination step.
+Schedules the next step position for this track after the current step completes. Values 1–128 select the destination step.
 
 [CONDITION]
 Destination: Track
