@@ -311,6 +311,8 @@ void cPerformanceMode::onManualTrackOptInChange()
     {
         recallBufferValid = false;
         recallPatternLength = -1;
+        recallPatternLengthRow = 0;
+        recallPatternLengthValue = 0;
     }
 }
 
@@ -329,13 +331,33 @@ void cPerformanceMode::shiftPerformRecall()
     {
         for (uint8_t track = 0; track < kPerformanceTracks; track++)
             recallTrackStates[track] = performance.getTrackState(track);
-        recallPatternLength = sequencer.ptrPlayer->performance.patternLength;
-        performance.captureFxRecallState(recallFxRows, recallFxValues);
-        recallBufferValid = true;
-        turnOff(false, true);
 
-        // turnOff(..., true) clears the live global FX. Also select bypass
-        // for Pattern Length; its original row/value remain in the recall buffer.
+        // Pattern Length is the sole FX exception in this buffer. Preserve its
+        // selected row and live value only when it is currently selected/active.
+        recallPatternLength = -1;
+        recallPatternLengthRow = 0;
+        recallPatternLengthValue = 0;
+        if (sequencer.ptrPlayer->performance.patternLength >= 0)
+        {
+            for (uint8_t slot = 0; slot < 12; slot++)
+            {
+                if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0 &&
+                    performance.getSelectedRow(slot) > 0)
+                {
+                    recallPatternLength = sequencer.ptrPlayer->performance.patternLength;
+                    performance.captureSlotRecallState(
+                      slot, recallPatternLengthRow, recallPatternLengthValue);
+                    break;
+                }
+            }
+        }
+
+        // Clear every live Performance assignment before marking the recall
+        // buffer valid, so Pattern Length's clear callback is not suppressed.
+        turnOff(false, true);
+        recallBufferValid = true;
+
+        // Pattern Length must remain bypassed for the entire disarmed interval.
         for (uint8_t slot = 0; slot < 12; slot++)
         {
             if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
@@ -348,12 +370,21 @@ void cPerformanceMode::shiftPerformRecall()
     }
     else if (recallBufferValid)
     {
-        // Restore the selected FX rows and their live values before re-enabling tracks.
-        performance.restoreFxRecallState(recallFxRows, recallFxValues);
-
-        // The sequencer's saved Pattern Length is authoritative for playback timing.
+        // Restore only the protected Pattern Length row/value. All other FX
+        // selections and values remain exactly as the performer changed them.
         if (recallPatternLength >= 0)
-            sequencer.setPerformancePatternLength(recallPatternLength + 1);
+        {
+            for (uint8_t slot = 0; slot < 12; slot++)
+            {
+                if (strcmp(performance.getSlotFxName(slot), "Pattern length") == 0)
+                {
+                    performance.restoreSlotRecallState(
+                      slot, recallPatternLengthRow, recallPatternLengthValue);
+                    sequencer.setPerformancePatternLength(recallPatternLength + 1);
+                    break;
+                }
+            }
+        }
 
         for (uint8_t track = 0; track < kPerformanceTracks; track++)
         {
@@ -362,6 +393,8 @@ void cPerformanceMode::shiftPerformRecall()
         }
         recallBufferValid = false;
         recallPatternLength = -1;
+        recallPatternLengthRow = 0;
+        recallPatternLengthValue = 0;
         performance.markRetainedFxActive();
     }
     else
@@ -391,6 +424,8 @@ void cPerformanceMode::resetForProjectReplacement()
         engine.performanceModeEndAll();
     recallBufferValid = false;
     recallPatternLength = -1;
+    recallPatternLengthRow = 0;
+    recallPatternLengthValue = 0;
     for (uint8_t track = 0; track < kPerformanceTracks; track++)
         recallTrackStates[track] = 0;
     dontClearPerformanceMode = 0;
