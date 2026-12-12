@@ -928,7 +928,7 @@ void InterfacePopups::lightUpPads()
         {
             uint8_t show_fx = mtProject.values.lastUsedFx;
 
-            if (show_fx < 48)
+            if (show_fx < FX_COUNT - FX_COUNT_HIDDEN_FXes)
             {
                 padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, show_fx);
             }
