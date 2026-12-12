@@ -869,7 +869,7 @@ static void functDown()
 //=========================================================================================================
 static void functLeft()
 {
-    if (IE->frameData.multiSelActiveNum != 0)
+    if (IE->frameData.multiSelActiveNum != 0 || IE->isEffectMoreWindow)
     {
         return;
     }
@@ -901,7 +901,7 @@ static void functLeft()
 
 static void functRight()
 {
-    if (IE->frameData.multiSelActiveNum != 0)
+    if (IE->frameData.multiSelActiveNum != 0 || IE->isEffectMoreWindow)
     {
         return;
     }
