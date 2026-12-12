@@ -124,10 +124,10 @@ int main() {{
     assert(!s.evaluateChanceFxReadOnly(1, 139));
     assert(s.player.track[1].lastCondFired);
     assert(s.player.track[1].passCount == 0);
-    utilMathRandom::forced = 0;
-    assert(s.evaluateChanceFxReadOnly(1, 100));
-    utilMathRandom::forced = 99;
-    assert(!s.evaluateChanceFxReadOnly(1, 100));
+    utilMathRandom::forced = 49;
+    assert(s.evaluateChanceFxReadOnly(1, 50));
+    utilMathRandom::forced = 50;
+    assert(!s.evaluateChanceFxReadOnly(1, 50));
     return 0;
 }}
 """
