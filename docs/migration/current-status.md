@@ -267,3 +267,30 @@ The PR reports 45 commits in its head history. The current branch comparison aga
 **Live implementation status:** FND-05 source implementation is present on draft PR [#19](https://github.com/Fischticks/tracker-ce_Migration/pull/19), branch `migration/fnd-05-pattern-fx-registry-foundation`, current live PR head (documentation-only continuity commits follow the ancestry reconciliation). The ancestry reconciliation is a two-parent merge commit whose first parent is the previous PR #19 head `f145004ddcd7974959ebec66d759dc136b7d9527` and whose second parent is PR #18 head `3b7354277ba7858fab2c503597bf33d857e7de8e`. The merge commit retains PR #19's complete tree, including its versions of the five workflow files, as explicitly approved by the owner. Comparing PR #18's current head to PR #19 now reports 55 commits ahead and 0 behind; GitHub reports `mergeable: true`. No force update was used.
 
 The latest source/test commit named in the PR description, `5e2f0650ddb02bd5043d6228730d79019077f3a0`, had cancelled runs for the FND-05 registry host workflow, Quantize and Lazy Chop regression workflows, firmware build, and feature matrices. On code head `d96806befc2b1daab6bdc2c856eb3cd43c131be7`, FND-05, Quantize, and Lazy Chop host tests passed; the feature matrix was skipped by its manual-only condition; the firmware build was cancelled. Later documentation-only commits advanced the live PR head, and no workflow runs were returned for the latest docs-only head at the last poll. CI is therefore **not yet fully verified** on the live PR head; a successful firmware build remains outstanding. Hardware validation remains outstanding. `migration/main` remains untouched; no PR has been merged.
+
+## FND-05 exact-head validation and review checkpoint — 2026-12-12
+
+Validation was refreshed against PR #19 head `e7afa1bdd42a3924d8f549cc9e491460eefdd958` (the head at the time of this checkpoint):
+
+| Validation | Run | Result | Evidence |
+|---|---:|---|---|
+| FND-05 FX Registry Host Tests | #47 | **Passed** | Source-contract checks on the exact PR head |
+| FND-04 Quantize Host Tests | #226 | **Passed** | Descendant regression workflow on the exact PR head |
+| Lazy Chop Batch Insertion Host Tests | #188 | **Passed** | Descendant regression workflow on the exact PR head |
+| Build Tracker CE Firmware | #379 | **Passed** | Original Tracker, Tracker+, and Tracker Mini firmware builds; PTFX and PSYN packaging; SD `System/` assembly; firmware and SD artifacts uploaded; PR download links posted |
+| Migration Feature-Flag Matrix | #171 | **Skipped** | Workflow is configured for manual dispatch; this PR event did not run the matrix |
+
+The successful firmware build and three successful host-test workflows supersede the earlier cancelled/no-run validation notes above. The full feature-flag firmware matrix has **not** been run. The FND-05 host test compiles and executes extracted registry conversion/count method bodies under both `MOD_RETRIGGER_FX` configurations, but that is not equivalent to building all firmware targets with the flag both enabled and disabled.
+
+### Final diff review
+
+The live PR comparison against `migration/shift-perform-track-scoped-pattern-length` reports **61 commits ahead, 0 behind**, with 20 changed paths. The changed paths comprise the specified registry/source/help/version touch points, the FND-05 host test and workflow, descendant workflow trigger/path adjustments, and migration documentation. No pattern/project serialization files, format-version constants, sequencer execution implementation for Step Jump/Condition, or Retrigger runtime/scheduler implementation are included. The SD help loader remains unchanged.
+
+The implementation is consistent with the FND-05 scope and registry contract on the reviewed diff. The source-contract test is a useful static/source-derived contract check, not a full behavioral test of every UI path. In particular, the specification's proposed boundary-case exercises for popup/fill-list/pad-selection/cycling/previous-FX UI behavior, and its Synth/missing-SD help-fallback checks, are not demonstrated by the current host test. Those remain review/validation gaps rather than passed tests.
+
+### Remaining FND-05 acceptance work
+
+- Owner hardware validation on Tracker Plus remains outstanding. Inspect registry order, hidden Break Pattern, selection/cycling and previous-FX restoration, Step Jump/Condition help text, Synth help fallback, and SD version recognition.
+- Decide whether to add focused behavioral tests for the UI selection/persistence paths or explicitly accept the present source-contract checks as the available host-test scope.
+- Run full firmware feature-flag builds with `MOD_RETRIGGER_FX` both absent and present if the FND-05 acceptance requirement is to be satisfied literally.
+- PR #19 remains open, draft, and unmerged. No merge is authorized. `migration/main`, CleanEdits, and upstream Polyend remain untouched.
