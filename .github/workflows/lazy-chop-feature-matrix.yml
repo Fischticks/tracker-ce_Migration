@@ -1,11 +1,7 @@
 name: Lazy Chop Sister Feature Build Matrix
 
 on:
-  pull_request:
-    branches: [ 'migration/**' ]
-    paths:
-      - 'core/**'
-      - 'custom-firmware.mk'
+  # This is an opt-in diagnostic matrix, not a routine per-PR build.
   workflow_dispatch:
 
 permissions:
