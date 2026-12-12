@@ -57,6 +57,6 @@ The existing implementation stack ends at PR #18 — Shift + Perform Track-Scope
 4. **Stage 17 — Retrigger Pattern FX** (historical CleanEdits PR #27).
 5. **Stage 18 — Final Integration and Regression**.
 
-These are roadmap entries, not existing migration branches or PRs. FND-05 source audit and specification are the next feature-development deliverables. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
+These are roadmap entries, not existing migration branches or PRs. The FND-05 first-pass source audit is complete; the approved specification and numbered implementation task are next. No FND-05 branch exists yet. Do not restart Quantize; FND-04 is already implemented and hardware-validated. Do not create a stage or feature not present in the master plan without an explicit design decision.
 
 Before starting FND-05 implementation, review the latest reconciled-head CI results, resolve the documented Stage 12/13 hardware-evidence discrepancy, and complete the remaining FND-02 hardware retest when practical. This validation closeout does not change the feature roadmap.

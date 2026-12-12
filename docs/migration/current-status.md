@@ -22,7 +22,7 @@ The latest implemented stage is **Shift + Perform — Track-Scoped Pattern Lengt
 4. **Retrigger Pattern FX — historical CleanEdits PR #27**
 5. **Final integration and regression validation**
 
-These are planned stages, not yet-created migration branches or PRs. Do not invent a Stage 16 feature or begin implementation before the FND-05 and FND-06 source audits/specifications are completed.
+These are planned stages, not yet-created migration branches or PRs. Do not invent a Stage 16 feature. FND-05's first-pass source audit is complete; do not create its implementation branch until the open decisions are resolved and its specification is approved. FND-06 remains a later source-audit/specification stage.
 
 ## 2. Current branch and PR inventory
 
@@ -130,7 +130,17 @@ Scope from the master plan:
 - SD-card hint-key ordering and `/System/Text/fx_hints.txt` integration.
 - Preserve stock FX IDs and the target baseline's current registry/help architecture.
 
-This foundation is required by Step Jump, Condition, and Retrigger. The target registry architecture was inspected during FND-00, but custom ID reconciliation remains part of FND-05. First deliverable should be a function-level source audit and an explicit ID/index/hint-key mapping, followed by a precise specification and host-test plan. Do not add Step Jump, Condition, or Retrigger behavior in this foundation stage.
+This foundation is required by Step Jump, Condition, and Retrigger. The first-pass source audit and explicit mapping are complete in the [FND-05 Pattern FX Registry Extension source audit](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Tracker_CE_Migration/01_Research/Source_Audits/FND-05_Pattern_FX_Registry_Extension.md).
+
+The audit establishes:
+- Stock internal FX IDs remain 0–50; custom IDs are Step Jump 51, Condition 52, and Retrigger 53 when `MOD_RETRIGGER_FX` is enabled.
+- The visible list grows from 46 entries to 48 without Retrigger or 49 with it. Break Pattern remains the final hidden entry.
+- The target already has the SD help loader and `/System` / `/.system` path abstraction; FND-05 extends the ordered hint-key table and `fx_hints.txt`.
+- Existing conversion/count, random-fill, cycling, Pattern Editor, popup, and Project Editor previous-FX bounds require count-derived corrections.
+- The target already enables `MOD_RETRIGGER_FX` by default; exposing its registry entry before Stage 17 would create a selectable but not-yet-functional FX.
+- The final merged PR #25 help text and PR #27 Retrigger documentation disagree about Retrigger's destination label. The SD content version may also need a coordinated bump.
+
+**Next deliverable:** resolve these owner decisions and approve the FND-05 specification and host-test plan. No FND-05 migration branch or firmware implementation exists yet. Do not add Step Jump, Condition, or Retrigger execution behavior in this foundation stage.
 
 ### Stage 15 / FND-06 — Pattern-Format Migration Chain
 
