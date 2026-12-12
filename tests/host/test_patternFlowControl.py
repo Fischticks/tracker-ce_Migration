@@ -69,12 +69,14 @@ public:
         static constexpr uint8_t CHANCE_SKIP_PLAY_END =
             CHANCE_SKIP_PLAY_START + CHANCE_CYCLE_COUNT - 1;
     }} fx;
-    struct Track {{
-        uint32_t conditionFxPhase = 0;
-        uint32_t passCount = 0;
-        bool lastCondFired = true;
+    struct strPlayer {{
+        struct strPlayerTrack {{
+            uint32_t conditionFxPhase = 0;
+            uint32_t passCount = 0;
+            bool lastCondFired = true;
+        }};
     }};
-    struct Player {{ Track track[kAllTracks]; }} player;
+    struct Player {{ strPlayer::strPlayerTrack track[kAllTracks]; }} player;
     bool evaluateConditionFx(uint8_t row, uint8_t value);
     bool evaluateChanceFxReadOnly(uint8_t row, uint8_t value);
 }};
