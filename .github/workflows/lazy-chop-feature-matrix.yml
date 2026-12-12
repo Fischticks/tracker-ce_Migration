@@ -1,11 +1,11 @@
 name: Lazy Chop Sister Feature Build Matrix
 
 on:
-  push:
-    branches:
-      - 'migration/**'
   pull_request:
     branches: [ 'migration/**' ]
+    paths:
+      - 'core/**'
+      - 'custom-firmware.mk'
   workflow_dispatch:
 
 permissions:
