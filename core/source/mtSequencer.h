@@ -411,7 +411,8 @@ class Sequencer
 
         struct strPerformance
         {
-            int16_t patternLength = -1;
+            // Pattern Length is a per-track Performance override.
+            int16_t patternLength[kAllTracks];
             int16_t trackLength[kAllTracks];
         } performance;
 
@@ -724,14 +725,11 @@ class Sequencer
     {
         if (player.performanceMode)
         {
-            if (player.performance.patternLength > -1)
+            if (player.performance.patternLength[0] > -1)
             {
-                return player.performance.patternLength;
+                return player.performance.patternLength[0];
             }
-            else
-            {
-                return player.performance.trackLength[0];
-            }
+            return player.performance.trackLength[0];
         }
         else if (player.selectionMode)
         {
@@ -932,8 +930,8 @@ class Sequencer
     void setPerformanceMidiTune(uint8_t tr, int8_t value);
     void setPerformanceMidiVolume(int track, int value);
 
-    void setPerformancePatternLength(int length);
-    void setPerformancePatternLengthFromFxVal(int8_t val);
+    void setPerformancePatternLength(uint8_t track, int length);
+    void setPerformancePatternLengthFromFxVal(uint8_t track, int8_t val);
 
     bool isSetInternalClock() { return (mtConfig.midi.clkIn == clockIn_Internal); }
     bool isFirstPatternStep(void);
