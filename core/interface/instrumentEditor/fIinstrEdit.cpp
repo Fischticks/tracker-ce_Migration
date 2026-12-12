@@ -61,7 +61,6 @@ static void functEffectSelectBitDepth();
 static void functEffectSelectSampleRateReduction();
 static void functEffectSelectToneFilter();
 static void functEffectMore();
-static void functEffectMoreBack();
 static void functOpenInstrumentSynthesizer();
 static void functEffectSavePti();
 static void functEffectBack();
@@ -3330,14 +3329,6 @@ static void functEffectMore()
     IE->isEffectMoreWindow = true;
     IE->setEffectMoreScreenFunct();
     IE->showEffectMoreScreen();
-}
-
-static void functEffectMoreBack()
-{
-    IE->selectedPlaceSends = IE->selectedEffectPlace;
-    IE->isEffectMoreWindow = false;
-    IE->setEffectScreenFunct();
-    IE->showEffectScreen();
 }
 
 static void functEffectBack()
