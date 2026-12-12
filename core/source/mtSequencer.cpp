@@ -1658,6 +1658,17 @@ AUDIO_CORE_RAM void Sequencer::stopManualNotes(void)
     }
 }
 
+#if defined(MOD_LAZY_CHOP) || defined(MOD_SAMPLE_BOUNDARY_CAPTURE)
+bool Sequencer::getManualNoteBinding(uint8_t track, int16_t& source, uint8_t& instrument) const
+{
+    if (track >= kAllTracks || !player.track[track].noteOpen)
+        return false;
+    source = player.track[track].noteSource;
+    instrument = (uint8_t)player.track[track].stepSent.instrument;
+    return true;
+}
+#endif
+
 void Sequencer::stop(void)
 {
     stop(StopContext::mainLoop);

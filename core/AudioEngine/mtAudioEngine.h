@@ -331,6 +331,11 @@ class playerEngine
     uint32_t getEnvelopeWtPosMod();
 
     uint16_t getWavePosition();
+#if defined(MOD_LAZY_CHOP) || defined(MOD_SAMPLE_BOUNDARY_CAPTURE)
+    // Read-only Sample Playback Markers queries; getWavePosition() is valid while playing.
+    bool isSamplePlaying();
+    bool isSampleReversed();
+#endif
     int16_t* getWaveStartAddressIfPlaying(int channel);
     uint32_t getLengthIfPlaying();
     void update();
