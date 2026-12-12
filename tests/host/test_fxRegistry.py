@@ -271,6 +271,8 @@ def main():
           "Pattern Editor previous-FX getter/setter must validate persisted indexes")
     check("pad >= FX_COUNT - FX_COUNT_HIDDEN_FXes" in pattern_edit,
           "pad selection must exclude hidden Break Pattern")
+    check("show_fx >= FX_COUNT - FX_COUNT_HIDDEN_FXes" in pattern_edit,
+          "Pattern Editor FX type pad highlighting must exclude hidden Break Pattern")
     check("show_fx < FX_COUNT - FX_COUNT_HIDDEN_FXes" in popups,
           "FX popup pad highlighting must exclude hidden Break Pattern")
     check("type_temp >= FX_COUNT" in pattern_gui and
