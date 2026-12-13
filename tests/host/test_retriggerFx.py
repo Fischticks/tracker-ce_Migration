@@ -161,8 +161,10 @@ def main():
     check("if (playerRow.retrigger.isOn)" in source and "stopOpenNoteOnTrack(row);" in source,
           "inactive/muted track paths must release Retrigger-owned notes")
     check("const bool stepJumpEnabled = !player.selectionMode;" in source and
-          "const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;" in source,
-          "Stage 16 Step Jump / Condition gates must remain unchanged")
+          "const bool conditionFxEnabled = !player.selectionMode;" in source,
+          "Step Jump and Condition must both remain enabled during Perform playback")
+    check("const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;" not in source,
+          "Perform mode must not bypass Condition Pattern FX")
 
     check("FX_TYPE_RETRIGGER: return 0xC0" in pattern_edit and
           "FX_TYPE_RETRIGGER: return 0x01" in pattern_edit and
