@@ -2294,7 +2294,7 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             player.patternPosition = 0;
             if (player.performanceMode)
             {
-                // Pattern Flow is bypassed in Performance Mode.
+                // Master Length / Condition Reset timing remains bypassed in Performance Mode.
                 conditionResetBoundary = true;
             }
             else if (player.masterLengthInitialPartialCycle)
