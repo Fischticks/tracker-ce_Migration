@@ -787,6 +787,7 @@ void cInstrumentEditor::showEffectMoreScreen()
     for (uint8_t i = 0; i < 8; i++)
     {
         display.setControlColors(label[i], display.getTheme().activeLabelsColors);
+        display.setRemoveControlStyle(label[i], controlStyleLimitTextWidth);
         display.setControlHide(barControl[i]);
         display.setControlText(label[i], "");
         display.setControlText2(label[i], "");
@@ -835,7 +836,7 @@ void cInstrumentEditor::showEffectMoreScreen()
     // Match the blank-space treatment above the More button on pages 1 and 2,
     // spanning the full upper area above the two page-3 bottom-row controls.
     display.setControlPosition(blankSpaceCover[0], 1, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 7 - 3, 394);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * 8 - 3, 394);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
