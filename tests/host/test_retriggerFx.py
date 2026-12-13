@@ -118,6 +118,9 @@ def main():
           "Retrigger must keep an indefinite note length, not a half-interval gate")
     check("retriggerFxStillInStep" in processing and "FX_TYPE_VOLUME" in processing,
           "sample velocity must use a temporary Volume FX when the source slot permits")
+    check("fxIndex != retrigger.fxSlot" in processing and
+          "if (!updatedVolumeFx && retriggerFxStillInStep)" in processing,
+          "paired sample Volume FX must be updated before using the Retrigger slot")
     check("retriggerStep.volume = retrigger.currentVolume" in processing,
           "MIDI/Synth and fallback volume dispatch must use the event volume")
 
