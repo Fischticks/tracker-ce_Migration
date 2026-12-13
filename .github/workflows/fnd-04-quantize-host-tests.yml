@@ -1,6 +1,8 @@
 name: FND-04 Quantize Host Tests
 
 on:
+  push:
+    branches: [ V001 ]
   pull_request:
     branches: [ 'migration/**' ]
     paths:
