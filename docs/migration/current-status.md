@@ -392,6 +392,6 @@ After the Perform-mode Step Jump correction, the owner tested `TrackerPlus_CE_71
 - Added Stage 17 Retrigger source/logic host tests and updated the FND-05 registry host test for both feature configurations.
 - Updated inherited CI branch filters and added a Retrigger-off feature-matrix build with the other default features left enabled.
 - Implementation documentation: [Stage 17 — Retrigger Pattern FX](stage-17-retrigger-pattern-fx.md).
-- Automated validation, all three firmware builds, and owner Tracker Plus hardware validation remain pending on the current Stage 17 head. No Stage 17 PR has been opened or merged.
+- Automated validation, all three firmware builds, and owner Tracker Plus hardware validation remain pending on the current Stage 17 head. Draft PR #22 targets Stage 16 and remains open and unmerged.
 - `migration/main`, Stage 16 PR #21, CleanEdits, and upstream Polyend remain untouched.
 
