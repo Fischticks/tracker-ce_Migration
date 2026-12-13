@@ -3,7 +3,7 @@
 #include "PolyDSP/synths/SynthBase.h"
 #include "PolySynth/Patch.h"
 #include "config.h"
-#include <fmt/format.h>
+#include "PolySynth/LiteFormat.h"
 
 #include "PolyDSP/modulators/LFO.h"
 
@@ -297,14 +297,14 @@ class BaseFxVoice : public InstrumentVoice
 inline auto createPercentFormatter(bool showPercentSign = true)
 {
     return [showPercentSign](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
-    { return fmt::format(showPercentSign ? "{:.0f} %" : "{:.0f}", value * 100); };
+    { return POLY_FORMAT(showPercentSign ? "{:.0f} %" : "{:.0f}", value * 100); };
 }
 
 inline auto createDetailPercentFormatter(bool showPercentSign = true)
 {
     return [showPercentSign](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
     {
-        return fmt::format(value < 0.1f ? (showPercentSign ? "{:.1f} %" : "{:.1f}")
+        return POLY_FORMAT(value < 0.1f ? (showPercentSign ? "{:.1f} %" : "{:.1f}")
                                         : (showPercentSign ? "{:.0f} %" : "{:.0f}"),
                            value * 100);
     };
@@ -313,7 +313,7 @@ inline auto createDetailPercentFormatter(bool showPercentSign = true)
 inline auto createFormatter(std::string_view format, float mult = 1.0f)
 {
     return [format, mult](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
-    { return fmt::format(format, value * mult); };
+    { return POLY_FORMAT(format, value * mult); };
 }
 
 inline auto createOnOffFormatter()
@@ -325,7 +325,7 @@ inline auto createOnOffFormatter()
 inline auto createTimeFormatter()
 {
     return [](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
-    { return (value < 1) ? fmt::format("{:.2f} s", value) : fmt::format("{:.1f} s", value); };
+    { return (value < 1) ? POLY_FORMAT("{:.2f} s", value) : POLY_FORMAT("{:.1f} s", value); };
 }
 
 inline auto createFrequencyFormatter(
@@ -338,13 +338,13 @@ inline auto createFrequencyFormatter(
             return std::string("Off");
         }
         return (value < 10)
-                 ? fmt::format("{:.2f} Hz", value)
+                 ? POLY_FORMAT("{:.2f} Hz", value)
                  : ((value < 100)
-                      ? fmt::format("{:.1f} Hz", value)
+                      ? POLY_FORMAT("{:.1f} Hz", value)
                       : ((value < 1000)
-                           ? fmt::format("{:.0f} Hz", value)
-                           : ((value < 10000) ? fmt::format("{:.2f} kHz", value / 1000)
-                                              : fmt::format("{:.1f} kHz", value / 1000))));
+                           ? POLY_FORMAT("{:.0f} Hz", value)
+                           : ((value < 10000) ? POLY_FORMAT("{:.2f} kHz", value / 1000)
+                                              : POLY_FORMAT("{:.1f} kHz", value / 1000))));
     };
 }
 
@@ -386,8 +386,8 @@ inline Patch::Metadata::Param createFilterEnvAmountParam(float defaultValue = 0.
         .valueFormatter =
           [](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
         {
-            return (std::abs(value) < 0.1f) ? fmt::format("{:.1f} %", value * 100)
-                                            : fmt::format("{:.0f} %", value * 100);
+            return (std::abs(value) < 0.1f) ? POLY_FORMAT("{:.1f} %", value * 100)
+                                            : POLY_FORMAT("{:.0f} %", value * 100);
         },
     };
 }
@@ -404,8 +404,8 @@ inline Patch::Metadata::Param createFilterLfoAmountParam(float defaultValue = 0)
         .valueFormatter =
           [](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
         {
-            return (std::abs(value) < 0.1f) ? fmt::format("{:.1f} %", value * 100)
-                                            : fmt::format("{:.0f} %", value * 100);
+            return (std::abs(value) < 0.1f) ? POLY_FORMAT("{:.1f} %", value * 100)
+                                            : POLY_FORMAT("{:.0f} %", value * 100);
         },
     };
 }
@@ -534,8 +534,8 @@ inline Patch::Metadata::Param createLfoSyncedFreqParam(const Patch& patch, const
             return sync ? kTimeBaseNames[std::clamp<int>(static_cast<int>(std::lround(value)),
                                                          0,
                                                          std::ssize(kTimeBasePulseCount) - 1)]
-                   : (value < 10) ? fmt::format("{:.2f} Hz", value)
-                                  : fmt::format("{:.1f} Hz", value);
+                   : (value < 10) ? POLY_FORMAT("{:.2f} Hz", value)
+                                  : POLY_FORMAT("{:.1f} Hz", value);
         },
     };
 }
@@ -707,17 +707,17 @@ inline polysynth::Patch::Metadata::Param createModAmtParam(const std::string& na
             auto absPercent = std::abs(percent);
             if (absPercent < 0.1f)
             {
-                return fmt::format("{:.3f} %", percent);
+                return POLY_FORMAT("{:.3f} %", percent);
             }
             if (absPercent < 2.f)
             {
-                return fmt::format("{:.2f} %", percent);
+                return POLY_FORMAT("{:.2f} %", percent);
             }
             if (absPercent < 50.f)
             {
-                return fmt::format("{:.1f} %", percent);
+                return POLY_FORMAT("{:.1f} %", percent);
             }
-            return fmt::format("{:.0f} %", percent);
+            return POLY_FORMAT("{:.0f} %", percent);
         },
     };
 }

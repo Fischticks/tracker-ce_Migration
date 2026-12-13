@@ -22,7 +22,7 @@
 
 #include "PolyUtil/ScopeExit.h"
 #include "PolyUtil/misc.h"
-#include "fmt/core.h"
+#include "PolySynth/LiteFormat.h"
 
 #include "util.h"
 #include "util_math.h"
@@ -698,7 +698,7 @@ bool Synth::randomizePatch(int part)
 void Synth::savePatchToWorkspace(int part)
 {
     clearPatchWireCache();
-    patchStoreWorkspace->savePatch(fmt::format("{}", part), *parts[part].patch);
+    patchStoreWorkspace->savePatch(POLY_FORMAT("{}", part), *parts[part].patch);
     parts[part].patchDirty = false;
 }
 
@@ -707,7 +707,7 @@ bool Synth::loadPatchFromWorkspace(int part, std::optional<std::string> override
     // Resolve the synth engine from the saved workspace .patch's instrumentTypeId so
     // projects remain independent of synthTypes list ordering (even as .psyn plugins
     // are added, removed, or sorted alphabetically).
-    std::string wsPatchPath = std::string(kWorkspaceFolder) + "/" + fmt::format("{}", part);
+    std::string wsPatchPath = std::string(kWorkspaceFolder) + "/" + POLY_FORMAT("{}", part);
     if (!wsPatchPath.empty() && wsPatchPath.front() != '/')
     {
         wsPatchPath.insert(wsPatchPath.begin(), '/');
@@ -755,7 +755,7 @@ bool Synth::loadPatchFromWorkspace(int part, std::optional<std::string> override
         parts[part].patchName = std::move(*overrideName);
     }
 
-    if (!patchStoreWorkspace->loadPatch(fmt::format("{}", part), *parts[part].patch, true))
+    if (!patchStoreWorkspace->loadPatch(POLY_FORMAT("{}", part), *parts[part].patch, true))
     {
         if (!loadPatch(part, parts[part].patchName.c_str()))
         {
@@ -888,7 +888,7 @@ std::string Synth::getSynthName(int part)
     std::string synthName = parts[part].instrument->getVoiceCount() > 0
                               ? synth->getInstrumentName(*parts[part].instrumentTypeId)
                               : "Off";
-    return fmt::format("Synth {} ({})", part + 1, synthName);
+    return POLY_FORMAT("Synth {} ({})", part + 1, synthName);
 }
 
 std::string Synth::getParamFullName(int part, int paramId)
@@ -1932,8 +1932,8 @@ void Synth::copyWorkspacePatches(const char* sourceProjectPath, const char* dest
     for (int part = 0; part < kSynthParts; part++)
     {
         std::string srcFile =
-          fmt::format("{}\\{}{}", sourceProjectPath, part, polysynth::PatchStore::kFileExtension);
-        std::string dstFile = fmt::format(
+          POLY_FORMAT("{}\\{}{}", sourceProjectPath, part, polysynth::PatchStore::kFileExtension);
+        std::string dstFile = POLY_FORMAT(
           "{}\\{}{}", destinationProjectPath, part, polysynth::PatchStore::kFileExtension);
         cFileTransfer::copyFile(filesystem, srcFile.c_str(), dstFile.c_str());
     }

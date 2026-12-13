@@ -96,7 +96,7 @@ class DelayVoice : public BaseFxVoice<DelayVoice, ParamId>
             bool isSync = patch.getParamValue(ParamId::kTempoSync).value_or(0) != 0;
             helper.addParam(
               ParamId::kTime1 + timeIdx,
-              Param{ .displayName = fmt::format("Time {}", timeIdx + 1),
+              Param{ .displayName = POLY_FORMAT("Time {}", timeIdx + 1),
                      .defaultValue = timeIdx == 0 ? 4 : 8,
                      .minValue = static_cast<Patch::paramvalue_short_t>(isSync ? 0 : 10),
                      .maxValue =
@@ -113,7 +113,7 @@ class DelayVoice : public BaseFxVoice<DelayVoice, ParamId>
                                            static_cast<int>(std::lround(value.value_or(0))),
                                            0,
                                            static_cast<int>(kTimeBaseNames.size()) - 1)])
-                                       : fmt::format("{:.0f} ms", value.value_or(0));
+                                       : POLY_FORMAT("{:.0f} ms", value.value_or(0));
                      }
 
               },

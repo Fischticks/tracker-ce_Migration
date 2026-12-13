@@ -5,7 +5,7 @@
 #include "instrument/InstrumentVoice.h"
 
 #include "enum_util.h"
-#include "fmt/core.h"
+#include "PolySynth/LiteFormat.h"
 
 // NOLINTBEGIN(*-magic-numbers)
 
@@ -72,7 +72,7 @@ class MidiOutVoice : public InstrumentVoice
                     auto ccKnobId = paramId + 1;
                     auto ccId = patch.getParamFinalValue(ccKnobId);
                     metadata.params.emplace_back(Patch::Metadata::Param{
-                      .displayName = ccId ? fmt::format("CC {}", *ccId) : "-",
+                      .displayName = ccId ? POLY_FORMAT("CC {}", *ccId) : "-",
                       .minValue = MidiEvent::Data::ControlChange::kMinValue,
                       .maxValue = MidiEvent::Data::ControlChange::kMaxValue,
                       .midiCC =
@@ -90,7 +90,7 @@ class MidiOutVoice : public InstrumentVoice
                 {
                     const auto ccId = paramId / 2;
                     metadata.params.emplace_back(Patch::Metadata::Param{
-                      .displayName = fmt::format("CC mapping"),
+                      .displayName = POLY_FORMAT("CC mapping"),
                       .defaultValue = kDefaultCCIds.at(ccId),
                       .minValue = MidiEvent::Data::ControlChange::kMinId,
                       .maxValue = MidiEvent::Data::ControlChange::kMaxId,

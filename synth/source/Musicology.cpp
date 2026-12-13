@@ -1,6 +1,6 @@
 #include "PolySynth/Musicology.h"
 
-#include "fmt/core.h"
+#include "PolySynth/LiteFormat.h"
 
 #include <algorithm>
 #include <array>
@@ -407,7 +407,7 @@ std::string Musicology::noteToString(polysynth::note_t note, bool includeOctave)
     if (includeOctave)
     {
         int octave = (note - polysynth::kNoteC0) / polysynth::kOneOctaveNotes;
-        return fmt::format("{}{}", kNoteSymbols.at(noteInOctave), octave);
+        return POLY_FORMAT("{}{}", kNoteSymbols.at(noteInOctave), octave);
     }
     return kNoteSymbols.at(noteInOctave);
 }

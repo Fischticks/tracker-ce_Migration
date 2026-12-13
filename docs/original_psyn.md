@@ -105,3 +105,33 @@ Build evidence (xPack GCC 10.3.1):
 - Flag-off `make original`: FLASH 914,420 / RAM 180,860 / SDRAM 15,686,400 (identical to baseline).
 - `make plus`: builds (exit 0).
 Not verified: loader behaviour on an M4, audio output, CPU figures, SD logging on hardware.
+
+## Flash reduction (step 1: drop fmt on the Original)
+
+Status: **Implemented, build-verified and host-tested. Not run on hardware.**
+
+fmt's float formatting (dragonbox/dragon4) was ~31 KB of the image (35 KB of `format.o`), all
+for a handful of display strings. `synth/include/PolySynth/LiteFormat.h` adds `POLY_FORMAT(...)`:
+- `PRODUCT_TRACKER_ORIGINAL`: small formatter for `{}`, `{:d}`, `{:.Nf}` (~0.7 KB).
+- All other products: expands to `fmt::format` (Plus/Mini code unchanged; `make plus` builds).
+
+Call sites switched: `synths_utils.h`, `MidiOutVoice.cpp`, `DelayVoice.cpp`,
+`ModulationFxVoice.cpp`, `Musicology.cpp`, `core/synth/Synth.cpp`. `SynthVoiceSDK.h` (the plugin
+SDK header) is untouched.
+
+Evidence (xPack GCC 10.3.1):
+| Build | FLASH |
+|---|---|
+| `ORIGINAL_PSYN=1` before | 1,031,636 B (98.38%) |
+| `ORIGINAL_PSYN=1` after | 995,768 B (94.96%), -35,868 B |
+| `ORIGINAL_PSYN=1 ORIGINAL_PSYN_SELFTEST=1` after | 997,520 B (95.13%) |
+| flag-off `make original` | 914,420 B (unchanged) |
+- Host test (g++ vs real fmt): 1.4 M random float values over the format strings in use plus
+  the `{:d}`/path/name patterns: 0 differences. Edge cases: values >= 1e15 print `inf`;
+  `-ffast-math` makes NaN handling unreliable (not expected in these displays).
+- Experiment, not committed: enabling the synth UI on the Original
+  (`GUI_HANDLE_SYNTH` for `FEATURE_SYNTH_ORIGINAL`) now links at 1,028,884 B (98.12%),
+  ~19.7 KB margin. Before this change it overflowed by 16,104 B.
+
+Next flash candidates: unused PolySynth sequencer/arp/grid classes (SequencerEngineImpl,
+Musicology, GridMapperImpl, ArpTrack), more `-Os` directories, unused UI screens.

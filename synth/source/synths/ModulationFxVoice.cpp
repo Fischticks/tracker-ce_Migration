@@ -95,7 +95,7 @@ class ModulationFxVoice : public BaseFxVoice<ModulationFxVoice, ParamId>
             .minValue = -45,
             .maxValue = 45,
             .valueFormatter = [](const Patch& /* patch */, polysynth::Patch::paramvalue_t value)
-            { return fmt::format("{:.1f} ms", value); },
+            { return POLY_FORMAT("{:.1f} ms", value); },
           },
           [](ModulationFxVoice& voice, const Patch::optional_paramvalue_t& value)
           { voice.fx.setDelay(static_cast<float>(*value) / 1000.0f); });
@@ -131,8 +131,8 @@ class ModulationFxVoice : public BaseFxVoice<ModulationFxVoice, ParamId>
                           .editCurve = Patch::Metadata::Param::Curve::kExponentialSteep,
                           .valueFormatter =
                             [](const Patch& /* patch */, polysynth::Patch::paramvalue_t value) {
-                                return (value < 10) ? fmt::format("{:.2f} Hz", value)
-                                                    : fmt::format("{:.1f} Hz", value);
+                                return (value < 10) ? POLY_FORMAT("{:.2f} Hz", value)
+                                                    : POLY_FORMAT("{:.1f} Hz", value);
                             },
 
                         },
