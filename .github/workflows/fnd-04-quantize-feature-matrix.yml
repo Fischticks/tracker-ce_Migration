@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   feature-matrix:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(fromJSON('["migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control"]'), github.event.pull_request.head.ref))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(fromJSON('["migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control","migration/stage-17-retrigger-pattern-fx"]'), github.event.pull_request.head.ref))
     name: ${{ matrix.name }}
     runs-on: ubuntu-22.04
     strategy:
@@ -43,6 +43,9 @@ jobs:
             expected_failure: false
           - name: Lazy Chop only
             defines: '-DMOD_LAZY_CHOP'
+            expected_failure: false
+          - name: Default feature configuration without Retrigger
+            defines: '-DMOD_PATTERN_BPM -DMOD_PATTERN_SETTINGS -DMOD_SAMPLE_BOUNDARY_CAPTURE -DMOD_LAZY_CHOP -DMOD_SHIFT_PATTERN_QUANTIZE -DMOD_MIDI_SLOT_SELECT'
             expected_failure: false
           - name: All custom features disabled
             defines: ''
@@ -99,7 +102,7 @@ jobs:
 
   host-boundary-capture-test:
     name: Sample Boundary Capture host logic
-    if: contains(fromJSON('["migration/sample-boundary-capture","migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length","migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control"]'), github.ref_name) || (github.event_name == 'pull_request' && contains(fromJSON('["migration/sample-boundary-capture","migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length","migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control"]'), github.event.pull_request.head.ref))
+    if: contains(fromJSON('["migration/sample-boundary-capture","migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length","migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control","migration/stage-17-retrigger-pattern-fx"]'), github.ref_name) || (github.event_name == 'pull_request' && contains(fromJSON('["migration/sample-boundary-capture","migration/lazy-chop","migration/stage-08-sample-instrument-effects","migration/stage-09-sample-instrument-modulation","migration/stage-10-midi-slot-select","migration/stage-11-performance-opt-in-snapshot","migration/stage-12-performance-snapshot-timeline","migration/stage-13-pattern-editor-playhead-filter-compat","migration/shift-perform-arming-only-buffer","migration/shift-perform-track-scoped-pattern-length","migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control","migration/stage-17-retrigger-pattern-fx"]'), github.event.pull_request.head.ref))
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout migration branch
