@@ -382,7 +382,8 @@ def main():
           "expected and packaged SD content versions must both be 20261212")
 
     print("FND-05 FX registry source-contract checks passed.")
-    print("Verified: 48-entry registry, stable stock mapping, name/pointer/key alignment,")
+    print("Verified: 48 selectable effects plus hidden Break Pattern; 49 entries with Retrigger,")
+    print("48 entries without Retrigger; stable IDs, name/pointer/key alignment,")
     print("conversion sentinels, random-fill exclusions, selectable bounds, and SD versioning.")
 
 
