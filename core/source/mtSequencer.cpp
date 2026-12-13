@@ -4393,6 +4393,15 @@ AUDIO_CORE_RAM void Sequencer::activateRetriggerFx(
     retrigger.baseVolume = clamp<int>(baseVolume, 0, 100);
     retrigger.currentVolume = retrigger.baseVolume;
     playerRow.noteLength = -1;
+    if (firstEvent)
+    {
+        // FX-only Retrigger may begin after the previous note step has closed.
+        // Give its independent scheduler an open lifetime for the immediate event
+        // and subsequent intervals, matching note-triggered Retrigger ownership.
+        playerRow.stepOpen = 1;
+        playerRow.stepTimer = 0;
+        playerRow.stepLength = 9999;
+    }
     playerRow.roll.reset();
 }
 
