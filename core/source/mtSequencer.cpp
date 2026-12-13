@@ -1063,6 +1063,21 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         playerRow.micromove.reset();
         startStep = 1;
         playerRow.stepToSend = playerRow.micromove.stepToMove;
+#ifdef MOD_RETRIGGER_FX
+        // A micromoved note replaces the pattern-step copy; rescan its FX slots too.
+        hasRetriggerFx = false;
+        for (int8_t fxIndex = 1; fxIndex >= 0; --fxIndex)
+        {
+            const auto& candidate = stepToSend.fx[fxIndex];
+            if (candidate.type == fx.FX_TYPE_RETRIGGER &&
+                candidate.value >= 0x01 && candidate.value <= 0xC0)
+            {
+                hasRetriggerFx = true;
+                retriggerFxSlot = static_cast<uint8_t>(fxIndex);
+                break;
+            }
+        }
+#endif
     }
 
     // **************************
