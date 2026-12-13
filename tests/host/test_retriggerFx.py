@@ -105,6 +105,9 @@ def main():
           "FX-only sample activation must capture live sample volume")
     check("firstEventPending = firstEvent" in activation and "skipFirstTick = !firstEvent" in activation,
           "FX-only immediate event and note-triggered interval delay must remain distinct")
+    check("if (firstEvent)" in activation and "playerRow.stepOpen = 1" in activation and
+          "playerRow.stepTimer = 0" in activation and "playerRow.stepLength = 9999" in activation,
+          "FX-only activation must establish its own long-lived scheduler step")
     check("playerRow.noteLength = -1" in activation,
           "Retrigger must not use a timed note gate")
     check("eventCount" in processing and "firstEventPending" in processing and "skipFirstTick" in processing,
