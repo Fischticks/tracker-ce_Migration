@@ -587,6 +587,24 @@ Destination: Track
 
 Applies an independent probability or counted Play/Skip condition to this step. Does not change note duration or stock Chance grouping.
 
+[RETRIGGER]
+Destination: Sample, MIDI
+
+Repeats the active note at a selected interval. One displayed hexadecimal interval unit equals 3 uSteps; values 01–40 represent 3–192 uSteps.
+
+Normal preserves velocity. Rising increases velocity on each event; Falling decreases velocity on each event. The prior note is released immediately before each replacement note. No half-interval note gate is used.
+
+Rising and Falling are shown with R and F prefixes. FX-only activation starts immediately from the current effective sample volume; note-triggered Retrigger starts after one complete interval.
+
+[RETRIGGER.SYNTH]
+Destination: Sample, Synth, MIDI
+
+Repeats the active note at a selected interval. One displayed hexadecimal interval unit equals 3 uSteps; values 01–40 represent 3–192 uSteps.
+
+Normal preserves velocity. Rising increases velocity on each event; Falling decreases velocity on each event. The prior note is released immediately before each replacement note. No half-interval note gate is used.
+
+Rising and Falling are shown with R and F prefixes. FX-only activation starts immediately from the current effective volume; note-triggered Retrigger starts after one complete interval.
+
 [BREAK_PATTERN]
 Destination: Pattern 
 

@@ -51,6 +51,9 @@ constexpr const char* const fxHintKeys[FX_COUNT] = {
     "MIDI_CHORD",        // FX_TYPE_MIDI_CHORD
     "STEP_JUMP",         // FX_TYPE_STEP_JUMP
     "CONDITION",         // FX_TYPE_CONDITION
+#ifdef MOD_RETRIGGER_FX
+    "RETRIGGER",         // FX_TYPE_RETRIGGER
+#endif
     "BREAK_PATTERN",     // FX_TYPE_BREAK_PATTERN
 };
 
