@@ -6,12 +6,14 @@ on:
     branches:
       - migration/shift-perform-track-scoped-pattern-length
       - migration/stage-16-pattern-flow-control
+      - migration/stage-17-retrigger-pattern-fx
     paths:
       - "core/source/mtSequencer.h"
       - "core/source/mtStructs.h"
       - "core/source/mtSequencer_patternEdit.cpp"
       - "core/interface/core/interfaceDefs.h"
       - "core/interface/core/interfaceFxDesc.h"
+      - "core/interface/instrumentEditor/fIinstrEdit.cpp"
       - "core/interface/core/interfacePopups.cpp"
       - "core/interface/patternEditor/fPatternEdit.cpp"
       - "core/interface/patternEditor/gPatternEdit.cpp"
