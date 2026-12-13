@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - migration/shift-perform-track-scoped-pattern-length
+      - migration/stage-16-pattern-flow-control
     paths:
       - "core/source/mtSequencer.h"
       - "core/source/mtStructs.h"
