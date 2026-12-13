@@ -135,3 +135,21 @@ Evidence (xPack GCC 10.3.1):
 
 Next flash candidates: unused PolySynth sequencer/arp/grid classes (SequencerEngineImpl,
 Musicology, GridMapperImpl, ArpTrack), more `-Os` directories, unused UI screens.
+
+## Synth UI on the Original (`ORIGINAL_PSYN_UI=1`)
+
+Status: **Enabled behind a flag (default off). Build-verified only; not run on hardware.**
+
+    make original ORIGINAL_PSYN=1 ORIGINAL_PSYN_UI=1
+
+Defines `FEATURE_SYNTH_ORIGINAL_UI`, which makes `GUI_HANDLE_SYNTH` 1 so the existing synth
+editor, patch editor, macros and the instrument-editor / pattern / project / popup hooks are
+compiled for the Original. Requires `ORIGINAL_PSYN=1`. The UI sources are the shared ones used
+on Tracker+/Mini; no UI code was changed.
+
+Builds (xPack GCC 10.3.1): UI on = 1,028,884 B flash (98.12%, ~19.7 KB margin); UI + self-test
+= 1,030,500 B (98.28%); `ORIGINAL_PSYN=1` without UI = 995,768 B; flag-off `make original`
+= 914,420 B (unchanged); `make plus` builds.
+
+Not verified: whether the editor is reachable and usable with the Original's controls, redraw
+performance, and whether anything in it assumes Plus-only hardware. Needs a hardware pass.

@@ -7,7 +7,8 @@
 #include "mtSequencer.h"
 #include "mtStructs.h"
 
-#ifdef PLATFORM_IMX
+// FEATURE_SYNTH_ORIGINAL_UI: experimental synth editor UI on the Original (ORIGINAL_PSYN_UI=1).
+#if defined(PLATFORM_IMX) || defined(FEATURE_SYNTH_ORIGINAL_UI)
 #define GUI_HANDLE_SYNTH 1
 #else
 #define GUI_HANDLE_SYNTH 0
