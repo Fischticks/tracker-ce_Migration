@@ -164,7 +164,7 @@ int main() {{
     assert(globals.fxNameToId(9) == 52 && globals.fxNameToId(10) == 51);
     assert(globals.fxNameToId(12) == {53 if retrigger_enabled else 21});
     assert(globals.fxNameToId({count - 1}) == 13);
-    assert(globals.fxNameToId(count) == -2 && globals.fxNameToId(32767) == -2);
+    assert(globals.fxNameToId({count}) == -2 && globals.fxNameToId(32767) == -2);
     return 0;
 }}
 """
