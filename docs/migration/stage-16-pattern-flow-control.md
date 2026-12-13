@@ -1,6 +1,6 @@
 # Stage 16 — Pattern Flow Control
 
-**Status:** Implemented; automated validation passed — owner hardware validation pending  
+**Status:** Implemented; automated validation passed — owner Tracker Plus hardware validation confirmed  
 **Prerequisites:** FND-02 Shift + Pattern framework; FND-05 Pattern FX Registry; FND-06 Pattern-Format Migration Chain  
 **Working implementation reference:** [Fischticks/tracker_ce_CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25)
 
@@ -128,4 +128,4 @@ The correction separates the runtime gates:
 - Deferred destination application continues to occur after the current step and respects the active track length, including the Performance track length.
 - Pattern Break and committed pattern-transition precedence are preserved.
 
-The host regression test now asserts these independent gates and the Perform-mode deferred application contract. This correction has source-level review only until the updated CI run and owner hardware retest complete.
+The host regression test asserts these independent gates and the Perform-mode deferred application contract. The corrected build from source head `2f11317d504dea7548d1b18f5168a15076be2228` was built as `TrackerPlus_CE_713778c.ptf`. The owner has since hardware-tested that build and confirmed that everything works as intended.
