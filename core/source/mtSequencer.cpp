@@ -4468,25 +4468,29 @@ AUDIO_CORE_RAM void Sequencer::processRetriggerFx(uint8_t row)
     {
         if (isSampleInstrument(retriggerStep.instrument) && isSampleTrack(row))
         {
-            if (retriggerFxStillInStep)
+            // A paired Volume FX must carry the curve regardless of column order.
+            // The sample engine applies FX column 1 before column 0, so writing
+            // both slots would let the earlier column override the later one.
+            bool updatedVolumeFx = false;
+            for (uint8_t fxIndex = 0; fxIndex < kStepFxSlots; ++fxIndex)
+            {
+                if (retriggerStep.fx[fxIndex].type == fx.FX_TYPE_VOLUME &&
+                    (!retriggerFxStillInStep || fxIndex != retrigger.fxSlot))
+                {
+                    retriggerStep.fx[fxIndex].value = retrigger.currentVolume;
+                    updatedVolumeFx = true;
+                    break;
+                }
+            }
+
+            if (!updatedVolumeFx && retriggerFxStillInStep)
             {
                 retriggerStep.fx[retrigger.fxSlot].type = fx.FX_TYPE_VOLUME;
                 retriggerStep.fx[retrigger.fxSlot].value = retrigger.currentVolume;
             }
-            else
+            else if (!updatedVolumeFx)
             {
-                bool updatedVolumeFx = false;
-                for (uint8_t fxIndex = 0; fxIndex < kStepFxSlots; ++fxIndex)
-                {
-                    if (retriggerStep.fx[fxIndex].type == fx.FX_TYPE_VOLUME)
-                    {
-                        retriggerStep.fx[fxIndex].value = retrigger.currentVolume;
-                        updatedVolumeFx = true;
-                        break;
-                    }
-                }
-                if (!updatedVolumeFx)
-                    retriggerStep.volume = retrigger.currentVolume;
+                retriggerStep.volume = retrigger.currentVolume;
             }
         }
         else
