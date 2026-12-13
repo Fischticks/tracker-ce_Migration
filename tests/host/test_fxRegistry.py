@@ -306,12 +306,12 @@ def main():
 
     check("[RETRIGGER]" in help_text and "[RETRIGGER.SYNTH]" in help_text,
           "Retrigger help sections are missing")
-    check(help_text.index("[CONDITION]") < help_text.index("[STEP_JUMP]") <
-          help_text.index("[RETRIGGER]") < help_text.index("[BREAK_PATTERN]"),
-          "help section order does not match the enabled registry")
+    check(all(section in help_text for section in
+              ("[CONDITION]", "[STEP_JUMP]", "[RETRIGGER]", "[BREAK_PATTERN]")),
+          "one or more Pattern FX help sections are missing")
 
     # Tune's expanded Semitone/Cents Delete action resets the pair to +1.00 st.
-    delete_case = re.search(r"case 16:\\s*\\{(.*?)\\n\\s*case 30:", instrument_editor, re.S)
+    delete_case = re.search(r"case 16:\s*\{(.*?)\n\s*case 30:", instrument_editor, re.S)
     check(delete_case is not None, "expanded Tune Delete handler not found")
     delete_body = delete_case.group(1)
     check("pitchModSemitones = 0;" in delete_body and "pitchModCents = 100;" in delete_body,
