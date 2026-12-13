@@ -3247,8 +3247,30 @@ void cInstrumentEditor::setDefaultValue(uint8_t place)
         case 16:
         {
             const uint8_t envSlot = automationDestToEnvSlot(IE->selectedEnvelope);
-            if (IE->editorInstrument->envelope[envSlot].loop == 0 ||
-                IE->editorInstrument->envelope[envSlot].loop == 2)
+            const uint8_t sub = IE->getAmountSub();
+            if (envSlot == envFinetune &&
+                (sub == kSubPitchSemitones || sub == kSubPitchCents))
+            {
+                int8_t* selectedPitchValue =
+                  (sub == kSubPitchSemitones)
+                    ? &IE->editorInstrument->pitchModSemitones
+                    : &IE->editorInstrument->pitchModCents;
+                if (*selectedPitchValue != 0)
+                {
+                    *selectedPitchValue = 0;
+                    for (int i = 0; i < 8; ++i)
+                        instrumentPlayer[i].setRefreshBit(FINETUNE_MASK);
+                    newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
+                }
+
+                const uint8_t loop = IE->editorInstrument->envelope[envSlot].loop;
+                if (loop == 1 || loop == 3)
+                    IE->showLfoAmount();
+                else
+                    IE->showEnvAmount();
+            }
+            else if (IE->editorInstrument->envelope[envSlot].loop == 0 ||
+                     IE->editorInstrument->envelope[envSlot].loop == 2)
                 setDefaultEnvAmount();
             else if (IE->editorInstrument->envelope[envSlot].loop == 3)
                 setDefaultLfoAmount();
