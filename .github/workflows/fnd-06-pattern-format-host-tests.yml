@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - migration/fnd-05-pattern-fx-registry-foundation
+      - migration/stage-16-pattern-flow-control
     paths:
       - "core/source/mtStructs.h"
       - "core/source/mtSequencer.h"
