@@ -80,7 +80,7 @@ const char* const envelopesLabels[autoDestCount] = {
     "Wavetable Position",
     "Granular Position",
     "Granular Length",
-    "Finetune"
+    "Tune"
 };
 
 const char* const envStateLabels[5] = { "Off", "Envelope", "LFO", "WT Env", "WT LFO" };
@@ -895,7 +895,7 @@ void cInstrumentEditor::showInstrumentParams()
     display.setControlText(label[0], "Volume");
     display.setControlText(label[1], "Panning");
     display.setControlText(label[2], "Tune");
-    display.setControlText(label[3], "Finetune");
+    display.setControlText(label[3], "Tune");
     display.setControlText(label[4], "Filter Type");
     display.setControlText(label[5], "Cutoff");
     display.setControlText(label[6], "Resonance");
@@ -1516,7 +1516,7 @@ bool cInstrumentEditor::showAmountSub()
         const int semitones = editorInstrument->pitchModSemitones;
         const int cents = editorInstrument->pitchModCents;
         const float combined = (semitones * 100 + cents) / 100.0f;
-        display.setControlText(label[col], sub == kSubPitchSemitones ? "Pitch st" : "Pitch ct");
+        display.setControlText(label[col], sub == kSubPitchSemitones ? "Semitone" : "Cents");
         if (combined == 0.0f)
             snprintf(labelText[col], sizeof(labelText[col]), "0.00 st");
         else
@@ -2027,7 +2027,7 @@ void cInstrumentEditor::hideControlUnderMenu()
 
 const char* const InstrumentCCNames[] = {
     "Tune = 5",
-    "Finetune = 3",
+    "Tune = 3",
     "Volume = 7",
     "Panning = 10",
     "Filter type = 9",
@@ -2067,12 +2067,12 @@ const char* const InstrumentCCNames[] = {
     "Granular Position Sustain = 111",
     "Granular Position Release = 112",
     "Granular Position Amount = 113",
-    "Finetune Automation Type = 114",
-    "Finetune Attack - Shape LFO = 115",
-    "Finetune Decay - Speed LFO = 116",
-    "Finetune Sustain = 117",
-    "Finetune Release = 118",
-    "Finetune Amount = 119",
+    "Tune Automation Type = 114",
+    "Tune Attack - Shape LFO = 115",
+    "Tune Decay - Speed LFO = 116",
+    "Tune Sustain = 117",
+    "Tune Release = 118",
+    "Tune Amount = 119",
 };
 
 // --------------------------------------------  synth  -------------------------------------------
