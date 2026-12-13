@@ -267,6 +267,9 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
     strPlayer::strPlayerTrack::strSendStep& stepToSend = player.track[row].stepToSend;
     strPlayer::strPlayerTrack::strSendStep& stepSent = player.track[row].stepSent;
 
+    const bool stepJumpEnabled = !player.selectionMode;
+    const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;
+
     bool forceFirstRollWhenNoNote = 0; // potrzebne jak rolka wchodzi jako efekt bez nuty
 
     if (row == 0 && playerRow.uStep == 1 && isRec())
@@ -551,8 +554,6 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         uint8_t offsetValue = 0;
 
         // Evaluate independent Pattern Flow conditions before dependent step content.
-        const bool stepJumpEnabled = !player.selectionMode;
-        const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;
         bool chanceEvaluated = false;
         for (int8_t fxIndex = 1; fxIndex >= 0; fxIndex--)
         {
