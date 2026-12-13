@@ -456,7 +456,7 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         // Muted tracks execute only a bounded control-FX pass. They advance their own
         // Condition phase and may schedule Step Jump, but never execute note/instrument FX
         // or mutate stock Chance grouping state.
-        if (!player.selectionMode && !player.performanceMode && playerRow.uStep == 1)
+        if (!player.selectionMode && playerRow.uStep == 1)
         {
             bool stepJumpFound = false;
             bool chanceFound = false;
@@ -483,7 +483,7 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                     conditionValue = mutedFx.value;
                 }
             }
-            if (conditionFound)
+            if (conditionFxEnabled && conditionFound)
             {
                 playerRow.conditionFxEvaluated = true;
                 playerRow.conditionFxResult = true;
@@ -497,7 +497,8 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
             {
                 const bool chancePassed =
                   !chanceFound || evaluateChanceFxReadOnly(row, chanceValue);
-                const bool conditionPassed = !conditionFound || playerRow.conditionFxResult;
+                const bool conditionPassed =
+                  !conditionFxEnabled || !conditionFound || playerRow.conditionFxResult;
                 if (chancePassed && conditionPassed && !playerRow.pendingStepJump)
                 {
                     playerRow.pendingStepJump = true;
@@ -550,7 +551,8 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         uint8_t offsetValue = 0;
 
         // Evaluate independent Pattern Flow conditions before dependent step content.
-        const bool patternFlowEnabled = !player.selectionMode && !player.performanceMode;
+        const bool stepJumpEnabled = !player.selectionMode;
+        const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;
         bool chanceEvaluated = false;
         for (int8_t fxIndex = 1; fxIndex >= 0; fxIndex--)
         {
@@ -575,7 +577,7 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                     // The reverse scan gives FX column 1 precedence when both slots
                     // contain Condition. Evaluate once per step and keep it out of the
                     // stock Chance grouping state.
-                    if (patternFlowEnabled && !playerRow.conditionFxEvaluated)
+                    if (conditionFxEnabled && !playerRow.conditionFxEvaluated)
                     {
                         playerRow.conditionFxEvaluated = true;
                         playerRow.conditionFxResult = evaluateConditionFx(row, _fx.value);
@@ -658,7 +660,7 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                 case fx.FX_TYPE_STEP_JUMP:
                     // Reverse scan order gives FX column 1 precedence when both slots
                     // contain Step Jump. Apply the destination only after this step ends.
-                    if (patternFlowEnabled && playerRow.conditionFxResult &&
+                    if (stepJumpEnabled && playerRow.conditionFxResult &&
                         !playerRow.pendingStepJump && _fx.value >= 1 && _fx.value <= 128)
                     {
                         playerRow.pendingStepJump = true;
@@ -2267,11 +2269,11 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
       isPhysicalBoundary && queuedTargetReady &&
       (!patternChangeWaitsForConditionReset || willConditionReset);
 
-    // Step Jump overrides the normal play-mode result after the current step completes.
-    // It is discarded at Condition Reset, Pattern Break, or a committed pattern transition.
+    // Step Jump overrides the normal play-mode result after the current step completes,
+    // including in Perform mode. It is discarded at Pattern Break or a committed transition.
     if (player.track[row].pendingStepJump)
     {
-        if (!player.selectionMode && !player.performanceMode && !player.breakPattern &&
+        if (!player.selectionMode && !player.breakPattern &&
             !willConditionReset && !willCommitSequentialSwitch)
         {
             player.track[row].actual_pos =

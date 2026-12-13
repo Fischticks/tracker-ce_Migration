@@ -30,7 +30,7 @@ The migration is **not at Quantize** and is **not at the beginning of the featur
 The latest prior integrated feature stage is **Shift + Perform — Track-Scoped Pattern Length (PR #18)**. **Stage 14 / FND-05 (PR #19) has its registry implementation and build/UI presence reported by the owner; runtime execution for Step Jump and Condition remains Stage 16.** Stage 15 / FND-06 is implemented on draft PR #20, based on PR #19. Stage 16 is now in progress on draft PR #21, based on PR #20.
 
 1. **Stage 15 / FND-06 — Pattern-format migration chain** — implementation and host tests passed; standard firmware build passed on exact head; hardware / file round-trip validation remains outstanding. Draft PR [#20](https://github.com/Fischticks/tracker-ce_Migration/pull/20).
-2. **Stage 16 — Pattern Flow Control** — in progress on draft PR [#21](https://github.com/Fischticks/tracker-ce_Migration/pull/21), using [CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25) as the working implementation guide.
+2. **Stage 16 — Pattern Flow Control** — in progress on draft PR [#21](https://github.com/Fischticks/tracker-ce_Migration/pull/21); owner hardware testing identified a Perform-mode Step Jump regression, now corrected on the branch pending CI and hardware retest. Working implementation guide: [CleanEdits PR #25](https://github.com/Fischticks/tracker_ce_CleanEdits/pull/25).
 3. **Stage 17 — Retrigger Pattern FX** — historical CleanEdits PR #27.
 4. **Stage 18 — Final integration and regression validation**.
 
@@ -365,3 +365,16 @@ Build artifacts (Build `b724db4`):
 - Tracker+ firmware filename: `TrackerPlus_CE_b724db4.ptf`.
 
 The build and automated tests do not establish hardware behavior. Owner testing remains outstanding for Master Length 1×/2×/8×, Condition Reset phase synchronization, Normal versus Cond.Reset queued changes, Step Jump targets, Condition probability/count modes, muted-track Chance behavior, active-length restart, and queued-destination changes during preload. PR #21 remains draft and unmerged.
+
+
+## Perform-mode Step Jump regression — 2026-12-12
+
+The owner reports that hardware testing of the Stage 16 build otherwise passed, but Step Jump destinations stopped being respected after entering the Perform screen. Source review isolated two Performance-mode gates that blocked the feature: Step Jump scheduling in `play_microStep` and deferred destination application in `switchRowStep`.
+
+A focused correction now separates Step Jump from Condition FX mode gating:
+- Step Jump is enabled outside Selection mode, including Perform playback.
+- Condition FX remains bypassed in Perform mode.
+- Muted-track Step Jump follows the same rule without enabling Condition evaluation.
+- Deferred application, active Performance track-length clamping, Pattern Break precedence, and queued pattern-transition precedence remain intact.
+
+Changed files are limited to `core/source/mtSequencer.cpp`, `tests/host/test_patternFlowControl.py`, and the Stage 16 / migration status documents. This correction is source-reviewed but awaits exact-head CI and owner hardware retest. PR #21 remains draft and unmerged; `migration/main` and all other repositories remain untouched.

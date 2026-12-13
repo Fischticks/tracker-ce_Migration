@@ -40,18 +40,18 @@ Accordingly, the port retains those migration-side systems and adapts the CleanE
 - Playback started at a nonzero position treats the first partial cycle as phase establishment; it does not count toward the Master Length multiplier.
 - At each completed physical cycle, the master cycle counter advances. Reaching the selected multiplier emits Condition Reset.
 - Condition Reset synchronizes track positions and resets each track's independent Condition phase and pending Step Jump state.
-- Selection and Performance modes bypass Pattern Flow Control. Their existing boundaries remain intact.
+- Selection mode bypasses Pattern Flow Control. Performance mode retains its existing performance-specific boundaries and continues to bypass Condition FX / Master Length / Condition Reset timing; Step Jump remains active during Perform playback.
 
 ### Step Jump and Condition
 
-- Step Jump values 1–128 schedule zero-based destinations 0–127. The destination is applied after the current step completes and is clamped to the active track length.
+- Step Jump values 1–128 schedule zero-based destinations 0–127. The destination is applied after the current step completes and is clamped to the active track length, including the active Performance track length while in Perform mode. Selection mode continues to bypass Step Jump.
 - Condition values 0–100 are probability percentages.
 - Values 101–136 encode Play N / Skip M, with N and M each 1–6.
 - Values 137–172 encode Skip N / Play M, with N and M each 1–6.
 - Condition phase is per track and increments once per step containing Condition.
 - When both FX slots contain the same control FX, the reverse slot scan gives FX column 1 precedence.
 - Condition gates audible step content. Step Jump is deferred until step completion and does not reach the instrument FX engine.
-- Muted tracks execute only the bounded control pass needed for Condition phase and Step Jump. Muted Chance gating is read-only and does not modify the stock lastCondFired state.
+- Muted tracks execute only the bounded control pass needed for Condition phase and Step Jump. Step Jump remains available on muted tracks in Perform mode; Condition remains bypassed there. Muted Chance gating is read-only and does not modify the stock lastCondFired state.
 
 ### Pattern Change and queued destinations
 
@@ -115,3 +115,17 @@ CleanEdits PR #25 changed 13 files. Six of those changes are already present on 
 - `core/FileManager/fileManagerPattern.cpp` and `core/source/mtStructs.h`: the newer FND-06 v10 pattern validation, legacy translation, and shared pattern-format version.
 
 All six files have identical blob SHAs on the FND-06 parent and Stage 16 branch. The historical CleanEdits pattern-file-manager implementation was not copied over the newer v10 migration. Stage 16 ports the separate `core/FileManager/fileManager.cpp` queued-request handling change and adapts the sequencer / Shift + Pattern changes to the migration-side APIs.
+
+
+## Perform-mode Step Jump regression correction — 2026-12-12
+
+Owner hardware testing of the Stage 16 build identified that Step Jump destinations were not respected after entering Perform mode. Source review found two independent Performance-mode exclusions: one prevented Step Jump scheduling in `play_microStep`, and another discarded the pending destination in `switchRowStep`.
+
+The correction separates the runtime gates:
+- Step Jump is enabled whenever Selection mode is off, including Perform mode.
+- Condition FX remains enabled only outside Selection and Performance modes.
+- Muted-track control processing follows the same split: Step Jump may schedule in Perform mode, while Condition evaluation remains bypassed.
+- Deferred destination application continues to occur after the current step and respects the active track length, including the Performance track length.
+- Pattern Break and committed pattern-transition precedence are preserved.
+
+The host regression test now asserts these independent gates and the Perform-mode deferred application contract. This correction has source-level review only until the updated CI run and owner hardware retest complete.

@@ -180,8 +180,18 @@ def main():
           "Shift + Pattern must expose Master Length and Pattern Change")
     check("Cond.Reset" in shift_display and "Master Len" in shift_display,
           "Shift + Pattern labels must expose the new settings")
-    check("patternFlowEnabled = !player.selectionMode && !player.performanceMode" in sequencer,
-          "Pattern Flow FX must be bypassed in Selection and Performance modes")
+    check("const bool stepJumpEnabled = !player.selectionMode;" in sequencer and
+          "const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;" in sequencer,
+          "Step Jump and Condition must have independent Selection/Performance gates")
+    check("if (stepJumpEnabled && playerRow.conditionFxResult &&" in sequencer,
+          "Step Jump must be schedulable during Perform playback")
+    check("if (conditionFxEnabled && !playerRow.conditionFxEvaluated)" in sequencer,
+          "Condition FX must remain bypassed during Perform playback")
+    check("if (!player.selectionMode && !player.breakPattern &&" in sequencer,
+          "deferred Step Jump must apply in Perform mode unless a Pattern Break takes precedence")
+    check("if (!player.selectionMode && playerRow.uStep == 1)" in sequencer and
+          "!conditionFxEnabled || !conditionFound || playerRow.conditionFxResult" in sequencer,
+          "muted-track Step Jump must remain available in Perform without enabling Condition FX")
     compile_flow_helpers(sequencer)
     print("Stage 16 Pattern Flow Control host tests passed.")
     print("Verified: Condition probability/count cycles, read-only muted Chance,")
