@@ -157,13 +157,13 @@ int main() {{
     for (int i = 0; i < FX_COUNT; ++i)
         assert(globals.fxIdToName(globals.fxNameToId(i)) == i);
     assert(globals.fxIdToName(51) == 10 && globals.fxIdToName(52) == 9);
-    assert(globals.fxIdToName(13) == count - 1);
+    assert(globals.fxIdToName(13) == {count - 1});
     assert(globals.fxIdToName(53) == {12 if retrigger_enabled else "FX_COUNT"});
     assert(globals.fxIdToName(250) == FX_COUNT && globals.fxIdToName(255) == FX_COUNT);
     assert(globals.fxNameToId(-1) == -1 && globals.fxNameToId(-2) == -2);
     assert(globals.fxNameToId(9) == 52 && globals.fxNameToId(10) == 51);
     assert(globals.fxNameToId(12) == {53 if retrigger_enabled else 21});
-    assert(globals.fxNameToId(count - 1) == 13);
+    assert(globals.fxNameToId({count - 1}) == 13);
     assert(globals.fxNameToId(count) == -2 && globals.fxNameToId(32767) == -2);
     return 0;
 }}
