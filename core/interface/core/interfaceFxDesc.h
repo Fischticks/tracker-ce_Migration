@@ -55,6 +55,6 @@ constexpr const char* const fxHintKeys[FX_COUNT] = {
     "SEND_CC_E",
     "SEND_CC_F",
     "BREAK_PATTERN",
-};};
+};
 
 #endif /* INTERFACE_INTERFACEFXDESC_H_ */
