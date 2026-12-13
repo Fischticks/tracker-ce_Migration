@@ -156,15 +156,15 @@ int main() {{
     assert(globals.fxNameCount() == FX_COUNT);
     for (int i = 0; i < FX_COUNT; ++i)
         assert(globals.fxIdToName(globals.fxNameToId(i)) == i);
-    assert(globals.fxIdToName(51) == 45 && globals.fxIdToName(52) == 46);
-    assert(globals.fxIdToName(13) == {48 if retrigger_enabled else 47});
-    assert(globals.fxIdToName(53) == {47 if retrigger_enabled else count});
+    assert(globals.fxIdToName(51) == 10 && globals.fxIdToName(52) == 9);
+    assert(globals.fxIdToName(13) == count - 1);
+    assert(globals.fxIdToName(53) == {12 if retrigger_enabled else "FX_COUNT"});
     assert(globals.fxIdToName(250) == FX_COUNT && globals.fxIdToName(255) == FX_COUNT);
     assert(globals.fxNameToId(-1) == -1 && globals.fxNameToId(-2) == -2);
-    assert(globals.fxNameToId(46) == 52);
-    assert(globals.fxNameToId(47) == {53 if retrigger_enabled else 13});
-    assert(globals.fxNameToId(48) == {13 if retrigger_enabled else -2});
-    assert(globals.fxNameToId(49) == -2 && globals.fxNameToId(32767) == -2);
+    assert(globals.fxNameToId(9) == 52 && globals.fxNameToId(10) == 51);
+    assert(globals.fxNameToId(12) == {53 if retrigger_enabled else 21});
+    assert(globals.fxNameToId(count - 1) == 13);
+    assert(globals.fxNameToId(count) == -2 && globals.fxNameToId(32767) == -2);
     return 0;
 }}
 """
@@ -191,6 +191,7 @@ def main():
     sd_version = read("sd-card/System/version.txt").strip()
     help_text = read("sd-card/System/Text/fx_hints.txt")
     custom_mk = read("custom-firmware.mk")
+    instrument_editor = read("core/interface/instrumentEditor/fIinstrEdit.cpp")
 
     # Registry count, enum, and ordered IDs are conditional on the feature flag.
     check("const uint8_t FX_MAX = 49;" in structs_h, "FX_MAX must remain 49")
@@ -204,21 +205,21 @@ def main():
     check(re.search(r"#ifdef MOD_RETRIGGER_FX\s+FX_TYPE_RETRIGGER\s*=\s*53\s*,\s+#endif", sequencer_h),
           "Retrigger ID 53 must be reserved only under MOD_RETRIGGER_FX")
 
-    expected_stock = [
-        "FX_TYPE_NONE", "FX_TYPE_OFF", "FX_TYPE_VOLUME", "FX_TYPE_PANNING",
-        "FX_TYPE_MICROTUNING", "FX_TYPE_GLIDE", "FX_TYPE_TEMPO", "FX_TYPE_SWING",
-        "FX_TYPE_MICROMOVE", "FX_TYPE_GATE_LENGTH", "FX_TYPE_CHANCE", "FX_TYPE_ROLL",
-        "FX_TYPE_ARP", "FX_TYPE_RANDOM_NOTE", "FX_TYPE_RANDOM_INSTRUMENT",
-        "FX_TYPE_RANDOM_VALUE", "FX_TYPE_RANDOM_VOLUME", "FX_TYPE_REVERSE_PLAYBACK",
-        "FX_TYPE_POSITION", "FX_TYPE_SAMPLE_SLICE", "FX_TYPE_VOLUME_LFO",
+    expected_ids = [
+        "FX_TYPE_NONE", "FX_TYPE_OFF", "FX_TYPE_VOLUME", "FX_TYPE_MICROMOVE",
+        "FX_TYPE_TUNE", "FX_TYPE_MICROTUNING", "FX_TYPE_GLIDE", "FX_TYPE_GATE_LENGTH",
+        "FX_TYPE_CHANCE", "FX_TYPE_CONDITION", "FX_TYPE_STEP_JUMP", "FX_TYPE_ROLL",
+        "FX_TYPE_RETRIGGER", "FX_TYPE_ARP", "FX_TYPE_MIDI_CHORD", "FX_TYPE_POSITION",
+        "FX_TYPE_SAMPLE_SLICE", "FX_TYPE_GRANULAR_LENGTH", "FX_TYPE_PANNING",
+        "FX_TYPE_REVERB_SEND", "FX_TYPE_DELAY_SEND", "FX_TYPE_SLIDE_UP", "FX_TYPE_SLIDE_DOWN",
+        "FX_TYPE_RANDOM_NOTE", "FX_TYPE_RANDOM_INSTRUMENT", "FX_TYPE_RANDOM_VALUE",
+        "FX_TYPE_RANDOM_VOLUME", "FX_TYPE_REVERSE_PLAYBACK", "FX_TYPE_FILTER_LOWPASS",
+        "FX_TYPE_FILTER_BANDPASS", "FX_TYPE_FILTER_HIGHPASS", "FX_TYPE_VOLUME_LFO",
         "FX_TYPE_PANNING_LFO", "FX_TYPE_FILTER_LFO", "FX_TYPE_POSITION_LFO",
-        "FX_TYPE_FINETUNE_LFO", "FX_TYPE_OVERDRIVE", "FX_TYPE_FILTER_LOWPASS",
-        "FX_TYPE_FILTER_BANDPASS", "FX_TYPE_FILTER_HIGHPASS", "FX_TYPE_DELAY_SEND",
-        "FX_TYPE_REVERB_SEND", "FX_TYPE_BIT_DEPTH", "FX_TYPE_TUNE", "FX_TYPE_SLIDE_UP",
-        "FX_TYPE_SLIDE_DOWN", "FX_TYPE_AMP_ENV", "FX_TYPE_FILTER_ENV",
-        "FX_TYPE_GRANULAR_LENGTH", "FX_TYPE_SEND_CC_A", "FX_TYPE_SEND_CC_B",
-        "FX_TYPE_SEND_CC_C", "FX_TYPE_SEND_CC_D", "FX_TYPE_SEND_CC_E",
-        "FX_TYPE_SEND_CC_F", "FX_TYPE_MIDI_CHORD"
+        "FX_TYPE_FINETUNE_LFO", "FX_TYPE_AMP_ENV", "FX_TYPE_FILTER_ENV",
+        "FX_TYPE_OVERDRIVE", "FX_TYPE_BIT_DEPTH", "FX_TYPE_TEMPO", "FX_TYPE_SWING",
+        "FX_TYPE_SEND_CC_A", "FX_TYPE_SEND_CC_B", "FX_TYPE_SEND_CC_C", "FX_TYPE_SEND_CC_D",
+        "FX_TYPE_SEND_CC_E", "FX_TYPE_SEND_CC_F", "FX_TYPE_BREAK_PATTERN"
     ]
     enum_values = parse_fx_enum(sequencer_h)
     for retrigger_enabled in (False, True):
@@ -226,12 +227,11 @@ def main():
         ids_body = select_feature_branch(initializer(defs_h, "static constexpr uint8_t fxIDs[FX_COUNT] ="),
                                           retrigger_enabled)
         id_names = re.findall(r"FX_TYPE_[A-Z0-9_]+", ids_body)
+        expected = expected_ids.copy()
+        if not retrigger_enabled:
+            expected.remove("FX_TYPE_RETRIGGER")
         check(len(id_names) == count, f"fxIDs must contain {count} entries, found {len(id_names)}")
-        check(id_names[:45] == expected_stock, "stock visible registry indexes 0–44 changed")
-        tail = (["FX_TYPE_STEP_JUMP", "FX_TYPE_CONDITION", "FX_TYPE_RETRIGGER", "FX_TYPE_BREAK_PATTERN"]
-                if retrigger_enabled else
-                ["FX_TYPE_STEP_JUMP", "FX_TYPE_CONDITION", "FX_TYPE_BREAK_PATTERN"])
-        check(id_names[45:] == tail, "registry tail does not match the Retrigger flag")
+        check(id_names == expected, "visible FX registry does not match the accepted owner order")
         check(all(name in enum_values for name in id_names), "fxIDs references an unknown enum value")
         ids = [enum_values[name] for name in id_names]
         check(len(set(ids)) == len(ids), "visible registry contains duplicate internal IDs")
@@ -247,14 +247,43 @@ def main():
                 retrigger_enabled, synth_enabled)
             long_names, short_names = string_entries(long_body), string_entries(short_body)
             check(len(long_names) == count and len(short_names) == count, "FX name array count mismatch")
-            long_tail = (["Q - Step Jump", "K - Condition FX", "T - Retrigger", "x - Break pattern"]
-                         if retrigger_enabled else
-                         ["Q - Step Jump", "K - Condition FX", "x - Break pattern"])
-            short_tail = (["Step Jump", "Condition FX", "Retrigger", "Break pattern"]
-                          if retrigger_enabled else
-                          ["Step Jump", "Condition FX", "Break pattern"])
-            check(long_names[45:] == long_tail and short_names[45:] == short_tail,
-                  "FX name arrays are not aligned with the registry")
+            expected_long = [
+                "- - None", "! - Off", "V - Volume/Velocity", "m - Micro-move", "U - Tune",
+                "M - Micro-tune/Pitchbend", "G - Glide", "q - Gate Length", "C - Chance",
+                "K - Condition FX", "Q - Step Jump", "R - Roll"
+            ]
+            if retrigger_enabled:
+                expected_long.append("T - Retrigger")
+            expected_long += [
+                "A - Arp", "0 - MIDI Chord", "p - Position", "S - Slice", "z - Granular Length",
+                "P - Panning", "t - Reverb Send", "s - Delay Send", "F - Slide up", "J - Slide down",
+                "n - Random Note", "i - Random Instrument", "x - Random FX value", "v - Random Volume",
+                "r - Reverse Sample Playback", "L - Low-pass", "B - Band-pass", "H - High-pass",
+                "g - Volume LFO", "h - Panning LFO", "j - Filter LFO", "k - Position LFO",
+                "l - Finetune LFO", "w - WT Volume Env", "y - WT Filter Env", "D - Overdrive",
+                "E - Bit Depth", "T - Tempo", "I - Swing"
+            ]
+            expected_long += ([f"{letter.lower()} - CC {letter} / MACRO {i}" for i, letter in enumerate("ABCDEF", 1)]
+                              if synth_enabled else [f"{letter.lower()} - CC {letter}" for letter in "ABCDEF"])
+            expected_long.append("x - Break pattern")
+            expected_short = [
+                "None", "Off", "Volume", "Micro-move", "Tune", "Micro-tune", "Glide", "Gate Length",
+                "Chance", "Condition FX", "Step Jump", "Roll"
+            ]
+            if retrigger_enabled:
+                expected_short.append("Retrigger")
+            expected_short += [
+                "Arp", "MIDI Chord", "Position", "Slice", "Gran Length", "Panning", "Reverb Send",
+                "Delay Send", "Slide up", "Slide down", "Rnd Note", "Rnd Instrument", "Rnd FX value",
+                "Rnd Volume", "Rev Playback", "Low-pass", "Band-pass", "High-pass", "Vol LFO", "Pan LFO",
+                "Filt LFO", "Pos LFO", "F.tune LFO", "WT Vol Env", "WT Filt Env", "Overdrive", "Bit Depth",
+                "Tempo", "Swing"
+            ]
+            expected_short += ([f"CC {letter} / MACRO {i}" for i, letter in enumerate("ABCDEF", 1)]
+                               if synth_enabled else [f"CC {letter}" for letter in "ABCDEF"])
+            expected_short.append("Break pattern")
+            check(long_names == expected_long and short_names == expected_short,
+                  "FX name arrays are not aligned with the accepted owner order")
 
         # Pointer tables retain Random FX at zero and mirror the selected registry.
         for declaration, prefix in (
@@ -270,18 +299,28 @@ def main():
             initializer(hints_h, "constexpr const char* const fxHintKeys[FX_COUNT] ="),
             retrigger_enabled)
         keys = string_entries(key_body)
-        key_tail = (["STEP_JUMP", "CONDITION", "RETRIGGER", "BREAK_PATTERN"]
-                    if retrigger_enabled else
-                    ["STEP_JUMP", "CONDITION", "BREAK_PATTERN"])
-        check(len(keys) == count and keys[45:] == key_tail,
-              "FX help keys do not match the selected registry")
+        expected_keys = [name.removeprefix("FX_TYPE_") for name in expected]
+        check(len(keys) == count and keys == expected_keys,
+              "FX help keys do not match the accepted visible registry order")
         check(("RETRIGGER" in keys) == retrigger_enabled, "Retrigger help key does not follow the feature flag")
 
     check("[RETRIGGER]" in help_text and "[RETRIGGER.SYNTH]" in help_text,
           "Retrigger help sections are missing")
-    check(help_text.index("[STEP_JUMP]") < help_text.index("[CONDITION]") <
+    check(help_text.index("[CONDITION]") < help_text.index("[STEP_JUMP]") <
           help_text.index("[RETRIGGER]") < help_text.index("[BREAK_PATTERN]"),
           "help section order does not match the enabled registry")
+
+    # Tune's expanded Semitone/Cents Delete action resets the pair to +1.00 st.
+    delete_case = re.search(r"case 16:\\s*\\{(.*?)\\n\\s*case 30:", instrument_editor, re.S)
+    check(delete_case is not None, "expanded Tune Delete handler not found")
+    delete_body = delete_case.group(1)
+    check("pitchModSemitones = 0;" in delete_body and "pitchModCents = 100;" in delete_body,
+          "Delete must restore Semitone 0 / Cents 100 as a pair")
+    check("pitchModSemitones != 0" in delete_body and "pitchModCents != 100" in delete_body,
+          "pair reset must detect changes to either pitch component")
+    check("setRefreshBit(FINETUNE_MASK)" in delete_body and
+          "setInstrumentStructChanged(mtProject.values.lastUsedInstrument)" in delete_body,
+          "pair reset must refresh finetune processing and mark the instrument changed")
 
     # Conversion sentinels: FX_COUNT is an index sentinel; -1 remains Random FX.
     fx_id_to_name = re.search(r"uint8_t fxIdToName\(uint8_t id\)(.*?)\n    }", defs_h, re.S)
