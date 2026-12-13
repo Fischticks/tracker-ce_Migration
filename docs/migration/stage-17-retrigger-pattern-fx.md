@@ -104,6 +104,6 @@ The 8-point velocity progression is carried forward from the merged historical i
 - Repeated note-dispatch sanitization commit: `64f36a941ec58bf2abfed7687a0f06987cc0a7bb`.
 - Conditional registry test, Retrigger logic test, and inherited CI updates are on this branch.
 - Automated test execution and firmware builds have not yet been confirmed on the current head.
-- No Stage 17 pull request has been opened or merged. Stage 16 PR #21 remains open and draft; `migration/main`, CleanEdits, and upstream Polyend remain untouched.
+- Draft PR #22 targets Stage 16 and remains open and unmerged. Stage 16 PR #21 remains open and draft; `migration/main`, CleanEdits, and upstream Polyend remain untouched.
 
 Stage 17 is not complete until the automated checks pass, all three firmware targets build, and the owner confirms Tracker Plus hardware behavior. Stage 18 remains the final migration integration and regression close-out.
