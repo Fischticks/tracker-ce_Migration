@@ -378,3 +378,20 @@ A focused correction now separates Step Jump from Condition FX mode gating:
 - Deferred application, active Performance track-length clamping, Pattern Break precedence, and queued pattern-transition precedence remain intact.
 
 Changed files are limited to `core/source/mtSequencer.cpp`, `tests/host/test_patternFlowControl.py`, and the Stage 16 / migration status documents. This correction is source-reviewed but awaits exact-head CI and owner hardware retest. PR #21 remains draft and unmerged; `migration/main` and all other repositories remain untouched.
+
+## Stage 16 owner hardware validation confirmation — 2026-12-12
+
+After the Perform-mode Step Jump correction, the owner tested `TrackerPlus_CE_713778c.ptf`, built from Stage 16 source head `2f11317d504dea7548d1b18f5168a15076be2228`, and confirmed that all behavior works as intended. Stage 16 is therefore hardware-validated on Tracker Plus. This later owner report supersedes the earlier pending-hardware wording in the initial Stage 16 checkpoint. PR #21 remains open, draft, and unmerged.
+
+## Stage 17 implementation checkpoint — 2026-12-12
+
+- Branch: `migration/stage-17-retrigger-pattern-fx`, created directly from the hardware-tested Stage 16 head `2f11317d504dea7548d1b18f5168a15076be2228`.
+- Historical behavior source: CleanEdits PR #27; migration-specific source lineage is documented in the collaborative [Stage 17 migration audit](https://github.com/Fischticks/ChatGPT_Prototyping/blob/main/Retrigger_FX/01_Research/Source_Audits/Stage_17_Migration_Source_Lineage_Audit.md).
+- Initial implementation now includes the independent per-track scheduler, interval/mode decoding helpers, note and FX-only activation, event velocity, immediate note replacement, Roll precedence, lifecycle cleanup, conditional registry exposure, help text, and UI ranges/default/labels.
+- Registry contract: 49 entries with Retrigger enabled; 48 with it disabled; Break Pattern remains the final hidden entry. The default `MOD_RETRIGGER_FX` flag was already enabled.
+- Added Stage 17 Retrigger source/logic host tests and updated the FND-05 registry host test for both feature configurations.
+- Updated inherited CI branch filters and added a Retrigger-off feature-matrix build with the other default features left enabled.
+- Implementation documentation: [Stage 17 — Retrigger Pattern FX](stage-17-retrigger-pattern-fx.md).
+- Automated validation, all three firmware builds, and owner Tracker Plus hardware validation remain pending on the current Stage 17 head. No Stage 17 PR has been opened or merged.
+- `migration/main`, Stage 16 PR #21, CleanEdits, and upstream Polyend remain untouched.
+
