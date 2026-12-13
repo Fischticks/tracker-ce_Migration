@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - migration/fnd-06-pattern-format-migration
+      - migration/stage-16-pattern-flow-control
     paths:
       - "core/source/mtSequencer.h"
       - "core/source/mtSequencer.cpp"
