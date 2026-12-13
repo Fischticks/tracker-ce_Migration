@@ -3251,13 +3251,13 @@ void cInstrumentEditor::setDefaultValue(uint8_t place)
             if (envSlot == envFinetune &&
                 (sub == kSubPitchSemitones || sub == kSubPitchCents))
             {
-                int8_t* selectedPitchValue =
-                  (sub == kSubPitchSemitones)
-                    ? &IE->editorInstrument->pitchModSemitones
-                    : &IE->editorInstrument->pitchModCents;
-                if (*selectedPitchValue != 0)
+                // Tune's expanded pitch controls are a pair. Delete restores the
+                // legacy +1.00 st default regardless of which component is selected.
+                if (IE->editorInstrument->pitchModSemitones != 0 ||
+                    IE->editorInstrument->pitchModCents != 100)
                 {
-                    *selectedPitchValue = 0;
+                    IE->editorInstrument->pitchModSemitones = 0;
+                    IE->editorInstrument->pitchModCents = 100;
                     for (int i = 0; i < 8; ++i)
                         instrumentPlayer[i].setRefreshBit(FINETUNE_MASK);
                     newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
