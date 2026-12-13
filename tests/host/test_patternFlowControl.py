@@ -181,8 +181,10 @@ def main():
     check("Cond.Reset" in shift_display and "Master Len" in shift_display,
           "Shift + Pattern labels must expose the new settings")
     check("const bool stepJumpEnabled = !player.selectionMode;" in sequencer and
-          "const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;" in sequencer,
-          "Step Jump and Condition must have independent Selection/Performance gates")
+          "const bool conditionFxEnabled = !player.selectionMode;" in sequencer,
+          "Step Jump and Condition must both remain enabled during Perform playback")
+    check("const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;" not in sequencer,
+          "Perform mode must not bypass Condition Pattern FX")
     check("if (stepJumpEnabled && playerRow.conditionFxResult &&" in sequencer,
           "Step Jump must be schedulable during Perform playback")
     check("if (conditionFxEnabled && !playerRow.conditionFxEvaluated)" in sequencer,
