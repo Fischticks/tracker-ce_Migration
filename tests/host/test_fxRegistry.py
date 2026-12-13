@@ -262,8 +262,8 @@ def main():
             ("static constexpr const char* ptrAllFxNamesShort[FX_COUNT + 1] =", "fxShortNames"),
         ):
             body = select_feature_branch(initializer(defs_h, declaration), retrigger_enabled)
-            check(re.search(r"^\\s*rndFxName\\s*,", body), f"{prefix} pointer table lost Random FX at index 0")
-            indexes = [int(value) for value in re.findall(rf"&{prefix}\\[(\\d+)\\]\\[0\\]", body)]
+            check(re.search(r"^\s*rndFxName\s*,", body), f"{prefix} pointer table lost Random FX at index 0")
+            indexes = [int(value) for value in re.findall(rf"&{prefix}\[(\d+)\]\[0\]", body)]
             check(indexes == list(range(count)), f"{prefix} pointer table is not aligned to 0–{count-1}")
 
         key_body = select_feature_branch(
