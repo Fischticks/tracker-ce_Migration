@@ -271,7 +271,7 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
     strPlayer::strPlayerTrack::strSendStep& stepSent = player.track[row].stepSent;
 
     const bool stepJumpEnabled = !player.selectionMode;
-    const bool conditionFxEnabled = !player.selectionMode && !player.performanceMode;
+    const bool conditionFxEnabled = !player.selectionMode;
 
     bool forceFirstRollWhenNoNote = 0; // potrzebne jak rolka wchodzi jako efekt bez nuty
 #ifdef MOD_RETRIGGER_FX
