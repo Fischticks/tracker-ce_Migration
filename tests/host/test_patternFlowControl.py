@@ -188,12 +188,12 @@ def main():
     check("if (stepJumpEnabled && playerRow.conditionFxResult &&" in sequencer,
           "Step Jump must be schedulable during Perform playback")
     check("if (conditionFxEnabled && !playerRow.conditionFxEvaluated)" in sequencer,
-          "Condition FX must remain bypassed during Perform playback")
+          "Condition FX must be evaluated during Perform playback")
     check("if (!player.selectionMode && !player.breakPattern &&" in sequencer,
           "deferred Step Jump must apply in Perform mode unless a Pattern Break takes precedence")
     check("if (!player.selectionMode && playerRow.uStep == 1)" in sequencer and
           "!conditionFxEnabled || !conditionFound || playerRow.conditionFxResult" in sequencer,
-          "muted-track Step Jump must remain available in Perform without enabling Condition FX")
+          "muted-track Step Jump and Condition processing must remain available in Perform")
     compile_flow_helpers(sequencer)
     print("Stage 16 Pattern Flow Control host tests passed.")
     print("Verified: Condition probability/count cycles, read-only muted Chance,")
