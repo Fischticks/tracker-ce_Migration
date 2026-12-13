@@ -426,7 +426,9 @@ class InterfaceGlobals
                                                                   "K - Condition FX",
                                                                   "Q - Step Jump",
                                                                   "R - Roll",
+#ifdef MOD_RETRIGGER_FX
                                                                   "T - Retrigger",
+#endif
                                                                   "A - Arp",
                                                                   "0 - MIDI Chord",
                                                                   "p - Position",
@@ -486,7 +488,9 @@ class InterfaceGlobals
                                                                        "Condition FX",
                                                                        "Step Jump",
                                                                        "Roll",
+#ifdef MOD_RETRIGGER_FX
                                                                        "Retrigger",
+#endif
                                                                        "Arp",
                                                                        "MIDI Chord",
                                                                        "Position",
