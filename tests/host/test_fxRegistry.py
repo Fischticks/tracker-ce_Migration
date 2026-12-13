@@ -311,7 +311,11 @@ def main():
           "one or more Pattern FX help sections are missing")
 
     # Tune's expanded Semitone/Cents Delete action resets the pair to +1.00 st.
-    delete_case = re.search(r"case 16:\s*\{(.*?)\n\s*case 30:", instrument_editor, re.S)
+    default_handler = re.search(
+        r"void cInstrumentEditor::setDefaultValue\(uint8_t place\)(.*?)\n}\n\nstatic void functEffectSelectReverb",
+        instrument_editor, re.S)
+    check(default_handler is not None, "setDefaultValue handler not found")
+    delete_case = re.search(r"case 16:\s*\{(.*?)\n\s*case 30:", default_handler.group(1), re.S)
     check(delete_case is not None, "expanded Tune Delete handler not found")
     delete_body = delete_case.group(1)
     check("pitchModSemitones = 0;" in delete_body and "pitchModCents = 100;" in delete_body,
