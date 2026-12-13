@@ -1300,8 +1300,14 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
             if (playerRow.retrigger.isOn)
             {
                 auto initialRetriggerStep = stepToSend;
-                initialRetriggerStep.fx[playerRow.retrigger.fxSlot].type = fx.FX_TYPE_NONE;
-                initialRetriggerStep.fx[playerRow.retrigger.fxSlot].value = 0;
+                for (uint8_t fxIndex = 0; fxIndex < kStepFxSlots; ++fxIndex)
+                {
+                    if (initialRetriggerStep.fx[fxIndex].type == fx.FX_TYPE_RETRIGGER)
+                    {
+                        initialRetriggerStep.fx[fxIndex].type = fx.FX_TYPE_NONE;
+                        initialRetriggerStep.fx[fxIndex].value = 0;
+                    }
+                }
                 sendNoteOn(row, &initialRetriggerStep);
             }
             else
@@ -1356,7 +1362,21 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
                     stopOpenNoteOnTrack(row, true);
                 }
 
-                sendNoteOn(row, &playerRow.stepToSend);
+                auto repeatStep = playerRow.stepToSend;
+#ifdef MOD_RETRIGGER_FX
+                if (playerRow.retrigger.isOn)
+                {
+                    for (uint8_t fxIndex = 0; fxIndex < kStepFxSlots; ++fxIndex)
+                    {
+                        if (repeatStep.fx[fxIndex].type == fx.FX_TYPE_RETRIGGER)
+                        {
+                            repeatStep.fx[fxIndex].type = fx.FX_TYPE_NONE;
+                            repeatStep.fx[fxIndex].value = 0;
+                        }
+                    }
+                }
+#endif
+                sendNoteOn(row, &repeatStep);
                 playerRow.noteOpen = 1;
                 playerRow.noteTimer = 0;
 
@@ -1393,7 +1413,21 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
             {
                 stopOpenNoteOnTrack(row, true);
             }
-            sendNoteOn(row, &playerRow.stepToSend);
+            auto arpStep = playerRow.stepToSend;
+#ifdef MOD_RETRIGGER_FX
+            if (playerRow.retrigger.isOn)
+            {
+                for (uint8_t fxIndex = 0; fxIndex < kStepFxSlots; ++fxIndex)
+                {
+                    if (arpStep.fx[fxIndex].type == fx.FX_TYPE_RETRIGGER)
+                    {
+                        arpStep.fx[fxIndex].type = fx.FX_TYPE_NONE;
+                        arpStep.fx[fxIndex].value = 0;
+                    }
+                }
+            }
+#endif
+            sendNoteOn(row, &arpStep);
             playerRow.noteOpen = 1;
             playerRow.noteTimer = 0;
 
