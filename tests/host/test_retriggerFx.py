@@ -124,6 +124,9 @@ def main():
           "valid two-slot Retrigger pre-scan is missing")
     check("hasRetriggerFx && fxIndex == retriggerFxSlot" in source,
           "duplicate-slot selection or Retrigger activation guard is missing")
+    micromove = function_body(source, "if (playerRow.micromove.isMicromoveReady())")
+    check("hasRetriggerFx = false" in micromove and "candidate.type == fx.FX_TYPE_RETRIGGER" in micromove,
+          "micromoved note starts must rescan their replacement FX slots")
     check(source.count("if (hasRetriggerFx)") >= 2,
           "Retrigger-over-Roll precedence must cover note and FX-only paths")
 
