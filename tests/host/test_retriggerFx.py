@@ -111,8 +111,8 @@ def main():
           "independent event countdown state is incomplete")
     off, on = processing.find("stopOpenNoteOnTrack(row, true)"), processing.find("sendNoteOn(row, &retriggerStep)")
     check(off >= 0 and on > off, "replacement must send note-off before note-on")
-    check("interval / 2" not in processing and "noteLength = " not in processing,
-          "Retrigger must not add a half-interval note gate")
+    check("interval / 2" not in processing and "playerRow.noteLength = -1" in processing,
+          "Retrigger must keep an indefinite note length, not a half-interval gate")
     check("retriggerFxStillInStep" in processing and "FX_TYPE_VOLUME" in processing,
           "sample velocity must use a temporary Volume FX when the source slot permits")
     check("retriggerStep.volume = retrigger.currentVolume" in processing,
