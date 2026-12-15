@@ -74,6 +74,8 @@ uint8_t slotType(const Store& store, int slot)
     const uint8_t type = raw - 1;
     if (slot >= kSlotBus1 && (type == kReverb || type == kDelay))
         return kBypass;
+    if (slot <= kSlotSend3 && (type == kEq || type == kDirt)) // inserts only: sends are mono, see docs
+        return kBypass;
     return type;
 }
 
@@ -82,6 +84,8 @@ template<class Store>
 bool typeAllowed(const Store& store, int slot, uint8_t type)
 {
     if (type >= kFxTypeCount)
+        return false;
+    if (slot <= kSlotSend3 && (type == kEq || type == kDirt))
         return false;
     if (type != kReverb && type != kDelay)
         return true;

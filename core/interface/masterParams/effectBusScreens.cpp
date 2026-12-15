@@ -44,8 +44,6 @@ const uint16_t kColumnFrames[8][4] = {
 };
 
 const char* const kSourceNames[] = { "Line In", "Lowgain Mic", "Highgain Mic" };
-const char* const kDirtModeNames[fxbus::kDirtModes] = { "Soft", "Hard",  "Saturate", "Asym",
-                                                        "Fold", "Crush", "Rate" };
 const char* const kSlotNames[fxbus::kSlotCount] = { "Send 1",   "Send 2",   "Send 3",   "Bus FX 1",
                                                     "Bus FX 2", "Bus FX 3", "Master FX" };
 const char* const kBusStripNames[8] = { "Send FX",  "Delay",    "Reverb",  "Bus FX 1",
@@ -352,11 +350,11 @@ void drawEditScreen()
         const int value = fxbus::getParam(effectBus::project, slot, i);
         fxbus::formatParam(type, i, value, masterParams.fxValueText[i], sizeof(masterParams.fxValueText[i]));
         setCell(i, spec.name, masterParams.fxValueText[i]);
-        if (type == fxbus::kDirt && i == fxbus::kDirtMode)
+        if (const int listCount = fxbus::listParamCount(type, i))
         {
-            for (uint8_t mode = 0; mode < fxbus::kDirtModes; mode++)
-                masterParams.fxListTexts[0][mode] = kDirtModeNames[mode];
-            setList(0, i, fxbus::kDirtModes, value);
+            for (int item = 0; item < listCount; item++)
+                masterParams.fxListTexts[0][item] = fxbus::listParamName(type, i, item);
+            setList(0, i, listCount, value);
         }
         else
         {
@@ -792,10 +790,10 @@ void cMasterParams::fxButton(uint8_t button)
             const uint8_t type = fxbus::slotType(effectBus::project, fxEditSlot);
             if (button >= fxbus::paramCount(type))
                 return;
-            if (again && button == fxbus::kDirtMode && type == fxbus::kDirt)
+            if (again && fxbus::listParamCount(type, button) > 0)
             {
-                const int mode = fxbus::getParam(effectBus::project, fxEditSlot, button);
-                fxbus::setParam(effectBus::project, fxEditSlot, button, (mode + 1) % fxbus::kDirtModes);
+                const int item = fxbus::getParam(effectBus::project, fxEditSlot, button);
+                fxbus::setParam(effectBus::project, fxEditSlot, button, (item + 1) % fxbus::listParamCount(type, button));
             }
             fxPlace = button;
             break;
@@ -860,7 +858,7 @@ void cMasterParams::fxChange(int16_t value, bool fromWheel)
         case FxScreen::kEdit:
         {
             const uint8_t type = fxbus::slotType(effectBus::project, fxEditSlot);
-            const int step = (type == fxbus::kDirt && fxPlace == fxbus::kDirtMode) ? listStep : value;
+            const int step = fxbus::listParamCount(type, fxPlace) > 0 ? listStep : value;
             fxbus::setParam(effectBus::project,
                             fxEditSlot,
                             fxPlace,

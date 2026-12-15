@@ -3,6 +3,7 @@
 #ifdef EFFECT_BUS
 
 #include "config.h"
+#include "mtStructs.h"
 #include "cr_section_macros.h"
 #include <math.h>
 #include <string.h>
@@ -22,9 +23,15 @@ __NOINIT(EXTERNAL_RAM) float masterBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) FxSlot busSlots[fxbus::kBuses];
 __NOINIT(EXTERNAL_RAM) FxSlot sendSlots[fxbus::kSends];
 __NOINIT(EXTERNAL_RAM) FxSlot masterSlot;
+__NOINIT(EXTERNAL_RAM) float sendRight[kFrames];
+// Delay line memory for the modulation effect, one fixed share per slot (carved out of the sample pool,
+// see EFFECT_BUS_POOL_SIZE in mtStructs.h). Slots: 0-2 sends, 3-5 buses, 6 master.
+__NOINIT(EXTERNAL_RAM) float modPool[fxbus::kSlotCount][fxbus::kModMemFloats];
+static_assert(sizeof(modPool) <= EFFECT_BUS_POOL_SIZE, "raise EFFECT_BUS_POOL_SIZE");
 
-void initSlot(FxSlot& s)
+void initSlot(FxSlot& s, int index)
 {
+    s.state.mem = modPool[index];
     s.published = 0;
     s.coeffs[0] = s.coeffs[1] = fxbus::Coeffs {};
     s.runningType = fxbus::kBypass;
@@ -140,10 +147,10 @@ AudioEffectRack::AudioEffectRack()
 
 void AudioEffectRack::begin()
 {
-    for (FxSlot& s : bus)
-        initSlot(s);
-    for (FxSlot& s : send)
-        initSlot(s);
+    for (int i = 0; i < fxbus::kBuses; i++)
+        initSlot(bus[i], fxbus::kSlotBus1 + i);
+    for (int i = 0; i < fxbus::kSends; i++)
+        initSlot(send[i], fxbus::kSlotSend1 + i);
     ready = true;
 }
 
@@ -268,11 +275,16 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
             continue;
         if (!hasInput)
             memset(sendBuffer[s], 0, sizeof(sendBuffer[s]));
-        fxbus::process(send[s].state, c, sendBuffer[s], nullptr, kFrames);
-        send[s].quiet = !hasInput && settled(send[s].state, c, sendBuffer[s], nullptr);
+        // The send input is mono. Effects that make a stereo image (Mod FX) get the mono signal on both
+        // channels and return left and right separately; the others return the mono result to both sides.
+        const bool stereoOut = c.type == fxbus::kMod;
+        if (stereoOut)
+            memcpy(sendRight, sendBuffer[s], sizeof(sendRight));
+        fxbus::process(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr, kFrames);
+        send[s].quiet = !hasInput && settled(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr);
         clearReturn();
         addRamped(returnBuffer[0], sendBuffer[s], 1.0f, 1.0f);
-        addRamped(returnBuffer[1], sendBuffer[s], 1.0f, 1.0f);
+        addRamped(returnBuffer[1], stereoOut ? sendRight : sendBuffer[s], 1.0f, 1.0f);
         sendMeter[s].add(sendBuffer[s], nullptr, kFrames);
     }
 
@@ -305,7 +317,7 @@ AudioEffectMasterSlot::AudioEffectMasterSlot()
 
 void AudioEffectMasterSlot::begin()
 {
-    initSlot(slot);
+    initSlot(slot, fxbus::kSlotMaster);
     ready = true;
 }
 

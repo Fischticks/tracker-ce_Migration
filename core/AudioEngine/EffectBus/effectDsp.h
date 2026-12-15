@@ -19,20 +19,21 @@ enum FxType : uint8_t
     kDirt,
     kReverb, // stock reverb, send slots only
     kDelay,  // stock delay, send slots only
+    kMod,    // Chorus / Phaser / Flanger (stored values of the types above must not change)
     kFxTypeCount
 };
 
 inline const char* fxName(uint8_t type)
 {
-    static const char* const kNames[kFxTypeCount] = { "Bypass", "Comp",   "EQ",
-                                                      "Dirt",   "Reverb", "Delay" };
+    static const char* const kNames[kFxTypeCount] = { "Bypass", "Comp",   "EQ",    "Dirt",
+                                                      "Reverb", "Delay", "Mod FX" };
     return type < kFxTypeCount ? kNames[type] : kNames[0];
 }
 
 // True for the effects that are processed by this module (and have their own edit screen).
 inline bool isRackFx(uint8_t type)
 {
-    return type == kComp || type == kEq || type == kDirt;
+    return type == kComp || type == kEq || type == kDirt || type == kMod;
 }
 
 static constexpr int kMaxParams = 6;
@@ -48,6 +49,8 @@ struct ParamSpec
 enum CompParam { kCompThreshold, kCompRatio, kCompAttack, kCompRelease, kCompMakeup, kCompMix, kCompParams };
 enum EqParam { kEqLowGain, kEqLowFreq, kEqHighGain, kEqHighFreq, kEqParams };
 enum DirtParam { kDirtMode, kDirtDrive, kDirtBias, kDirtLevel, kDirtMix, kDirtParams };
+enum ModParam { kModType, kModRate, kModDepth, kModFeedback, kModMix, kModWidth, kModParams };
+enum ModType { kModChorus, kModPhaser, kModFlanger, kModTypes };
 enum DirtMode { kDirtSoft, kDirtHard, kDirtSaturate, kDirtAsym, kDirtFold, kDirtCrush, kDirtRate, kDirtModes };
 
 inline int paramCount(uint8_t type)
@@ -57,6 +60,7 @@ inline int paramCount(uint8_t type)
         case kComp: return kCompParams;
         case kEq: return kEqParams;
         case kDirt: return kDirtParams;
+        case kMod: return kModParams;
         default: return 0;
     }
 }
@@ -77,6 +81,10 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         { "Mode", 0, kDirtModes - 1, 0 }, { "Drive", 0, 100, 25 }, { "Bias", -50, 50, 0 },
         { "Level", -24, 12, 0 },          { "Mix", 0, 100, 100 },
     };
+    static const ParamSpec kModSpec[kModParams] = {
+        { "Type", 0, kModTypes - 1, 0 }, { "Rate", 0, 100, 40 },  { "Depth", 0, 100, 50 },
+        { "Feedback", -100, 100, 0 },    { "Mix", 0, 100, 50 },   { "Width", 0, 100, 100 },
+    };
     static const ParamSpec kNone = { "", 0, 0, 0 };
     if (index < 0 || index >= paramCount(type))
         return kNone;
@@ -84,6 +92,8 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         return kCompSpec[index];
     if (type == kEq)
         return kEqSpec[index];
+    if (type == kMod)
+        return kModSpec[index];
     return kDirtSpec[index];
 }
 
@@ -92,6 +102,28 @@ inline int clampParam(uint8_t type, int index, int value)
     const ParamSpec spec = paramSpec(type, index);
     return value < spec.min ? spec.min : (value > spec.max ? spec.max : value);
 }
+
+// Parameters that are a choice from a short list (shown as a list in the edit screen) rather than a bar.
+inline int listParamCount(uint8_t type, int index)
+{
+    if (type == kDirt && index == kDirtMode)
+        return kDirtModes;
+    if (type == kMod && index == kModType)
+        return kModTypes;
+    return 0;
+}
+
+inline const char* listParamName(uint8_t type, int index, int value)
+{
+    static const char* const kDirtNames[kDirtModes] = { "Soft", "Hard", "Saturate", "Asym", "Fold", "Crush", "Rate" };
+    static const char* const kModNames[kModTypes] = { "Chorus", "Phaser", "Flanger" };
+    if (value < 0 || value >= listParamCount(type, index))
+        return "";
+    return type == kMod ? kModNames[value] : kDirtNames[value];
+}
+
+// 0.02 Hz .. 50 Hz, exponential: equal steps are equal ratios, so slow rates keep their resolution.
+inline float modRateHz(int v) { return 0.02f * powf(2500.0f, v / 100.0f); }
 
 inline float compAttackMs(int v) { return 0.1f * powf(1000.0f, v / 60.0f); }
 inline float compReleaseMs(int v) { return 10.0f * powf(100.0f, v / 40.0f); }
@@ -121,6 +153,16 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
             case kEqLowFreq: snprintf(out, size, "%.0f Hz", eqLowHz(value)); return;
             case kEqHighFreq: snprintf(out, size, "%.1f kHz", eqHighHz(value) / 1000.0f); return;
             default: snprintf(out, size, "%d dB", value); return;
+        }
+    }
+    else if (type == kMod)
+    {
+        switch (index)
+        {
+            case kModType: snprintf(out, size, "%s", listParamName(type, index, value)); return;
+            case kModRate: snprintf(out, size, modRateHz(value) < 10.0f ? "%.2f Hz" : "%.1f Hz", modRateHz(value)); return;
+            case kModFeedback: snprintf(out, size, "%+d%%", value); return;
+            default: snprintf(out, size, "%d%%", value); return;
         }
     }
     else if (type == kDirt)
@@ -157,6 +199,8 @@ struct Coeffs
     // dirt
     uint8_t mode;
     float drive, bias, level, holdPeriod, quantSteps;
+    // modulation
+    float modInc, modDepth, modFb, modMix, modWidth;
     // all
     float mix;
 };
@@ -217,11 +261,25 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
         c.quantSteps = powf(2.0f, 15.0f - p[kDirtDrive] * 0.13f);         // 16 bits .. 3 bits
         c.mix = p[kDirtMix] / 100.0f;
     }
+    else if (type == kMod)
+    {
+        c.mode = (uint8_t)p[kModType];
+        c.modInc = modRateHz(p[kModRate]) / sampleRate;
+        c.modDepth = p[kModDepth] / 100.0f;
+        c.modFb = p[kModFeedback] / 100.0f;
+        c.modMix = p[kModMix] / 100.0f;
+        c.modWidth = p[kModWidth] / 100.0f;
+    }
     return c;
 }
 
 //==================================================================================================
 // Processing state, one per slot.
+
+static constexpr int kModLine = 2048; // 46 ms at 44.1 kHz, a power of two
+static constexpr int kModMask = kModLine - 1;
+static constexpr int kModMemFloats = 2 * kModLine;
+static constexpr int kModStages = 6;
 
 struct State
 {
@@ -230,11 +288,22 @@ struct State
     float prevIn[2], prevF[2];
     float dcIn[2], dcOut[2];
     float held[2], phase[2];
+    // modulation: delay lines live in memory the rack hands out (2 x kModLine floats per slot)
+    float* mem;
+    int writePos;
+    float lfo;
+    float apz[2][kModStages];
+    float fbz[2];
+    float smooth[3]; // depth, feedback, mix, slewed so edits do not click
+    bool needClear;
 };
 
 inline void resetState(State& s)
 {
+    float* const mem = s.mem;
     s = State {};
+    s.mem = mem;
+    s.needClear = true;
     s.phase[0] = s.phase[1] = 1.0e9f; // take the first sample immediately
 }
 
@@ -409,6 +478,97 @@ inline void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
     s.prevIn[ch] = prevU;
 }
 
+// Sine from a 0..1 phase, parabolic approximation (about 1 % error, plenty for an LFO).
+inline float lfoSine(float phase)
+{
+    const float x = (phase * 2.0f - 1.0f) * 3.14159265f;
+    const float y = 1.27323954f * x - 0.405284735f * x * fabsf(x);
+    return 0.225f * (y * fabsf(y) - y) + y;
+}
+
+inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, float sampleRate)
+{
+    if (s.mem == nullptr)
+        return;
+    if (s.needClear)
+    {
+        for (int i = 0; i < kModMemFloats; i++)
+            s.mem[i] = 0.0f;
+        s.needClear = false;
+        s.smooth[0] = c.modDepth;
+        s.smooth[1] = c.modFb;
+        s.smooth[2] = c.modMix;
+    }
+    float* const line[2] = { s.mem, s.mem + kModLine };
+    float* const io[2] = { l, r };
+    const int channels = r ? 2 : 1;
+    const float fbScale = c.mode == kModFlanger ? 0.95f : (c.mode == kModPhaser ? 0.9f : 0.6f);
+    int w = s.writePos;
+    float lfo = s.lfo;
+
+    for (int i = 0; i < n; i++)
+    {
+        s.smooth[0] += (c.modDepth - s.smooth[0]) * 0.002f;
+        s.smooth[1] += (c.modFb - s.smooth[1]) * 0.002f;
+        s.smooth[2] += (c.modMix - s.smooth[2]) * 0.002f;
+        const float depth = s.smooth[0];
+        const float fb = s.smooth[1] * fbScale;
+        const float mix = s.smooth[2];
+        lfo += c.modInc;
+        if (lfo >= 1.0f)
+            lfo -= 1.0f;
+
+        for (int ch = 0; ch < channels; ch++)
+        {
+            float phase = lfo + (ch ? 0.25f * c.modWidth : 0.0f);
+            if (phase >= 1.0f)
+                phase -= 1.0f;
+            const float m = lfoSine(phase);
+            const float in = io[ch][i];
+            float wet;
+
+            if (c.mode == kModPhaser)
+            {
+                const float octaves = 0.5f + 2.5f * depth;
+                const float k = tanf(3.14159265f * 400.0f * exp2f(m * octaves) / sampleRate);
+                const float a = (k - 1.0f) / (k + 1.0f);
+                float v = in + fb * s.fbz[ch];
+                for (int st = 0; st < kModStages; st++)
+                {
+                    const float y = a * v + s.apz[ch][st];
+                    s.apz[ch][st] = v - a * y;
+                    v = y;
+                }
+                s.fbz[ch] = fabsf(v) < 1.0e-15f ? 0.0f : v;
+                wet = v;
+            }
+            else
+            {
+                float delay;
+                if (c.mode == kModChorus)
+                    delay = 0.012f * sampleRate + m * depth * 0.007f * sampleRate;
+                else
+                    delay = 0.0008f * sampleRate + (0.5f + 0.5f * m) * depth * 0.007f * sampleRate;
+                const float pos = (float)(w + 2 * kModLine) - delay;
+                const int ip = (int)pos;
+                const float frac = pos - (float)ip;
+                const float a = line[ch][ip & kModMask];
+                const float b = line[ch][(ip + 1) & kModMask];
+                const float tap = a + (b - a) * frac;
+                float write = in + fb * tap;
+                write = write > 4.0f ? 4.0f : (write < -4.0f ? -4.0f : write);
+                line[ch][w] = fabsf(write) < 1.0e-15f ? 0.0f : write;
+                // a high feedback comb rings loudly: bring the wet level down with it
+                wet = tap * (1.0f - 0.6f * fabsf(fb));
+            }
+            io[ch][i] = in + mix * (wet - in);
+        }
+        w = (w + 1) & kModMask;
+    }
+    s.writePos = w;
+    s.lfo = lfo;
+}
+
 // Processes l (and r when not null) in place.
 inline void process(State& s, const Coeffs& c, float* l, float* r, int n)
 {
@@ -425,6 +585,8 @@ inline void process(State& s, const Coeffs& c, float* l, float* r, int n)
             processBiquad(c.high, s.z[i][1], ch[i], n);
         }
     }
+    else if (c.type == kMod)
+        processMod(s, c, l, r, n, 44100.0f);
     else if (c.type == kDirt)
     {
         processDirt(s, c, 0, l, n);

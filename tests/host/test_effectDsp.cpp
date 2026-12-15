@@ -22,7 +22,9 @@ static constexpr float kRate = 44100.0f;
 // Runs a sine through one effect and returns the output peak of the last 20 blocks.
 static float runSine(const Coeffs& c, float freq, float amp, bool stereo, bool* finite = nullptr)
 {
-    State s;
+    static float mem[kModMemFloats];
+    State s = {};
+    s.mem = mem;
     resetState(s);
     float l[kBlock], r[kBlock];
     float peak = 0.0f;
@@ -101,6 +103,98 @@ static void testDsp()
     }
 }
 
+// Mono sine in, stereo out through the Mod FX; returns RMS of the left, right and left-right difference.
+static void modRun(const int* p, float freq, float amp, float* rmsL, float* rmsR, float* rmsDiff, bool* ok)
+{
+    static float mem[kModMemFloats];
+    const Coeffs c = makeCoeffs(kMod, p, kRate);
+    State s = {};
+    s.mem = mem;
+    resetState(s);
+    float l[kBlock], r[kBlock];
+    double sl = 0, sr = 0, sd = 0;
+    int count = 0, n = 0;
+    for (int block = 0; block < 600; block++)
+    {
+        for (int i = 0; i < kBlock; i++, n++)
+            l[i] = r[i] = amp * sinf(2.0f * 3.14159265f * freq * n / kRate);
+        process(s, c, l, r, kBlock);
+        for (int i = 0; i < kBlock; i++)
+        {
+            if (!std::isfinite(l[i]) || !std::isfinite(r[i]) || fabsf(l[i]) > 8.0f || fabsf(r[i]) > 8.0f)
+                *ok = false;
+            if (block >= 300)
+            {
+                sl += l[i] * l[i];
+                sr += r[i] * r[i];
+                sd += (l[i] - r[i]) * (l[i] - r[i]);
+                count++;
+            }
+        }
+    }
+    *rmsL = sqrtf(sl / count);
+    *rmsR = sqrtf(sr / count);
+    *rmsDiff = sqrtf(sd / count);
+}
+
+static void testMod()
+{
+    CHECK(paramCount(kMod) == kModParams);
+    CHECK(isRackFx(kMod));
+    CHECK(fabsf(modRateHz(0) - 0.02f) < 1.0e-4f);
+    CHECK(fabsf(modRateHz(100) - 50.0f) < 0.01f);
+    for (int v = 1; v <= 100; v++)
+        CHECK(modRateHz(v) > modRateHz(v - 1)); // monotonic
+    CHECK(paramSpec(kMod, kModFeedback).min < 0 && paramSpec(kMod, kModFeedback).max > 0);
+
+    // Every algorithm at its extremes: finite, bounded, mono-compatible.
+    for (int type = 0; type < kModTypes; type++)
+    {
+        for (int rate = 0; rate <= 100; rate += 50)
+        {
+            for (int fb = -100; fb <= 100; fb += 100)
+            {
+                for (int depth = 0; depth <= 100; depth += 100)
+                {
+                    int p[kMaxParams] = { type, rate, depth, fb, 100, 100 };
+                    bool ok = true;
+                    float a, b, d;
+                    modRun(p, 440.0f, 0.8f, &a, &b, &d, &ok);
+                    CHECK(ok);
+                }
+            }
+        }
+        // Mix 0 is the dry signal.
+        int dry[kMaxParams] = { type, 40, 50, 50, 0, 100 };
+        bool ok = true;
+        float a, b, d;
+        modRun(dry, 440.0f, 0.5f, &a, &b, &d, &ok);
+        CHECK(ok && fabsf(a - 0.5f / sqrtf(2.0f)) < 0.01f && d < 0.001f);
+
+        // Width 0: both channels identical. Width 100 with a mono input: they differ.
+        int narrow[kMaxParams] = { type, 60, 80, 0, 100, 0 };
+        modRun(narrow, 1000.0f, 0.5f, &a, &b, &d, &ok);
+        CHECK(d < 0.001f);
+        int wide[kMaxParams] = { type, 60, 80, 0, 100, 100 };
+        modRun(wide, 1000.0f, 0.5f, &a, &b, &d, &ok);
+        CHECK(d > 0.01f);
+    }
+
+    // Both feedback polarities must be audibly different from no feedback (flanger comb at 1 kHz).
+    float level[3];
+    const int fbs[3] = { -90, 0, 90 };
+    for (int i = 0; i < 3; i++)
+    {
+        int p[kMaxParams] = { kModFlanger, 0, 0, fbs[i], 100, 0 };
+        bool ok = true;
+        float b, d;
+        modRun(p, 1000.0f, 0.3f, &level[i], &b, &d, &ok);
+    }
+    CHECK(fabsf(level[0] - level[1]) > 0.02f);
+    CHECK(fabsf(level[2] - level[1]) > 0.02f);
+    CHECK(fabsf(level[0] - level[2]) > 0.02f);
+}
+
 static void testLayout()
 {
     MemStore m;
@@ -110,6 +204,25 @@ static void testLayout()
     CHECK(slotType(m, kSlotSend3) == kDelay);
     for (int slot = kSlotBus1; slot <= kSlotMaster; slot++)
         CHECK(slotType(m, slot) == kBypass);
+
+    // Sends take no Dirt or EQ; buses and Master do. Mod FX goes anywhere.
+    for (int slot = kSlotSend1; slot <= kSlotSend3; slot++)
+    {
+        CHECK(!typeAllowed(m, slot, kEq));
+        CHECK(!typeAllowed(m, slot, kDirt));
+        CHECK(typeAllowed(m, slot, kComp));
+        CHECK(typeAllowed(m, slot, kMod));
+    }
+    for (int slot = kSlotBus1; slot <= kSlotMaster; slot++)
+    {
+        CHECK(typeAllowed(m, slot, kEq));
+        CHECK(typeAllowed(m, slot, kDirt));
+        CHECK(typeAllowed(m, slot, kMod));
+    }
+    // A project that holds EQ or Dirt in a send slot (older build) opens as Bypass there.
+    m.bytes[kOffType + kSlotSend1] = kEq + 1;
+    CHECK(slotType(m, kSlotSend1) == kBypass);
+    m.bytes[kOffType + kSlotSend1] = 0;
 
     // Reverb and Delay: send slots only, one instance each.
     CHECK(!typeAllowed(m, kSlotBus1, kReverb));
@@ -164,6 +277,7 @@ int main()
 {
     testParamTables();
     testDsp();
+    testMod();
     testLayout();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
