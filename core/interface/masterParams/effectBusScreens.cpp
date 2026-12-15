@@ -184,7 +184,7 @@ void clearScreen(const char* title)
     display.setControlHide(masterParams.limiterSidechainList);
     display.setControlHide(masterParams.saturationList);
     masterParams.hideFxLists();
-    for (uint8_t i = 0; i < 4; i++)
+    for (uint8_t i = 0; i < 3; i++)
         display.setControlHide(masterParams.blankSpaceCover[i]);
 
     // A value change redraws the page; the title bar and frame are left alone then, or they flicker back.
@@ -304,10 +304,12 @@ void drawSendFxScreen()
         setCell(send * 2, kSlotNames[send], fxbus::fxName(type));
         showTypeList(send, send * 2, send);
         setButtonCell(send * 2 + 1, kEditNames[send], type != fxbus::kBypass);
-        showCover(send, send * 2 + 1, 1);
+        if (send < 2)
+            showCover(send, send * 2 + 1, 1);
+        else
+            showCover(2, 5, 3);
     }
     setButtonCell(kBackColumn, "Back");
-    showCover(3, kBackColumn, 1);
 }
 
 void drawMasterFxScreen()
