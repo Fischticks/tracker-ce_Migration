@@ -119,7 +119,9 @@ void setBar(uint8_t column, int percent, bool muted = false)
 void setList(uint8_t listIndex, uint8_t column, uint8_t count, uint8_t selected)
 {
     strList& data = masterParams.fxListData[listIndex];
-    data.start = 0;
+    // cList::setData() initializes its position from strList::start. Keep
+    // that position on the selected item so a redraw does not animate from 0.
+    data.start = selected;
     data.linesCount = count;
     data.length = count;
     data.data = (char**)masterParams.fxListTexts[listIndex];
@@ -164,8 +166,11 @@ void formatLevel(char* out, int size, uint8_t value)
 void showCover(uint8_t cover, uint8_t firstColumn, uint8_t columns)
 {
     const hControl control = masterParams.blankSpaceCover[cover];
-    display.setControlPosition(control, kColumnWidth * firstColumn + 2, -1);
-    display.setControlSize(control, kColumnWidth * columns - 3, -1);
+    // FX buttons need the same full-height body area as the category lists.
+    // The stock covers 1-3 were initialized at y=64/h=359 for meter columns,
+    // which left the 35-pixel strip above the button cells uncovered.
+    display.setControlPosition(control, kColumnWidth * firstColumn + 2, 29);
+    display.setControlSize(control, kColumnWidth * columns - 3, 394);
     display.setControlShow(control);
     display.refreshControl(control);
 }
