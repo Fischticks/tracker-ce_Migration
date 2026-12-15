@@ -437,7 +437,7 @@ class cMasterParams : public ModuleBase
 #else
     hControl barControl[8];
 #endif
-    hControl blankSpaceCover[4];
+    hControl blankSpaceCover[3];
 
     hControl bgLabel;
     hControl frameControl;
