@@ -4,12 +4,44 @@ template<int voicesCount>
 MixerAndFxs<voicesCount>::MixerAndFxs()
 {
 
+#ifdef EFFECT_BUS
+    // The rack sits between the send mixes and the stock effects, so that Reverb and Delay can be moved
+    // between sends and the buses can feed them.
+    connections.push_back(new AudioConnection(&send1Mixer, 0, &rack, AudioEffectRack::kInSend1));
+    connections.push_back(
+      new AudioConnection(&synthSend1Mixer, 0, &rack, AudioEffectRack::kInSynthSend1));
+    connections.push_back(
+      new AudioConnection(&preFxMixer[FxType::kReverb], 0, &rack, AudioEffectRack::kInSend2));
+    connections.push_back(
+      new AudioConnection(&preFxMixer[FxType::kDelay], 0, &rack, AudioEffectRack::kInSend3));
+    for (int bus = 0; bus < fxbus::kBuses; bus++)
+    {
+        for (int channel = 0; channel < (int)MixerAndFxChannelType::kChannelCount; channel++)
+        {
+            connections.push_back(new AudioConnection(
+              &busMixer[bus][channel], 0, &rack, AudioEffectRack::kInBus + 2 * bus + channel));
+        }
+    }
+    connections.push_back(new AudioConnection(
+      &rack, AudioEffectRack::kOutReverb, &polyverb, (int)MixerAndFxChannelType::kLeft));
+    connections.push_back(new AudioConnection(
+      &rack, AudioEffectRack::kOutReverb, &polyverb, (int)MixerAndFxChannelType::kRight));
+    connections.push_back(new AudioConnection(&rack, AudioEffectRack::kOutDelay, &shortDelay, 0));
+    for (int channel = 0; channel < (int)MixerAndFxChannelType::kChannelCount; channel++)
+    {
+        connections.push_back(new AudioConnection(
+          &rack, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kRackChannel));
+        connections.push_back(
+          new AudioConnection(&tracksAndSendsMixer[channel], 0, &masterFx, channel));
+    }
+#else
     connections.push_back(new AudioConnection(
       &preFxMixer[FxType::kReverb], 0, &polyverb, (int)MixerAndFxChannelType::kLeft));
     connections.push_back(new AudioConnection(
       &preFxMixer[FxType::kReverb], 0, &polyverb, (int)MixerAndFxChannelType::kRight));
 
     connections.push_back(new AudioConnection(&preFxMixer[FxType::kDelay], &shortDelay));
+#endif
 
     for (int channel = 0; channel < (int)MixerAndFxChannelType::kChannelCount; channel++)
     {

@@ -25,3 +25,8 @@ CUSTOM_DEFINES ?= \
     -DMOD_SHIFT_PATTERN_QUANTIZE \
     -DMOD_MIDI_SLOT_SELECT \
     -DMOD_RETRIGGER_FX
+
+# Experimental, NOT in the default list (new optional feature, awaiting acceptance): Effect Bus
+# (Bus FX 1-3, Send 1-3, Master FX, input routing, and their screens). Tracker+ only; ignored on other targets.
+# Try it with:  make clean && make plus CUSTOM_DEFINES="<defaults above> -DMOD_EFFECT_BUS"
+# Details: docs/migration/effect-bus.md

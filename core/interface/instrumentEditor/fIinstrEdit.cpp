@@ -1,4 +1,5 @@
 #include "instrumentEditor/instrumentEditor.h"
+#include "EffectBus/effectBusControl.h"
 #include "mtWavetableEnvelopes.h"
 
 #include "core/interfaceMenuPopup.h"
@@ -54,6 +55,10 @@ static void functSwitchToSends(uint8_t button, uint8_t state);
 
 static void functNote(uint8_t value);
 
+#ifdef EFFECT_BUS
+static void functEffectSelectSend1();
+static void functEffectBusSelect();
+#endif
 static void functEffectSelectReverb();
 static void functEffectSelectDelay();
 static void functEffectSelectOverdrive();
@@ -98,6 +103,9 @@ void cInstrumentEditor::start(uint32_t options)
     }
 
     bool openEffectsWindow = false;
+#ifdef EFFECT_BUS
+    bool openBusPage = false;
+#endif
 
     // adjust mode when instrument is other than current mode expects
     switch (options)
@@ -176,6 +184,18 @@ void cInstrumentEditor::start(uint32_t options)
             }
             break;
         }
+#ifdef EFFECT_BUS
+        case 6: // third parameter page
+        {
+            if (isSampleInstrument(mtProject.values.lastUsedInstrument))
+            {
+                mode = mtInstEditModeParams;
+                openEffectsWindow = true;
+                openBusPage = true;
+            }
+            break;
+        }
+#endif
         default:
         {
 #if GUI_HANDLE_SYNTH
@@ -291,6 +311,12 @@ void cInstrumentEditor::start(uint32_t options)
             if (openEffectsWindow)
             {
                 switchToEffectScreen();
+#ifdef EFFECT_BUS
+                if (openBusPage)
+                {
+                    functEffectMore();
+                }
+#endif
             }
             else
             {
@@ -455,16 +481,28 @@ void cInstrumentEditor::setEffectScreenFunct()
     ip->setButtonObj(interfaceButton1, buttonPress, functEffectSelectBitDepth);
     ip->setButtonObj(interfaceButton2, buttonPress, functEffectSelectSampleRateReduction);
     ip->setButtonObj(interfaceButton3, buttonPress, functEffectSelectToneFilter);
+#ifdef EFFECT_BUS
+    ip->setButtonObj(interfaceButton4, buttonPress, functEffectSelectSend1);
+    ip->setButtonObj(interfaceButton5, buttonPress, functEffectSelectReverb);
+    ip->setButtonObj(interfaceButton6, buttonPress, functEffectSelectDelay);
+#else
     ip->setButtonObj(interfaceButton4, buttonPress, functEffectSelectReverb);
     ip->setButtonObj(interfaceButton5, buttonPress, functEffectSelectDelay);
     ip->setButtonObj(interfaceButton6, buttonPress, functEffectSavePti);
+#endif
     ip->setButtonObj(interfaceButton7, buttonPress, functEffectMore);
 }
 
 void cInstrumentEditor::setEffectMoreScreenFunct()
 {
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
+#ifdef EFFECT_BUS
+    ip->setButtonObj(interfaceButton0, buttonPress, functEffectBusSelect);
+    ip->setButtonObj(interfaceButton5, buttonPress, functOpenInstrumentSynthesizer);
+    ip->setButtonObj(interfaceButton6, buttonPress, functEffectSavePti);
+#else
     ip->setButtonObj(interfaceButton6, buttonPress, functOpenInstrumentSynthesizer);
+#endif
     ip->setButtonObj(interfaceButton7, buttonPress, functEffectMore);
 }
 
@@ -474,14 +512,26 @@ void cInstrumentEditor::changeParamValue(int value, ValueChangeSource source)
 
     if (isEffectsWindow && (mode == mtInstEditModeParams))
     {
+#ifdef EFFECT_BUS
+        if (isEffectMoreWindow)
+        {
+            const int step = invert ? -value : value;
+            changeBusSelect(effectBus::instrumentBus(mtProject.values.lastUsedInstrument) +
+                            (step > 0 ? 1 : (step < 0 ? -1 : 0)));
+            return;
+        }
+#endif
         switch (selectedPlaceSends)
         {
             case 0: cInstrumentEditor::changeParamsOverdrive(value); break;
             case 1: cInstrumentEditor::changeParamsBitDepth(value); break;
             case 2: cInstrumentEditor::changeParamsSampleRateReduction(value); break;
             case 3: cInstrumentEditor::changeParamsToneFilter(value); break;
-            case 4: cInstrumentEditor::changeParamsReverbSend(value); break;
-            case 5: cInstrumentEditor::changeParamsDelaySend(value); break;
+#ifdef EFFECT_BUS
+            case kSend1Place: cInstrumentEditor::changeParamsSend1(value); break;
+#endif
+            case kSend2Place: cInstrumentEditor::changeParamsReverbSend(value); break;
+            case kSend3Place: cInstrumentEditor::changeParamsDelaySend(value); break;
             default: break;
         }
         return;
@@ -1015,14 +1065,24 @@ static void functDelete(uint8_t state)
     {
         if ((IE->isEffectsWindow) && (IE->mode == mtInstEditModeParams))
         {
+#ifdef EFFECT_BUS
+            if (IE->isEffectMoreWindow)
+            {
+                IE->changeBusSelect(0);
+                return;
+            }
+#endif
             switch (IE->selectedPlaceSends)
             {
                 case 0: IE->setDefaultOverdrive(); break;
                 case 1: IE->setDefaultBitDepth(); break;
                 case 2: IE->setDefaultSampleRateReduction(); break;
                 case 3: IE->setDefaultToneFilter(); break;
-                case 4: IE->setDefaultReverbSend(); break;
-                case 5: IE->setDefaultDelaySend(); break;
+#ifdef EFFECT_BUS
+                case cInstrumentEditor::kSend1Place: IE->setDefaultSend1(); break;
+#endif
+                case cInstrumentEditor::kSend2Place: IE->setDefaultReverbSend(); break;
+                case cInstrumentEditor::kSend3Place: IE->setDefaultDelaySend(); break;
             }
 
             return;
@@ -3290,15 +3350,29 @@ void cInstrumentEditor::setDefaultValue(uint8_t place)
 
 static void functEffectSelectReverb()
 {
-    IE->selectedPlaceSends = 4;
+    IE->selectedPlaceSends = cInstrumentEditor::kSend2Place;
     IE->showSendScreenFrame();
 }
 
 static void functEffectSelectDelay()
 {
-    IE->selectedPlaceSends = 5;
+    IE->selectedPlaceSends = cInstrumentEditor::kSend3Place;
     IE->showSendScreenFrame();
 }
+
+#ifdef EFFECT_BUS
+static void functEffectSelectSend1()
+{
+    IE->selectedPlaceSends = cInstrumentEditor::kSend1Place;
+    IE->showSendScreenFrame();
+}
+
+// Pressing the button again steps through the destinations.
+static void functEffectBusSelect()
+{
+    IE->changeBusSelect((effectBus::instrumentBus(mtProject.values.lastUsedInstrument) + 1) % 4);
+}
+#endif
 
 static void functEffectSelectOverdrive()
 {
@@ -3333,6 +3407,9 @@ static void functOpenInstrumentSynthesizer()
 
     IE->clearAllNodes();
     IE->cancelMultiFrame();
+#ifdef EFFECT_BUS
+    display.setControlHide(IE->busSelectList);
+#endif
 
     IE->start(3);
     IE->returnToEffectMore = true;
@@ -3369,7 +3446,11 @@ static void functEffectSavePti()
     cfg.maxNameLength = sizeof(strInstrument::strSampleBankSlot::file_name) - 1;
     cfg.contextKey = "save_pti";
     cfg.returnModule = IE;
+#ifdef EFFECT_BUS
+    cfg.returnModuleOptions = IE->isEffectMoreWindow ? 6 : 5;
+#else
     cfg.returnModuleOptions = 5;
+#endif
 
     cfg.onConfirm = [instrIdx](const std::string& fullPath)
     {
@@ -3487,6 +3568,42 @@ void cInstrumentEditor::setDefaultResonance()
     newFileManager.setInstrumentStructChanged(mtProject.values.lastUsedInstrument);
     IE->showFilterResonance();
 }
+
+#ifdef EFFECT_BUS
+void cInstrumentEditor::changeParamsSend1(int16_t value)
+{
+    const uint8_t instrument = mtProject.values.lastUsedInstrument;
+    effectBus::setInstrumentSend1(instrument,
+                                  clamp<int>(effectBus::instrumentSend1(instrument) + value,
+                                             SEND_MIN,
+                                             SEND_MAX));
+
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        instrumentPlayer[i].setRefreshBit(DELAY_SEND_MASK); // also re-evaluates Send 1
+    }
+    newFileManager.setInstrumentStructChanged(instrument);
+
+    if (mtInterface.isInstrumentParamsScreenActive() &&
+        (IE->mode == mtInstrumentEditorMode::mtInstEditModeParams) && IE->isEffectsWindow)
+    {
+        IE->showParamsSend1();
+    }
+}
+
+void cInstrumentEditor::setDefaultSend1()
+{
+    changeParamsSend1(-SEND_MAX);
+}
+
+void cInstrumentEditor::changeBusSelect(int bus)
+{
+    const uint8_t instrument = mtProject.values.lastUsedInstrument;
+    effectBus::setInstrumentBus(instrument, clamp<int>(bus, 0, 3));
+    newFileManager.setInstrumentStructChanged(instrument);
+    showBusSelect();
+}
+#endif
 
 void cInstrumentEditor::setDefaultDelaySend()
 {

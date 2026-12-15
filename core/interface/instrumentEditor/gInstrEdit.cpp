@@ -1,4 +1,5 @@
 #include "core/songTimer.h"
+#include "EffectBus/effectBusControl.h"
 #include "instrumentEditor/instrumentEditor.h"
 #include "mtWavetableEnvelopes.h"
 #include "fileManager.h"
@@ -320,6 +321,26 @@ void cInstrumentEditor::initDisplayControls()
         prop.data = &ccNameListData[i];
         ccNameListControl[i] = display.createControl<cList>(&prop);
     }
+
+#ifdef EFFECT_BUS
+    static const char* busSelectNames[4];
+    for (uint8_t bus = 0; bus < 4; bus++)
+    {
+        busSelectNames[bus] = effectBus::destinationName(bus);
+    }
+    busSelectData.linesCount = 4;
+    busSelectData.start = 0;
+    busSelectData.length = 4;
+    busSelectData.data = (char**)busSelectNames;
+    prop.style = controlStyleBackground |
+                 (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+    prop.x = 1;
+    prop.y = 29;
+    prop.w = 800 / 8 - 3;
+    prop.h = 394;
+    prop.data = &busSelectData;
+    busSelectList = display.createControl<cList>(&prop);
+#endif
 
     prop2.value = 0;
     prop2.data = nullptr;
@@ -681,7 +702,11 @@ void cInstrumentEditor::showInstrumentEnv()
 void cInstrumentEditor::showEffectScreen()
 {
     showTitleBar();
-    frameData.placesCount = 6;
+    frameData.placesCount = kLastEffectPlace + 1;
+#ifdef EFFECT_BUS
+    display.setControlHide(busSelectList);
+    display.refreshControl(busSelectList);
+#endif
     showSendScreenFrame();
 
     for (uint8_t i = 0; i < 8; i++)
@@ -698,7 +723,7 @@ void cInstrumentEditor::showEffectScreen()
     uint32_t shadow = (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
     uint32_t gradient = (display.getTheme().barShadow > 0 ? controlStyleGradient : 0);
 
-    for (uint8_t i = 0; i < 6; i++)
+    for (uint8_t i = 0; i <= kLastEffectPlace; i++)
     {
         const uint32_t valueStyle = (i == 3) ? controlStyleValueLeftRight_100_100
                                              : controlStyleValue_0_100;
@@ -709,17 +734,25 @@ void cInstrumentEditor::showEffectScreen()
     }
 
     display.setControlHide(filterModeListControl);
+#ifndef EFFECT_BUS
     display.setControlHide(barControl[6]);
+#endif
     display.setControlHide(barControl[7]);
 
     display.setControlText(label[0], "Overdrive");
     display.setControlText(label[1], "Bit depth");
     display.setControlText(label[2], "Sample rate");
     display.setControlText(label[3], "Tone Filter");
+#ifdef EFFECT_BUS
+    display.setControlText(label[kSend1Place], "Send 1");
+    display.setControlText(label[kSend2Place], "Send 2");
+    display.setControlText(label[kSend3Place], "Send 3");
+#else
     display.setControlText(label[4], "Reverb send");
     display.setControlText(label[5], "Delay send");
     display.setControlText(label[6], "Save .pti");
     display.setControlText2(label[6], "");
+#endif
     display.setControlText(label[7], "More");
     display.setControlText2(label[7], "");
 
@@ -731,6 +764,9 @@ void cInstrumentEditor::showEffectScreen()
     showParamsBitDepth();
     showParamsSampleRateReduction();
     showParamsToneFilter();
+#ifdef EFFECT_BUS
+    showParamsSend1();
+#endif
     showParamsReverbSend();
     showParamsDelaySend();
 
@@ -752,6 +788,7 @@ void cInstrumentEditor::showEffectScreen()
         display.refreshControl(barControl[i]);
     }
 
+#ifndef EFFECT_BUS
     display.setControlStyle2(label[6],
                              controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
     display.setControlColors(label[6], display.getTheme().activeButtonLabelsColors);
@@ -761,6 +798,7 @@ void cInstrumentEditor::showEffectScreen()
                              canSavePti ? display.getTheme().activeButtonLabelsColors
                                         : display.getTheme().inactiveButtonLabelsColors);
     display.refreshControl(label[6]);
+#endif
 
     display.setControlValue(bgLabel, 255);
     display.setControlShow(bgLabel);
@@ -771,8 +809,8 @@ void cInstrumentEditor::showEffectScreen()
     display.setControlHide(modelListControl);
     display.setControlHide(imgGridControl);
 
-    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 6 + 1, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 2 - 3, 394);
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * (kLastEffectPlace + 1) + 1, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * (7 - kLastEffectPlace) - 3, 394);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
@@ -799,6 +837,40 @@ void cInstrumentEditor::showEffectMoreScreen()
         display.refreshControl(barControl[i]);
     }
 
+#ifdef EFFECT_BUS
+    // Page 3: Bus Select (button 1), Instrument MIDI Mapping (button 6), Save .pti (button 7).
+    for (uint8_t i = 1; i < 5; i++)
+    {
+        display.setControlColors(label[i], display.getTheme().inactiveLabelsColors);
+    }
+
+    display.setControlText(label[5], "Instrument");
+    display.setControlText2(label[5], "MIDI Mapping");
+    display.setControlStyle2(label[5],
+                             controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
+    display.setControlColors(label[5], display.getTheme().activeButtonLabelsColors);
+
+    display.setRemoveControlStyle(label[6], controlStyleSpecialFx2);
+    display.setControlText(label[6], "Save .pti");
+    display.setControlStyle2(label[6],
+                             controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
+    const bool canSavePti = (editorInstrument != nullptr && editorInstrument->isActive &&
+                             editorInstrument->sample.length > 0);
+    display.setControlColors(label[6],
+                             canSavePti ? display.getTheme().activeButtonLabelsColors
+                                        : display.getTheme().inactiveButtonLabelsColors);
+    for (uint8_t i = 5; i < 7; i++)
+    {
+        display.refreshControl(label[i]);
+    }
+
+    display.setControlText(label[0], "Bus Select");
+    display.setControlShow(busSelectList);
+    showBusSelect();
+    display.setControlValue(frameControl, 0);
+    display.setControlShow(frameControl);
+    display.refreshControl(frameControl);
+#else
     // Page 3 uses the same right-aligned bottom-row layout as pages 1 and 2:
     // Instrument MIDI Mapping immediately precedes More.
     display.setControlText(label[6], "Instrument");
@@ -813,6 +885,8 @@ void cInstrumentEditor::showEffectMoreScreen()
     {
         display.setControlColors(label[i], display.getTheme().inactiveLabelsColors);
     }
+
+#endif
 
     display.setControlText(label[7], "More");
     labelDataMore.dotIndicator.count = 3;
@@ -835,8 +909,13 @@ void cInstrumentEditor::showEffectMoreScreen()
 
     // Match the blank-space treatment above the More button on pages 1 and 2,
     // spanning the full upper area above the two page-3 bottom-row controls.
+#ifdef EFFECT_BUS
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 1 + 1, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * 7 - 3, 394);
+#else
     display.setControlPosition(blankSpaceCover[0], 1, -1);
     display.setControlSize(blankSpaceCover[0], (800 / 8) * 8 - 3, 394);
+#endif
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
@@ -845,7 +924,7 @@ void cInstrumentEditor::showEffectMoreScreen()
 
 void cInstrumentEditor::showSendScreenFrame()
 {
-    if (selectedPlaceSends > 5)
+    if (selectedPlaceSends > kLastEffectPlace)
         return;
 
     display.setControlValue(frameControl, selectedPlaceSends);
@@ -856,6 +935,10 @@ void cInstrumentEditor::showSendScreenFrame()
 // 1st page of Instrument Params Editor
 void cInstrumentEditor::showInstrumentParams()
 {
+#ifdef EFFECT_BUS
+    display.setControlHide(busSelectList);
+    display.refreshControl(busSelectList);
+#endif
     showTitleBar();
 
     refreshFramePosition();
@@ -1831,32 +1914,81 @@ void cInstrumentEditor::showFilterResonance()
 
 void cInstrumentEditor::showParamsDelaySend()
 {
+#ifdef EFFECT_BUS
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+#endif
     float sendInDecybels = calcInstrumentSendsDecybelValue(editorInstrument->delaySend);
 
-    sprintf(labelText[5], "%0.02f dB", sendInDecybels);
+    sprintf(labelText[kSend3Place], "%0.02f dB", sendInDecybels);
 
-    display.setControlText2(label[5], labelText[5]);
-    display.refreshControl(label[5]);
+    display.setControlText2(label[kSend3Place], labelText[kSend3Place]);
+    display.refreshControl(label[kSend3Place]);
 
-    display.setControlValue(barControl[5], editorInstrument->delaySend);
-    display.refreshControl(barControl[5]);
+    display.setControlValue(barControl[kSend3Place], editorInstrument->delaySend);
+    display.refreshControl(barControl[kSend3Place]);
 }
+
+#ifdef EFFECT_BUS
+void cInstrumentEditor::showParamsSend1()
+{
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+    const uint8_t send = effectBus::instrumentSend1(mtProject.values.lastUsedInstrument);
+    float sendInDecybels = calcInstrumentSendsDecybelValue(send);
+
+    sprintf(labelText[kSend1Place], "%0.02f dB", sendInDecybels);
+
+    display.setControlText2(label[kSend1Place], labelText[kSend1Place]);
+    display.refreshControl(label[kSend1Place]);
+
+    display.setControlValue(barControl[kSend1Place], send);
+    display.refreshControl(barControl[kSend1Place]);
+}
+
+void cInstrumentEditor::showBusSelect()
+{
+    const uint8_t bus = effectBus::instrumentBus(mtProject.values.lastUsedInstrument);
+
+    display.setControlValue(busSelectList, bus);
+    display.refreshControl(busSelectList);
+
+    display.setControlText2(label[0], effectBus::destinationName(bus));
+    display.refreshControl(label[0]);
+}
+#endif
 
 void cInstrumentEditor::showParamsReverbSend()
 {
+#ifdef EFFECT_BUS
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+#endif
     float sendInDecybels = calcInstrumentSendsDecybelValue(editorInstrument->reverbSend);
 
-    sprintf(labelText[4], "%0.02f dB", sendInDecybels);
+    sprintf(labelText[kSend2Place], "%0.02f dB", sendInDecybels);
 
-    display.setControlText2(label[4], labelText[4]);
-    display.refreshControl(label[4]);
+    display.setControlText2(label[kSend2Place], labelText[kSend2Place]);
+    display.refreshControl(label[kSend2Place]);
 
-    display.setControlValue(barControl[4], editorInstrument->reverbSend);
-    display.refreshControl(barControl[4]);
+    display.setControlValue(barControl[kSend2Place], editorInstrument->reverbSend);
+    display.refreshControl(barControl[kSend2Place]);
 }
 
 void cInstrumentEditor::showParamsOverdrive()
 {
+#ifdef EFFECT_BUS
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+#endif
     sprintf(labelText[0], "%d", editorInstrument->overdrive);
     display.setControlText2(label[0], labelText[0]);
     display.refreshControl(label[0]);
@@ -1866,6 +1998,12 @@ void cInstrumentEditor::showParamsOverdrive()
 }
 void cInstrumentEditor::showParamsBitDepth()
 {
+#ifdef EFFECT_BUS
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+#endif
     sprintf(labelText[1], "%d", editorInstrument->bitDepth);
     display.setControlText2(label[1], labelText[1]);
     display.refreshControl(label[1]);
@@ -1879,6 +2017,12 @@ void cInstrumentEditor::showParamsBitDepth()
 
 void cInstrumentEditor::showParamsSampleRateReduction()
 {
+#ifdef EFFECT_BUS
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+#endif
     if (editorInstrument->sampleRateReduction == 0)
         strcpy(labelText[2], "Bypass");
     else
@@ -1894,6 +2038,12 @@ void cInstrumentEditor::showParamsSampleRateReduction()
 
 void cInstrumentEditor::showParamsToneFilter()
 {
+#ifdef EFFECT_BUS
+    if (isEffectMoreWindow)
+    {
+        return;
+    }
+#endif
     const int8_t value = editorInstrument->toneFilter;
     if (value == 0)
         strcpy(labelText[3], "Off");

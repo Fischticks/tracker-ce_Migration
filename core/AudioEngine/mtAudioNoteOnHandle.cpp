@@ -1,3 +1,4 @@
+#include "EffectBus/effectBusControl.h"
 #include "ampLogarythmicValues.h"
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
@@ -482,11 +483,16 @@ AUDIO_CORE_RAM void playerEngine::handleNoteOnGain()
 AUDIO_CORE_RAM void playerEngine::handleNoteOnPanning()
 {
     assert(playMemPtr[0] != nullptr);
+#ifdef EFFECT_BUS
+    // Sets the Master and Bus FX mixer gains from the instrument's Bus Select.
+    effectBus::routeTrack(nChannel, currentInstrument_idx, !playMemPtr[0]->isPlaying());
+#else
     if (!playMemPtr[0]->isPlaying()) // todo: see handleNoteOnGain() description
     {
         engine.getMixerAndFx()->getTracksMixer(MixerAndFxChannelType::kLeft)->gain(nChannel, 1.0f);
         engine.getMixerAndFx()->getTracksMixer(MixerAndFxChannelType::kRight)->gain(nChannel, 1.0f);
     }
+#endif
 
     setRefreshBit(PANNING_MASK);
 }
@@ -514,6 +520,14 @@ AUDIO_CORE_RAM void playerEngine::handleNoteOnDelaySend()
         static constexpr int kInputsChannels = 2;
         preDelayMixer->gain(nChannel + audioEngine::kVoices + kInputsChannels, 0.0f);
         preDelayMixer->gain(nChannel + audioEngine::kVoices + kInputsChannels, 0.0f);
+#ifdef EFFECT_BUS
+        for (int i = 0; i < 2; i++)
+        {
+            engine.getMixerAndFx()->getSend1Mixer()->gain(nChannel, 0.0f);
+            engine.getMixerAndFx()->getSend1Mixer()->gain(
+              nChannel + audioEngine::kVoices + kInputsChannels, 0.0f);
+        }
+#endif
     }
     setRefreshBit(DELAY_SEND_MASK);
 }

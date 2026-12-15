@@ -155,6 +155,12 @@ class AudioEffectDynamics : public AudioStream
     }
 
 #ifdef AUDIO_NULL_IS_SILENCE
+    void addSilenceWatch(const AudioMixerBase* mixer, unsigned int channel)
+    {
+        extraWatch = mixer;
+        extraWatchChannel = (uint8_t)channel;
+    }
+
     void setSilenceWatch(const AudioMixerBase* mixerA,
                          unsigned int channelA,
                          const AudioMixerBase* mixerB = nullptr,
@@ -212,10 +218,14 @@ class AudioEffectDynamics : public AudioStream
     uint8_t watchChannel[2] = { 0, 0 };
     bool lastMultPending = false;
     float pendingGain = 0.0f;
+    const AudioMixerBase* extraWatch = nullptr; // third reader (Effect Bus Send 1)
+    uint8_t extraWatchChannel = 0;
 
     bool outputIsUnread() const
     {
         if (watch[0] == nullptr || !watch[0]->isInputSilenced(watchChannel[0]))
+            return false;
+        if (extraWatch != nullptr && !extraWatch->isInputSilenced(extraWatchChannel))
             return false;
         return watch[1] == nullptr || watch[1]->isInputSilenced(watchChannel[1]);
     }

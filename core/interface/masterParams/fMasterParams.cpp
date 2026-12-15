@@ -38,29 +38,47 @@ static void functDelete();
 
 // master
 static void functSelectVolume(uint8_t state);
+#ifndef EFFECT_BUS
 static void functSwitchToLimiterScreen();
+#endif
+#ifndef EFFECT_BUS
 static void functSwitchToEqualizerScreen();
+#endif
+#ifndef EFFECT_BUS
 static void functSelectSaturation();
+#endif
+#ifndef EFFECT_BUS
 static void functSelectBassBoost();
+#endif
+#ifndef EFFECT_BUS
 static void functSelectStereoBoost();
+#endif
 
 // delay
+#ifndef EFFECT_BUS
 static void functSwitchToDelayWindow();
+#endif
 static void functSelectDelaySyncEnable();
 static void functSelectDelayPingpongEnable();
 static void functSelectDelaySyncRate();
 static void functSelectDelayTime();
 static void functSelectDelayFeedback();
 static void functSelectDelayFilter();
+#ifndef EFFECT_BUS
 static void functDelayLineIn();
+#endif
 static void functDelayCancel();
 // reverb
+#ifndef EFFECT_BUS
 static void functSwitchToReverbWindow();
+#endif
 static void functSelectReverbSize();
 static void functSelectReverbDamp();
 static void functSelectReverbPredelay();
 static void functSelectReverbDiffusion();
+#ifndef EFFECT_BUS
 static void functReverbLineIn();
+#endif
 static void functReverbCancel();
 // limiter
 static void functSelectLimiterAttack();
@@ -80,15 +98,31 @@ static void functSwitchModeMaster(uint8_t state);
 static void functSoloMute(uint8_t state);
 static void functSoloMuteTrack(uint8_t n, uint8_t state);
 // mixer delay reverb
+#ifndef EFFECT_BUS
 static void functSoloMuteDelay(uint8_t state);
+#endif
+#ifndef EFFECT_BUS
 static void functSoloMuteReverb(uint8_t state);
+#endif
+#ifndef EFFECT_BUS
 static void functSoloMuteDryMix(uint8_t state);
+#endif
+#ifndef EFFECT_BUS
 static void functSoloMuteLineIn(uint8_t state);
+#endif
+#ifndef EFFECT_BUS
 static void functSoloMuteDelayReverb(uint8_t state);
+#endif
 #ifdef FEATURE_SYNTH
+#ifndef EFFECT_BUS
 static void functSelectSynth1(uint8_t state);
+#endif
+#ifndef EFFECT_BUS
 static void functSelectSynth2(uint8_t state);
+#endif
+#ifndef EFFECT_BUS
 static void functSelectSynth3(uint8_t state);
+#endif
 #endif
 
 // MASTER EDIT FUNCTIONS
@@ -161,6 +195,20 @@ void cMasterParams::onMaxTracksChanged(uint8_t maxTracks)
 
 void cMasterParams::update()
 {
+
+#ifdef EFFECT_BUS
+    if (displayType == displayMode::mixerDelayReverb && !keyboardManager.getState())
+    {
+        updateBusMixer();
+        shiftHandler();
+        return;
+    }
+    if (displayType == displayMode::mixerSynth && !keyboardManager.getState())
+    {
+        updateSynthMixer();
+        return;
+    }
+#endif
 
     if (displayType == displayMode::mixer && !keyboardManager.getState())
     {
@@ -289,6 +337,10 @@ void cMasterParams::start(uint32_t options)
         displayType = displayMode::mixer;
     else if (moduleMode == 3)
         displayType = displayMode::mixerDelayReverb;
+#ifdef EFFECT_BUS
+    else if (moduleMode == 4)
+        displayType = displayMode::mixerSynth;
+#endif
 
     //--------------------------------------------------------------------
     // ustawienie funkcji
@@ -332,6 +384,10 @@ void cMasterParams::start(uint32_t options)
             switchToLimiterScreen();
         else if (isEqualizerScreen)
             switchToEqualizerScreen();
+#ifdef EFFECT_BUS
+        else if (fxScreen != FxScreen::kNone)
+            openFxScreen(fxScreen);
+#endif
         else
             switchToMaster();
     }
@@ -339,6 +395,13 @@ void cMasterParams::start(uint32_t options)
     {
         switchToMixerDelayReverb();
     }
+#ifdef EFFECT_BUS
+    else if (displayType == displayMode::mixerSynth)
+    {
+        switchToMixerSynth();
+    }
+    fxScreenBeforeMasterPress = fxScreen;
+#endif
 
     displayTypeBeforeMasterPress = displayType;
     isDelayScreenBeforeMasterPress = isDelayScreen;
@@ -366,6 +429,12 @@ void cMasterParams::hideControlsUnderMiniMenu()
 
 uint8_t cMasterParams::getCurrentModeIdx()
 {
+#ifdef EFFECT_BUS
+    if (displayType == displayMode::mixerSynth)
+    {
+        return 3;
+    }
+#endif
     return displayType == displayMode::masterValues ? 0
                                                     : (displayType == displayMode::mixer ? 1 : 2);
 }
@@ -386,6 +455,9 @@ void cMasterParams::setMasterScreenFunct()
     ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
 
     ip->setButtonObj(interfaceButton0, functSelectVolume);
+#ifdef EFFECT_BUS
+    bindMainFxButtons();
+#else
     ip->setButtonObj(interfaceButton1, buttonPress, functSwitchToReverbWindow);
     ip->setButtonObj(interfaceButton2, buttonPress, functSwitchToDelayWindow);
     ip->setButtonObj(interfaceButton3, buttonPress, functSwitchToLimiterScreen);
@@ -393,6 +465,7 @@ void cMasterParams::setMasterScreenFunct()
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectSaturation);
     ip->setButtonObj(interfaceButton6, buttonPress, functSelectBassBoost);
     ip->setButtonObj(interfaceButton7, buttonPress, functSelectStereoBoost);
+#endif
     ip->setButtonObj(interfaceButtonMiniMiddle, functMiniMiddle);
 
     ip->setPotObj(interfacePot0, functEncoder);
@@ -435,6 +508,9 @@ void cMasterParams::shiftHandler()
 
     if (previousState != buttons->isButtonPressed(interfaceButtonShift))
     {
+#ifdef EFFECT_BUS
+        fxShiftChanged();
+#else
         if (isDelayScreen)
         {
             showLineInDelaySend();
@@ -443,6 +519,7 @@ void cMasterParams::shiftHandler()
         {
             showLineInReverbSend();
         }
+#endif
 
         previousState = buttons->isButtonPressed(interfaceButtonShift);
     }
@@ -474,6 +551,30 @@ static void functEncoder(int16_t value)
     if (MP->keyboardManager.getState())
     {
         MP->keyboardManager.confirmKey();
+        return;
+    }
+#endif
+
+#ifdef EFFECT_BUS
+    if (MP->isFxScreenActive())
+    {
+        MP->fxChange(value, true);
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerDelayReverb)
+    {
+        MP->changeBusStrips(value);
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerSynth)
+    {
+        for (int synthIdx = 0; synthIdx < kSynthParts; synthIdx++)
+        {
+            if (MP->synthGainIsEdited[synthIdx])
+            {
+                MP->changeSynthGain(synthIdx, value);
+            }
+        }
         return;
     }
 #endif
@@ -589,6 +690,20 @@ static void functEncoder(int16_t value)
 
 static void functLeft()
 {
+#ifdef EFFECT_BUS
+    if (MP->isFxScreenActive())
+    {
+        MP->fxMove(-1);
+        return;
+    }
+    // The main page has one value (Volume), so its frame stays there.
+    if (MP->displayType == cMasterParams::displayMode::mixerSynth ||
+        (MP->displayType == cMasterParams::displayMode::masterValues && !MP->isDelayScreen &&
+         !MP->isReverbScreen && !MP->isLimiterScreen && !MP->isEqualizerScreen))
+    {
+        return;
+    }
+#endif
     if (MP->displayType == cMasterParams::displayMode::mixer)
     {
         return;
@@ -653,6 +768,20 @@ static void functLeft()
 
 static void functRight()
 {
+#ifdef EFFECT_BUS
+    if (MP->isFxScreenActive())
+    {
+        MP->fxMove(1);
+        return;
+    }
+    // The main page has one value (Volume), so its frame stays there.
+    if (MP->displayType == cMasterParams::displayMode::mixerSynth ||
+        (MP->displayType == cMasterParams::displayMode::masterValues && !MP->isDelayScreen &&
+         !MP->isReverbScreen && !MP->isLimiterScreen && !MP->isEqualizerScreen))
+    {
+        return;
+    }
+#endif
     if (MP->displayType == cMasterParams::displayMode::mixer)
     {
         return;
@@ -717,6 +846,30 @@ static void functRight()
 
 static void functUp()
 {
+#ifdef EFFECT_BUS
+    if (MP->isFxScreenActive())
+    {
+        MP->fxChange(1, false);
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerDelayReverb)
+    {
+        MP->changeBusStrips(1);
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerSynth)
+    {
+        for (int synthIdx = 0; synthIdx < kSynthParts; synthIdx++)
+        {
+            if (MP->synthGainIsEdited[synthIdx])
+            {
+                MP->changeSynthGain(synthIdx, 1);
+            }
+        }
+        return;
+    }
+#endif
+
     if (MP->displayType == cMasterParams::displayMode::mixer)
     {
         const uint8_t activeSampleTracks = getProjectActiveSampleTracks();
@@ -823,6 +976,30 @@ static void functUp()
 
 static void functDown()
 {
+#ifdef EFFECT_BUS
+    if (MP->isFxScreenActive())
+    {
+        MP->fxChange(-1, false);
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerDelayReverb)
+    {
+        MP->changeBusStrips(-1);
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerSynth)
+    {
+        for (int synthIdx = 0; synthIdx < kSynthParts; synthIdx++)
+        {
+            if (MP->synthGainIsEdited[synthIdx])
+            {
+                MP->changeSynthGain(synthIdx, -1);
+            }
+        }
+        return;
+    }
+#endif
+
     if (MP->displayType == cMasterParams::displayMode::mixer)
     {
         const uint8_t activeSampleTracks = getProjectActiveSampleTracks();
@@ -928,6 +1105,30 @@ static void functDown()
 
 static void functDelete()
 {
+#ifdef EFFECT_BUS
+    if (MP->isFxScreenActive())
+    {
+        MP->fxSetDefault();
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerDelayReverb)
+    {
+        MP->setDefaultBusStrips();
+        return;
+    }
+    if (MP->displayType == cMasterParams::displayMode::mixerSynth)
+    {
+        for (int synthIdx = 0; synthIdx < kSynthParts; synthIdx++)
+        {
+            if (MP->synthGainIsEdited[synthIdx])
+            {
+                MP->setDefaultSynthGain(synthIdx);
+            }
+        }
+        return;
+    }
+#endif
+
     if (MP->displayType == cMasterParams::displayMode::mixer)
     {
         const uint8_t activeSampleTracks = getProjectActiveSampleTracks();
@@ -1076,16 +1277,21 @@ static void functSelectVolume(uint8_t state)
     MP->activateLabelsBorder();
 }
 
+#ifndef EFFECT_BUS
 static void functSwitchToLimiterScreen()
 {
     MP->switchToLimiterScreen();
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSwitchToEqualizerScreen()
 {
     MP->switchToEqualizerScreen();
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSelectSaturation()
 {
     if (MP->selectedPlace == 5)
@@ -1111,18 +1317,23 @@ static void functSelectSaturation()
         MP->activateLabelsBorder();
     }
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSelectBassBoost()
 {
     MP->selectedPlace = 6;
     MP->activateLabelsBorder();
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSelectStereoBoost()
 {
     MP->selectedPlace = 7;
     MP->activateLabelsBorder();
 }
+#endif
 
 static void functSwitchModule(uint8_t button)
 {
@@ -1146,6 +1357,32 @@ static void functSwitchModule(uint8_t button)
 void cMasterParams::switchScreen()
 {
     selectedPlace = 0;
+
+#ifdef EFFECT_BUS
+    // master -> track mixer -> global mixer -> synth mixer -> master
+    if (displayType == displayMode::mixerDelayReverb)
+    {
+        switchToMixerSynth();
+        return;
+    }
+    if (displayType == displayMode::mixerSynth)
+    {
+        displayType = displayMode::masterValues;
+        if (fxScreen != FxScreen::kNone)
+            openFxScreen(fxScreen);
+        else if (isDelayScreen)
+            switchToDelayScreen();
+        else if (isReverbScreen)
+            switchToReverbScreen();
+        else if (isLimiterScreen)
+            switchToLimiterScreen();
+        else if (isEqualizerScreen)
+            switchToEqualizerScreen();
+        else
+            switchToMaster();
+        return;
+    }
+#endif
 
     if (displayType == displayMode::masterValues)
     {
@@ -1188,6 +1425,10 @@ void cMasterParams::returnToScreen()
             MP->switchToLimiterScreen();
         else if (isEqualizerScreenBeforeMasterPress)
             MP->switchToEqualizerScreen();
+#ifdef EFFECT_BUS
+        else if (fxScreenBeforeMasterPress != FxScreen::kNone)
+            openFxScreen(fxScreenBeforeMasterPress);
+#endif
         else
             switchToMaster();
     }
@@ -1195,6 +1436,12 @@ void cMasterParams::returnToScreen()
     {
         switchToMixerDelayReverb();
     }
+#ifdef EFFECT_BUS
+    else if (displayTypeBeforeMasterPress == displayMode::mixerSynth)
+    {
+        switchToMixerSynth();
+    }
+#endif
 }
 void cMasterParams::switchToMaster()
 {
@@ -1202,6 +1449,9 @@ void cMasterParams::switchToMaster()
     ip->clearButton(interfaceButtonShift);
 
     ip->setButtonObj(interfaceButton0, functSelectVolume);
+#ifdef EFFECT_BUS
+    bindMainFxButtons();
+#else
     ip->setButtonObj(interfaceButton1, buttonPress, functSwitchToReverbWindow);
     ip->setButtonObj(interfaceButton2, buttonPress, functSwitchToDelayWindow);
     ip->setButtonObj(interfaceButton3, buttonPress, functSwitchToLimiterScreen);
@@ -1209,6 +1459,7 @@ void cMasterParams::switchToMaster()
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectSaturation);
     ip->setButtonObj(interfaceButton6, buttonPress, functSelectBassBoost);
     ip->setButtonObj(interfaceButton7, buttonPress, functSelectStereoBoost);
+#endif
 
     keyboardManager.deactivateKeyboard();
 
@@ -1217,6 +1468,10 @@ void cMasterParams::switchToMaster()
     isReverbScreen = false;
     isLimiterScreen = false;
     isEqualizerScreen = false;
+#ifdef EFFECT_BUS
+    fxScreen = FxScreen::kNone;
+    selectedPlace = 0;
+#endif
 
     showMasterScreen();
 }
@@ -1255,6 +1510,24 @@ void cMasterParams::switchToMixerDelayReverb()
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonRec);
 
+#ifdef EFFECT_BUS
+    for (uint8_t button = interfaceButton0; button <= interfaceButton7; button++)
+    {
+        ip->setButtonObj(button,
+                         [](uint8_t n, uint8_t state) { masterParams.busStripButton(n, state); });
+    }
+    ip->setButtonObj(interfaceButtonShift, [](uint8_t state) {
+        if (masterParams.displayType != cMasterParams::displayMode::mixerDelayReverb)
+        {
+            return;
+        }
+        if (state == buttonPress || state == buttonRelease)
+        {
+            masterParams.isSolo = state;
+            masterParams.showBusMixerScreen();
+        }
+    });
+#else
     ip->setButtonObj(interfaceButton0, functSoloMuteDelay);
     ip->setButtonObj(interfaceButton1, functSoloMuteReverb);
     ip->setButtonObj(interfaceButton2, functSoloMuteDryMix);
@@ -1265,6 +1538,7 @@ void cMasterParams::switchToMixerDelayReverb()
     ip->setButtonObj(interfaceButton6, functSelectSynth3);
 #endif
     ip->setButtonObj(interfaceButtonShift, functSoloMuteDelayReverb);
+#endif
 
     ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlayAction);
 
@@ -1279,6 +1553,13 @@ void cMasterParams::switchToMixerDelayReverb()
 
 void cMasterParams::switchToDelayScreen()
 {
+#ifdef EFFECT_BUS
+    fxScreen = FxScreen::kNone;
+    isDelayScreen = false;
+    isReverbScreen = false;
+    isLimiterScreen = false;
+    isEqualizerScreen = false;
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1288,7 +1569,9 @@ void cMasterParams::switchToDelayScreen()
     ip->setButtonObj(interfaceButton3, buttonPress, functSelectDelayTime);
     ip->setButtonObj(interfaceButton4, buttonPress, functSelectDelayFeedback);
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectDelayFilter);
+#ifndef EFFECT_BUS
     ip->setButtonObj(interfaceButton6, buttonPress, functDelayLineIn);
+#endif
     ip->setButtonObj(interfaceButton7, buttonPress, functDelayCancel);
 
     keyboardManager.deactivateKeyboard();
@@ -1301,6 +1584,13 @@ void cMasterParams::switchToDelayScreen()
 
 void cMasterParams::switchToReverbScreen()
 {
+#ifdef EFFECT_BUS
+    fxScreen = FxScreen::kNone;
+    isDelayScreen = false;
+    isReverbScreen = false;
+    isLimiterScreen = false;
+    isEqualizerScreen = false;
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1308,7 +1598,9 @@ void cMasterParams::switchToReverbScreen()
     ip->setButtonObj(interfaceButton1, buttonPress, functSelectReverbDamp);
     ip->setButtonObj(interfaceButton2, buttonPress, functSelectReverbPredelay);
     ip->setButtonObj(interfaceButton3, buttonPress, functSelectReverbDiffusion);
+#ifndef EFFECT_BUS
     ip->setButtonObj(interfaceButton4, buttonPress, functReverbLineIn);
+#endif
     ip->setButtonObj(interfaceButton7, buttonPress, functReverbCancel);
 
     keyboardManager.deactivateKeyboard();
@@ -1321,6 +1613,13 @@ void cMasterParams::switchToReverbScreen()
 
 void cMasterParams::switchToLimiterScreen()
 {
+#ifdef EFFECT_BUS
+    fxScreen = FxScreen::kNone;
+    isDelayScreen = false;
+    isReverbScreen = false;
+    isLimiterScreen = false;
+    isEqualizerScreen = false;
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1340,6 +1639,13 @@ void cMasterParams::switchToLimiterScreen()
 
 void cMasterParams::switchToEqualizerScreen()
 {
+#ifdef EFFECT_BUS
+    fxScreen = FxScreen::kNone;
+    isDelayScreen = false;
+    isReverbScreen = false;
+    isLimiterScreen = false;
+    isEqualizerScreen = false;
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1360,10 +1666,12 @@ void cMasterParams::switchToEqualizerScreen()
 }
 
 // delay
+#ifndef EFFECT_BUS
 static void functSwitchToDelayWindow()
 {
     MP->switchToDelayScreen();
 }
+#endif
 
 static void functSelectDelayPingpongEnable()
 {
@@ -1425,6 +1733,7 @@ static void functSelectDelayFilter()
     MP->refreshDelayFrame();
 }
 
+#ifndef EFFECT_BUS
 static void functDelayLineIn()
 {
     if (MP->buttons->isButtonPressed(interfaceButtonShift))
@@ -1439,17 +1748,24 @@ static void functDelayLineIn()
         MP->refreshDelayFrame();
     }
 }
+#endif
 
 static void functDelayCancel()
 {
+#ifdef EFFECT_BUS
+    MP->closeToFxScreen(MP->fxParent);
+#else
     MP->switchToMaster();
+#endif
 }
 
 // reverb
+#ifndef EFFECT_BUS
 static void functSwitchToReverbWindow()
 {
     MP->switchToReverbScreen();
 }
+#endif
 
 static void functSelectReverbSize()
 {
@@ -1475,6 +1791,7 @@ static void functSelectReverbDiffusion()
     MP->refreshReverbFrame();
 }
 
+#ifndef EFFECT_BUS
 static void functReverbLineIn()
 {
     if (MP->buttons->isButtonPressed(interfaceButtonShift))
@@ -1489,10 +1806,15 @@ static void functReverbLineIn()
         MP->refreshReverbFrame();
     }
 }
+#endif
 
 static void functReverbCancel()
 {
+#ifdef EFFECT_BUS
+    MP->closeToFxScreen(MP->fxParent);
+#else
     MP->switchToMaster();
+#endif
 }
 
 // limiter screen
@@ -1538,7 +1860,11 @@ static void functSelectLimiterSidechain()
 
 static void functLimiterCancel()
 {
+#ifdef EFFECT_BUS
+    MP->closeToFxScreen(cMasterParams::FxScreen::kMasterFx);
+#else
     MP->switchToMaster();
+#endif
 }
 
 // equalizer
@@ -1553,7 +1879,11 @@ static void functSelectEqualizerBand(uint8_t n, uint8_t state)
 
 static void functEqualizerCancel()
 {
+#ifdef EFFECT_BUS
+    MP->closeToFxScreen(cMasterParams::FxScreen::kMasterFx);
+#else
     MP->switchToMaster();
+#endif
 }
 
 void cMasterParams::calcTrackLevel(uint8_t n)
@@ -1735,6 +2065,9 @@ void cMasterParams::resetMixerLevels()
 
 void cMasterParams::resetMixerDelayReverbLevels()
 {
+#ifdef EFFECT_BUS
+    resetBusMixerLevels();
+#endif
     for (uint8_t channel = 0; channel < 2; channel++)
     {
         resetLevel(&delayLevel[channel]);
@@ -1872,6 +2205,7 @@ static void functSoloMuteTrack(uint8_t n, uint8_t state)
 }
 
 // mixer delay reverb
+#ifndef EFFECT_BUS
 static void functSoloMuteDelay(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -1930,7 +2264,9 @@ static void functSoloMuteDelay(uint8_t state)
         MP->delayIsEdited = true;
     }
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSoloMuteReverb(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -1989,7 +2325,9 @@ static void functSoloMuteReverb(uint8_t state)
         MP->reverbIsEdited = true;
     }
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSoloMuteDryMix(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -2046,7 +2384,9 @@ static void functSoloMuteDryMix(uint8_t state)
         MP->dryMixIsEdited = true;
     }
 }
+#endif
 #ifdef FEATURE_SYNTH
+#ifndef EFFECT_BUS
 static void functSelectSynth1(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -2063,7 +2403,9 @@ static void functSelectSynth1(uint8_t state)
         MP->synthGainIsEdited[0] = false;
     }
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSelectSynth2(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -2080,7 +2422,9 @@ static void functSelectSynth2(uint8_t state)
         MP->synthGainIsEdited[1] = false;
     }
 }
+#endif
 
+#ifndef EFFECT_BUS
 static void functSelectSynth3(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -2098,7 +2442,9 @@ static void functSelectSynth3(uint8_t state)
     }
 }
 #endif
+#endif
 
+#ifndef EFFECT_BUS
 static void functSoloMuteLineIn(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -2157,8 +2503,10 @@ static void functSoloMuteLineIn(uint8_t state)
         MP->lineInIsEdited = true;
     }
 }
+#endif
 
 // funkcja podpieta do shifta - zamienia mute na solo
+#ifndef EFFECT_BUS
 static void functSoloMuteDelayReverb(uint8_t state)
 {
     if (MP->displayType == cMasterParams::displayMode::masterValues)
@@ -2172,6 +2520,7 @@ static void functSoloMuteDelayReverb(uint8_t state)
         MP->showMixerDelayReverbScreen();
     }
 }
+#endif
 
 static void functSwitchModeMaster(uint8_t state)
 {
@@ -2183,6 +2532,9 @@ static void functSwitchModeMaster(uint8_t state)
         MP->isLimiterScreenBeforeMasterPress = MP->isLimiterScreen;
         MP->isEqualizerScreenBeforeMasterPress = MP->isEqualizerScreen;
         MP->selectedPlaceBeforeMasterPress = MP->selectedPlace;
+#ifdef EFFECT_BUS
+        MP->fxScreenBeforeMasterPress = MP->fxScreen;
+#endif
 
         MP->sourceModuleButton = interfaceButtonMaster;
         MP->showMasterVolumeOnHold = true;
@@ -2221,6 +2573,9 @@ static void functSwitchModeMaster(uint8_t state)
                 MP->isLimiterScreen = MP->isLimiterScreenBeforeMasterPress;
                 MP->isEqualizerScreen = MP->isEqualizerScreenBeforeMasterPress;
                 MP->selectedPlace = MP->selectedPlaceBeforeMasterPress;
+#ifdef EFFECT_BUS
+                MP->fxScreen = MP->fxScreenBeforeMasterPress;
+#endif
 
                 if (MP->sourceModuleButton == interfaceButtonSampleRec)
                 {

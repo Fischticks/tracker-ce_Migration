@@ -171,6 +171,10 @@ class audioEngine
     void disconnectMixerImpact();
     void connectMixerImpact();
     void setInputConfigOutsideRecorderInterfaceModule();
+#ifdef EFFECT_BUS
+    // Unmutes the headphone output after switching the monitored input to the mic.
+    void endInputSettleMute();
+#endif
     void setLineInOutType(uint8_t type);
     void setHeadroomEnable(bool enabled);
     void setSnapToZeroEnable(bool enabled);
@@ -312,6 +316,9 @@ class playerEngine
     void modTune(int8_t value);
     void modDelaySend(uint8_t value);
     void modReverbSend(uint8_t value);
+#ifdef EFFECT_BUS
+    void modSend1(uint8_t value);
+#endif
 
     void modGranularPosition(uint16_t value);
     void modGranularGrainLength();

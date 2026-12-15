@@ -29,7 +29,7 @@ const char* const saturationListTexts[5] = { "Hard Clip",
 void cMasterParams::initDisplayControls()
 {
 #ifdef FEATURE_SYNTH
-    for (uint8_t trackNo = 0; trackNo < 8 + kSynthParts; trackNo++)
+    for (uint8_t trackNo = 0; trackNo < kBarCount; trackNo++)
     {
         for (uint8_t i = 0; i < 5; i++)
         {
@@ -117,7 +117,7 @@ void cMasterParams::initDisplayControls()
 #ifdef FEATURE_SYNTH
     strControlProperties synthBarsProperties;
 
-    for (uint8_t barIdx = 8; barIdx < 8 + kSynthParts; barIdx++)
+    for (uint8_t barIdx = 8; barIdx < kBarCount; barIdx++)
     {
         barData[barIdx].changingColor = 1;
         synthBarsProperties.data = &barData[barIdx];
@@ -233,17 +233,24 @@ void cMasterParams::initDisplayControls()
     saturationListProperties.style =
       controlStyleBackground |
       (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
-    saturationListProperties.x = (800 / 8) * (5) + 2;
+    saturationListProperties.x = (800 / 8) * kSaturationColumn + 2;
     saturationListProperties.y = 29;
     saturationListProperties.w = 800 / 8 - 3;
     saturationListProperties.h = 394;
     saturationListProperties.data = &saturationListData;
     saturationListProperties.colors = nullptr;
     saturationList = display.createControl<cList>(&saturationListProperties);
+
+#ifdef EFFECT_BUS
+    initFxControls();
+#endif
 }
 
 void cMasterParams::showMasterScreen()
 {
+#ifdef EFFECT_BUS
+    showMainFxPage();
+#else
 
     display.setControlHide(delayPingpongEnableList);
     display.setControlHide(delaySyncEnableList);
@@ -347,11 +354,18 @@ void cMasterParams::showMasterScreen()
     display.synchronizeRefresh();
 
     lightUpPadBoard();
+#endif
 }
 
 void cMasterParams::showReverbScreen()
 {
     display.setControlHide(saturationList);
+#ifdef EFFECT_BUS
+    hideFxLists();
+    constexpr uint8_t kReverbPlaces = 4;
+#else
+    constexpr uint8_t kReverbPlaces = 5;
+#endif
 
     for (uint8_t i = 0; i < 8; i++)
     {
@@ -365,7 +379,12 @@ void cMasterParams::showReverbScreen()
     display.setControlText(label[1], "Damping");
     display.setControlText(label[2], "Predelay");
     display.setControlText(label[3], "Diffusion");
+#ifdef EFFECT_BUS
+    display.setControlText(label[4], " ");
+    display.setControlText2(label[4], " ");
+#else
     display.setControlText(label[4], "Line in");
+#endif
     display.setControlText(label[5], " ");
     display.setControlText2(label[5], " ");
     display.setControlText(label[6], " ");
@@ -384,7 +403,7 @@ void cMasterParams::showReverbScreen()
         display.setControlShow(label[i]);
         display.refreshControl(label[i]);
 
-        if (i < 5)
+        if (i < kReverbPlaces)
         {
             display.setControlShow(barControl[i]);
         }
@@ -399,9 +418,11 @@ void cMasterParams::showReverbScreen()
     showReverbDamp();
     showReverbPredelay();
     showReverbDiffusion();
+#ifndef EFFECT_BUS
     showLineInReverbSend();
+#endif
 
-    frameData.placesCount = 5;
+    frameData.placesCount = kReverbPlaces;
     frameData.startPlace = selectedPlaceReverb;
     frameData.places[0] = &framesPlaces[0][0];
     frameData.places[1] = &framesPlaces[1][0];
@@ -427,8 +448,8 @@ void cMasterParams::showReverbScreen()
     }
 
     // empty space covers
-    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 5 + 2, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 3 - 3, -1);
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * kReverbPlaces + 2, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * (8 - kReverbPlaces) - 3, -1);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
@@ -447,6 +468,9 @@ void cMasterParams::showDelayScreen()
     display.setControlShow(delaySyncRateList);
     display.setControlHide(limiterSidechainList);
     display.setControlHide(saturationList);
+#ifdef EFFECT_BUS
+    hideFxLists();
+#endif
 
     display.refreshControl(delayPingpongEnableList);
     display.refreshControl(delaySyncEnableList);
@@ -466,7 +490,12 @@ void cMasterParams::showDelayScreen()
     display.setControlText(label[3], "Time");
     display.setControlText(label[4], "Feedback");
     display.setControlText(label[5], "Filter");
+#ifdef EFFECT_BUS
+    display.setControlText(label[6], " ");
+    display.setControlText2(label[6], " ");
+#else
     display.setControlText(label[6], "Line in");
+#endif
     display.setControlText(label[7], "Back");
     display.setControlText2(label[7], " ");
 
@@ -498,7 +527,11 @@ void cMasterParams::showDelayScreen()
         display.setControlShow(label[i]);
         display.refreshControl(label[i]);
 
+#ifdef EFFECT_BUS
+        if ((i == 3) || (i == 4) || (i == 5))
+#else
         if ((i == 3) || (i == 4) || (i == 5) || (i == 6))
+#endif
         {
             display.setControlShow(barControl[i]);
         }
@@ -519,9 +552,13 @@ void cMasterParams::showDelayScreen()
     showDelaySyncEnable();
     showDelayRate();
     showDelayFilterFrequency();
+#ifdef EFFECT_BUS
+    frameData.placesCount = 6;
+#else
     showLineInDelaySend();
 
     frameData.placesCount = 7;
+#endif
     frameData.startPlace = selectedPlaceDelay;
     frameData.places[0] = &framesPlaces[0][0];
     frameData.places[1] = &framesPlaces[1][0];
@@ -544,8 +581,13 @@ void cMasterParams::showDelayScreen()
     }
 
     // empty space covers
+#ifdef EFFECT_BUS
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 6 + 2, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * 2 - 3, -1);
+#else
     display.setControlPosition(blankSpaceCover[0], (800 / 8) * 7 + 2, -1);
     display.setControlSize(blankSpaceCover[0], (800 / 8) * 1 - 3, -1);
+#endif
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
@@ -610,6 +652,9 @@ void cMasterParams::showReverbDiffusion()
 // limiter
 void cMasterParams::showLimiterScreen()
 {
+#ifdef EFFECT_BUS
+    hideFxLists();
+#endif
     rebuildLimiterSidechainList();
     display.setControlData(limiterSidechainList, &limiterSidechainData);
     display.setControlHide(delayPingpongEnableList);
@@ -845,6 +890,9 @@ void cMasterParams::showLimiterSidechain()
 
 void cMasterParams::showEqualizerScreen()
 {
+#ifdef EFFECT_BUS
+    hideFxLists();
+#endif
     display.setControlHide(delayPingpongEnableList);
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
@@ -1077,7 +1125,7 @@ void cMasterParams::resizeBarControl(displayMode val)
         }
 
 #ifdef FEATURE_SYNTH
-        for (uint8_t i = 8; i < 8 + kSynthParts; i++)
+        for (uint8_t i = 8; i < kBarCount; i++)
         {
             display.setControlHide(barControl[i]);
             display.refreshControl(barControl[i]);
@@ -1114,7 +1162,7 @@ void cMasterParams::resizeBarControl(displayMode val)
             }
         }
 #ifdef FEATURE_SYNTH
-        for (uint8_t i = 8; i < 8 + kSynthParts; i++)
+        for (uint8_t i = 8; i < kBarCount; i++)
         {
             display.setControlHide(barControl[i]);
             display.refreshControl(barControl[i]);
@@ -1218,6 +1266,12 @@ void cMasterParams::showVolume()
     {
         return;
     }
+#ifdef EFFECT_BUS
+    if (fxScreen != FxScreen::kNone)
+    {
+        return;
+    }
+#endif
 
     float masterVolumeInDecybels = map((float)(mtConfig.audioCodecConfig.volume / 100.0f),
                                        0.0f,
@@ -1241,35 +1295,53 @@ void cMasterParams::showVolume()
 
 void cMasterParams::showSaturationType()
 {
+#ifdef EFFECT_BUS
+    if (!isFxScreenActive() || fxScreen != FxScreen::kMasterFx)
+    {
+        return;
+    }
+#endif
     display.setControlValue(saturationList, mtProject.values.saturationType);
     display.refreshControl(saturationList);
 
-    display.setControlText2(label[5], saturationListTexts[mtProject.values.saturationType]);
-    display.refreshControl(label[5]);
+    display.setControlText2(label[kSaturationColumn], saturationListTexts[mtProject.values.saturationType]);
+    display.refreshControl(label[kSaturationColumn]);
 }
 
 void cMasterParams::showBassBoost()
 {
+#ifdef EFFECT_BUS
+    if (!isFxScreenActive() || fxScreen != FxScreen::kMasterFx)
+    {
+        return;
+    }
+#endif
     sprintf(bassBoostVal, "%d", mtProject.values.bassBoost);
 
-    display.setControlValue(barControl[6], mtProject.values.bassBoost);
-    display.refreshControl(barControl[6]);
+    display.setControlValue(barControl[kBassBoostColumn], mtProject.values.bassBoost);
+    display.refreshControl(barControl[kBassBoostColumn]);
 
-    display.setControlText2(label[6], bassBoostVal);
-    display.refreshControl(label[6]);
+    display.setControlText2(label[kBassBoostColumn], bassBoostVal);
+    display.refreshControl(label[kBassBoostColumn]);
 }
 
 void cMasterParams::showStereoBoost()
 {
+#ifdef EFFECT_BUS
+    if (!isFxScreenActive() || fxScreen != FxScreen::kMasterFx)
+    {
+        return;
+    }
+#endif
     uint8_t barValue = (uint8_t)map<int>(mtProject.values.stereoBoost, 0, 8, 0, 100);
 
     sprintf(stereoBoostVal, "%d", mtProject.values.stereoBoost);
 
-    display.setControlValue(barControl[7], barValue);
-    display.refreshControl(barControl[7]);
+    display.setControlValue(barControl[kStereoBoostColumn], barValue);
+    display.refreshControl(barControl[kStereoBoostColumn]);
 
-    display.setControlText2(label[7], stereoBoostVal);
-    display.refreshControl(label[7]);
+    display.setControlText2(label[kStereoBoostColumn], stereoBoostVal);
+    display.refreshControl(label[kStereoBoostColumn]);
 }
 
 // delay
@@ -1407,6 +1479,13 @@ void cMasterParams::showDelayFilterFrequency()
 // mixer
 void cMasterParams::showMixerScreen()
 {
+#ifdef EFFECT_BUS
+    hideFxLists();
+    for (uint8_t i = 8; i < kBarCount; i++)
+    {
+        display.setControlHide(barControl[i]);
+    }
+#endif
     display.setControlHide(delayPingpongEnableList);
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
@@ -1415,7 +1494,11 @@ void cMasterParams::showMixerScreen()
 
     titleBar->show();
 #ifdef FEATURE_SYNTH
+    #ifdef EFFECT_BUS
+    titleBar->setTitle("Sample Track Mixer 2/4");
+#else
     titleBar->setTitle("Sample Track Mixer 2/3");
+#endif
 #else
     titleBar->setTitle("Track Mixer 2/3");
 #endif
@@ -1503,6 +1586,9 @@ void cMasterParams::showMixerScreen()
 
 void cMasterParams::showMixerDelayReverbScreen()
 {
+#ifdef EFFECT_BUS
+    showBusMixerScreen();
+#else
     display.setControlHide(delayPingpongEnableList);
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
@@ -1709,6 +1795,7 @@ void cMasterParams::showMixerDelayReverbScreen()
     display.synchronizeRefresh();
 
     lightUpPadBoard();
+#endif
 }
 
 void cMasterParams::showLevelBar(uint8_t n, strTrackLevel* level)
@@ -1760,6 +1847,23 @@ void cMasterParams::showLevelBar(uint8_t n, strTrackLevel* level)
         barData[n].value = one_true_red;
     }
 
+#ifdef EFFECT_BUS
+    if (displayType == displayMode::mixerDelayReverb)
+    {
+        // Bars 8..11 are the right channels of the stereo strips.
+        static constexpr uint8_t kRightStrip[4] = { delayVolumeScreenPosition,
+                                                    reverbVolumeScreenPosition,
+                                                    dryMixVolumeScreenPosition,
+                                                    lineInVolumeScreenPosition };
+        if (isStripMuted(n < 8 ? n : kRightStrip[n - 8]))
+            barData[n].value = display.getTheme().grey_22;
+    }
+    else if (displayType == displayMode::mixer)
+    {
+        if (mtProject.values.trackMute[n])
+            barData[n].value = display.getTheme().grey_22;
+    }
+#else
     if (displayType == displayMode::mixerDelayReverb)
     {
         if ((n == delayVolumeScreenPosition) || (n == delayVolumeScreenPosition + 4))
@@ -1788,6 +1892,7 @@ void cMasterParams::showLevelBar(uint8_t n, strTrackLevel* level)
         if (mtProject.values.trackMute[n])
             barData[n].value = display.getTheme().grey_22;
     }
+#endif
 
     display.setControlShow(barControl[n]);
     display.setControlColors(barControl[n], levelBarColors[n]);
@@ -2109,9 +2214,17 @@ void cMasterParams::refreshOtherMixerVolume()
 
 void cMasterParams::hideControlUnderMenu()
 {
+#ifdef EFFECT_BUS
+    if (displayType == displayMode::mixerDelayReverb || displayType == displayMode::mixerSynth)
+#else
     if (displayType == displayMode::mixerDelayReverb)
+#endif
     {
+#ifdef EFFECT_BUS
+        for (int idx = 0; idx < 8; idx++)
+#else
         for (int idx = 0; idx < 7; idx++)
+#endif
         {
             display.setControlHide(trackNameLabel[idx]);
             display.setControlHide(trackVolumeBar[idx]);
@@ -2119,7 +2232,7 @@ void cMasterParams::hideControlUnderMenu()
             display.refreshControl(trackNameLabel[idx]);
         }
 
-        for (int barIdx = 0; barIdx < 8 + kSynthParts; barIdx++)
+        for (int barIdx = 0; barIdx < kBarCount; barIdx++)
         {
             display.setControlHide(barControl[barIdx]);
             display.refreshControl(barControl[barIdx]);

@@ -11,6 +11,7 @@
 #include "Synth.h"
 #endif
 #include <map>
+#include "EffectBus/effectBusConfig.h"
 
 enum mtInstrumentEditorMode
 {
@@ -237,6 +238,24 @@ class cInstrumentEditor : public ModuleBase
     void showFilterResonance();
     void showParamsDelaySend();
     void showParamsReverbSend();
+#ifdef EFFECT_BUS
+    void showParamsSend1();
+    static void changeParamsSend1(int16_t value);
+    void setDefaultSend1();
+    void showBusSelect();
+    void changeBusSelect(int bus);
+    // Screen columns of the three sends on the second parameter page.
+    static constexpr uint8_t kSend1Place = 4;
+    static constexpr uint8_t kSend2Place = 5;
+    static constexpr uint8_t kSend3Place = 6;
+    static constexpr uint8_t kLastEffectPlace = kSend3Place;
+    hControl busSelectList;
+    strList busSelectData;
+#else
+    static constexpr uint8_t kSend2Place = 4;
+    static constexpr uint8_t kSend3Place = 5;
+    static constexpr uint8_t kLastEffectPlace = kSend3Place;
+#endif
     void showParamsOverdrive();
     void showParamsBitDepth();
     void showParamsSampleRateReduction();

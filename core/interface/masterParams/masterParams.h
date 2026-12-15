@@ -5,6 +5,7 @@
 #include "mtKeyboardManager.h"
 
 #include "mtStructs.h"
+#include "EffectBus/effectBusConfig.h"
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
@@ -82,12 +83,58 @@ class cMasterParams : public ModuleBase
     {
         masterValues,
         mixer,
-        mixerDelayReverb
+        mixerDelayReverb,
+#ifdef EFFECT_BUS
+        mixerSynth
+#endif
     };
+
+#ifdef EFFECT_BUS
+    // Screens of the Effect Bus, all shown with displayType == masterValues (see effectBusScreens.cpp).
+    enum class FxScreen : uint8_t
+    {
+        kNone,
+        kInput,
+        kBus1,
+        kBus2,
+        kBus3,
+        kSendFx,
+        kMasterFx,
+        kEdit
+    };
+#endif
+
+    // Columns (= screen buttons, from 0) of the master output controls.
+#ifdef EFFECT_BUS
+    static constexpr uint8_t kSaturationColumn = 4; // Master FX submenu
+    static constexpr uint8_t kBassBoostColumn = 5;
+    static constexpr uint8_t kStereoBoostColumn = 6;
+#else
+    static constexpr uint8_t kSaturationColumn = 5; // main page
+    static constexpr uint8_t kBassBoostColumn = 6;
+    static constexpr uint8_t kStereoBoostColumn = 7;
+#endif
 
     displayMode displayType = displayMode::masterValues;
     displayMode displayTypeBeforeMasterPress = displayMode::masterValues;
 
+#ifdef EFFECT_BUS
+    // Global Mixer page: one strip per button. Synths have their own page.
+    enum
+    {
+        send1VolumeScreenPosition,
+        delayVolumeScreenPosition,
+        reverbVolumeScreenPosition,
+        bus1VolumeScreenPosition,
+        bus2VolumeScreenPosition,
+        bus3VolumeScreenPosition,
+        dryMixVolumeScreenPosition,
+        lineInVolumeScreenPosition,
+        screenPositionCount
+    };
+    static constexpr int synthVolumeScreenPositionStart = 0;
+    static constexpr int synthVolumeScreenPositionEnd = kSynthParts - 1;
+#else
     enum
     {
         delayVolumeScreenPosition,
@@ -100,6 +147,7 @@ class cMasterParams : public ModuleBase
 #endif
         screenPositionCount
     };
+#endif
 
     static_assert(screenPositionCount <= 8);
 
@@ -309,9 +357,20 @@ class cMasterParams : public ModuleBase
     strList syncRateData;
     strList limiterSidechainData;
 
+#ifdef EFFECT_BUS
+    // 8 bars, plus the right channel of the four stereo strips on the Global Mixer.
+    static constexpr uint8_t kBarCount = 12;
+#ifndef FEATURE_SYNTH
+#error "MOD_EFFECT_BUS needs FEATURE_SYNTH (the Effect Bus screens use the synth meter bars)"
+#endif
+#elif defined(FEATURE_SYNTH)
+    static constexpr uint8_t kBarCount = 8 + kSynthParts;
+#else
+    static constexpr uint8_t kBarCount = 8;
+#endif
 #ifdef FEATURE_SYNTH
-    strBarData barData[8 + kSynthParts];
-    uint32_t levelBarColors[8 + kSynthParts][5] = {
+    strBarData barData[kBarCount];
+    uint32_t levelBarColors[kBarCount][5] = {
         { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
         { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
         { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
@@ -374,7 +433,7 @@ class cMasterParams : public ModuleBase
 
     hControl label[8];
 #ifdef FEATURE_SYNTH
-    hControl barControl[8 + kSynthParts];
+    hControl barControl[kBarCount];
 #else
     hControl barControl[8];
 #endif
@@ -480,6 +539,59 @@ class cMasterParams : public ModuleBase
     void refreshOtherMixerVolume();
 
     void hideControlUnderMenu();
+
+#ifdef EFFECT_BUS
+    //---------------------------------- Effect Bus, implemented in effectBusScreens.cpp
+    void initFxControls();
+    void showMainFxPage();
+    void bindMainFxButtons();
+    void openFxScreen(FxScreen screen);
+    void openFxEditScreen(uint8_t slot);
+    void closeToFxScreen(FxScreen screen);
+    void drawFxScreen();
+    void fxButton(uint8_t button);
+    void fxChange(int16_t value, bool fromWheel);
+    void fxSetDefault();
+    void fxMove(int8_t direction);
+    void fxShiftChanged();
+
+    void switchToMixerSynth();
+    void showBusMixerScreen();
+    void showSynthMixerScreen();
+    void updateBusMixer();
+    void updateSynthMixer();
+    void refreshBusMixerDisplay();
+    void changeBusStrips(int16_t value);
+    void setDefaultBusStrips();
+    void busStripButton(uint8_t strip, uint8_t state);
+    void resetBusMixerLevels();
+    void hideFxLists();
+    bool isStripMuted(uint8_t strip) const;
+    void setStripMuted(uint8_t strip, bool muted);
+    bool isFxScreenActive() const
+    {
+        return displayType == displayMode::masterValues && fxScreen != FxScreen::kNone;
+    }
+
+    FxScreen fxScreen = FxScreen::kNone;
+    FxScreen fxScreenBeforeMasterPress = FxScreen::kNone;
+    FxScreen fxParent = FxScreen::kSendFx; // where Back goes from a stock effect screen
+    uint8_t fxEditSlot = 0;
+    uint8_t fxPlace = 0;
+
+    static constexpr uint8_t kFxLists = 3;
+    static constexpr uint8_t kFxListLines = 8;
+    hControl fxList[kFxLists];
+    strList fxListData[kFxLists];
+    const char* fxListTexts[kFxLists][kFxListLines] = {};
+    char fxTitle[32] = "";
+    char fxValueText[8][16] = {};
+
+    bool busStripIsEdited[8] = {};
+    bool ignoreBusStripRelease[8] = {};
+    strTrackLevel send1Level;
+    strTrackLevel busLevelMeter[3];
+#endif
 };
 
 extern cMasterParams masterParams;

@@ -928,8 +928,13 @@ void cInstrumentEditor::showSynthParamsScreen()
     display.setControlText(label[1], "Polyphony");
     display.setControlText(label[2], "Gain");
     display.setControlText(label[3], "Panning");
+#ifdef EFFECT_BUS
+    display.setControlText(label[4], "Send 2");
+    display.setControlText(label[5], "Send 3");
+#else
     display.setControlText(label[4], "Reverb send");
     display.setControlText(label[5], "Delay send");
+#endif
     display.setControlText(label[6], "Load");
     display.setControlText(label[7], "Edit");
 

@@ -7,6 +7,7 @@
 #include "SynthVoice.h"
 #include "ampLogarythmicValues.h"
 #include "cr_section_macros.h"
+#include "EffectBus/effectBusControl.h"
 #include "metronomeBeep.h"
 #include "mtMidi.h"
 #include "mtMasterEnhancer.h"
@@ -178,7 +179,11 @@ void audioEngine::init(Platform* platform, [[maybe_unused]] Synth* synth)
     usbAudio = platform->getUsbAudio();
 
 #ifdef PLATFORM_IMX
+#ifdef EFFECT_BUS
+    AudioMemory(88); // the bus mixers, rack and master slot hold a few more blocks
+#else
     AudioMemory(80);
+#endif
 #else
     AudioMemory(70);
 #endif
@@ -269,11 +274,17 @@ void audioEngine::init(Platform* platform, [[maybe_unused]] Synth* synth)
     sdStream.init(platform->getFileSystem(), externalRamScratchBuff, kSdStreamBufferSize);
     playerWavFromSD.setSdStream(&sdStream);
     voiceStreamManager.init(platform->getFileSystem());
+#ifdef EFFECT_BUS
+    effectBus::init();
+#endif
 }
 
 AUDIO_CORE_RAM void audioEngine::update()
 {
     recorder.update();
+#ifdef EFFECT_BUS
+    effectBus::sync();
+#endif
 
     if (!recorder.isRecordingActive())
     {
@@ -367,6 +378,28 @@ void audioEngine::connectVoiceToMixer(AudioVoice* voice, MixerAndFxs<kVoices>* m
                           AudioVoice::VoiceChannels::kRight,
                           mixerAndFxs->getPreFxMixer(MixerAndFxs<kVoices>::FxType::kDelay),
                           kVoices + kInputsChannels + idx));
+
+#ifdef EFFECT_BUS
+    connections.push_back(new AudioConnection(
+      voice->getToneFilter(), AudioVoice::VoiceChannels::kLeft, mixerAndFxs->getSend1Mixer(), idx));
+    connections.push_back(new AudioConnection(voice->getToneFilter(),
+                                              AudioVoice::VoiceChannels::kRight,
+                                              mixerAndFxs->getSend1Mixer(),
+                                              kVoices + kInputsChannels + idx));
+    for (int bus = 0; bus < fxbus::kBuses; bus++)
+    {
+        connections.push_back(
+          new AudioConnection(voice->getPanningAmplifier(AudioVoice::VoiceChannels::kLeft),
+                              0,
+                              mixerAndFxs->getBusMixer(bus, MixerAndFxChannelType::kLeft),
+                              idx));
+        connections.push_back(
+          new AudioConnection(voice->getPanningAmplifier(AudioVoice::VoiceChannels::kRight),
+                              0,
+                              mixerAndFxs->getBusMixer(bus, MixerAndFxChannelType::kRight),
+                              idx));
+    }
+#endif
 }
 
 void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* mixerAndFxs)
@@ -409,6 +442,36 @@ void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* m
                         kRightInputMixerChannel,
                         mixerAndFxs->getPreFxMixer(MixerAndFxs<kVoices>::FxType::kReverb),
                         kRightInputMixerChannel);
+#endif
+
+#ifdef EFFECT_BUS
+    connections.push_back(new AudioConnection(input->getGate(AudioInput::InputChannels::kLeft),
+                                              0,
+                                              mixerAndFxs->getSend1Mixer(),
+                                              kLeftInputMixerChannel));
+    connections.push_back(new AudioConnection(input->getGate(AudioInput::InputChannels::kRight),
+                                              0,
+                                              mixerAndFxs->getSend1Mixer(),
+                                              kRightInputMixerChannel));
+#ifdef AUDIO_NULL_IS_SILENCE
+    input->getGate(AudioInput::InputChannels::kLeft)
+      ->addSilenceWatch(mixerAndFxs->getSend1Mixer(), kLeftInputMixerChannel);
+    input->getGate(AudioInput::InputChannels::kRight)
+      ->addSilenceWatch(mixerAndFxs->getSend1Mixer(), kRightInputMixerChannel);
+#endif
+    for (int bus = 0; bus < fxbus::kBuses; bus++)
+    {
+        connections.push_back(
+          new AudioConnection(input->getStereoToMono(),
+                              AudioInput::InputChannels::kLeft,
+                              mixerAndFxs->getBusMixer(bus, MixerAndFxChannelType::kLeft),
+                              MixerAndFxs<kVoices>::kBusLineInput));
+        connections.push_back(
+          new AudioConnection(input->getStereoToMono(),
+                              AudioInput::InputChannels::kRight,
+                              mixerAndFxs->getBusMixer(bus, MixerAndFxChannelType::kRight),
+                              MixerAndFxs<kVoices>::kBusLineInput));
+    }
 #endif
 
     constexpr int kTracksAndSendsMixerInputIdx = 3;
@@ -502,6 +565,12 @@ void audioEngine::connectInputToOutput(AudioInput* input, AudioOutput* output)
 
 void audioEngine::connectMixerToOutput(MixerAndFxs<kVoices>* mixerAndFxs, AudioOutput* output)
 {
+#ifdef EFFECT_BUS
+    connections.push_back(new AudioConnection(
+      mixerAndFxs->getMasterFx(), 0, output->getLimiter(AudioOutput::OutputChannels::kLeft), 0));
+    connections.push_back(new AudioConnection(
+      mixerAndFxs->getMasterFx(), 1, output->getLimiter(AudioOutput::OutputChannels::kRight), 0));
+#else
     connections.push_back(
       new AudioConnection(mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft),
                           0,
@@ -513,6 +582,7 @@ void audioEngine::connectMixerToOutput(MixerAndFxs<kVoices>* mixerAndFxs, AudioO
                           0,
                           output->getLimiter(AudioOutput::OutputChannels::kRight),
                           0));
+#endif
 
 #ifdef PLATFORM_IMX
     static constexpr int kPolyverbLeftUsbStreamIdx = 16;
@@ -555,6 +625,25 @@ void audioEngine::connectSynthToMixer(MixerAndFxs<kVoices>* mixerAndFxs, SynthVo
                               SynthVoice::kSend2ChannelOffset + synthChannel,
                               mixerAndFxs->getPreFxMixer(MixerAndFxs<kVoices>::FxType::kReverb),
                               kFirstSynthMixerChannel + synthChannel));
+#ifdef EFFECT_BUS
+        for (int channel = 0; channel < (int)MixerAndFxChannelType::kChannelCount; channel++)
+        {
+            const SynthVoice::Channels side =
+              channel == 0 ? SynthVoice::Channels::kLeft : SynthVoice::Channels::kRight;
+            connections.push_back(new AudioConnection(synth->getPanningAmplifier(synthChannel, side),
+                                                      0,
+                                                      mixerAndFxs->getSynthSend1Mixer(),
+                                                      channel * kSynthParts + synthChannel));
+            for (int bus = 0; bus < fxbus::kBuses; bus++)
+            {
+                connections.push_back(new AudioConnection(
+                  synth->getPanningAmplifier(synthChannel, side),
+                  0,
+                  mixerAndFxs->getBusMixer(bus, (MixerAndFxChannelType)channel),
+                  kVoices + synthChannel));
+            }
+        }
+#endif
 
         // synth to panningAmplifier
         connections.push_back(new AudioConnection(
@@ -859,6 +948,11 @@ void audioEngine::refreshAllSends()
 
 void audioEngine::refreshLineInStreamVolume()
 {
+#ifdef EFFECT_BUS
+    effectBus::setLineInDry(mtProject.values.lineInMute ? AMP_MUTED
+                                                        : mixAmpLogValues[mtProject.values.lineInVolume]);
+    return;
+#endif
     if (mtProject.values.lineInMute)
     {
         tracksAndFxsMixer[(int)MixerAndFxChannelType::kLeft]->gain(3, AMP_MUTED);
@@ -875,6 +969,10 @@ void audioEngine::refreshLineInStreamVolume()
 
 void audioEngine::forceLineInStreamVolume(uint8_t value)
 {
+#ifdef EFFECT_BUS
+    effectBus::setLineInDry(mixAmpLogValues[value]);
+    return;
+#endif
     tracksAndFxsMixer[(int)MixerAndFxChannelType::kLeft]->gain(3, mixAmpLogValues[value]);
     tracksAndFxsMixer[(int)MixerAndFxChannelType::kRight]->gain(3, mixAmpLogValues[value]);
 }
@@ -939,6 +1037,10 @@ void audioEngine::refreshLineInStreamReverbSend()
 
 void audioEngine::disableLineInImpact()
 {
+#ifdef EFFECT_BUS
+    effectBus::setLineInDry(AMP_MUTED);
+    effectBus::setLineInEnabled(false);
+#endif
     tracksAndFxsMixer[(int)MixerAndFxChannelType::kLeft]->gain(3, AMP_MUTED);
     tracksAndFxsMixer[(int)MixerAndFxChannelType::kRight]->gain(3, AMP_MUTED);
     preDelayMixer->gain(8, AMP_MUTED);
@@ -948,6 +1050,9 @@ void audioEngine::disableLineInImpact()
 }
 void audioEngine::enableLineInImpact()
 {
+#ifdef EFFECT_BUS
+    effectBus::setLineInEnabled(true);
+#endif
     refreshLineInStreamVolume();
     refreshLineInStreamDelaySend();
     refreshLineInStreamReverbSend();
@@ -1561,6 +1666,13 @@ void audioEngine::setSaturationType(SaturationType type)
 
     getMixerAndFx()->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft)->setSaturationType(type);
     getMixerAndFx()->getTracksAndSendsMixer(MixerAndFxChannelType::kRight)->setSaturationType(type);
+#ifdef EFFECT_BUS
+    for (int bus = 0; bus < fxbus::kBuses; bus++)
+    {
+        getMixerAndFx()->getBusMixer(bus, MixerAndFxChannelType::kLeft)->setSaturationType(type);
+        getMixerAndFx()->getBusMixer(bus, MixerAndFxChannelType::kRight)->setSaturationType(type);
+    }
+#endif
 }
 
 void audioEngine::setOutputSource(OutputSourceType source)
@@ -1569,10 +1681,41 @@ void audioEngine::setOutputSource(OutputSourceType source)
     getAudioOutput()->getStream()->selectSource(1, source);
 }
 
+#ifdef EFFECT_BUS
+void audioEngine::endInputSettleMute()
+{
+    codec->setHeadphoneMuted(false);
+}
+#endif
+
 void audioEngine::setInputConfigOutsideRecorderInterfaceModule()
 {
+#ifdef EFFECT_BUS
+    const uint8_t inputSource = effectBus::inputSource();
+    if (inputSource != 0)
+    {
+        // Same order and gain mapping as the recorder, using the mic gain set there.
+        codec->setHeadphoneMuted(true);
+        codec->setInputType(Sgtl5000::InputType::kMic);
+#ifdef TRACKER_MINI
+        constexpr float kLowMicRange = 44.0f;
+#else
+        constexpr float kLowMicRange = 25.0f;
+#endif
+        codec->setMicGain(inputSource == 1
+                            ? mtProject.values.gainMicLow * kLowMicRange / 100.0f
+                            : mtProject.values.gainMicHigh * 44.0f / 100.0f);
+        effectBus::unmuteHeadphonesLater();
+    }
+    else
+    {
+        codec->setInputType(Sgtl5000::InputType::kLineIn);
+        codec->setLineInLevel(0);
+    }
+#else
     codec->setInputType(Sgtl5000::InputType::kLineIn);
     codec->setLineInLevel(0);
+#endif
 #ifndef TRACKER_MINI
     radio->enableLineInput(false);
 #endif
@@ -1714,6 +1857,13 @@ AUDIO_CORE_RAM void playerEngine::modVolume(float value)
                    ? AMP_MUTED
                    : value * mixAmpLogValues[mtProject.values.trackVolume[nChannel]] *
                        mixAmpLogValues[mtProject.values.dryMixVolume];
+#ifdef EFFECT_BUS
+    if (effectBus::trackOnBus(nChannel))
+    {
+        // Dry Mix is the Master path's level: a track routed to a bus only keeps its track volume.
+        gain = value * mixAmpLogValues[mtProject.values.trackVolume[nChannel]];
+    }
+#endif
 
     for (int channel = 0; channel < (int)ampPtr.size(); channel++)
     {
@@ -1861,6 +2011,29 @@ AUDIO_CORE_RAM void playerEngine ::modDelaySend(uint8_t value)
         }
     }
 }
+#ifdef EFFECT_BUS
+// Same law as the stock sends, using the Send 1 volume and mute.
+AUDIO_CORE_RAM void playerEngine ::modSend1(uint8_t value)
+{
+    static constexpr int kInputsChannels = 2;
+    const bool postFader = mtProject.values.sendsMode == sendsModePostFader;
+    float gain = sendsAmpLogValues[value] * mixAmpLogValues[effectBus::send1Volume()];
+    if (effectBus::send1Muted() || (postFader && isSampleTrackMutedOrHidden(nChannel)))
+    {
+        gain = AMP_MUTED;
+    }
+    else if (postFader)
+    {
+        gain *= getMostSignificantAmount() * ampLogValues[getMostSignificantVolume()] *
+                mixAmpLogValues[mtProject.values.trackVolume[nChannel]];
+    }
+    AudioMixer<MixerAndFxs<audioEngine::kVoices>::kSendsInputsCount>* mixer =
+      engine.getMixerAndFx()->getSend1Mixer();
+    const float left = voiceIsStereo ? gain / 2.0f : gain;
+    mixer->gain(nChannel, left);
+    mixer->gain(nChannel + audioEngine::kVoices + kInputsChannels, voiceIsStereo ? gain / 2.0f : 0.0f);
+}
+#endif
 AUDIO_CORE_RAM void playerEngine ::modReverbSend(uint8_t value)
 {
     static constexpr int kInputsChannels = 2;
@@ -2112,6 +2285,10 @@ uint8_t playerEngine ::noteOnWithoutInstrument(std::vector<int16_t*> addr,
     modPanning(50);
     modDelaySend(AMP_MUTED);
     modReverbSend(AMP_MUTED);
+#ifdef EFFECT_BUS
+    modSend1(AMP_MUTED);
+    effectBus::routeTrack(nChannel, -1, true); // previews of raw files stay on Master
+#endif
     modBitDepth(BIT_DEPTH_MAX);
     sampleRateReductionPtr->reset();
     toneFilterPtr->reset();
@@ -2338,6 +2515,9 @@ void audioEngine::clearDelay()
     for (uint8_t channel = 0; channel < 8; channel++)
     {
         instrumentPlayer[channel].modDelaySend(AMP_MUTED);
+#ifdef EFFECT_BUS
+        instrumentPlayer[channel].modSend1(AMP_MUTED);
+#endif
     }
 #ifdef FEATURE_SYNTH
     for (int synthIdx = 0; synthIdx < kSynthParts; synthIdx++)

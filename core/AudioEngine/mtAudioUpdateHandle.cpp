@@ -1,3 +1,4 @@
+#include "EffectBus/effectBusControl.h"
 #include "ampLogarythmicValues.h"
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
@@ -460,6 +461,11 @@ void playerEngine::handleUpdateRefreshDelay()
         {
             modDelaySend(AMP_MUTED);
         }
+#ifdef EFFECT_BUS
+        // Send 1 is re-evaluated with the delay send. It follows the track mute, not the delay-only mute.
+        modSend1(muteState == MUTE_DISABLE ? effectBus::instrumentSend1(currentInstrument_idx)
+                                           : (uint8_t)AMP_MUTED);
+#endif
     }
 }
 
