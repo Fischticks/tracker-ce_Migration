@@ -79,6 +79,8 @@ int slotOfScreen(cMasterParams::FxScreen screen)
 
 // ---------------------------------------------------------------- drawing
 
+bool gValueRefresh = false;
+
 void setCell(uint8_t column, const char* name, const char* value)
 {
     display.setControlValue(masterParams.label[column], 1);
@@ -177,17 +179,24 @@ void clearScreen(const char* title)
     display.setControlHide(masterParams.limiterSidechainList);
     display.setControlHide(masterParams.saturationList);
     masterParams.hideFxLists();
-    for (uint8_t i = 0; i < 3; i++)
+    for (uint8_t i = 0; i < 4; i++)
         display.setControlHide(masterParams.blankSpaceCover[i]);
 
-    masterParams.titleBar->show();
-    masterParams.titleBar->setTitle(title);
+    // A value change redraws the page; the title bar and frame are left alone then, or they flicker back.
+    if (!gValueRefresh)
+    {
+        masterParams.titleBar->show();
+        masterParams.titleBar->setTitle(title);
+    }
 
     for (uint8_t i = 0; i < cMasterParams::kBarCount; i++)
         masterParams.barData[i].value = display.getTheme().white;
 
-    masterParams.resizeToDefaultMaster();
-    masterParams.resizeBarControl(cMasterParams::displayMode::masterValues);
+    if (!gValueRefresh)
+    {
+        masterParams.resizeToDefaultMaster();
+        masterParams.resizeBarControl(cMasterParams::displayMode::masterValues);
+    }
 
     for (uint8_t i = 0; i < 8; i++)
     {
@@ -254,7 +263,7 @@ void drawInputScreen()
     }
 
     setButtonCell(kBackColumn, "Back");
-    showCover(0, 5, 2);
+    showCover(0, 5, 3);
 }
 
 void drawBusScreen()
@@ -276,7 +285,8 @@ void drawBusScreen()
         setBar(column, value);
     }
     setButtonCell(kBackColumn, "Back");
-    showCover(0, 5, 2);
+    showCover(0, 1, 1);
+    showCover(1, 5, 3);
 }
 
 void drawSendFxScreen()
@@ -289,8 +299,10 @@ void drawSendFxScreen()
         setCell(send * 2, kSlotNames[send], fxbus::fxName(type));
         showTypeList(send, send * 2, send);
         setButtonCell(send * 2 + 1, kEditNames[send], type != fxbus::kBypass);
+        showCover(send, send * 2 + 1, 1);
     }
     setButtonCell(kBackColumn, "Back");
+    showCover(3, kBackColumn, 1);
 }
 
 void drawMasterFxScreen()
@@ -316,6 +328,7 @@ void drawMasterFxScreen()
 
     setButtonCell(kBackColumn, "Back");
     showCover(0, 1, 3);
+    showCover(1, kBackColumn, 1);
 }
 
 void drawEditScreen()
@@ -344,8 +357,7 @@ void drawEditScreen()
         }
     }
     setButtonCell(kBackColumn, "Back");
-    if (count < kBackColumn)
-        showCover(0, count, kBackColumn - count);
+    showCover(0, count, 8 - count); // blank background under the unused columns and Back
 }
 
 // ---------------------------------------------------------------- values
@@ -631,8 +643,9 @@ void cMasterParams::openFxEditScreen(uint8_t slot)
     }
 }
 
-void cMasterParams::drawFxScreen()
+void cMasterParams::drawFxScreen(bool valueRefresh)
 {
+    gValueRefresh = valueRefresh;
     switch (fxScreen)
     {
         case FxScreen::kInput: drawInputScreen(); break;
@@ -642,9 +655,11 @@ void cMasterParams::drawFxScreen()
         case FxScreen::kSendFx: drawSendFxScreen(); break;
         case FxScreen::kMasterFx: drawMasterFxScreen(); break;
         case FxScreen::kEdit: drawEditScreen(); break;
-        default: return;
+        default: gValueRefresh = false; return;
     }
-    showFrame(fxPlace);
+    gValueRefresh = false;
+    if (!valueRefresh)
+        showFrame(fxPlace);
     display.synchronizeRefresh();
     lightUpPadBoard();
 }
@@ -849,7 +864,7 @@ void cMasterParams::fxChange(int16_t value, bool fromWheel)
         default: return;
     }
 
-    drawFxScreen();
+    drawFxScreen(true);
 }
 
 void cMasterParams::fxSetDefault()
@@ -900,7 +915,7 @@ void cMasterParams::fxSetDefault()
         default: return;
     }
 
-    drawFxScreen();
+    drawFxScreen(true);
 }
 
 void cMasterParams::fxMove(int8_t direction)

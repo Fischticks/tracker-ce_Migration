@@ -437,7 +437,7 @@ class cMasterParams : public ModuleBase
 #else
     hControl barControl[8];
 #endif
-    hControl blankSpaceCover[3];
+    hControl blankSpaceCover[4];
 
     hControl bgLabel;
     hControl frameControl;
@@ -548,7 +548,7 @@ class cMasterParams : public ModuleBase
     void openFxScreen(FxScreen screen);
     void openFxEditScreen(uint8_t slot);
     void closeToFxScreen(FxScreen screen);
-    void drawFxScreen();
+    void drawFxScreen(bool valueRefresh = false);
     void fxButton(uint8_t button);
     void fxChange(int16_t value, bool fromWheel);
     void fxSetDefault();

@@ -160,6 +160,9 @@ void cMasterParams::initDisplayControls()
     blankSpaceCover[1] = display.createControl<cLabel>(&prop2);
     prop2.x = (800 / 8) * 5 + 2;
     blankSpaceCover[2] = display.createControl<cLabel>(&prop2);
+#ifdef EFFECT_BUS
+    blankSpaceCover[3] = display.createControl<cLabel>(&prop2);
+#endif
 
     pingpongEnableData.linesCount = 2;
     pingpongEnableData.start = 0;
