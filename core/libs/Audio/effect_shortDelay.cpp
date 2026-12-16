@@ -224,8 +224,8 @@ AUDIO_CORE_RAM void AudioEffectShortDelay::update(void)
     if (outputLeft != nullptr && outputRight != nullptr)
     {
         if (useStereo)
-            processed = processStereo(leftData, rightData, outputLeft->data, outputRight->data,
-                                      AUDIO_BLOCK_SAMPLES);
+            processed = processStereo(leftData, rightData, identicalInput,
+                                      outputLeft->data, outputRight->data, AUDIO_BLOCK_SAMPLES);
         else
             processed = process(leftData, outputLeft->data, outputRight->data, AUDIO_BLOCK_SAMPLES);
     }
@@ -278,6 +278,7 @@ inline int32_t clamp16(int32_t v)
 // path remains unchanged; this path uses the existing stereo delay lines.
 AUDIO_CORE_RAM bool AudioEffectShortDelay::processStereo(int16_t inputLeft[],
                                                          int16_t inputRight[],
+                                                         bool monoInput,
                                                          int16_t outputLeft[],
                                                          int16_t outputRight[],
                                                          int sampleCount)
@@ -346,7 +347,8 @@ AUDIO_CORE_RAM bool AudioEffectShortDelay::processStereo(int16_t inputLeft[],
         outputRight[sample] = outR;
 
         const int32_t inputL = ((int32_t)inputLeft[sample]) << kFeedbackShift;
-        const int32_t inputR = ((int32_t)inputRight[sample]) << kFeedbackShift;
+        const int32_t inputR =
+          ((int32_t)(monoInput && isPingpong ? 0 : inputRight[sample])) << kFeedbackShift;
         const int32_t feedbackL = isPingpong ? filteredR : filteredL;
         const int32_t feedbackR = isPingpong ? filteredL : filteredR;
         const int32_t nL = inputL + feedbackL * fb;

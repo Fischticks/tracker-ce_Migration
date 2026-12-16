@@ -33,6 +33,7 @@ class AudioEffectShortDelay : public AudioStream
     bool process(int16_t input[], int16_t outputLeft[], int16_t outputRight[], int sampleCount);
     bool processStereo(int16_t inputLeft[],
                        int16_t inputRight[],
+                       bool monoInput,
                        int16_t outputLeft[],
                        int16_t outputRight[],
                        int sampleCount);
