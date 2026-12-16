@@ -81,7 +81,7 @@ class MixerAndFxs
   private:
     AudioMixer<kSendsInputsCount> preFxMixer[FxType::kFxCount];
 #ifdef EFFECT_BUS
-    // Declaration order is audio update order: source mixers, rack, downstream master chain, then stock send effects. Stock effect returns re-enter the rack on the next block.
+    // Declaration order is audio update order: source mixers, rack, downstream master chain, then stock send effects. Their returns re-enter the rack next block for intermediate routing.
     AudioMixer<kSendsInputsCount> send1Mixer;
     AudioMixer<kSynthSend1Inputs> synthSend1Mixer;
     AudioMixer<kBusInputs> busMixer[fxbus::kBuses][(int)MixerAndFxChannelType::kChannelCount];

@@ -1671,6 +1671,8 @@ void audioEngine::setSaturationType(SaturationType type)
     getMixerAndFx()->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft)->setSaturationType(type);
     getMixerAndFx()->getTracksAndSendsMixer(MixerAndFxChannelType::kRight)->setSaturationType(type);
 #ifdef EFFECT_BUS
+    getMixerAndFx()->getPostMasterMixer(MixerAndFxChannelType::kLeft)->setSaturationType(type);
+    getMixerAndFx()->getPostMasterMixer(MixerAndFxChannelType::kRight)->setSaturationType(type);
     for (int bus = 0; bus < fxbus::kBuses; bus++)
     {
         getMixerAndFx()->getBusMixer(bus, MixerAndFxChannelType::kLeft)->setSaturationType(type);

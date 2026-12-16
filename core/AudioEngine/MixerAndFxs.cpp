@@ -22,7 +22,8 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
               &busMixer[bus][channel], 0, &rack, AudioEffectRack::kInBus + 2 * bus + channel));
         }
     }
-    // Stock send effects receive stereo from the rack and return their stereo output to it.
+    // Stock send effects receive stereo from the rack. Their returns re-enter it for intermediate routing;
+    // direct mixer connections below are enabled only when the selected destination is Master.
     connections.push_back(new AudioConnection(
       &rack, AudioEffectRack::kOutReverbLeft, &polyverb, (int)MixerAndFxChannelType::kLeft));
     connections.push_back(new AudioConnection(
