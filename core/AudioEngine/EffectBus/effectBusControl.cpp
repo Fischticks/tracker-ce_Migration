@@ -124,9 +124,6 @@ void applyLevels()
     AudioEffectRack* rack = mixers()->getRack();
     const uint8_t routing = sendRouting();
     const uint8_t returns = sendReturns();
-    rack->sendRouting = routing;
-    rack->sendReturns = returns;
-
     int delaySlot = -1;
     int reverbSlot = -1;
     for (int s = 0; s < fxbus::kSends; s++)
@@ -155,6 +152,11 @@ void applyLevels()
         postMixer->gain(2, delayToMaster && postMaster ? 1.0f : 0.0f);
         postMixer->gain(3, reverbToMaster && postMaster ? 1.0f : 0.0f);
     }
+
+    // Publish the rack routing after the direct stock-return gains have begun their
+    // block-ramped transition, avoiding a full-block duplicate or missing return.
+    rack->sendRouting = routing;
+    rack->sendReturns = returns;
 
     const bool postFader = mtProject.values.sendsMode == sendsModePostFader;
     const float sendVolume[fxbus::kSends] = {
