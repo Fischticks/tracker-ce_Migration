@@ -107,7 +107,7 @@ static void testDsp()
 // Mono sine in, stereo out through the Mod FX; returns RMS of the left, right and left-right difference.
 static void modRun(const int* p, float freq, float amp, float* rmsL, float* rmsR, float* rmsDiff, bool* ok)
 {
-    static float mem[kModMemFloats];
+    static float mem[kPitchMemFloats];
     const Coeffs c = makeCoeffs(kMod, p, kRate);
     State s = {};
     s.mem = mem;
@@ -320,6 +320,141 @@ static void testReverbs()
     }
 }
 
+// Level of one frequency in a buffer (Goertzel), as an amplitude.
+static float toneLevel(const float* x, int n, float freq)
+{
+    const float w = 2.0f * 3.14159265f * freq / kRate;
+    const float coeff = 2.0f * cosf(w);
+    float s1 = 0, s2 = 0;
+    for (int i = 0; i < n; i++)
+    {
+        const float s0 = x[i] + coeff * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+    }
+    const float re = s1 - s2 * cosf(w), im = s2 * sinf(w);
+    return 2.0f * sqrtf(re * re + im * im) / n;
+}
+
+// Runs a sine through any effect on both channels and keeps the left output of the last 8192 samples.
+static void sineThrough(uint8_t type, const int* p, float freq, float amp, float* out, int count, bool* finite)
+{
+    static float mem[kPitchMemFloats];
+    State s = {};
+    s.mem = mem;
+    s.memFloats = kPitchMemFloats;
+    resetState(s);
+    const Coeffs c = makeCoeffs(type, p, kRate);
+    float l[kBlock], r[kBlock];
+    int n = 0, kept = 0;
+    const int blocks = 400 + count / kBlock;
+    for (int block = 0; block < blocks; block++)
+    {
+        for (int i = 0; i < kBlock; i++, n++)
+            l[i] = r[i] = amp * sinf(2.0f * 3.14159265f * freq * n / kRate);
+        process(s, c, l, r, kBlock);
+        for (int i = 0; i < kBlock; i++)
+        {
+            if (!std::isfinite(l[i]) || !std::isfinite(r[i]))
+                *finite = false;
+            if (block >= 400 && kept < count)
+                out[kept++] = l[i];
+        }
+    }
+}
+
+static void testShifters()
+{
+    static float out[8192];
+    bool finite = true;
+
+    // Frequency shifter: +/- shift moves the partial by the shift in Hz, and only that way.
+    for (int sign = -1; sign <= 1; sign += 2)
+    {
+        int p[kMaxParams] = { sign * 63, 0, 0, 100 }; // 0.5 * 2000^(62/99) = about 58 Hz... measured below
+        const float hz = fsShiftHz(p[kFsShift]);
+        sineThrough(kFreqShift, p, 1000.0f, 0.5f, out, 8192, &finite);
+        const float want = toneLevel(out, 8192, 1000.0f + hz);
+        const float mirror = toneLevel(out, 8192, 1000.0f - hz);
+        CHECK(want > 0.3f);
+        CHECK(mirror < 0.05f); // the other sideband is suppressed
+        CHECK(toneLevel(out, 8192, 1000.0f) < 0.05f);
+    }
+    {
+        int p[kMaxParams] = { 100, 0, 0, 100 }; // 1 kHz up
+        sineThrough(kFreqShift, p, 600.0f, 0.5f, out, 8192, &finite);
+        CHECK(toneLevel(out, 8192, 1600.0f) > 0.3f);
+        CHECK(toneLevel(out, 8192, 400.0f) < 0.08f);
+    }
+    CHECK(fsShiftHz(0) == 0.0f && fabsf(fsShiftHz(1) - 0.5f) < 1.0e-4f && fabsf(fsShiftHz(100) - 1000.0f) < 1.0f);
+    CHECK(fsShiftHz(-50) == -fsShiftHz(50));
+    for (int fb = 0; fb <= 90; fb += 90)
+    {
+        int p[kMaxParams] = { 100, fb, 100, 100 };
+        sineThrough(kFreqShift, p, 220.0f, 0.9f, out, 8192, &finite);
+    }
+
+    // Pitch shifter: octave up, octave down, unity.
+    {
+        int up[kMaxParams] = { 12, 0, 50, 100 };
+        sineThrough(kPitchShift, up, 1000.0f, 0.5f, out, 8192, &finite);
+        CHECK(toneLevel(out, 8192, 2000.0f) > 0.2f);
+        CHECK(toneLevel(out, 8192, 2000.0f) > 3.0f * toneLevel(out, 8192, 1000.0f));
+        int down[kMaxParams] = { -12, 0, 50, 100 };
+        sineThrough(kPitchShift, down, 1000.0f, 0.5f, out, 8192, &finite);
+        CHECK(toneLevel(out, 8192, 500.0f) > 0.2f);
+        CHECK(toneLevel(out, 8192, 500.0f) > 3.0f * toneLevel(out, 8192, 1000.0f));
+        int same[kMaxParams] = { 0, 0, 50, 100 };
+        sineThrough(kPitchShift, same, 1000.0f, 0.5f, out, 8192, &finite);
+        CHECK(fabsf(toneLevel(out, 8192, 1000.0f) - 0.5f) < 0.03f);
+        int dry[kMaxParams] = { 12, 0, 50, 0 };
+        sineThrough(kPitchShift, dry, 1000.0f, 0.5f, out, 8192, &finite);
+        CHECK(fabsf(toneLevel(out, 8192, 1000.0f) - 0.5f) < 0.01f);
+        for (int semis = -24; semis <= 24; semis += 12)
+            for (int grain = 0; grain <= 100; grain += 100)
+            {
+                int p[kMaxParams] = { semis, 50, grain, 100 };
+                sineThrough(kPitchShift, p, 330.0f, 0.9f, out, 8192, &finite);
+            }
+    }
+
+    // Ring modulator: sidebands at f +/- carrier, no component at f.
+    {
+        const float carrier = ringFreqHz(40);
+        int p[kMaxParams] = { 40, kRingSine, 100, 0 };
+        sineThrough(kRingMod, p, 1000.0f, 0.5f, out, 8192, &finite);
+        CHECK(toneLevel(out, 8192, 1000.0f + carrier) > 0.1f);
+        CHECK(toneLevel(out, 8192, 1000.0f - carrier) > 0.1f);
+        CHECK(toneLevel(out, 8192, 1000.0f) < 0.02f);
+        for (int wave = 0; wave < kRingWaves; wave++)
+        {
+            int q[kMaxParams] = { 100, wave, 100, 100 };
+            sineThrough(kRingMod, q, 440.0f, 0.9f, out, 8192, &finite);
+            for (int i = 0; i < 8192; i++)
+                CHECK(fabsf(out[i]) <= 1.2f);
+        }
+        int dry[kMaxParams] = { 40, kRingSine, 0, 0 };
+        sineThrough(kRingMod, dry, 1000.0f, 0.5f, out, 8192, &finite);
+        CHECK(fabsf(toneLevel(out, 8192, 1000.0f) - 0.5f) < 0.01f);
+    }
+
+    // Gate: loud passes, quiet is cut by the range, hold keeps it open briefly.
+    {
+        int p[kMaxParams] = { -30, 10, 40, 30, 60 };
+        sineThrough(kGate, p, 440.0f, 0.5f, out, 8192, &finite); // -6 dB, above the threshold
+        CHECK(fabsf(toneLevel(out, 8192, 440.0f) - 0.5f) < 0.02f);
+        sineThrough(kGate, p, 440.0f, 0.005f, out, 8192, &finite); // -46 dB, below it
+        CHECK(toneLevel(out, 8192, 440.0f) < 0.005f * 0.02f);
+        int shallow[kMaxParams] = { -30, 10, 40, 30, 6 };
+        sineThrough(kGate, shallow, 440.0f, 0.005f, out, 8192, &finite);
+        CHECK(fabsf(toneLevel(out, 8192, 440.0f) - 0.005f * 0.5f) < 0.0005f); // 6 dB down
+        int range0[kMaxParams] = { -30, 10, 40, 30, 0 };
+        sineThrough(kGate, range0, 440.0f, 0.005f, out, 8192, &finite);
+        CHECK(fabsf(toneLevel(out, 8192, 440.0f) - 0.005f) < 0.0003f); // range 0 = no gating
+    }
+    CHECK(finite);
+}
+
 static void testLayout()
 {
     MemStore m;
@@ -419,6 +554,7 @@ int main()
     testDsp();
     testMod();
     testReverbs();
+    testShifters();
     testLayout();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

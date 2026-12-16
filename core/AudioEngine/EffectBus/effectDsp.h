@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "reverbDsp.h"
+#include "shiftDsp.h"
 
 namespace fxbus
 {
@@ -27,6 +28,10 @@ enum FxType : uint8_t
     kRoom,
     kHall,
     kGated,
+    kFreqShift, // insert and send effects again
+    kPitchShift,
+    kRingMod,
+    kGate,
     kFxTypeCount
 };
 
@@ -34,7 +39,8 @@ inline const char* fxName(uint8_t type)
 {
     static const char* const kNames[kFxTypeCount] = { "Bypass", "Comp",   "EQ",    "Dirt",
                                                       "Reverb", "Delay", "Mod FX", "Plate",
-                                                      "Spring", "Room",  "Hall",   "Gated" };
+                                                      "Spring", "Room",  "Hall",   "Gated", "FreqShift",
+                                                      "PitchShift", "Ring Mod", "Gate" };
     return type < kFxTypeCount ? kNames[type] : kNames[0];
 }
 
@@ -52,7 +58,14 @@ inline bool isSendOnly(uint8_t type)
 
 inline bool isRackFx(uint8_t type)
 {
-    return type == kComp || type == kEq || type == kDirt || type == kMod || isRevFx(type);
+    return type == kComp || type == kEq || type == kDirt || type == kMod || isRevFx(type) ||
+           type == kFreqShift || type == kPitchShift || type == kRingMod || type == kGate;
+}
+
+// Effects that turn the mono send mix into a stereo result (the rack gives them both channels).
+inline bool makesStereo(uint8_t type)
+{
+    return type == kMod || isRevFx(type) || type == kFreqShift || type == kRingMod;
 }
 
 static constexpr int kMaxParams = 6;
@@ -71,6 +84,10 @@ enum DirtParam { kDirtMode, kDirtDrive, kDirtBias, kDirtLevel, kDirtMix, kDirtPa
 enum ModParam { kModType, kModRate, kModDepth, kModFeedback, kModMix, kModWidth, kModParams };
 enum ModType { kModChorus, kModPhaser, kModFlanger, kModTypes };
 enum RevParam { kRevSize, kRevDecay, kRevDamp, kRevPreDelay, kRevWidth, kRevParams };
+enum FsParam { kFsShift, kFsFeedback, kFsSpread, kFsMix, kFsParams };
+enum PitchParam { kPitchSemis, kPitchFine, kPitchGrain, kPitchMix, kPitchParams };
+enum RingParam { kRingFreq, kRingWaveform, kRingMix, kRingWidth, kRingParams };
+enum GateParam { kGateThreshold, kGateAttack, kGateHold, kGateRelease, kGateRange, kGateParams };
 enum DirtMode { kDirtSoft, kDirtHard, kDirtSaturate, kDirtAsym, kDirtFold, kDirtCrush, kDirtRate, kDirtModes };
 
 inline int paramCount(uint8_t type)
@@ -81,6 +98,10 @@ inline int paramCount(uint8_t type)
         case kEq: return kEqParams;
         case kDirt: return kDirtParams;
         case kMod: return kModParams;
+        case kFreqShift: return kFsParams;
+        case kPitchShift: return kPitchParams;
+        case kRingMod: return kRingParams;
+        case kGate: return kGateParams;
         case kPlate:
         case kSpring:
         case kRoom:
@@ -122,6 +143,19 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         { "Size", 0, 100, 50 }, { "Hold", 0, 100, 40 }, { "Damping", 0, 100, 40 },
         { "Pre-delay", 0, 100, 0 }, { "Width", 0, 100, 100 },
     };
+    static const ParamSpec kFsSpec[kFsParams] = {
+        { "Shift", -100, 100, 30 }, { "Feedback", 0, 90, 0 }, { "Spread", 0, 100, 0 }, { "Mix", 0, 100, 50 },
+    };
+    static const ParamSpec kPitchSpec[kPitchParams] = {
+        { "Pitch", -24, 24, 12 }, { "Fine", -50, 50, 0 }, { "Grain", 0, 100, 50 }, { "Mix", 0, 100, 100 },
+    };
+    static const ParamSpec kRingSpec[kRingParams] = {
+        { "Freq", 0, 100, 50 }, { "Wave", 0, kRingWaves - 1, 0 }, { "Mix", 0, 100, 100 }, { "Width", 0, 100, 0 },
+    };
+    static const ParamSpec kGateSpec[kGateParams] = {
+        { "Threshold", -60, 0, -40 }, { "Attack", 0, 100, 20 }, { "Hold", 0, 100, 40 },
+        { "Release", 0, 100, 40 },    { "Range", 0, 80, 60 },
+    };
     static const ParamSpec kNone = { "", 0, 0, 0 };
     if (index < 0 || index >= paramCount(type))
         return kNone;
@@ -131,6 +165,14 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         return kEqSpec[index];
     if (type == kMod)
         return kModSpec[index];
+    if (type == kFreqShift)
+        return kFsSpec[index];
+    if (type == kPitchShift)
+        return kPitchSpec[index];
+    if (type == kRingMod)
+        return kRingSpec[index];
+    if (type == kGate)
+        return kGateSpec[index];
     if (type == kSpring)
         return kSpringSpec[index];
     if (type == kGated)
@@ -153,6 +195,8 @@ inline int listParamCount(uint8_t type, int index)
         return kDirtModes;
     if (type == kMod && index == kModType)
         return kModTypes;
+    if (type == kRingMod && index == kRingWaveform)
+        return kRingWaves;
     return 0;
 }
 
@@ -162,11 +206,28 @@ inline const char* listParamName(uint8_t type, int index, int value)
     static const char* const kModNames[kModTypes] = { "Chorus", "Phaser", "Flanger" };
     if (value < 0 || value >= listParamCount(type, index))
         return "";
+    static const char* const kRingNames[kRingWaves] = { "Sine", "Triangle", "Square" };
+    if (type == kRingMod)
+        return kRingNames[value];
     return type == kMod ? kModNames[value] : kDirtNames[value];
 }
 
 // 0.02 Hz .. 50 Hz, exponential: equal steps are equal ratios, so slow rates keep their resolution.
 inline float modRateHz(int v) { return 0.02f * powf(2500.0f, v / 100.0f); }
+
+// Frequency shifter: 0 = off, then 0.5 Hz .. 1 kHz exponential, signed.
+inline float fsShiftHz(int v)
+{
+    if (v == 0)
+        return 0.0f;
+    const float hz = 0.5f * powf(2000.0f, (float)((v < 0 ? -v : v) - 1) / 99.0f);
+    return v < 0 ? -hz : hz;
+}
+inline float pitchGrainMs(int v) { return 20.0f + 0.6f * v; }
+inline float ringFreqHz(int v) { return 5.0f * powf(1000.0f, v / 100.0f); }
+inline float gateAttackMs(int v) { return 0.1f * powf(500.0f, v / 100.0f); }
+inline float gateHoldMs(int v) { return 1.0f * powf(500.0f, v / 100.0f); }
+inline float gateReleaseMs(int v) { return 5.0f * powf(400.0f, v / 100.0f); }
 
 inline float revHoldMs(int v) { return 20.0f * powf(20.0f, v / 100.0f); }
 inline float revRt60(uint8_t type, int v)
@@ -208,6 +269,44 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
         {
             case kEqLowFreq: snprintf(out, size, "%.0f Hz", eqLowHz(value)); return;
             case kEqHighFreq: snprintf(out, size, "%.1f kHz", eqHighHz(value) / 1000.0f); return;
+            default: snprintf(out, size, "%d dB", value); return;
+        }
+    }
+    else if (type == kFreqShift)
+    {
+        if (index == kFsShift)
+            snprintf(out, size, "%+.1f Hz", fsShiftHz(value));
+        else
+            snprintf(out, size, "%d%%", value);
+        return;
+    }
+    else if (type == kPitchShift)
+    {
+        switch (index)
+        {
+            case kPitchSemis: snprintf(out, size, "%+d st", value); return;
+            case kPitchFine: snprintf(out, size, "%+d ct", value); return;
+            case kPitchGrain: snprintf(out, size, "%.0f ms", pitchGrainMs(value)); return;
+            default: snprintf(out, size, "%d%%", value); return;
+        }
+    }
+    else if (type == kRingMod)
+    {
+        switch (index)
+        {
+            case kRingFreq: snprintf(out, size, "%.0f Hz", ringFreqHz(value)); return;
+            case kRingWaveform: snprintf(out, size, "%s", listParamName(type, index, value)); return;
+            default: snprintf(out, size, "%d%%", value); return;
+        }
+    }
+    else if (type == kGate)
+    {
+        switch (index)
+        {
+            case kGateThreshold: snprintf(out, size, "%d dB", value); return;
+            case kGateAttack: snprintf(out, size, "%.1f ms", gateAttackMs(value)); return;
+            case kGateHold: snprintf(out, size, "%.0f ms", gateHoldMs(value)); return;
+            case kGateRelease: snprintf(out, size, "%.0f ms", gateReleaseMs(value)); return;
             default: snprintf(out, size, "%d dB", value); return;
         }
     }
@@ -268,6 +367,10 @@ struct Coeffs
     uint8_t mode;
     float drive, bias, level, holdPeriod, quantSteps;
     RevCoeffs rev;
+    FsCoeffs fs;
+    PitchCoeffs pitch;
+    RingCoeffs ring;
+    GateCoeffs gate;
     // modulation
     float modInc, modDepth, modFb, modMix, modWidth;
     // all
@@ -344,6 +447,35 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
         c.rev.width = p[kRevWidth] / 100.0f;
         c.rev.hold = revHoldMs(p[kRevDecay]) * 0.001f * sampleRate;
     }
+    else if (type == kFreqShift)
+    {
+        const float spread = p[kFsSpread] / 100.0f;
+        c.fs.hz[0] = fsShiftHz(p[kFsShift]);
+        c.fs.hz[1] = c.fs.hz[0] * (1.0f - 2.0f * spread); // 100 % spread: right shifts the other way
+        c.fs.fb = p[kFsFeedback] / 100.0f;
+        c.fs.mix = p[kFsMix] / 100.0f;
+    }
+    else if (type == kPitchShift)
+    {
+        c.pitch.ratio = powf(2.0f, (p[kPitchSemis] + p[kPitchFine] / 100.0f) / 12.0f);
+        c.pitch.window = pitchGrainMs(p[kPitchGrain]) * 0.001f * sampleRate;
+        c.pitch.mix = p[kPitchMix] / 100.0f;
+    }
+    else if (type == kRingMod)
+    {
+        c.ring.inc = ringFreqHz(p[kRingFreq]) / sampleRate;
+        c.ring.wave = (uint8_t)p[kRingWaveform];
+        c.ring.mix = p[kRingMix] / 100.0f;
+        c.ring.width = p[kRingWidth] / 100.0f;
+    }
+    else if (type == kGate)
+    {
+        c.gate.threshold = dbToLin((float)p[kGateThreshold]);
+        c.gate.attack = 1.0f - expf(-1.0f / (gateAttackMs(p[kGateAttack]) * 0.001f * sampleRate));
+        c.gate.release = 1.0f - expf(-1.0f / (gateReleaseMs(p[kGateRelease]) * 0.001f * sampleRate));
+        c.gate.hold = gateHoldMs(p[kGateHold]) * 0.001f * sampleRate;
+        c.gate.floor = dbToLin(-(float)p[kGateRange]);
+    }
     else if (type == kMod)
     {
         c.mode = (uint8_t)p[kModType];
@@ -375,6 +507,10 @@ struct State
     float* mem;
     int memFloats;
     RevState rv;
+    FsState fs;
+    PitchState pitch;
+    RingState ring;
+    GateState gate;
     int writePos;
     float lfo;
     float apz[2][kModStages];
@@ -666,6 +802,14 @@ inline void process(State& s, const Coeffs& c, float* l, float* r, int n)
     }
     else if (c.type == kMod)
         processMod(s, c, l, r, n, 44100.0f);
+    else if (c.type == kFreqShift)
+        fsProcess(s.fs, c.fs, l, r, n);
+    else if (c.type == kPitchShift)
+        pitchProcess(s.pitch, s.mem, s.memFloats, c.pitch, l, r, n);
+    else if (c.type == kRingMod)
+        ringProcess(s.ring, c.ring, l, r, n);
+    else if (c.type == kGate)
+        gateProcess(s.gate, c.gate, l, r, n);
     else if (isRevFx(c.type))
     {
         if (s.needClear)

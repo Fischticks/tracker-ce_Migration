@@ -20,10 +20,9 @@ cannot see a stereo input. Reverbs will take the mono send and produce stereo, w
 
 ## 2. Staged plan (stop for owner testing after each stage)
 1. **Stage 1 - Slot rules + Mod FX (Chorus/Phaser/Flanger)**: hardware tested OK by the owner.
-2. **Stage 2 - Reverb types (send only): Plate, Spring, Room, Hall, Gated** (section 4).
-3. Stage 3 - Frequency Shifter (Hilbert/quadrature allpass pair + oscillator), bus/master/send.
-4. Stage 4 - Pitch Shifter (two-tap crossfading delay line; needs ~50 ms per channel).
-5. Stage 5 - Availability review and integration (CPU worst case, all slot rules, docs).
+2. **Stage 2 - Reverb types (send only): Plate, Spring, Room, Hall, Gated**: hardware tested OK by the owner (section 4).
+3. **Stage 3 - Frequency Shifter, Pitch Shifter, Ring Mod, Gate** (section 5; the owner combined the former Stages 3 and 4 and added Ring Mod and Gate).
+4. Stage 4 - Availability review and integration (CPU worst case, all slot rules, docs).
 Reverb memory and the pitch shifter buffer will be added to the same pool (`EFFECT_BUS_POOL_SIZE`).
 
 ## 3. Stage 1 record
@@ -114,3 +113,56 @@ Host tests (872 checks, all pass): every type at the extreme of every parameter 
 4. Spring should sound like a dripping spring tank, Gated should cut off abruptly after the hold time, Plate should be smooth and dense.
 5. Two or three reverbs at once while playing a busy pattern: listen for crackles.
 6. Switching a send between reverbs while sound is playing.
+
+## 5. Stage 3 record: Frequency Shifter, Pitch Shifter, Ring Mod, Gate
+**Implemented, host tested and compiled; not hardware tested.** Types are appended to the type enum (values 12-15), so existing projects are unaffected. All four are allowed in Send 1-3, Bus FX 1-3 and Master FX (they are not send-only). Because they are allowed on a send, they cannot see a stereo input there; on buses and Master they process stereo.
+
+### Parameters (my proposals)
+| Effect | Parameter | Range (default) | Mapping |
+|---|---|---|---|
+| FreqShift | Shift | -100..100 (30) | 0 = off, otherwise 0.5 Hz to 1 kHz, exponential, sign = direction |
+| | Feedback | 0..90 (0) | shifted signal back to the input (barber-pole sweeps) |
+| | Spread | 0..100 (0) | right channel gets the opposite shift for stereo width |
+| | Mix | 0..100 (50) | |
+| PitchShift | Pitch | -24..24 (12) | semitones |
+| | Fine | -50..50 (0) | cents |
+| | Grain | 0..100 (50) | window 20 to 80 ms (longer = smoother, more latency) |
+| | Mix | 0..100 (100) | |
+| Ring Mod | Freq | 0..100 (50) | carrier 5 Hz to 5 kHz, exponential |
+| | Wave | Sine / Triangle / Square | list; square is band-limited (polyBLEP) |
+| | Mix | 0..100 (100) | |
+| | Width | 0..100 (0) | phase offset of the right carrier |
+| Gate | Threshold | -60..0 dB (-40) | |
+| | Attack | 0..100 (20) | 0.1 to 50 ms |
+| | Hold | 0..100 (40) | 1 to 500 ms |
+| | Release | 0..100 (40) | 5 to 2000 ms |
+| | Range | 0..80 dB (60) | attenuation when closed; 0 = no gating |
+
+### Algorithms
+- **Frequency shifter**: 8-pole all-pass Hilbert pair (Niemitalo coefficients) gives a quadrature signal; a rotating phasor shifts every partial by a fixed number of Hz (harmonic relationships are not kept, unlike a pitch shifter). Latency is about 1 sample plus the phase of the all-pass network.
+- **Pitch shifter**: two read taps in a delay line, a half window apart, crossfaded with a sine window so the taps swap when each is at its window edge. Latency about half the grain. Simple and cheap; expect some warble on sustained tones and artefacts on drums, as with any delay-line shifter.
+- **Ring mod**: input times carrier.
+- **Gate**: peak envelope with hysteresis (closes at 70% of the threshold), hold, and slewed attack/release gain with a floor set by Range. On buses/Master the two channels are linked.
+
+### Memory and CPU
+Slots on buses and Master now have 32 KB of effect memory each (`kPitchMemFloats`, used by the pitch shifter and Mod FX); sends keep 160 KB. Pool used: 3 x 160 KB + 4 x 32 KB = 608 KB of the 640 KB `EFFECT_BUS_POOL_SIZE`; the sample pool size did not change. A compile-time `static_assert` guards the total. Host timings and Cortex-M7 cost are listed in the handoff message, not claimed here as hardware figures.
+
+### Files changed
+`core/AudioEngine/EffectBus/shiftDsp.h` (new), `effectDsp.h`, `EffectRack.cpp`; `tests/host/test_effectDsp.cpp`; this document.
+
+### Verification
+- Source review: done.
+- Host tests (all pass): a 1 kHz sine shifted by +/-N Hz appears at 1000 +/- N Hz with the opposite sideband suppressed (this test caught a reversed sign, now fixed); the pitch shifter gives 2 kHz at +12 and 500 Hz at -12 from a 1 kHz sine, unity at 0 and no change at Mix 0; the ring modulator gives sidebands at f +/- carrier with the original suppressed; the gate passes loud input unchanged and attenuates quiet input by Range (Range 0 is transparent); every effect stays finite and bounded at parameter extremes and inside its memory share.
+- Compilation: Tracker+ with the flag on; see the handoff message for the flag-off and Mini results.
+- Hardware: **not tested.** How they sound, CPU load and level are unknown.
+
+### Please test
+1. Add FreqShift, PitchShift, Ring Mod and Gate on a Bus and on a Send; check each parameter responds without clicks.
+2. FreqShift: small shifts (a few Hz) should give phasing/beating; Feedback gives rising/falling spirals; confirm positive Shift raises pitch.
+3. PitchShift: +12 and -12 on a sustained tone and on a drum loop; try Grain at both ends.
+4. Ring Mod: bell-like tones on a melodic sample; try each wave.
+5. Gate on a bus with a sustained sound plus a quiet noisy tail; check Hold and Release.
+6. Several of these at once during a busy pattern, listening for crackles; and switching types while sound plays.
+
+### Known limitations
+Pitch shifter quality is that of a two-tap delay-line shifter (not granular or phase-vocoder). Pitch shifter and Frequency shifter on a send see a mono input. Slots sleep when output is silent, so a long feedback tail is not guaranteed to continue.

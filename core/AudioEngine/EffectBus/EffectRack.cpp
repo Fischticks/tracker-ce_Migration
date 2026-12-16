@@ -27,7 +27,7 @@ __NOINIT(EXTERNAL_RAM) float sendRight[kFrames];
 // Effect memory (delay lines), a fixed share per slot, carved out of the sample pool (EFFECT_BUS_POOL_SIZE in
 // mtStructs.h). Send slots can hold a reverb and get fxbus::kRevMemFloats; buses and master only need Mod FX.
 __NOINIT(EXTERNAL_RAM) float sendPool[fxbus::kSends][fxbus::kRevMemFloats];
-__NOINIT(EXTERNAL_RAM) float insertPool[fxbus::kBuses + 1][fxbus::kModMemFloats];
+__NOINIT(EXTERNAL_RAM) float insertPool[fxbus::kBuses + 1][fxbus::kPitchMemFloats];
 static_assert(sizeof(sendPool) + sizeof(insertPool) <= EFFECT_BUS_POOL_SIZE, "raise EFFECT_BUS_POOL_SIZE");
 
 void initSlot(FxSlot& s, int index)
@@ -40,7 +40,7 @@ void initSlot(FxSlot& s, int index)
     else
     {
         s.state.mem = insertPool[index - fxbus::kSlotBus1];
-        s.state.memFloats = fxbus::kModMemFloats;
+        s.state.memFloats = fxbus::kPitchMemFloats;
     }
     s.published = 0;
     s.coeffs[0] = s.coeffs[1] = fxbus::Coeffs {};
@@ -287,7 +287,7 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
             memset(sendBuffer[s], 0, sizeof(sendBuffer[s]));
         // The send input is mono. Effects that make a stereo image (Mod FX, the reverbs) get the mono signal on both
         // channels and return left and right separately; the others return the mono result to both sides.
-        const bool stereoOut = c.type == fxbus::kMod || fxbus::isRevFx(c.type);
+        const bool stereoOut = fxbus::makesStereo(c.type);
         if (stereoOut)
             memcpy(sendRight, sendBuffer[s], sizeof(sendRight));
         fxbus::process(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr, kFrames);
