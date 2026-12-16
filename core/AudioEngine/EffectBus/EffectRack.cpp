@@ -455,31 +455,10 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
     }
 
     if (preReturnUsed)
-    {
-        for (int ch = 0; ch < 2; ch++)
-        {
-            audio_block_t* block = allocate();
-            if (block)
-            {
-                store(block, preReturnBuffer[ch]);
-                transmit(block, ch);
-                release(block);
-            }
-        }
-    }
+        transmitStereo(preReturnBuffer[0], preReturnBuffer[1], kOutReturnLeft, kOutReturnRight);
     if (postReturnUsed)
-    {
-        for (int ch = 0; ch < 2; ch++)
-        {
-            audio_block_t* block = allocate();
-            if (block)
-            {
-                store(block, postReturnBuffer[ch]);
-                transmit(block, kOutPostReturnLeft + ch);
-                release(block);
-            }
-        }
-    }
+        transmitStereo(postReturnBuffer[0], postReturnBuffer[1],
+                       kOutPostReturnLeft, kOutPostReturnRight);
 }
 
 AudioEffectMasterSlot::AudioEffectMasterSlot()
