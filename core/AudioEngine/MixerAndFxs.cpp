@@ -22,17 +22,38 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
               &busMixer[bus][channel], 0, &rack, AudioEffectRack::kInBus + 2 * bus + channel));
         }
     }
+    // Stock send effects receive stereo from the rack and return their stereo output to it.
     connections.push_back(new AudioConnection(
-      &rack, AudioEffectRack::kOutReverb, &polyverb, (int)MixerAndFxChannelType::kLeft));
+      &rack, AudioEffectRack::kOutReverbLeft, &polyverb, (int)MixerAndFxChannelType::kLeft));
     connections.push_back(new AudioConnection(
-      &rack, AudioEffectRack::kOutReverb, &polyverb, (int)MixerAndFxChannelType::kRight));
-    connections.push_back(new AudioConnection(&rack, AudioEffectRack::kOutDelay, &shortDelay, 0));
+      &rack, AudioEffectRack::kOutReverbRight, &polyverb, (int)MixerAndFxChannelType::kRight));
+    connections.push_back(new AudioConnection(
+      &polyverb, (int)MixerAndFxChannelType::kLeft, &rack, AudioEffectRack::kInReverbReturnLeft));
+    connections.push_back(new AudioConnection(
+      &polyverb, (int)MixerAndFxChannelType::kRight, &rack, AudioEffectRack::kInReverbReturnRight));
+
+    // The stock delay publishes its right buffer on output 0 and left on output 1;
+    // swap its inputs here so the rack receives the original stereo orientation.
+    connections.push_back(new AudioConnection(
+      &rack, AudioEffectRack::kOutDelayLeft, &shortDelay, 1));
+    connections.push_back(new AudioConnection(
+      &rack, AudioEffectRack::kOutDelayRight, &shortDelay, 0));
+    // Keep the stock delay's established output channel order.
+    connections.push_back(new AudioConnection(
+      &shortDelay, 0, &rack, AudioEffectRack::kInDelayReturnLeft));
+    connections.push_back(new AudioConnection(
+      &shortDelay, 1, &rack, AudioEffectRack::kInDelayReturnRight));
+
     for (int channel = 0; channel < (int)MixerAndFxChannelType::kChannelCount; channel++)
     {
         connections.push_back(new AudioConnection(
           &rack, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kRackChannel));
         connections.push_back(
           new AudioConnection(&tracksAndSendsMixer[channel], 0, &masterFx, channel));
+        connections.push_back(new AudioConnection(
+          &masterFx, channel, &postMasterMixer[channel], 0));
+        connections.push_back(new AudioConnection(
+          &rack, AudioEffectRack::kOutPostReturnLeft + channel, &postMasterMixer[channel], 1));
     }
 #else
     connections.push_back(new AudioConnection(

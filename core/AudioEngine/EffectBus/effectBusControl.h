@@ -54,6 +54,11 @@ void setLineSend1Muted(bool muted);
 // Physical input monitored outside the recorder: 0 = Line In, 1 = Lowgain Mic, 2 = Highgain Mic.
 uint8_t inputSource();
 void setInputSource(int source);
+
+uint8_t sendRouting();
+uint8_t sendReturns();
+void setSendRouting(int routing);
+void setSendReturns(int returns);
 // Ends the headphone mute that covers switching to the mic.
 void unmuteHeadphonesLater();
 

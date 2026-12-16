@@ -122,6 +122,8 @@ void applyEffects()
 void applyLevels()
 {
     AudioEffectRack* rack = mixers()->getRack();
+    rack->sendRouting = sendRouting();
+    rack->sendReturns = sendReturns();
     const bool postFader = mtProject.values.sendsMode == sendsModePostFader;
     const float sendVolume[fxbus::kSends] = {
         send1Muted() ? 0.0f : volumeGain(send1Volume()),
@@ -284,6 +286,11 @@ void setInputSource(int source)
         project.set(fxbus::kOffInputSource, (uint8_t)source);
 }
 
+uint8_t sendRouting() { return fxbus::sendRouting(project); }
+uint8_t sendReturns() { return fxbus::sendReturns(project); }
+void setSendRouting(int routing) { fxbus::setSendRouting(project, routing); }
+void setSendReturns(int returns) { fxbus::setSendReturns(project, returns); }
+
 void unmuteHeadphonesLater()
 {
     mutedFor = 0;
@@ -300,6 +307,11 @@ void init()
 {
     mixers()->getRack()->begin();
     mixers()->getMasterFx()->begin();
+    for (int ch = 0; ch < (int)MixerAndFxChannelType::kChannelCount; ch++)
+    {
+        mixers()->getPostMasterMixer((MixerAndFxChannelType)ch)->gain(0, 1.0f);
+        mixers()->getPostMasterMixer((MixerAndFxChannelType)ch)->gain(1, 1.0f);
+    }
 
     // Mixer inputs start at unity gain: silence everything that is not routed yet.
     for (int i = 0; i < MixerAndFxs<audioEngine::kVoices>::kSendsInputsCount; i++)

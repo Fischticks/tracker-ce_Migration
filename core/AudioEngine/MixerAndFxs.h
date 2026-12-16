@@ -72,12 +72,16 @@ class MixerAndFxs
     }
     AudioEffectRack* getRack() { return &rack; }
     AudioEffectMasterSlot* getMasterFx() { return &masterFx; }
+    AudioMixer<2>* getPostMasterMixer(MixerAndFxChannelType channel)
+    {
+        return &postMasterMixer[(int)channel];
+    }
 #endif
 
   private:
     AudioMixer<kSendsInputsCount> preFxMixer[FxType::kFxCount];
 #ifdef EFFECT_BUS
-    // Declaration order is audio update order: these mixers, then the rack, then what the rack feeds.
+    // Declaration order is audio update order: source mixers, rack, downstream master chain, then stock send effects. Stock effect returns re-enter the rack on the next block.
     AudioMixer<kSendsInputsCount> send1Mixer;
     AudioMixer<kSynthSend1Inputs> synthSend1Mixer;
     AudioMixer<kBusInputs> busMixer[fxbus::kBuses][(int)MixerAndFxChannelType::kChannelCount];
@@ -89,6 +93,7 @@ class MixerAndFxs
       tracksAndSendsMixer[(int)MixerAndFxChannelType::kChannelCount];
 #ifdef EFFECT_BUS
     AudioEffectMasterSlot masterFx;
+    AudioMixer<2> postMasterMixer[(int)MixerAndFxChannelType::kChannelCount];
 #endif
 
     AudioAnalyzeRMS delayRMS[(int)MixerAndFxChannelType::kChannelCount];

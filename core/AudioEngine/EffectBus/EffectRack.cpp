@@ -17,14 +17,15 @@ constexpr float kSilent = 0.5f / 32768.0f; // below half an int16 step
 
 // Work buffers, only touched by the audio interrupt. Every use writes them before reading.
 __NOINIT(EXTERNAL_RAM) float busBuffer[2][kFrames];
-__NOINIT(EXTERNAL_RAM) float returnBuffer[2][kFrames];
-__NOINIT(EXTERNAL_RAM) float sendBuffer[fxbus::kSends][kFrames];
+__NOINIT(EXTERNAL_RAM) float preReturnBuffer[2][kFrames];
+__NOINIT(EXTERNAL_RAM) float postReturnBuffer[2][kFrames];
+__NOINIT(EXTERNAL_RAM) float sendBuffer[fxbus::kSends][2][kFrames];
+__NOINIT(EXTERNAL_RAM) float legacyReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float masterBuffer[2][kFrames];
 
 __NOINIT(EXTERNAL_RAM) FxSlot busSlots[fxbus::kBuses];
 __NOINIT(EXTERNAL_RAM) FxSlot sendSlots[fxbus::kSends];
 __NOINIT(EXTERNAL_RAM) FxSlot masterSlot;
-__NOINIT(EXTERNAL_RAM) float sendRight[kFrames];
 // Effect memory (delay lines), a fixed share per slot, carved out of the sample pool (EFFECT_BUS_POOL_SIZE in
 // mtStructs.h). Send slots can hold a reverb and get fxbus::kRevMemFloats; buses and master only need Mod FX.
 __NOINIT(EXTERNAL_RAM) float sendPool[fxbus::kSends][fxbus::kRevMemFloats];
@@ -188,30 +189,118 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
         return;
     }
 
-    bool sendUsed[fxbus::kSends] = {};
-    bool returnUsed = false;
+    const uint8_t routing = sendRouting < fxbus::kSendRoutingCount
+                              ? sendRouting
+                              : fxbus::kSendAllToMaster;
+    const uint8_t returns = sendReturns == fxbus::kSendReturnsPostMaster
+                              ? fxbus::kSendReturnsPostMaster
+                              : fxbus::kSendReturnsPreMaster;
 
-    auto addToSend = [&](int s, const audio_block_t* block)
+    bool sendUsed[fxbus::kSends] = {};
+    bool sendStereo[fxbus::kSends] = {};
+    for (int s = 0; s < fxbus::kSends; s++)
+        sendStereo[s] = sendStereoActive[s];
+    bool preReturnUsed = false;
+    bool postReturnUsed = false;
+
+    auto addMonoToSend = [&](int s, const audio_block_t* block)
     {
         if (block == nullptr)
             return;
         if (!sendUsed[s])
         {
-            load(sendBuffer[s], block);
+            load(sendBuffer[s][0], block);
+            load(sendBuffer[s][1], block);
             sendUsed[s] = true;
         }
         else
-            accumulate(sendBuffer[s], block);
+        {
+            accumulate(sendBuffer[s][0], block);
+            accumulate(sendBuffer[s][1], block);
+        }
     };
-    auto clearReturn = [&]()
+    auto addStereoToSend = [&](int s, const float* left, const float* right)
     {
-        if (returnUsed)
-            return;
-        memset(returnBuffer, 0, sizeof(returnBuffer));
-        returnUsed = true;
+        if (!sendUsed[s])
+        {
+            memcpy(sendBuffer[s][0], left, sizeof(sendBuffer[s][0]));
+            memcpy(sendBuffer[s][1], right, sizeof(sendBuffer[s][1]));
+            sendUsed[s] = true;
+        }
+        else
+        {
+            for (int i = 0; i < kFrames; i++)
+            {
+                sendBuffer[s][0][i] += left[i];
+                sendBuffer[s][1][i] += right[i];
+            }
+        }
+        sendStereo[s] = true;
+        sendStereoActive[s] = true;
+    };
+    auto clearPreReturn = [&]()
+    {
+        if (!preReturnUsed)
+        {
+            memset(preReturnBuffer, 0, sizeof(preReturnBuffer));
+            preReturnUsed = true;
+        }
+    };
+    auto clearPostReturn = [&]()
+    {
+        if (!postReturnUsed)
+        {
+            memset(postReturnBuffer, 0, sizeof(postReturnBuffer));
+            postReturnUsed = true;
+        }
+    };
+    auto addMasterReturn = [&](const float* left, const float* right)
+    {
+        if (returns == fxbus::kSendReturnsPostMaster)
+        {
+            clearPostReturn();
+            for (int i = 0; i < kFrames; i++)
+            {
+                postReturnBuffer[0][i] += left[i];
+                postReturnBuffer[1][i] += right[i];
+            }
+        }
+        else
+        {
+            clearPreReturn();
+            for (int i = 0; i < kFrames; i++)
+            {
+                preReturnBuffer[0][i] += left[i];
+                preReturnBuffer[1][i] += right[i];
+            }
+        }
+    };
+    auto routeSendOutput = [&](int s, const float* left, const float* right)
+    {
+        const uint8_t destination = fxbus::sendDestination(routing, s);
+        if (destination == fxbus::kSendDestinationMaster)
+            addMasterReturn(left, right);
+        else
+            addStereoToSend(destination, left, right);
+    };
+    auto transmitStereo = [&](const float* left, const float* right, int outLeft, int outRight)
+    {
+        audio_block_t* blockLeft = allocate();
+        audio_block_t* blockRight = allocate();
+        if (blockLeft && blockRight)
+        {
+            store(blockLeft, left);
+            store(blockRight, right);
+            transmit(blockLeft, outLeft);
+            transmit(blockRight, outRight);
+        }
+        if (blockLeft)
+            release(blockLeft);
+        if (blockRight)
+            release(blockRight);
     };
 
-    // Buses: insert effect, level, then post-effect taps into the sends.
+    // Bus inserts and their post-effect taps remain stereo. Their returns always enter before Master FX.
     for (int b = 0; b < fxbus::kBuses; b++)
     {
         const fxbus::Coeffs& c = bus[b].prepare();
@@ -232,9 +321,9 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
                 fxbus::process(bus[b].state, c, busBuffer[0], busBuffer[1], kFrames);
                 bus[b].quiet = !hasInput && settled(bus[b].state, c, busBuffer[0], busBuffer[1]);
             }
-            clearReturn();
-            addRamped(returnBuffer[0], busBuffer[0], from, to);
-            addRamped(returnBuffer[1], busBuffer[1], from, to);
+            clearPreReturn();
+            addRamped(preReturnBuffer[0], busBuffer[0], from, to);
+            addRamped(preReturnBuffer[1], busBuffer[1], from, to);
             busMeter[b].add(busBuffer[0], busBuffer[1], kFrames);
         }
 
@@ -250,60 +339,113 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
                 memset(sendBuffer[s], 0, sizeof(sendBuffer[s]));
                 sendUsed[s] = true;
             }
-            addRamped(sendBuffer[s], busBuffer[0], 0.5f * sendFrom, 0.5f * sendTo);
-            addRamped(sendBuffer[s], busBuffer[1], 0.5f * sendFrom, 0.5f * sendTo);
+            // Bus-to-send taps retain their existing mono-summed behaviour.
+            addRamped(sendBuffer[s][0], busBuffer[0], 0.5f * sendFrom, 0.5f * sendTo);
+            addRamped(sendBuffer[s][0], busBuffer[1], 0.5f * sendFrom, 0.5f * sendTo);
+            addRamped(sendBuffer[s][1], busBuffer[0], 0.5f * sendFrom, 0.5f * sendTo);
+            addRamped(sendBuffer[s][1], busBuffer[1], 0.5f * sendFrom, 0.5f * sendTo);
         }
     }
 
-    // Sends
+    bool delayReturnRouted = false;
+    bool reverbReturnRouted = false;
+
+    // Sends are deliberately processed in ascending order. A processed stereo output can therefore
+    // be accumulated into a later send's input before that send is processed in this same block.
     for (int s = 0; s < fxbus::kSends; s++)
     {
         const fxbus::Coeffs& c = send[s].prepare();
         audio_block_t* direct = s == 0 ? in[kInSend1] : (s == 1 ? in[kInSend2] : in[kInSend3]);
         audio_block_t* extra = s == 0 ? in[kInSynthSend1] : nullptr;
+        addMonoToSend(s, direct);
+        addMonoToSend(s, extra);
 
         if (c.type == fxbus::kDelay || c.type == fxbus::kReverb)
         {
-            const int out = c.type == fxbus::kDelay ? kOutDelay : kOutReverb;
-            if (!sendUsed[s] && extra == nullptr)
+            // The stock Delay and Reverb remain their existing DSP nodes. Their stereo output returns
+            // to this rack on the following audio block, where it can be routed onward or to Master.
+            if (sendUsed[s])
             {
-                if (direct)
-                    transmit(direct, out); // the stock path: hand the mix block straight on
-                continue;
+                if (c.type == fxbus::kDelay)
+                    transmitStereo(sendBuffer[s][0], sendBuffer[s][1], kOutDelayLeft, kOutDelayRight);
+                else
+                    transmitStereo(sendBuffer[s][0], sendBuffer[s][1], kOutReverbLeft, kOutReverbRight);
             }
-            addToSend(s, direct);
-            addToSend(s, extra);
-            audio_block_t* block = allocate();
-            if (block)
+
+            audio_block_t* returnL = c.type == fxbus::kDelay ? in[kInDelayReturnLeft]
+                                                              : in[kInReverbReturnLeft];
+            audio_block_t* returnR = c.type == fxbus::kDelay ? in[kInDelayReturnRight]
+                                                              : in[kInReverbReturnRight];
+            if (c.type == fxbus::kDelay)
+                delayReturnRouted = true;
+            else
+                reverbReturnRouted = true;
+            sendStereoActive[s] = false;
+
+            if (returnL || returnR)
             {
-                store(block, sendBuffer[s]);
-                transmit(block, out);
-                release(block);
+                load(sendBuffer[s][0], returnL);
+                load(sendBuffer[s][1], returnR);
+                routeSendOutput(s, sendBuffer[s][0], sendBuffer[s][1]);
+                sendMeter[s].add(sendBuffer[s][0], sendBuffer[s][1], kFrames);
             }
             continue;
         }
 
         if (!fxbus::isRackFx(c.type))
+        {
+            sendStereoActive[s] = false;
             continue;
+        }
 
-        addToSend(s, direct);
-        addToSend(s, extra);
         const bool hasInput = sendUsed[s];
         if (!hasInput && send[s].quiet)
+        {
+            sendStereoActive[s] = false;
             continue;
+        }
         if (!hasInput)
             memset(sendBuffer[s], 0, sizeof(sendBuffer[s]));
-        // The send input is mono. Effects that make a stereo image (Mod FX, the reverbs) get the mono signal on both
-        // channels and return left and right separately; the others return the mono result to both sides.
-        const bool stereoOut = fxbus::makesStereo(c);
-        if (stereoOut)
-            memcpy(sendRight, sendBuffer[s], sizeof(sendRight));
-        fxbus::process(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr, kFrames);
-        send[s].quiet = !hasInput && settled(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr);
-        clearReturn();
-        addRamped(returnBuffer[0], sendBuffer[s], 1.0f, 1.0f);
-        addRamped(returnBuffer[1], stereoOut ? sendRight : sendBuffer[s], 1.0f, 1.0f);
-        sendMeter[s].add(sendBuffer[s], nullptr, kFrames);
+
+        if (sendStereo[s])
+        {
+            // A previous send has already created a stereo image. Do not collapse it to mono.
+            fxbus::process(send[s].state, c, sendBuffer[s][0], sendBuffer[s][1], kFrames);
+        }
+        else
+        {
+            // Preserve the existing low-cost mono path for ordinary track taps.
+            const bool stereoOut = fxbus::makesStereo(c);
+            if (stereoOut)
+                memcpy(sendBuffer[s][1], sendBuffer[s][0], sizeof(sendBuffer[s][1]));
+            fxbus::process(send[s].state, c, sendBuffer[s][0],
+                           stereoOut ? sendBuffer[s][1] : nullptr, kFrames);
+            if (!stereoOut)
+                memcpy(sendBuffer[s][1], sendBuffer[s][0], sizeof(sendBuffer[s][1]));
+            else
+                sendStereo[s] = true;
+        }
+
+        send[s].quiet = !hasInput &&
+                        settled(send[s].state, c, sendBuffer[s][0], sendBuffer[s][1]);
+        sendStereoActive[s] = sendStereo[s] && !send[s].quiet;
+        routeSendOutput(s, sendBuffer[s][0], sendBuffer[s][1]);
+        sendMeter[s].add(sendBuffer[s][0], sendBuffer[s][1], kFrames);
+    }
+
+    // If a legacy effect is changed to another type while its tail is still sounding, do not discard
+    // that tail. Until the slot is assigned again, let the remaining return reach Master.
+    if (!delayReturnRouted && (in[kInDelayReturnLeft] || in[kInDelayReturnRight]))
+    {
+        load(legacyReturnBuffer[0], in[kInDelayReturnLeft]);
+        load(legacyReturnBuffer[1], in[kInDelayReturnRight]);
+        addMasterReturn(legacyReturnBuffer[0], legacyReturnBuffer[1]);
+    }
+    if (!reverbReturnRouted && (in[kInReverbReturnLeft] || in[kInReverbReturnRight]))
+    {
+        load(legacyReturnBuffer[0], in[kInReverbReturnLeft]);
+        load(legacyReturnBuffer[1], in[kInReverbReturnRight]);
+        addMasterReturn(legacyReturnBuffer[0], legacyReturnBuffer[1]);
     }
 
     for (int i = 0; i < kInputs; i++)
@@ -312,15 +454,28 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
             release(in[i]);
     }
 
-    if (returnUsed)
+    if (preReturnUsed)
     {
         for (int ch = 0; ch < 2; ch++)
         {
             audio_block_t* block = allocate();
             if (block)
             {
-                store(block, returnBuffer[ch]);
+                store(block, preReturnBuffer[ch]);
                 transmit(block, ch);
+                release(block);
+            }
+        }
+    }
+    if (postReturnUsed)
+    {
+        for (int ch = 0; ch < 2; ch++)
+        {
+            audio_block_t* block = allocate();
+            if (block)
+            {
+                store(block, postReturnBuffer[ch]);
+                transmit(block, kOutPostReturnLeft + ch);
                 release(block);
             }
         }

@@ -5,7 +5,7 @@
 //
 // Nothing in the project or instrument file formats moves. The bytes live in space those formats already
 // reserve and that stock firmware writes as zero:
-//   - project:    strMtValues::midiInstrument[16].reserved[7]  (112 bytes, 81 used here)
+//   - project:    strMtValues::midiInstrument[16].reserved[7]  (112 bytes, 83 used here)
 //   - instrument: strInstrument::sampleModReserved[0..1]        (Send 1 amount, Bus Select)
 // Zero always means "default", so existing projects open with stock routing and sound.
 
@@ -30,6 +30,33 @@ static constexpr int kSends = 3;
 static constexpr int kBuses = 3;
 static constexpr int kSynthSlots = 3;
 static constexpr int kInputSources = 3;
+
+enum SendRouting : uint8_t
+{
+    kSendAllToMaster = 0,
+    kSend1To2To3,
+    kSend1To3,
+    kSend2To3,
+    kSend1And2To3,
+    kSend1To2,
+    kSendRoutingCount
+};
+
+enum SendReturns : uint8_t
+{
+    kSendReturnsPreMaster = 0,
+    kSendReturnsPostMaster,
+    kSendReturnsCount
+};
+
+enum SendDestination : uint8_t
+{
+    kSendDestination1 = 0,
+    kSendDestination2,
+    kSendDestination3,
+    kSendDestinationMaster
+};
+
 // Mixer fader step that is 0 dB (the same as the stock volume defaults).
 static constexpr uint8_t kUnityVolume = 86;
 
@@ -49,6 +76,8 @@ enum Layout : int
     kOffSynthSend1,                                      // [part] 0..100
     kOffSynthBus = kOffSynthSend1 + kSynthSlots,         // [part] 0 = Master, 1..3
     kOffInputSource = kOffSynthBus + kSynthSlots,        // 0 = Line In, 1 = Lowgain Mic, 2 = Highgain Mic
+    kOffSendRouting,                                     // 0 = All > Mstr; 1..5 = routing topologies
+    kOffSendReturns,                                     // 0 = Pre-Master, 1 = Post-Master
     kOffEnd
 };
 
@@ -74,7 +103,7 @@ uint8_t slotType(const Store& store, int slot)
     const uint8_t type = raw - 1;
     if (slot >= kSlotBus1 && isSendOnly(type))
         return kBypass;
-    if (slot <= kSlotSend3 && (type == kEq || type == kDirt)) // inserts only: sends are mono, see docs
+    if (slot <= kSlotSend3 && (type == kEq || type == kDirt)) // keep the existing send-only type list; routed inputs may be stereo
         return kBypass;
     return type;
 }
@@ -175,6 +204,70 @@ inline uint8_t encodeVolume(int volume)
     if (volume == kUnityVolume)
         return 0;
     return (uint8_t)((volume < 0 ? 0 : (volume > 100 ? 100 : volume)) + 1);
+}
+
+template<class Store>
+inline uint8_t sendRouting(const Store& store)
+{
+    const uint8_t value = store.get(kOffSendRouting);
+    return value < kSendRoutingCount ? value : kSendAllToMaster;
+}
+
+template<class Store>
+inline uint8_t sendReturns(const Store& store)
+{
+    const uint8_t value = store.get(kOffSendReturns);
+    return value < kSendReturnsCount ? value : kSendReturnsPreMaster;
+}
+
+template<class Store>
+inline void setSendRouting(Store& store, int value)
+{
+    if (value >= 0 && value < kSendRoutingCount)
+        store.set(kOffSendRouting, (uint8_t)value);
+}
+
+template<class Store>
+inline void setSendReturns(Store& store, int value)
+{
+    if (value >= 0 && value < kSendReturnsCount)
+        store.set(kOffSendReturns, (uint8_t)value);
+}
+
+inline uint8_t sendDestination(int routing, int send)
+{
+    if (send < 0 || send >= kSends)
+        return kSendDestinationMaster;
+    switch (routing)
+    {
+        case kSend1To2To3:
+            return send == 0 ? kSendDestination2
+                             : (send == 1 ? kSendDestination3 : kSendDestinationMaster);
+        case kSend1To3:
+            return send == 0 ? kSendDestination3 : kSendDestinationMaster;
+        case kSend2To3:
+            return send == 1 ? kSendDestination3 : kSendDestinationMaster;
+        case kSend1And2To3:
+            return send < 2 ? kSendDestination3 : kSendDestinationMaster;
+        case kSend1To2:
+            return send == 0 ? kSendDestination2 : kSendDestinationMaster;
+        case kSendAllToMaster:
+        default:
+            return kSendDestinationMaster;
+    }
+}
+
+inline const char* sendRoutingName(int routing)
+{
+    static const char* const names[kSendRoutingCount] = {
+        "All > Mstr", "1 > 2 > 3", "1 > 3", "2 > 3", "1+2 > 3", "1 > 2"
+    };
+    return names[routing >= 0 && routing < kSendRoutingCount ? routing : kSendAllToMaster];
+}
+
+inline const char* sendReturnsName(int returns)
+{
+    return returns == kSendReturnsPostMaster ? "Post-Master" : "Pre-Master";
 }
 
 inline uint8_t percent(int value)

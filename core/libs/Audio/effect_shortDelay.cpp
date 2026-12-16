@@ -170,80 +170,88 @@ static bool isZeroOrMissing(const audio_block_t* block)
 
 AUDIO_CORE_RAM void AudioEffectShortDelay::update(void)
 {
-    audio_block_t* input;
-    audio_block_t* outputLeft;
-    audio_block_t* outputRight;
+    audio_block_t* inputLeft = receiveReadOnly(0);
+    audio_block_t* inputRight = receiveReadOnly(1);
+    audio_block_t* outputLeft = nullptr;
+    audio_block_t* outputRight = nullptr;
 
-    input = receiveReadOnly(0);
+    int16_t* const leftData = inputLeft != nullptr ? inputLeft->data
+                                                   : (inputRight != nullptr ? inputRight->data : zeroblock);
+    int16_t* const rightData = inputRight != nullptr ? inputRight->data
+                                                     : (inputLeft != nullptr ? inputLeft->data : zeroblock);
+    bool identicalInput = true;
+    for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+    {
+        if (leftData[i] != rightData[i])
+        {
+            identicalInput = false;
+            break;
+        }
+    }
+    const bool useStereo = !identicalInput || stereoProcessing;
+
 #ifdef AUDIO_NULL_IS_SILENCE
-    const bool silentInput = isZeroOrMissing(input);
-    if (!noRefresh && timeInSamples >= 1 && quietSamplesCount >= timeInSamples &&
-        (lastFilterInRight | lastFilterInLeft | lastFilterInMono | lastFilterOutRight | lastFilterOutLeft | lastFilterOutMono) == 0 &&
-        silentInput)
+    const bool silentInput = isZeroOrMissing(inputLeft) && isZeroOrMissing(inputRight);
+    if (!stereoProcessing && !noRefresh && timeInSamples >= 1 &&
+        quietSamplesCount >= timeInSamples &&
+        (lastFilterInRight | lastFilterInLeft | lastFilterInMono | lastFilterOutRight |
+         lastFilterOutLeft | lastFilterOutMono) == 0 && silentInput)
     {
         syncIdleMode(isPingpong != 0);
-        // Silent input, the last timeInSamples values written to the lines were zero (so the whole delay window is) and the filters are
-        // at rest: delayed samples, filter outputs and the values to write are zero, as in every one of the 128 steps of process().
-        // What process() would do is write 128 zeros to each line that runs, move the head and count 128 silent samples. Same state, same
-        // output (zero, so nothing is transmitted). The line that does not run is zeroed too, so it never replays an old echo.
-        const uint32_t headSampleIdx = headIdx & delaylineLengthMask; // a multiple of 128, the block never wraps
+        const uint32_t headSampleIdx = headIdx & delaylineLengthMask;
         memset(&pingpongDelaylineRight[headSampleIdx], 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
         memset(&pingpongDelaylineLeft[headSampleIdx], 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
         memset(&monoDelayline[headSampleIdx], 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
         headIdx += AUDIO_BLOCK_SAMPLES;
-        // the sets that run (one, or two during a mode switch) wrote this block of zeros: their history grows, the crossfade waits
         ppDepth = std::min<uint32_t>(ppDepth + AUDIO_BLOCK_SAMPLES, MAX_DELAYLINE_LENGTH);
         monoDepth = std::min<uint32_t>(monoDepth + AUDIO_BLOCK_SAMPLES, MAX_DELAYLINE_LENGTH);
         silentSamplesCount = std::min<uint32_t>(silentSamplesCount + AUDIO_BLOCK_SAMPLES, MAX_DELAYLINE_LENGTH);
         quietSamplesCount = std::min<uint32_t>(quietSamplesCount + AUDIO_BLOCK_SAMPLES, MAX_DELAYLINE_LENGTH);
         zeroedAllSamples = std::min<uint32_t>(zeroedAllSamples + AUDIO_BLOCK_SAMPLES, MAX_DELAYLINE_LENGTH);
-        if (input != nullptr)
-        {
-            release(input);
-        }
+        if (inputLeft)
+            release(inputLeft);
+        if (inputRight)
+            release(inputRight);
         return;
     }
 #endif
+
     outputLeft = allocate();
     outputRight = allocate();
-
     bool processed = false;
 
     if (outputLeft != nullptr && outputRight != nullptr)
     {
-#ifdef AUDIO_NULL_IS_SILENCE
-        int16_t* const inputData = input != nullptr ? input->data : zeroblock;
-        processed = silentInput
-                      ? processBlock<true>(inputData, outputLeft->data, outputRight->data, AUDIO_BLOCK_SAMPLES)
-                      : processBlock<false>(inputData, outputLeft->data, outputRight->data, AUDIO_BLOCK_SAMPLES);
-#else
-        processed = process(input != nullptr ? input->data : zeroblock,
-                            outputLeft->data,
-                            outputRight->data,
-                            AUDIO_BLOCK_SAMPLES);
-#endif
+        if (useStereo)
+            processed = processStereo(leftData, rightData, outputLeft->data, outputRight->data,
+                                      AUDIO_BLOCK_SAMPLES);
+        else
+            processed = process(leftData, outputLeft->data, outputRight->data, AUDIO_BLOCK_SAMPLES);
     }
+
+    const uint32_t stereoQuietThreshold =
+      timeInSamples > AUDIO_BLOCK_SAMPLES ? timeInSamples : AUDIO_BLOCK_SAMPLES;
+    if (useStereo && identicalInput && silentSamplesCount >= stereoQuietThreshold &&
+        (lastFilterInRight | lastFilterInLeft | lastFilterInMono | lastFilterOutRight |
+         lastFilterOutLeft | lastFilterOutMono) == 0)
+        stereoProcessing = false;
 
     if (outputRight != nullptr)
     {
         if (processed)
-        {
             transmit(outputRight, 0);
-        }
         release(outputRight);
     }
     if (outputLeft != nullptr)
     {
         if (processed)
-        {
             transmit(outputLeft, 1);
-        }
         release(outputLeft);
     }
-    if (input != nullptr)
-    {
-        release(input);
-    }
+    if (inputLeft)
+        release(inputLeft);
+    if (inputRight)
+        release(inputRight);
 }
 
 AUDIO_CORE_RAM bool AudioEffectShortDelay::process(int16_t input[],
@@ -251,6 +259,7 @@ AUDIO_CORE_RAM bool AudioEffectShortDelay::process(int16_t input[],
                                                int16_t outputRight[],
                                                int sampleCount)
 {
+    stereoProcessing = false;
     return processBlock<false>(input, outputLeft, outputRight, sampleCount);
 }
 
@@ -263,6 +272,138 @@ inline int32_t clamp16(int32_t v)
     return v > 32767 ? 32767 : (v < -32768 ? -32768 : v);
 }
 } // namespace
+
+// Stereo input is used when another Send FX has fed this delay. The stock mono
+// path remains unchanged; this path uses the existing stereo delay lines.
+AUDIO_CORE_RAM bool AudioEffectShortDelay::processStereo(int16_t inputLeft[],
+                                                         int16_t inputRight[],
+                                                         int16_t outputLeft[],
+                                                         int16_t outputRight[],
+                                                         int sampleCount)
+{
+    if (noRefresh)
+        return false;
+
+    stereoProcessing = true;
+    if (!ppLive)
+    {
+        if (monoLive)
+            startMode(true);
+        else
+        {
+            ppLive = true;
+            ppDepth = MAX_DELAYLINE_LENGTH;
+            ppWeight = kFadeOne;
+        }
+    }
+
+    const int32_t a0 = filterCoeffs.a0;
+    const int32_t a1 = filterCoeffs.a1;
+    const int32_t b1 = filterCoeffs.b1;
+    const int32_t fb = feedback;
+    uint32_t head = headIdx;
+    uint32_t depth = ppDepth;
+    uint32_t silent = silentSamplesCount;
+#ifdef AUDIO_NULL_IS_SILENCE
+    uint32_t quiet = quietSamplesCount;
+    uint32_t zeroed = zeroedAllSamples;
+#endif
+    int32_t inL = lastFilterInLeft;
+    int32_t inR = lastFilterInRight;
+    int32_t outLState = lastFilterOutLeft;
+    int32_t outRState = lastFilterOutRight;
+    int32_t anyNonZero = 0;
+    const uint32_t delay = timeInSamples;
+
+    for (int sample = 0; sample < sampleCount; sample++)
+    {
+        const uint32_t d = (head - delay) & delaylineLengthMask;
+        int16_t delayedL = 0;
+        int16_t delayedR = 0;
+        if (delay <= depth)
+        {
+            delayedL = pingpongDelaylineLeft[d];
+            delayedR = pingpongDelaylineRight[d];
+        }
+        else if (delay <= depth + ppSeed)
+        {
+            delayedL = monoDelayline[d];
+        }
+
+        const int32_t filteredL =
+          (a0 * delayedL + a1 * inL - b1 * outLState) / (1 << kFilterCoeffsShift);
+        const int32_t filteredR =
+          (a0 * delayedR + a1 * inR - b1 * outRState) / (1 << kFilterCoeffsShift);
+        inL = delayedL;
+        inR = delayedR;
+        outLState = filteredL;
+        outRState = filteredR;
+
+        const int16_t outL = (int16_t)filteredL;
+        const int16_t outR = (int16_t)filteredR;
+        outputLeft[sample] = outL;
+        outputRight[sample] = outR;
+
+        const int32_t inputL = ((int32_t)inputLeft[sample]) << kFeedbackShift;
+        const int32_t inputR = ((int32_t)inputRight[sample]) << kFeedbackShift;
+        const int32_t feedbackL = isPingpong ? filteredR : filteredL;
+        const int32_t feedbackR = isPingpong ? filteredL : filteredR;
+        const int32_t nL = inputL + feedbackL * fb;
+        const int32_t nR = inputR + feedbackR * fb;
+        const int16_t writeL = (int16_t)signed_saturate_rshift(
+          nL + (nL < 0 ? kFeedbackRoundBias : 0), 16, kFeedbackShift);
+        const int16_t writeR = (int16_t)signed_saturate_rshift(
+          nR + (nR < 0 ? kFeedbackRoundBias : 0), 16, kFeedbackShift);
+
+        const uint32_t h = head++ & delaylineLengthMask;
+        pingpongDelaylineLeft[h] = writeL;
+        pingpongDelaylineRight[h] = writeR;
+        monoDelayline[h] = 0;
+
+        anyNonZero |= outL | outR | writeL | writeR;
+        if (outL == 0 && outR == 0 && writeL == 0 && writeR == 0)
+        {
+            if (silent < MAX_DELAYLINE_LENGTH)
+                silent++;
+#ifdef AUDIO_NULL_IS_SILENCE
+            if (quiet < MAX_DELAYLINE_LENGTH)
+                quiet++;
+            if (zeroed < MAX_DELAYLINE_LENGTH)
+                zeroed++;
+#endif
+        }
+        else
+        {
+            silent = 0;
+#ifdef AUDIO_NULL_IS_SILENCE
+            quiet = 0;
+            zeroed = 0;
+#endif
+        }
+        if (depth < MAX_DELAYLINE_LENGTH)
+            depth++;
+    }
+
+    lastFilterInLeft = inL;
+    lastFilterInRight = inR;
+    lastFilterOutLeft = outLState;
+    lastFilterOutRight = outRState;
+    headIdx = head;
+    ppDepth = depth;
+    ppLive = true;
+    ppWeight = kFadeOne;
+    silentSamplesCount = silent;
+#ifdef AUDIO_NULL_IS_SILENCE
+    quietSamplesCount = quiet;
+    zeroedAllSamples = zeroed;
+#endif
+    if (depth >= delay)
+    {
+        monoLive = false;
+        ppSeed = 0;
+    }
+    return anyNonZero != 0;
+}
 
 // The set of the requested mode goes live (depth 0) next to the one that runs. Its filter states continue those of the old set so the
 // first filtered sample is what the old mode would have produced, and its reads older than its depth come from the old set's lines.
