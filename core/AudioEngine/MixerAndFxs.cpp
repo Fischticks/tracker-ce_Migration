@@ -53,6 +53,14 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
           new AudioConnection(&tracksAndSendsMixer[channel], 0, &masterFx, channel));
         connections.push_back(new AudioConnection(
           &masterFx, channel, &postMasterMixer[channel], 0));
+
+        // Stock Send FX can return directly to either insertion point. The rack
+        // controls these mixer gains so only the selected return path is audible.
+        connections.push_back(new AudioConnection(
+          &shortDelay, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kDelayChannel));
+        connections.push_back(new AudioConnection(
+          &polyverb, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kReverbChannel));
+
         connections.push_back(new AudioConnection(
           &rack, AudioEffectRack::kOutPostReturnLeft + channel, &postMasterMixer[channel], 1));
         connections.push_back(new AudioConnection(
