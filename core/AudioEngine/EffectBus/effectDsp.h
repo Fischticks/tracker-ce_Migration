@@ -743,14 +743,22 @@ static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r,
     int w = s.writePos;
     float lfo = s.lfo;
 
+    // The depth/feedback/mix slew runs once per 8 samples (the same time constant as 0.002 per sample).
+    float depth = s.smooth[0], fb = s.smooth[1] * fbScale, mix = s.smooth[2];
+    float depthSamples = 0.0f, wetGain = 1.0f;
     for (int i = 0; i < n; i++)
     {
-        s.smooth[0] += (c.modDepth - s.smooth[0]) * 0.002f;
-        s.smooth[1] += (c.modFb - s.smooth[1]) * 0.002f;
-        s.smooth[2] += (c.modMix - s.smooth[2]) * 0.002f;
-        const float depth = s.smooth[0];
-        const float fb = s.smooth[1] * fbScale;
-        const float mix = s.smooth[2];
+        if ((i & 7) == 0)
+        {
+            s.smooth[0] += (c.modDepth - s.smooth[0]) * 0.0159f;
+            s.smooth[1] += (c.modFb - s.smooth[1]) * 0.0159f;
+            s.smooth[2] += (c.modMix - s.smooth[2]) * 0.0159f;
+            depth = s.smooth[0];
+            fb = s.smooth[1] * fbScale;
+            mix = s.smooth[2];
+            depthSamples = depth * 0.007f * sampleRate;
+            wetGain = 1.0f - 0.6f * fxAbs(fb);
+        }
         lfo += c.modInc;
         if (lfo >= 1.0f)
             lfo -= 1.0f;
@@ -791,9 +799,9 @@ static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r,
             {
                 float delay;
                 if (c.mode == kModChorus)
-                    delay = 0.012f * sampleRate + m * depth * 0.007f * sampleRate;
+                    delay = 0.012f * sampleRate + m * depthSamples;
                 else
-                    delay = 0.0008f * sampleRate + (0.5f + 0.5f * m) * depth * 0.007f * sampleRate;
+                    delay = 0.0008f * sampleRate + (0.5f + 0.5f * m) * depthSamples;
                 const float pos = (float)(w + 2 * kModLine) - delay;
                 const int ip = (int)pos;
                 const float frac = pos - (float)ip;
@@ -804,7 +812,7 @@ static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r,
                 write = write > 4.0f ? 4.0f : (write < -4.0f ? -4.0f : write);
                 line[ch][w] = fxAbs(write) < 1.0e-15f ? 0.0f : write;
                 // a high feedback comb rings loudly: bring the wet level down with it
-                wet = tap * (1.0f - 0.6f * fxAbs(fb));
+                wet = tap * wetGain;
             }
             io[ch][i] = in + mix * (wet - in);
         }

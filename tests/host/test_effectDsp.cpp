@@ -455,9 +455,10 @@ static void testShifters()
     CHECK(finite);
 }
 
-// Output energy of default-parameter runs, recorded from the implementation before the optimisation pass (Stage 4).
-// The optimised reverbs, phaser and frequency shifter must stay within 0.1 % of it, so the sound they were
-// hardware tested with is kept.
+// Output energy of default-parameter runs. The values were recorded from the Stage 3 implementation (hardware tested);
+// Stage 4 and 5 must stay within 0.1 % of them, except the Spring, whose dispersion chain was shortened from 36 to 24
+// stages in Stage 5 (its reference is the new value). The Hall modulation fix does not show at default settings in
+// this short run.
 static void testOptimisationRegression()
 {
     struct Ref
@@ -466,7 +467,7 @@ static void testOptimisationRegression()
         double left, right;
     };
     const Ref refs[] = {
-        { kPlate, 1.515445e+01, 1.549794e+01 }, { kSpring, 1.436761e+01, 1.291655e+01 },
+        { kPlate, 1.515445e+01, 1.549794e+01 }, { kSpring, 1.399466e+01, 1.253761e+01 },
         { kRoom, 1.347602e+01, 1.271641e+01 },  { kHall, 8.625175e+00, 8.919069e+00 },
         { kGated, 1.565441e+01, 1.502060e+01 }, { kMod, 6.544150e+01, 7.185403e+01 },
         { kFreqShift, 4.070446e+01, 4.070446e+01 },
@@ -553,6 +554,38 @@ static void testMonoPaths()
         CHECK(makesStereo(makeCoeffs(kRingMod, q, kRate)));
         CHECK(makesStereo(makeCoeffs(kMod, p, kRate)));
     }
+}
+
+// The Hall's modulation must stay within +/-2.5 samples of each line's target length over a whole LFO cycle (before
+// Stage 5 the phase was not wrapped and lines 2-7 swung by hundreds of samples).
+static void testHallModulationRange()
+{
+    static float mem[kRevMemFloats];
+    int p[kMaxParams] = {};
+    for (int i = 0; i < paramCount(kHall); i++)
+        p[i] = paramSpec(kHall, i).def;
+    State s = {};
+    s.mem = mem;
+    s.memFloats = kRevMemFloats;
+    resetState(s);
+    const Coeffs c = makeCoeffs(kHall, p, kRate);
+    float l[128], r[128];
+    float worst = 0;
+    for (int b = 0; b < 1200; b++) // 3.5 seconds, more than a 0.4 Hz cycle
+    {
+        for (int i = 0; i < 128; i++)
+            l[i] = r[i] = b < 4 ? 0.5f : 0.0f;
+        process(s, c, l, r, 128);
+        const float scale = 0.5f + c.rev.size;
+        for (int k = 0; k < 8; k++)
+        {
+            const float dev = fabsf(s.rv.fdnLen[k] - kHallLens[k] * scale);
+            if (dev > worst)
+                worst = dev;
+        }
+    }
+    CHECK(worst <= 2.6f);
+    CHECK(worst > 1.0f); // and it really modulates
 }
 
 static void testLayout()
@@ -657,6 +690,7 @@ int main()
     testShifters();
     testOptimisationRegression();
     testMonoPaths();
+    testHallModulationRange();
     testLayout();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

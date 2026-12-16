@@ -3,7 +3,9 @@
 
 // Send-only reverbs for the Effect Bus: Plate, Spring, Room, Hall and Gated. No firmware dependencies (host
 // tested). Mono in, stereo out: the send input is mono, so every algorithm builds its own stereo image.
-// All delay memory comes from one block handed in by the rack (kRevMemFloats floats per send slot).
+// All delay memory comes from one block handed in by the rack (kRevMemFloats floats = twice as many 16 bit samples,
+// per send slot). The delay lines are stored as 16 bit integers (range +/-2, about -90 dB resolution): half the memory
+// of float, no denormals possible in the lines, at a small cost for the conversions.
 
 #include "effectBusConfig.h"
 #include <math.h>
@@ -24,10 +26,13 @@ inline float fxSqrt(float x)
     return __builtin_sqrtf(x);
 }
 
-static constexpr int kRevMemFloats = 40960; // 160 KB per send slot
+static constexpr int kRevMemFloats = 19968; // 78 KB per send slot, holds 39,936 16 bit samples
 static constexpr int kRevPreMax = 4410;     // 100 ms pre-delay at 44.1 kHz
 static constexpr int kRevLines = 16;
-static constexpr int kRevSpringStages = 36;
+static constexpr int kRevSpringStages = 24;
+static constexpr float kSpringA = 0.72f; // dispersion allpass coefficient
+static constexpr float kLineScale = 16384.0f;     // delay line storage: +/-2.0 full scale
+static constexpr float kLineInv = 1.0f / 16384.0f;
 
 enum RevAlgo : uint8_t { kRevPlate, kRevSpring, kRevRoom, kRevHall, kRevGated, kRevAlgos };
 
@@ -44,7 +49,7 @@ struct RevCoeffs
 
 struct RevLine
 {
-    float* b;
+    int16_t* b;
     int n;
     int w;
     float cur; // smoothed delay length
@@ -92,7 +97,8 @@ inline float lineRead(const RevLine& l, float delay)
     const int i = (int)pos;
     const float f = pos - (float)i;
     const int j = i + 1 >= l.n ? 0 : i + 1;
-    return l.b[i] + (l.b[j] - l.b[i]) * f;
+    const float x = (float)l.b[i];
+    return (x + ((float)l.b[j] - x) * f) * kLineInv;
 }
 
 // A read position that stays fixed for a block: the integer and fractional part of the delay are worked out once, so
@@ -128,13 +134,28 @@ inline float tapRead(const RevLine& l, const Tap t)
     int i1 = i0 - 1;
     if (i1 < 0)
         i1 += l.n;
-    const float a = l.b[i0];
-    return a + (l.b[i1] - a) * t.f;
+    const float a = (float)l.b[i0];
+    return (a + ((float)l.b[i1] - a) * t.f) * kLineInv;
 }
 
 inline void lineWrite(RevLine& l, float v)
 {
-    l.b[l.w] = fxAbs(v) < 1.0e-15f ? 0.0f : v;
+#if defined(__arm__) && defined(__ARM_FP) && !defined(FXBUS_PORTABLE_ROUNDING)
+    // float -> int with round-to-nearest (FPSCR default) and saturation to 16 bit: three instructions
+    float t = v * kLineScale;
+    int32_t q;
+    __asm("vcvtr.s32.f32 %0, %0" : "+t"(t));
+    __builtin_memcpy(&q, &t, sizeof q);
+    __asm("ssat %0, #16, %0" : "+r"(q));
+#else
+    // round to nearest (the offset keeps the argument positive), then saturate
+    int q = (int)(v * kLineScale + 32768.5f) - 32768;
+    if (q > 32767)
+        q = 32767;
+    else if (q < -32768)
+        q = -32768;
+#endif
+    l.b[l.w] = (int16_t)q;
     if (++l.w >= l.n)
         l.w = 0;
 }
@@ -158,7 +179,7 @@ inline float allpassT(RevLine& l, float in, float g, const Tap t)
 
 struct RevAlloc
 {
-    float* base;
+    int16_t* base;
     int total;
     int used;
     bool failed;
@@ -176,7 +197,7 @@ struct RevAlloc
         }
         l.b = base + used;
         l.n = n;
-        memset(l.b, 0, sizeof(float) * n);
+        memset(l.b, 0, sizeof(int16_t) * n);
         used += n;
         return l;
     }
@@ -204,7 +225,7 @@ static constexpr int kPlateTank[8] = { 672, 4453, 1800, 3720, 908, 4217, 2656, 3
 //   Spring:     0-1 loops
 inline bool revLayout(RevState& r, float* mem, int memFloats, uint8_t algo)
 {
-    RevAlloc a = { mem, memFloats, 0, false };
+    RevAlloc a = { (int16_t*)mem, memFloats * 2, 0, false };
     r = RevState {};
     r.pre = a.line(kRevPreMax + 2);
     switch (algo)
@@ -374,10 +395,10 @@ static FXBUS_FAST void revFdn(RevState& r, const RevCoeffs& c, float* l, float* 
         float len = cur;
         if (hall)
         {
-            // NOTE: phase + k/lines can exceed 1, where lfoSine leaves its valid range and swings far more than
-            // +/-2.5 samples. That is how the Hall has always sounded since Stage 2 (hardware tested), so it is
-            // kept as is here; wrapping the phase would be a sound change (see the optimisation report).
-            len += 2.5f * lfoSine(phase + (float)k / lines);
+            // (Before Stage 5 the phase was not wrapped here, so lines 2-7 were modulated by up to +/-245 samples.)
+            float ph = phase + (float)k / lines;
+            ph -= (float)(int)ph;
+            len += 2.5f * lfoSine(ph);
         }
         return len;
     };
@@ -488,7 +509,7 @@ static FXBUS_FAST void revSpring(RevState& r, const RevCoeffs& c, float* l, floa
     static_assert(kRevSpringStages % 4 == 0, "the chain is unrolled by four");
     const float scale = 0.6f + 0.8f * c.size;
     const float len[2] = { 1300.0f * scale, 1480.0f * scale };
-    const float chainDelay = 4.0f * kRevSpringStages; // low frequency group delay of the chain, samples
+    const float chainDelay = (1.0f + kSpringA) / (1.0f - kSpringA) * kRevSpringStages; // low frequency group delay of the chain, samples
     float g[2];
     if (r.gainKeyA == scale && r.gainKeyB == c.rt60)
     {
@@ -502,7 +523,7 @@ static FXBUS_FAST void revSpring(RevState& r, const RevCoeffs& c, float* l, floa
         r.gainKeyA = scale;
         r.gainKeyB = c.rt60;
     }
-    const float a = 0.62f;
+    const float a = kSpringA;
     const Tap preTap = makeTap(r.pre, c.pre + 1.0f);
     const Tap loopTap[2] = { makeTap(r.d[0], len[0]), makeTap(r.d[1], len[1]) };
     for (int i = 0; i < n; i++)
@@ -535,7 +556,7 @@ static FXBUS_FAST void revSpring(RevState& r, const RevCoeffs& c, float* l, floa
             // remove DC so the loop cannot drift
             const float dc = x - r.dcx[ch] + 0.995f * r.dcy[ch];
             r.dcx[ch] = x;
-            r.dcy[ch] = fxAbs(dc) < 1.0e-15f ? 0.0f : dc;
+            r.dcy[ch] = dc;
             lineWrite(r.d[ch], in + r.dcy[ch]);
             out[ch] = r.dcy[ch];
         }
@@ -544,6 +565,30 @@ static FXBUS_FAST void revSpring(RevState& r, const RevCoeffs& c, float* l, floa
         l[i] = outL;
         rr[i] = outR;
     }
+}
+
+// The delay lines are integers, so only the filter states can decay into the denormal range; flush them once a block
+// instead of testing every sample.
+inline float flushTiny(float v)
+{
+    return fxAbs(v) < 1.0e-15f ? 0.0f : v;
+}
+
+inline void revFlush(RevState& r)
+{
+    for (int k = 0; k < 8; k++)
+        r.lp[k] = flushTiny(r.lp[k]);
+    r.lpTank[0] = flushTiny(r.lpTank[0]);
+    r.lpTank[1] = flushTiny(r.lpTank[1]);
+    r.inLp = flushTiny(r.inLp);
+    for (int ch = 0; ch < 2; ch++)
+    {
+        r.dcx[ch] = flushTiny(r.dcx[ch]);
+        r.dcy[ch] = flushTiny(r.dcy[ch]);
+        for (int k = 0; k < kRevSpringStages; k++)
+            r.spring[ch][k] = flushTiny(r.spring[ch][k]);
+    }
+    r.env = flushTiny(r.env);
 }
 
 // Mono in on l, stereo out on l/r.
@@ -566,6 +611,7 @@ static FXBUS_FAST void revProcess(RevState& r, float* mem, int memFloats, const 
         case kRevSpring: revSpring(r, c, l, rr, n); break;
         default: revFdn(r, c, l, rr, n); break;
     }
+    revFlush(r);
 }
 
 } // namespace fxbus

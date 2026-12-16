@@ -76,7 +76,7 @@ const uint32_t PSYN_RAM_POOL_SIZE = (6 * 1024 * 1024);      // 6 MB for .psyn pl
 // ~54 MB: 60 MB minus 64 KB for pattern buffers, 96 KB for the display lists, 32 KB for USB audio TX buffer, and the pool above
 #ifdef MOD_EFFECT_BUS
 // Effect Bus effect memory (delay lines), taken from the sample pool.
-const uint32_t EFFECT_BUS_POOL_SIZE = 640 * 1024;
+const uint32_t EFFECT_BUS_POOL_SIZE = 364 * 1024;
 #else
 const uint32_t EFFECT_BUS_POOL_SIZE = 0;
 #endif

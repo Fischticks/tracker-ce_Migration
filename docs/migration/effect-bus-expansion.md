@@ -219,7 +219,7 @@ The default-setting output energy of the reverbs, phaser and frequency shifter i
 - Hardware: **not tested.**
 
 ### Findings that were not changed
-- **Hall modulation phase bug (present since Stage 2).** The phase passed to `lfoSine` is `lfo + k/8` and is never wrapped, so for most of each LFO cycle lines 2-7 are modulated by up to about 245 samples instead of the intended 2.5. The Hall you hardware-tested sounds that way, so the optimised code reproduces it exactly. Wrapping the phase is a one-line change; it would make the Hall's modulation much subtler (a sound change that needs your approval).
+- **Hall modulation phase bug (present since Stage 2) - fixed in Stage 5 (section 7).** The phase passed to `lfoSine` is `lfo + k/8` and is never wrapped, so for most of each LFO cycle lines 2-7 are modulated by up to about 245 samples instead of the intended 2.5. The Hall you hardware-tested sounds that way, so the optimised code reproduces it exactly. Wrapping the phase is a one-line change; it would make the Hall's modulation much subtler (a sound change that needs your approval).
 - **DTC use of the effect bus: +4.9 KB** (flag on vs off). 2,080 B is the 8 extra audio blocks from `AudioMemory(88)` (it was 80); 2,160 B is the larger audio engine object; about 500 B is the master params. Going back to `AudioMemory(80)` would return 2 KB, but needs a measurement of peak block use on hardware first.
 - Delay-line RAM: a reverb needs 148 KB (Plate), 107 KB (Hall) or about 40 KB (Spring, Room, Gated) but every send slot is allocated 160 KB. The pool is 608 of 640 KB reserved.
 
@@ -232,4 +232,45 @@ The default-setting output energy of the reverbs, phaser and frequency shifter i
 
 ### Please test
 Everything should sound as it did in Stage 3. Mainly listen for differences on: Hall (all settings), Room and Gated while turning Size, Plate, Spring, Phaser at high Rate, Freq Shifter on a send then raising Spread, Ring Mod Width up from 0. Check for crackles with several reverbs and shifters active together; CPU headroom should be noticeably better than in Stage 3.
+
+## 7. Stage 5 record: further optimisation, Hall fix, memory reduction
+**Implemented, host tested, compiled and instruction-counted; not hardware tested.** You approved sound changes where the effects still perform well in their category, so this pass includes deliberate (small) sound changes, listed below.
+
+### Changes
+1. **Hall modulation bug fixed.** The LFO phase for each delay line is now wrapped, so every line is modulated by the intended +/-2.5 samples (it was up to +/-245). **Expect the Hall to sound less wobbly/detuned than the Stage 2 version**; a host test checks the range.
+2. **Reverb delay lines are stored as 16-bit integers** (full scale +/-2.0, about -90 dB resolution, saturating) instead of 32-bit floats. The reverbs need half the memory, and the lines cannot hold denormals, so the per-sample denormal test is gone (the filter states are flushed once per block). Plate needs 74 KB, Hall 54 KB, Spring/Room/Gated 19-20 KB, so each send slot is now 78 KB instead of 160 KB. On the Cortex-M the float->int16 conversion is three instructions (`vcvtr` + `ssat`).
+3. **Effect memory pool 640 KB -> 364 KB** (`EFFECT_BUS_POOL_SIZE`; used 362 KB). **276 KB is returned to the sample pool.**
+4. **Spring dispersion chain 36 -> 24 allpass stages**, coefficient 0.62 -> 0.72 so the low-frequency delay of the chain stays about the same (about 145 samples). The "drip" chirp is a little lower in frequency range; this is a sound change to check by ear. It saves about 20% of the Spring cost.
+5. **Mod FX (chorus/flanger/phaser):** depth/feedback/mix smoothing runs every 8 samples instead of every sample (same time constant).
+
+### Instruction counts (per 128-sample block, emulated Cortex-M7; relative figures, not cycles)
+| Effect | Stage 3 | Stage 4 | Stage 5 |
+|---|---|---|---|
+| Plate | 180,600 | 83,300 | 87,600 |
+| Hall | 185,200 | 98,300 | 102,800 |
+| Spring | 112,100 | 68,800 | 53,700 |
+| Room | 94,200 | 52,800 | 56,100 |
+| Gated | 99,300 | 57,000 | 60,300 |
+| Phaser | 119,400 | 44,400 | 42,200 |
+| Chorus / Flanger | 34,100 / 34,900 | 28,000 / 28,800 | 23,400 / 24,200 |
+| Freq Shifter (stereo / mono) | 66,800 | 29,200 | 28,400 / 14,200 |
+| Pitch Shifter | 23,800 | 22,100 | 21,900 |
+| Gate | 6,100 | 5,000 | 4,800 |
+
+The 16-bit storage costs the Plate, Room, Hall and Gated about 4-6% more than Stage 4 (before the hardware-specific conversion trick it was 17-20%); the reverbs are still 44-51% cheaper than in Stage 3.
+
+### Verification
+- Host tests: 29,500 checks, 0 failures; address/UB sanitiser clean. New test: Hall modulation stays within +/-2.6 samples of target over a full LFO cycle.
+- Sound change measured against Stage 3 (all parameter sets): Plate -77 dB, Room -81 dB, Gated -80 dB (16-bit rounding only); Hall -75 dB in the short test, which does not reach the part of the LFO cycle where the bug acted; Spring differs on purpose (fewer stages); Mod -46 dB worst case with Rate and Depth at maximum.
+- The ARM rounding/saturation path (`vcvtr`/`ssat`) was checked against the portable formula in the emulator over 11,429 values: identical except 17 values that differ by one step (the portable formula loses precision near full scale).
+- Compilation: Tracker+ flag on and off, and Mini flag on. Tracker+ flag on: DTC 353,772 B (98.15%, unchanged), ITC 65.4%.
+- Hardware: **not tested.**
+
+### Left as is
+- `AudioMemory(88)` (2 KB of DTC): reducing it needs the peak block use measured on hardware.
+- Compiler flags: global effect on the whole firmware, results were mixed.
+- A shared reverb pool is no longer worth it: three Plates now fit in 222 KB.
+
+### Please test
+Hall (is the character acceptable: smoother, less pitchy), Spring (drip character, decay), 16-bit reverb tails (listen to long Plate/Hall tails at low level for graininess or hiss; saturation on loud input), Phaser/Chorus/Flanger parameter sweeps, and that the sample memory shown by the firmware has grown by about 276 KB.
 
