@@ -330,6 +330,8 @@ AUDIO_CORE_RAM bool AudioEffectShortDelay::processStereo(int16_t inputLeft[],
         else if (delay <= depth + ppSeed)
         {
             delayedL = monoDelayline[d];
+            if (!isPingpong)
+                delayedR = delayedL;
         }
 
         const int32_t filteredL =

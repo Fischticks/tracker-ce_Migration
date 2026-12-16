@@ -359,7 +359,8 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
         if (c.type == fxbus::kDelay || c.type == fxbus::kReverb)
         {
             // The stock Delay and Reverb remain their existing DSP nodes. Their stereo output returns
-            // to this rack on the following audio block, where it can be routed onward or to Master.
+            // to this rack on the following audio block for intermediate routing. Terminal Master
+            // returns use the dedicated direct mixer connections selected by effectBus::applyLevels().
             if (sendUsed[s])
             {
                 if (c.type == fxbus::kDelay)
