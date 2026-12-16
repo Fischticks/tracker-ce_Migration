@@ -580,7 +580,7 @@ class cMasterParams : public ModuleBase
     uint8_t fxPlace = 0;
 
     static constexpr uint8_t kFxLists = 3;
-    static constexpr uint8_t kFxListLines = 12;
+    static constexpr uint8_t kFxListLines = fxbus::kFxTypeCount;
     hControl fxList[kFxLists];
     strList fxListData[kFxLists];
     const char* fxListTexts[kFxLists][kFxListLines] = {};

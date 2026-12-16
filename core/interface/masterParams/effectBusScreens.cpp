@@ -142,6 +142,9 @@ uint8_t fillTypeList(uint8_t listIndex, int slot, uint8_t& count)
     {
         if (!fxbus::typeAllowed(effectBus::project, slot, type))
             continue;
+        // Keep the UI buffer safe if the effect registry and list capacity ever diverge.
+        if (count >= cMasterParams::kFxListLines)
+            break;
         if (type == current)
             selected = count;
         masterParams.fxListTexts[listIndex][count++] = fxbus::fxName(type);

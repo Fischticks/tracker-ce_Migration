@@ -598,6 +598,20 @@ static void testLayout()
     for (int slot = kSlotBus1; slot <= kSlotMaster; slot++)
         CHECK(slotType(m, slot) == kBypass);
 
+    // The Send FX screen builds all three lists together. The default project has
+    // 12, 13 and 13 allowed entries respectively; the UI row must hold the full
+    // effect registry, not an arbitrary smaller fixed count.
+    const uint8_t expectedSendEntries[kSends] = { 12, 13, 13 };
+    for (int slot = kSlotSend1; slot <= kSlotSend3; slot++)
+    {
+        uint8_t allowed = 0;
+        for (uint8_t type = 0; type < kFxTypeCount; type++)
+            if (typeAllowed(m, slot, type))
+                ++allowed;
+        CHECK(allowed == expectedSendEntries[slot - kSlotSend1]);
+        CHECK(allowed <= kFxTypeCount);
+    }
+
     // Sends take no Dirt or EQ; buses and Master do. Mod FX goes anywhere.
     for (int slot = kSlotSend1; slot <= kSlotSend3; slot++)
     {
