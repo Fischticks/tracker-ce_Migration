@@ -37,23 +37,38 @@ struct FsState
     float cosPhase[2], sinPhase[2];
     float prev[2];
     bool started;
+    bool rightRunning; // the right channel's state is live (it is not run while the rack calls with one channel)
 };
 
+// The sections are allpasses fed by one signal, so their state can only decay towards zero slowly (poles at 0.99 or
+// below); flushing tiny values once per block keeps them out of the denormal range without a test per sample.
 inline float hilbertChain(HilSection* sec, const float* coef, float x)
 {
+#pragma GCC unroll 4
     for (int k = 0; k < 4; k++)
     {
         const float y = coef[k] * (x + sec[k].y2) - sec[k].x2;
         sec[k].x2 = sec[k].x1;
         sec[k].x1 = x;
         sec[k].y2 = sec[k].y1;
-        sec[k].y1 = fabsf(y) < 1.0e-15f ? 0.0f : y;
+        sec[k].y1 = y;
         x = y;
     }
     return x;
 }
 
-inline void fsProcess(FsState& s, const FsCoeffs& c, float* l, float* r, int n)
+inline void hilbertFlush(HilSection* sec)
+{
+    for (int k = 0; k < 4; k++)
+    {
+        sec[k].x1 = fxAbs(sec[k].x1) < 1.0e-15f ? 0.0f : sec[k].x1;
+        sec[k].x2 = fxAbs(sec[k].x2) < 1.0e-15f ? 0.0f : sec[k].x2;
+        sec[k].y1 = fxAbs(sec[k].y1) < 1.0e-15f ? 0.0f : sec[k].y1;
+        sec[k].y2 = fxAbs(sec[k].y2) < 1.0e-15f ? 0.0f : sec[k].y2;
+    }
+}
+
+static FXBUS_FAST void fsProcess(FsState& s, const FsCoeffs& c, float* l, float* r, int n)
 {
     static constexpr float kA[4] = { 0.6923878f * 0.6923878f, 0.9360654322959f * 0.9360654322959f,
                                      0.9882295226860f * 0.9882295226860f, 0.9987488452737f * 0.9987488452737f };
@@ -64,6 +79,20 @@ inline void fsProcess(FsState& s, const FsCoeffs& c, float* l, float* r, int n)
         s.cosPhase[0] = s.cosPhase[1] = 1.0f;
         s.started = true;
     }
+    if (r && !s.rightRunning)
+    {
+        // Coming from one channel processing (a send with no Spread): start the right side where the left is.
+        for (int k = 0; k < 4; k++)
+        {
+            s.a[1][k] = s.a[0][k];
+            s.b[1][k] = s.b[0][k];
+        }
+        s.iDelay[1] = s.iDelay[0];
+        s.cosPhase[1] = s.cosPhase[0];
+        s.sinPhase[1] = s.sinPhase[0];
+        s.prev[1] = s.prev[0];
+    }
+    s.rightRunning = r != nullptr;
     float* const io[2] = { l, r };
     const int channels = r ? 2 : 1;
     for (int ch = 0; ch < channels; ch++)
@@ -85,13 +114,16 @@ inline void fsProcess(FsState& s, const FsCoeffs& c, float* l, float* r, int n)
             const float nc = co * cd - si * sd;
             si = si * cd + co * sd;
             co = nc;
-            prev = fabsf(out) < 1.0e-15f ? 0.0f : out;
+            prev = out;
             io[ch][i] = in + c.mix * (out - in);
         }
-        const float mag = sqrtf(co * co + si * si);
+        const float mag = fxSqrt(co * co + si * si);
         s.cosPhase[ch] = co / mag;
         s.sinPhase[ch] = si / mag;
-        s.prev[ch] = prev;
+        s.prev[ch] = fxAbs(prev) < 1.0e-15f ? 0.0f : prev;
+        s.iDelay[ch] = fxAbs(s.iDelay[ch]) < 1.0e-15f ? 0.0f : s.iDelay[ch];
+        hilbertFlush(s.a[ch]);
+        hilbertFlush(s.b[ch]);
     }
 }
 
@@ -127,7 +159,7 @@ inline float pitchRead(const float* line, int w, float delay)
     return line[i] + (line[j] - line[i]) * f;
 }
 
-inline void pitchProcess(PitchState& s, float* mem, int memFloats, const PitchCoeffs& c, float* l, float* r, int n)
+static FXBUS_FAST void pitchProcess(PitchState& s, float* mem, int memFloats, const PitchCoeffs& c, float* l, float* r, int n)
 {
     if (mem == nullptr || memFloats < kPitchMemFloats)
         return;
@@ -210,7 +242,7 @@ inline float ringCarrier(uint8_t wave, float phase, float dt)
 {
     switch (wave)
     {
-        case kRingTriangle: return 4.0f * fabsf(phase - 0.5f) - 1.0f;
+        case kRingTriangle: return 4.0f * fxAbs(phase - 0.5f) - 1.0f;
         case kRingSquare:
         {
             float v = phase < 0.5f ? 1.0f : -1.0f;
@@ -225,7 +257,7 @@ inline float ringCarrier(uint8_t wave, float phase, float dt)
     }
 }
 
-inline void ringProcess(RingState& s, const RingCoeffs& c, float* l, float* r, int n)
+static FXBUS_FAST void ringProcess(RingState& s, const RingCoeffs& c, float* l, float* r, int n)
 {
     float phase = s.phase;
     for (int i = 0; i < n; i++)
@@ -233,13 +265,19 @@ inline void ringProcess(RingState& s, const RingCoeffs& c, float* l, float* r, i
         phase += c.inc;
         if (phase >= 1.0f)
             phase -= 1.0f;
-        l[i] += c.mix * (l[i] * ringCarrier(c.wave, phase, c.inc) - l[i]);
+        const float carrier = ringCarrier(c.wave, phase, c.inc);
+        l[i] += c.mix * (l[i] * carrier - l[i]);
         if (r)
         {
-            float pr = phase + 0.25f * c.width;
-            if (pr >= 1.0f)
-                pr -= 1.0f;
-            r[i] += c.mix * (r[i] * ringCarrier(c.wave, pr, c.inc) - r[i]);
+            float cr = carrier;
+            if (c.width != 0.0f)
+            {
+                float pr = phase + 0.25f * c.width;
+                if (pr >= 1.0f)
+                    pr -= 1.0f;
+                cr = ringCarrier(c.wave, pr, c.inc);
+            }
+            r[i] += c.mix * (r[i] * cr - r[i]);
         }
     }
     s.phase = phase;
@@ -263,16 +301,16 @@ struct GateState
     bool open;
 };
 
-inline void gateProcess(GateState& s, const GateCoeffs& c, float* l, float* r, int n)
+static FXBUS_FAST void gateProcess(GateState& s, const GateCoeffs& c, float* l, float* r, int n)
 {
     float env = s.env, gain = s.gain, holdLeft = s.holdLeft;
     bool open = s.open;
     for (int i = 0; i < n; i++)
     {
-        float a = fabsf(l[i]);
+        float a = fxAbs(l[i]);
         if (r)
         {
-            const float b = fabsf(r[i]);
+            const float b = fxAbs(r[i]);
             a = a > b ? a : b;
         }
         env = a > env ? a : env * 0.998f;

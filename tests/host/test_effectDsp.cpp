@@ -455,6 +455,106 @@ static void testShifters()
     CHECK(finite);
 }
 
+// Output energy of default-parameter runs, recorded from the implementation before the optimisation pass (Stage 4).
+// The optimised reverbs, phaser and frequency shifter must stay within 0.1 % of it, so the sound they were
+// hardware tested with is kept.
+static void testOptimisationRegression()
+{
+    struct Ref
+    {
+        int type;
+        double left, right;
+    };
+    const Ref refs[] = {
+        { kPlate, 1.515445e+01, 1.549794e+01 }, { kSpring, 1.436761e+01, 1.291655e+01 },
+        { kRoom, 1.347602e+01, 1.271641e+01 },  { kHall, 8.625175e+00, 8.919069e+00 },
+        { kGated, 1.565441e+01, 1.502060e+01 }, { kMod, 6.544150e+01, 7.185403e+01 },
+        { kFreqShift, 4.070446e+01, 4.070446e+01 },
+    };
+    static float mem[kRevMemFloats];
+    for (const Ref& ref : refs)
+    {
+        const int type = ref.type;
+        int p[kMaxParams] = {};
+        for (int i = 0; i < paramCount(type); i++)
+            p[i] = paramSpec(type, i).def;
+        if (type == kMod)
+            p[0] = kModPhaser;
+        State s = {};
+        s.mem = mem;
+        s.memFloats = (type >= kPlate && type <= kGated) ? kRevMemFloats : kPitchMemFloats;
+        resetState(s);
+        const Coeffs c = makeCoeffs(type, p, kRate);
+        uint32_t seed = 12345;
+        double el = 0, er = 0;
+        float l[128], r[128];
+        for (int b = 0; b < 200; b++)
+        {
+            for (int i = 0; i < 128; i++)
+            {
+                seed = seed * 1664525u + 1013904223u;
+                const float n = ((seed >> 8) & 0xFFFF) / 32768.0f - 1.0f;
+                l[i] = r[i] = b < 20 ? 0.3f * n : 0.0f;
+            }
+            process(s, c, l, r, 128);
+            for (int i = 0; i < 128; i++)
+            {
+                el += l[i] * l[i];
+                er += r[i] * r[i];
+            }
+        }
+        CHECK(fabs(el / ref.left - 1.0) < 1.0e-3);
+        CHECK(fabs(er / ref.right - 1.0) < 1.0e-3);
+    }
+}
+
+// A send with no Spread / Width is processed on one channel only; that must equal the left channel of the
+// two channel path, and switching to two channels afterwards must not glitch.
+static void testMonoPaths()
+{
+    static float mem[kPitchMemFloats];
+    {
+        int p[kMaxParams] = { 40, 20, 0, 70 }; // shift, feedback, spread 0, mix
+        const Coeffs c = makeCoeffs(kFreqShift, p, kRate);
+        CHECK(!makesStereo(c));
+        State a = {}, b = {};
+        a.mem = b.mem = mem;
+        a.memFloats = b.memFloats = kPitchMemFloats;
+        resetState(a);
+        resetState(b);
+        float la[128], ra[128], lb[128];
+        for (int blk = 0; blk < 30; blk++)
+        {
+            for (int i = 0; i < 128; i++)
+                la[i] = ra[i] = lb[i] = 0.4f * sinf(0.05f * (blk * 128 + i));
+            process(a, c, la, ra, 128);
+            process(b, c, lb, nullptr, 128);
+            for (int i = 0; i < 128; i++)
+                CHECK(la[i] == lb[i]);
+        }
+        // now give b a right channel: the first block must continue smoothly (no jump from a cold start)
+        float lc[128], rc[128];
+        for (int i = 0; i < 128; i++)
+            lc[i] = rc[i] = 0.4f * sinf(0.05f * (30 * 128 + i));
+        process(b, c, lc, rc, 128);
+        float la2[128], ra2[128];
+        for (int i = 0; i < 128; i++)
+            la2[i] = ra2[i] = 0.4f * sinf(0.05f * (30 * 128 + i));
+        process(a, c, la2, ra2, 128);
+        for (int i = 0; i < 128; i++)
+            CHECK(fabsf(rc[i] - ra2[i]) < 1.0e-5f);
+    }
+    {
+        int p[kMaxParams] = { 40, 20, 50, 0 };
+        CHECK(makesStereo(makeCoeffs(kFreqShift, p, kRate))); // Spread 50
+        int q[kMaxParams] = { 50, kRingSine, 100, 0 };
+        CHECK(!makesStereo(makeCoeffs(kRingMod, q, kRate)));
+        q[kRingWidth] = 30;
+        CHECK(makesStereo(makeCoeffs(kRingMod, q, kRate)));
+        CHECK(makesStereo(makeCoeffs(kMod, p, kRate)));
+    }
+}
+
 static void testLayout()
 {
     MemStore m;
@@ -555,6 +655,8 @@ int main()
     testMod();
     testReverbs();
     testShifters();
+    testOptimisationRegression();
+    testMonoPaths();
     testLayout();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

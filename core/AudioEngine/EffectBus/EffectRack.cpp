@@ -1,3 +1,4 @@
+#define FXBUS_DSP_TU
 #include "EffectRack.h"
 
 #ifdef EFFECT_BUS
@@ -82,7 +83,7 @@ inline bool isSilent(const float* x)
 {
     for (int i = 0; i < kFrames; i++)
     {
-        if (fabsf(x[i]) >= kSilent)
+        if (fxbus::fxAbs(x[i]) >= kSilent)
             return false;
     }
     return true;
@@ -99,6 +100,13 @@ inline bool settled(const fxbus::State& state, const fxbus::Coeffs& c, const flo
 // Adds src to dst while ramping the gain from 'from' to 'to' over the block.
 inline void addRamped(float* dst, const float* src, float from, float to)
 {
+    if (from == to)
+    {
+        // constant gain (the usual case): no per sample ramp
+        for (int i = 0; i < kFrames; i++)
+            dst[i] += src[i] * to;
+        return;
+    }
     const float step = (to - from) / kFrames;
     float g = from;
     for (int i = 0; i < kFrames; i++)
@@ -142,7 +150,7 @@ float FxMeter::read()
 {
     if (blocks == 0)
         return -1.0f;
-    const float rms = sqrtf(sum / blocks);
+    const float rms = fxbus::fxSqrt(sum / blocks);
     sum = 0.0f;
     blocks = 0;
     return rms;
@@ -287,7 +295,7 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
             memset(sendBuffer[s], 0, sizeof(sendBuffer[s]));
         // The send input is mono. Effects that make a stereo image (Mod FX, the reverbs) get the mono signal on both
         // channels and return left and right separately; the others return the mono result to both sides.
-        const bool stereoOut = fxbus::makesStereo(c.type);
+        const bool stereoOut = fxbus::makesStereo(c);
         if (stereoOut)
             memcpy(sendRight, sendBuffer[s], sizeof(sendRight));
         fxbus::process(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr, kFrames);

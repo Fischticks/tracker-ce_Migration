@@ -387,7 +387,7 @@ inline Biquad shelf(float freq, float gainDb, float sampleRate, bool high)
     const float a = powf(10.0f, gainDb / 40.0f);
     const float w = 2.0f * 3.14159265f * freq / sampleRate;
     const float cw = cosf(w);
-    const float k = 2.0f * sqrtf(a) * sinf(w) * 0.70710678f;
+    const float k = 2.0f * fxSqrt(a) * sinf(w) * 0.70710678f;
     const float s = high ? -1.0f : 1.0f; // high shelf mirrors the sign of the cosine terms
     const float a0 = (a + 1.0f) + s * (a - 1.0f) * cw + k;
     Biquad q;
@@ -516,8 +516,21 @@ struct State
     float apz[2][kModStages];
     float fbz[2];
     float smooth[3]; // depth, feedback, mix, slewed so edits do not click
+    float phA0[2], phA1[2]; // phaser allpass coefficient: this control point and the next
+    bool phInit;
     bool needClear;
 };
+
+// Like makesStereo(type), but a send only needs the second channel when the settings really give the two sides
+// different results (Frequency Shifter Spread, Ring Mod Width); otherwise one channel is processed and used for both.
+inline bool makesStereo(const Coeffs& c)
+{
+    if (c.type == kFreqShift)
+        return c.fs.hz[0] != c.fs.hz[1];
+    if (c.type == kRingMod)
+        return c.ring.width != 0.0f;
+    return makesStereo(c.type);
+}
 
 inline void resetState(State& s)
 {
@@ -559,16 +572,16 @@ inline float fastPow2(float x)
     return v.f * (1.0f + f * (0.6958f + f * (0.2251f + f * 0.0791f)));
 }
 
-inline void processComp(State& s, const Coeffs& c, float* l, float* r, int n)
+static FXBUS_FAST void processComp(State& s, const Coeffs& c, float* l, float* r, int n)
 {
     float env = s.env;
     const float dbPerLog2 = 6.0205999f;
     for (int i = 0; i < n; i++)
     {
-        float peak = fabsf(l[i]);
+        float peak = fxAbs(l[i]);
         if (r)
         {
-            const float other = fabsf(r[i]);
+            const float other = fxAbs(r[i]);
             if (other > peak)
                 peak = other;
         }
@@ -608,8 +621,8 @@ inline void processBiquad(const Biquad& q, float* z, float* x, int n)
         z2 = q.b2 * in - q.a2 * out;
         x[i] = out;
     }
-    z[0] = fabsf(z1) < 1.0e-12f ? 0.0f : z1;
-    z[1] = fabsf(z2) < 1.0e-12f ? 0.0f : z2;
+    z[0] = fxAbs(z1) < 1.0e-12f ? 0.0f : z1;
+    z[1] = fxAbs(z2) < 1.0e-12f ? 0.0f : z2;
 }
 
 // Shapers and their antiderivatives, used for first order antiderivative anti-aliasing (ADAA).
@@ -623,24 +636,24 @@ inline float shape(uint8_t mode, float u)
         {
             float t = (u + 1.0f) * 0.25f;
             t -= floorf(t);
-            return 1.0f - 4.0f * fabsf(t - 0.5f);
+            return 1.0f - 4.0f * fxAbs(t - 0.5f);
         }
-        default: return u / sqrtf(1.0f + u * u); // Saturate and Asym
+        default: return u / fxSqrt(1.0f + u * u); // Saturate and Asym
     }
 }
 
 inline float shapeIntegral(uint8_t mode, float u)
 {
-    const float a = fabsf(u);
+    const float a = fxAbs(u);
     switch (mode)
     {
         case kDirtSoft: return a >= 1.0f ? a - 0.375f : 0.75f * u * u - 0.125f * u * u * u * u;
         case kDirtHard: return a >= 1.0f ? a - 0.5f : 0.5f * u * u;
-        default: return sqrtf(1.0f + u * u);
+        default: return fxSqrt(1.0f + u * u);
     }
 }
 
-inline void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
+static FXBUS_FAST void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
 {
     if (c.mode == kDirtCrush)
     {
@@ -682,7 +695,7 @@ inline void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
         {
             const float f = shapeIntegral(c.mode, u);
             const float du = u - prevU;
-            y = fabsf(du) > 0.001f ? (f - prevF) / du : shape(c.mode, 0.5f * (u + prevU));
+            y = fxAbs(du) > 0.001f ? (f - prevF) / du : shape(c.mode, 0.5f * (u + prevU));
             prevF = f;
         }
         else
@@ -694,14 +707,23 @@ inline void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
             const float raw = y - offset;
             y = raw - s.dcIn[ch] + 0.995f * s.dcOut[ch];
             s.dcIn[ch] = raw;
-            s.dcOut[ch] = fabsf(y) < 1.0e-9f ? 0.0f : y;
+            s.dcOut[ch] = fxAbs(y) < 1.0e-9f ? 0.0f : y;
         }
         x[i] += c.mix * (y * c.level - x[i]);
     }
     s.prevIn[ch] = prevU;
 }
 
-inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, float sampleRate)
+static constexpr int kPhaserStep = 8; // control rate of the phaser allpass coefficient, in samples (power of two)
+
+inline float phaserCoef(float m, float depth, float sampleRate)
+{
+    const float octaves = 0.5f + 2.5f * depth;
+    const float k = tanf(3.14159265f * 400.0f * exp2f(m * octaves) / sampleRate);
+    return (k - 1.0f) / (k + 1.0f);
+}
+
+static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r, int n, float sampleRate)
 {
     if (s.mem == nullptr)
         return;
@@ -744,9 +766,17 @@ inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, flo
 
             if (c.mode == kModPhaser)
             {
-                const float octaves = 0.5f + 2.5f * depth;
-                const float k = tanf(3.14159265f * 400.0f * exp2f(m * octaves) / sampleRate);
-                const float a = (k - 1.0f) / (k + 1.0f);
+                // The allpass coefficient needs a tanf and an exp2f. It follows a slow LFO, so it is worked out for the
+                // point kPhaserStep samples ahead once per kPhaserStep samples and ramped towards it.
+                if ((i & (kPhaserStep - 1)) == 0)
+                {
+                    s.phA0[ch] = s.phInit ? s.phA1[ch] : phaserCoef(m, depth, sampleRate);
+                    float ahead = phase + (float)kPhaserStep * c.modInc;
+                    if (ahead >= 1.0f)
+                        ahead -= 1.0f;
+                    s.phA1[ch] = phaserCoef(lfoSine(ahead), depth, sampleRate);
+                }
+                const float a = s.phA0[ch] + (s.phA1[ch] - s.phA0[ch]) * (float)(i & (kPhaserStep - 1)) * (1.0f / kPhaserStep);
                 float v = in + fb * s.fbz[ch];
                 for (int st = 0; st < kModStages; st++)
                 {
@@ -754,7 +784,7 @@ inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, flo
                     s.apz[ch][st] = v - a * y;
                     v = y;
                 }
-                s.fbz[ch] = fabsf(v) < 1.0e-15f ? 0.0f : v;
+                s.fbz[ch] = fxAbs(v) < 1.0e-15f ? 0.0f : v;
                 wet = v;
             }
             else
@@ -772,12 +802,14 @@ inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, flo
                 const float tap = a + (b - a) * frac;
                 float write = in + fb * tap;
                 write = write > 4.0f ? 4.0f : (write < -4.0f ? -4.0f : write);
-                line[ch][w] = fabsf(write) < 1.0e-15f ? 0.0f : write;
+                line[ch][w] = fxAbs(write) < 1.0e-15f ? 0.0f : write;
                 // a high feedback comb rings loudly: bring the wet level down with it
-                wet = tap * (1.0f - 0.6f * fabsf(fb));
+                wet = tap * (1.0f - 0.6f * fxAbs(fb));
             }
             io[ch][i] = in + mix * (wet - in);
         }
+        if ((i & (kPhaserStep - 1)) == 0)
+            s.phInit = true;
         w = (w + 1) & kModMask;
     }
     s.writePos = w;
@@ -785,7 +817,7 @@ inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, flo
 }
 
 // Processes l (and r when not null) in place.
-inline void process(State& s, const Coeffs& c, float* l, float* r, int n)
+static FXBUS_FAST void process(State& s, const Coeffs& c, float* l, float* r, int n)
 {
     if (c.type == kComp)
         processComp(s, c, l, r, n);

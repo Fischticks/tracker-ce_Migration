@@ -5,12 +5,24 @@
 // tested). Mono in, stereo out: the send input is mono, so every algorithm builds its own stereo image.
 // All delay memory comes from one block handed in by the rack (kRevMemFloats floats per send slot).
 
+#include "effectBusConfig.h"
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
 
 namespace fxbus
 {
+
+// The firmware builds with -ffreestanding -fno-builtin, which turns fabsf/sqrtf into real library calls (about 10x
+// the cost of the single FPU instruction). These wrappers force the instruction.
+inline float fxAbs(float x)
+{
+    return __builtin_fabsf(x);
+}
+inline float fxSqrt(float x)
+{
+    return __builtin_sqrtf(x);
+}
 
 static constexpr int kRevMemFloats = 40960; // 160 KB per send slot
 static constexpr int kRevPreMax = 4410;     // 100 ms pre-delay at 44.1 kHz
@@ -52,14 +64,18 @@ struct RevState
     float dcx[2], dcy[2];
     float env, gate;
     int holdLeft;
+    float gainKeyA, gainKeyB; // the loopGain inputs the cached gains belong to
+    float gainCache[8];
+    float fdnLen[8];          // FDN line lengths at the end of the last step
+    bool fdnInit;
 };
 
 // Sine from a 0..1 phase, parabolic approximation (about 1 % error, plenty for an LFO).
 inline float lfoSine(float phase)
 {
     const float x = (phase * 2.0f - 1.0f) * 3.14159265f;
-    const float y = 1.27323954f * x - 0.405284735f * x * fabsf(x);
-    return 0.225f * (y * fabsf(y) - y) + y;
+    const float y = 1.27323954f * x - 0.405284735f * x * fxAbs(x);
+    return 0.225f * (y * fxAbs(y) - y) + y;
 }
 
 inline float lineRead(const RevLine& l, float delay)
@@ -79,9 +95,46 @@ inline float lineRead(const RevLine& l, float delay)
     return l.b[i] + (l.b[j] - l.b[i]) * f;
 }
 
+// A read position that stays fixed for a block: the integer and fractional part of the delay are worked out once, so
+// the per sample read is two loads and a lerp. Same result as lineRead(l, delay) up to float rounding.
+struct Tap
+{
+    int d;   // whole samples, 1..n-2
+    float f; // fraction
+};
+
+inline Tap makeTap(const RevLine& l, float delay)
+{
+    if (delay < 1.0f)
+        delay = 1.0f;
+    if (delay > (float)(l.n - 2))
+        delay = (float)(l.n - 2);
+    const int d = (int)delay;
+    return Tap { d, delay - (float)d };
+}
+
+// For per sample delays that are known to stay inside 1..n-2 (the modulated lines, whose ranges the layout covers).
+inline Tap makeTapFast(float delay)
+{
+    const int d = (int)delay;
+    return Tap { d, delay - (float)d };
+}
+
+inline float tapRead(const RevLine& l, const Tap t)
+{
+    int i0 = l.w - t.d;
+    if (i0 < 0)
+        i0 += l.n;
+    int i1 = i0 - 1;
+    if (i1 < 0)
+        i1 += l.n;
+    const float a = l.b[i0];
+    return a + (l.b[i1] - a) * t.f;
+}
+
 inline void lineWrite(RevLine& l, float v)
 {
-    l.b[l.w] = fabsf(v) < 1.0e-15f ? 0.0f : v;
+    l.b[l.w] = fxAbs(v) < 1.0e-15f ? 0.0f : v;
     if (++l.w >= l.n)
         l.w = 0;
 }
@@ -90,6 +143,14 @@ inline void lineWrite(RevLine& l, float v)
 inline float allpass(RevLine& l, float in, float g, float delay)
 {
     const float v = lineRead(l, delay);
+    const float w = in + g * v;
+    lineWrite(l, w);
+    return v - g * w;
+}
+
+inline float allpassT(RevLine& l, float in, float g, const Tap t)
+{
+    const float v = tapRead(l, t);
     const float w = in + g * v;
     lineWrite(l, w);
     return v - g * w;
@@ -121,6 +182,8 @@ struct RevAlloc
     }
 };
 
+// (1 - 0.0003)^16: the per sample length glide of the FDN, taken once per 16 sample step
+static constexpr float kKeepStep = 0.99521078f;
 static constexpr float kUnit = 44100.0f / 29761.0f; // Dattorro's plate is specified at 29761 Hz
 
 // Delay lengths (samples) at size = 1 for the feedback delay network reverbs.
@@ -191,24 +254,44 @@ inline void widen(float& l, float& r, float width)
     r = m - s;
 }
 
-inline void revPlate(RevState& r, const RevCoeffs& c, float* l, float* rr, int n)
+static FXBUS_FAST void revPlate(RevState& r, const RevCoeffs& c, float* l, float* rr, int n)
 {
     const float f = (0.5f + 0.5f * c.size) * kUnit;
     const float tankTime = (672 + 4453 + 1800 + 3720) * f / 44100.0f;
     const float decay = loopGain(tankTime, c.rt60);
     const float dampK = c.damp;
     float lfo = r.lfo;
+
+    // Every delay except the two modulated allpasses is fixed for the block.
+    Tap inTap[4];
+    for (int i = 0; i < 4; i++)
+        inTap[i] = makeTap(r.d[i], kPlateInput[i] * kUnit);
+    const Tap preTap = makeTap(r.pre, c.pre + 1.0f);
+    const Tap leftEndTap = makeTap(r.d[7], kPlateTank[3] * f);
+    const Tap rightEndTap = makeTap(r.d[11], kPlateTank[7] * f);
+    const Tap t5 = makeTap(r.d[5], kPlateTank[1] * f);
+    const Tap t9 = makeTap(r.d[9], kPlateTank[5] * f);
+    const Tap ap6 = makeTap(r.d[6], kPlateTank[2] * f);
+    const Tap ap10 = makeTap(r.d[10], kPlateTank[6] * f);
+    // Output taps (Dattorro), scaled to this size.
+    const Tap o5a = makeTap(r.d[5], 266 * f), o5b = makeTap(r.d[5], 2974 * f), o5c = makeTap(r.d[5], 2111 * f);
+    const Tap o7a = makeTap(r.d[7], 1913 * f), o7b = makeTap(r.d[7], 2400 * f), o7c = makeTap(r.d[7], 121 * f);
+    const Tap o9a = makeTap(r.d[9], 1990 * f), o9b = makeTap(r.d[9], 353 * f), o9c = makeTap(r.d[9], 3627 * f);
+    const Tap o10a = makeTap(r.d[10], 187 * f), o10b = makeTap(r.d[10], 1228 * f);
+    const Tap o11a = makeTap(r.d[11], 1066 * f), o11b = makeTap(r.d[11], 2673 * f);
+    const Tap o6a = makeTap(r.d[6], 335 * f);
+
     for (int i = 0; i < n; i++)
     {
         float in = l[i];
         lineWrite(r.pre, in);
-        in = lineRead(r.pre, c.pre + 1.0f);
+        in = tapRead(r.pre, preTap);
         r.inLp += 0.8f * (in - r.inLp);
         float x = r.inLp;
-        x = allpass(r.d[0], x, 0.75f, kPlateInput[0] * kUnit);
-        x = allpass(r.d[1], x, 0.75f, kPlateInput[1] * kUnit);
-        x = allpass(r.d[2], x, 0.625f, kPlateInput[2] * kUnit);
-        x = allpass(r.d[3], x, 0.625f, kPlateInput[3] * kUnit);
+        x = allpassT(r.d[0], x, 0.75f, inTap[0]);
+        x = allpassT(r.d[1], x, 0.75f, inTap[1]);
+        x = allpassT(r.d[2], x, 0.625f, inTap[2]);
+        x = allpassT(r.d[3], x, 0.625f, inTap[3]);
 
         lfo += 1.0f / 44100.0f; // 1 Hz
         if (lfo >= 1.0f)
@@ -216,31 +299,27 @@ inline void revPlate(RevState& r, const RevCoeffs& c, float* l, float* rr, int n
         const float m = lfoSine(lfo) * 6.0f;
 
         // Tank. Lines 4-7 are the left half, 8-11 the right half; each feeds the other.
-        const float leftEnd = lineRead(r.d[7], kPlateTank[3] * f);
-        const float rightEnd = lineRead(r.d[11], kPlateTank[7] * f);
+        const float leftEnd = tapRead(r.d[7], leftEndTap);
+        const float rightEnd = tapRead(r.d[11], rightEndTap);
 
-        float a = allpass(r.d[4], x + decay * rightEnd, 0.7f, kPlateTank[0] * f + m);
+        float a = allpassT(r.d[4], x + decay * rightEnd, 0.7f, makeTapFast(kPlateTank[0] * f + m));
         lineWrite(r.d[5], a);
-        float t = lineRead(r.d[5], kPlateTank[1] * f);
+        float t = tapRead(r.d[5], t5);
         r.lpTank[0] = (1.0f - dampK) * t + dampK * r.lpTank[0];
-        a = allpass(r.d[6], r.lpTank[0] * decay, 0.5f, kPlateTank[2] * f);
+        a = allpassT(r.d[6], r.lpTank[0] * decay, 0.5f, ap6);
         lineWrite(r.d[7], a);
 
-        float b = allpass(r.d[8], x + decay * leftEnd, 0.7f, kPlateTank[4] * f - m);
+        float b = allpassT(r.d[8], x + decay * leftEnd, 0.7f, makeTapFast(kPlateTank[4] * f - m));
         lineWrite(r.d[9], b);
-        t = lineRead(r.d[9], kPlateTank[5] * f);
+        t = tapRead(r.d[9], t9);
         r.lpTank[1] = (1.0f - dampK) * t + dampK * r.lpTank[1];
-        b = allpass(r.d[10], r.lpTank[1] * decay, 0.5f, kPlateTank[6] * f);
+        b = allpassT(r.d[10], r.lpTank[1] * decay, 0.5f, ap10);
         lineWrite(r.d[11], b);
 
-        // Output taps (Dattorro), scaled to this size.
-        const float s = f;
-        float outL = lineRead(r.d[5], 266 * s) + lineRead(r.d[5], 2974 * s) - lineRead(r.d[7], 1913 * s) +
-                     lineRead(r.d[7], 2400 * s) - lineRead(r.d[9], 1990 * s) - lineRead(r.d[10], 187 * s) -
-                     lineRead(r.d[11], 1066 * s);
-        float outR = lineRead(r.d[9], 353 * s) + lineRead(r.d[9], 3627 * s) - lineRead(r.d[10], 1228 * s) +
-                     lineRead(r.d[11], 2673 * s) - lineRead(r.d[5], 2111 * s) - lineRead(r.d[6], 335 * s) -
-                     lineRead(r.d[7], 121 * s);
+        float outL = tapRead(r.d[5], o5a) + tapRead(r.d[5], o5b) - tapRead(r.d[7], o7a) + tapRead(r.d[7], o7b) -
+                     tapRead(r.d[9], o9a) - tapRead(r.d[10], o10a) - tapRead(r.d[11], o11a);
+        float outR = tapRead(r.d[9], o9b) + tapRead(r.d[9], o9c) - tapRead(r.d[10], o10b) + tapRead(r.d[11], o11b) -
+                     tapRead(r.d[5], o5c) - tapRead(r.d[6], o6a) - tapRead(r.d[7], o7c);
         outL *= 0.5f;
         outR *= 0.5f;
         widen(outL, outR, c.width);
@@ -251,118 +330,212 @@ inline void revPlate(RevState& r, const RevCoeffs& c, float* l, float* rr, int n
 }
 
 // Feedback delay network with a Householder mixing matrix: Room (4 lines), Hall (8) and Gated (Room + gate).
-inline void revFdn(RevState& r, const RevCoeffs& c, float* l, float* rr, int n)
+// The line lengths (glide towards the size setting, plus the Hall's slow modulation) are evaluated once per kCtl
+// samples and ramped linearly in between, which is indistinguishable from evaluating every sample. A Room that has
+// finished gliding has fixed taps and skips even the ramp.
+static FXBUS_FAST void revFdn(RevState& r, const RevCoeffs& c, float* l, float* rr, int n)
 {
+    static constexpr int kCtl = 16;
     const bool hall = c.algo == kRevHall;
     const int lines = hall ? 8 : 4;
     const int diffusers = hall ? 4 : 3;
     const float scale = hall ? 0.5f + c.size : 0.6f + 1.8f * c.size;
     const int* base = hall ? kHallLens : kRoomLens;
     const int* diff = hall ? kHallDiffuse : kRoomDiffuse;
-    float target[8], gain[8];
+    float target[8];
+    // loopGain needs a powf per line; its inputs only change when a knob moves.
+    const float keyB = c.rt60 + (hall ? 1000.0f : 0.0f);
+    const bool gainsValid = r.gainKeyA == scale && r.gainKeyB == keyB;
     for (int i = 0; i < lines; i++)
     {
         target[i] = base[i] * scale;
-        gain[i] = loopGain(target[i] / 44100.0f, c.rt60);
+        if (!gainsValid)
+            r.gainCache[i] = loopGain(target[i] / 44100.0f, c.rt60);
         if (r.d[4 + i].cur < 1.0f)
             r.d[4 + i].cur = target[i];
     }
+    r.gainKeyA = scale;
+    r.gainKeyB = keyB;
+    const float* gain = r.gainCache;
     const float dampK = c.damp;
     const float mix = 2.0f / lines;
-    const float outScale = 1.0f / sqrtf(lines * 0.5f);
-    const float inScale = 1.0f / sqrtf((float)lines);
+    const float outScale = 1.0f / fxSqrt(lines * 0.5f);
+    const float inScale = 1.0f / fxSqrt((float)lines);
+    const float lfoStep = (hall ? 0.4f : 0.0f) / 44100.0f;
     float lfo = r.lfo;
-    for (int i = 0; i < n; i++)
+    Tap diffTap[4];
+    for (int a = 0; a < diffusers; a++)
+        diffTap[a] = makeTap(r.d[a], (float)diff[a]);
+    const Tap preTap = makeTap(r.pre, c.pre + 1.0f);
+
+    // Length of line k right after 'count' more samples, given the current glide position and LFO phase.
+    auto lengthAt = [&](int k, float cur, float phase)
     {
-        float in = l[i];
-        lineWrite(r.pre, in);
-        in = lineRead(r.pre, c.pre + 1.0f);
-        float x = in;
-        for (int a = 0; a < diffusers; a++)
-            x = allpass(r.d[a], x, 0.6f, (float)diff[a]);
+        float len = cur;
+        if (hall)
+        {
+            // NOTE: phase + k/lines can exceed 1, where lfoSine leaves its valid range and swings far more than
+            // +/-2.5 samples. That is how the Hall has always sounded since Stage 2 (hardware tested), so it is
+            // kept as is here; wrapping the phase would be a sound change (see the optimisation report).
+            len += 2.5f * lfoSine(phase + (float)k / lines);
+        }
+        return len;
+    };
+    if (!r.fdnInit)
+    {
+        for (int k = 0; k < lines; k++)
+            r.fdnLen[k] = lengthAt(k, r.d[4 + k].cur, lfo);
+        r.fdnInit = true;
+    }
 
-        lfo += (hall ? 0.4f : 0.0f) / 44100.0f;
-        if (lfo >= 1.0f)
-            lfo -= 1.0f;
-
-        float y[8];
-        float sum = 0.0f;
+    Tap tap[8];
+    float start[8], slope[8];
+    bool tapsFixed = false;
+    for (int blockStart = 0; blockStart < n; blockStart += kCtl)
+    {
+        const int count = n - blockStart < kCtl ? n - blockStart : kCtl;
+        const float keep = count == kCtl ? kKeepStep : powf(1.0f - 0.0003f, (float)count);
+        float lfoEnd = lfo + lfoStep * (float)count;
+        if (lfoEnd >= 1.0f)
+            lfoEnd -= 1.0f;
+        bool moving = hall;
         for (int k = 0; k < lines; k++)
         {
             RevLine& line = r.d[4 + k];
-            line.cur += (target[k] - line.cur) * 0.0003f;
-            float len = line.cur;
-            if (hall)
-                len += 2.5f * lfoSine(lfo + (float)k / lines);
-            float v = lineRead(line, len);
-            r.lp[k] = (1.0f - dampK) * v + dampK * r.lp[k];
-            y[k] = r.lp[k] * gain[k];
-            sum += y[k];
+            const float curEnd = target[k] + (line.cur - target[k]) * keep;
+            if (!hall && fxAbs(curEnd - line.cur) > 2.0e-4f)
+                moving = true;
+            line.cur = curEnd;
+            const float endLen = lengthAt(k, curEnd, lfoEnd);
+            start[k] = r.fdnLen[k];
+            slope[k] = (endLen - start[k]) / (float)count;
+            r.fdnLen[k] = endLen;
         }
-        float outL = 0.0f, outR = 0.0f;
-        for (int k = 0; k < lines; k++)
+        if (!moving)
         {
-            lineWrite(r.d[4 + k], y[k] - mix * sum + x * inScale);
-            if (k & 1)
-                outR += y[k];
-            else
-                outL += y[k];
+            // settled Room: one set of taps for the step (re-made only when the glide just ended)
+            if (!tapsFixed)
+                for (int k = 0; k < lines; k++)
+                    tap[k] = makeTap(r.d[4 + k], r.fdnLen[k]);
+            tapsFixed = true;
         }
-        outL *= outScale;
-        outR *= outScale;
+        else
+            tapsFixed = false;
 
-        if (c.algo == kRevGated)
+        for (int j = 0; j < count; j++)
         {
-            const float a = fabsf(in);
-            r.env = a > r.env ? a : r.env * 0.995f;
-            if (r.env > 0.02f)
-                r.holdLeft = (int)c.hold;
-            const float goal = r.holdLeft > 0 ? 1.0f : 0.0f;
-            if (r.holdLeft > 0)
-                r.holdLeft--;
-            r.gate += (goal - r.gate) * (goal > r.gate ? 0.01f : 0.002f);
-            outL *= r.gate;
-            outR *= r.gate;
+            const int i = blockStart + j;
+            if (!tapsFixed)
+            {
+                const float t = (float)(j + 1);
+                for (int k = 0; k < lines; k++)
+                    tap[k] = makeTapFast(start[k] + slope[k] * t);
+            }
+            float in = l[i];
+            lineWrite(r.pre, in);
+            in = tapRead(r.pre, preTap);
+            float x = in;
+            for (int a = 0; a < diffusers; a++)
+                x = allpassT(r.d[a], x, 0.6f, diffTap[a]);
+
+            float y[8];
+            float sum = 0.0f;
+            for (int k = 0; k < lines; k++)
+            {
+                const float v = tapRead(r.d[4 + k], tap[k]);
+                r.lp[k] = (1.0f - dampK) * v + dampK * r.lp[k];
+                y[k] = r.lp[k] * gain[k];
+                sum += y[k];
+            }
+            float outL = 0.0f, outR = 0.0f;
+            for (int k = 0; k < lines; k++)
+            {
+                lineWrite(r.d[4 + k], y[k] - mix * sum + x * inScale);
+                if (k & 1)
+                    outR += y[k];
+                else
+                    outL += y[k];
+            }
+            outL *= outScale;
+            outR *= outScale;
+
+            if (c.algo == kRevGated)
+            {
+                const float a = fxAbs(in);
+                r.env = a > r.env ? a : r.env * 0.995f;
+                if (r.env > 0.02f)
+                    r.holdLeft = (int)c.hold;
+                const float goal = r.holdLeft > 0 ? 1.0f : 0.0f;
+                if (r.holdLeft > 0)
+                    r.holdLeft--;
+                r.gate += (goal - r.gate) * (goal > r.gate ? 0.01f : 0.002f);
+                outL *= r.gate;
+                outR *= r.gate;
+            }
+            widen(outL, outR, c.width);
+            l[i] = outL;
+            rr[i] = outR;
         }
-        widen(outL, outR, c.width);
-        l[i] = outL;
-        rr[i] = outR;
+        lfo = lfoEnd;
     }
     r.lfo = lfo;
 }
 
 // Spring: two loops of delay plus a chain of first-order allpasses (the dispersion that makes the "drip"),
 // one per channel, with slightly different lengths.
-inline void revSpring(RevState& r, const RevCoeffs& c, float* l, float* rr, int n)
+static FXBUS_FAST void revSpring(RevState& r, const RevCoeffs& c, float* l, float* rr, int n)
 {
+    static_assert(kRevSpringStages % 4 == 0, "the chain is unrolled by four");
     const float scale = 0.6f + 0.8f * c.size;
     const float len[2] = { 1300.0f * scale, 1480.0f * scale };
     const float chainDelay = 4.0f * kRevSpringStages; // low frequency group delay of the chain, samples
     float g[2];
-    for (int ch = 0; ch < 2; ch++)
-        g[ch] = loopGain((len[ch] + chainDelay) / 44100.0f, c.rt60);
+    if (r.gainKeyA == scale && r.gainKeyB == c.rt60)
+    {
+        g[0] = r.gainCache[0];
+        g[1] = r.gainCache[1];
+    }
+    else
+    {
+        for (int ch = 0; ch < 2; ch++)
+            g[ch] = r.gainCache[ch] = loopGain((len[ch] + chainDelay) / 44100.0f, c.rt60);
+        r.gainKeyA = scale;
+        r.gainKeyB = c.rt60;
+    }
     const float a = 0.62f;
+    const Tap preTap = makeTap(r.pre, c.pre + 1.0f);
+    const Tap loopTap[2] = { makeTap(r.d[0], len[0]), makeTap(r.d[1], len[1]) };
     for (int i = 0; i < n; i++)
     {
         float in = l[i];
         lineWrite(r.pre, in);
-        in = lineRead(r.pre, c.pre + 1.0f) * 0.5f;
+        in = tapRead(r.pre, preTap) * 0.5f;
         float out[2];
         for (int ch = 0; ch < 2; ch++)
         {
-            float v = lineRead(r.d[ch], len[ch]);
+            float v = tapRead(r.d[ch], loopTap[ch]);
             r.lp[ch] = (1.0f - c.damp) * v + c.damp * r.lp[ch];
             float x = r.lp[ch] * g[ch];
-            for (int st = 0; st < kRevSpringStages; st++)
+            float* st = r.spring[ch];
+            for (int k = 0; k < kRevSpringStages; k += 4)
             {
-                const float y = a * x + r.spring[ch][st];
-                r.spring[ch][st] = x - a * y;
+                float y = a * x + st[k];
+                st[k] = x - a * y;
+                x = y;
+                y = a * x + st[k + 1];
+                st[k + 1] = x - a * y;
+                x = y;
+                y = a * x + st[k + 2];
+                st[k + 2] = x - a * y;
+                x = y;
+                y = a * x + st[k + 3];
+                st[k + 3] = x - a * y;
                 x = y;
             }
             // remove DC so the loop cannot drift
             const float dc = x - r.dcx[ch] + 0.995f * r.dcy[ch];
             r.dcx[ch] = x;
-            r.dcy[ch] = fabsf(dc) < 1.0e-15f ? 0.0f : dc;
+            r.dcy[ch] = fxAbs(dc) < 1.0e-15f ? 0.0f : dc;
             lineWrite(r.d[ch], in + r.dcy[ch]);
             out[ch] = r.dcy[ch];
         }
@@ -374,7 +547,7 @@ inline void revSpring(RevState& r, const RevCoeffs& c, float* l, float* rr, int 
 }
 
 // Mono in on l, stereo out on l/r.
-inline void revProcess(RevState& r, float* mem, int memFloats, const RevCoeffs& c, float* l, float* rr, int n)
+static FXBUS_FAST void revProcess(RevState& r, float* mem, int memFloats, const RevCoeffs& c, float* l, float* rr, int n)
 {
     if (mem == nullptr || rr == nullptr)
         return;

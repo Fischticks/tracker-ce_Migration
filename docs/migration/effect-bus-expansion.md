@@ -166,3 +166,70 @@ Slots on buses and Master now have 32 KB of effect memory each (`kPitchMemFloats
 
 ### Known limitations
 Pitch shifter quality is that of a two-tap delay-line shifter (not granular or phase-vocoder). Pitch shifter and Frequency shifter on a send see a mono input. Slots sleep when output is silent, so a long feedback tail is not guaranteed to continue.
+
+## 6. Stage 4 record: optimisation pass
+**Implemented, host tested, compiled and instruction-counted in an emulator; not hardware tested.** The aim was to make the existing effects cheaper without changing how they sound.
+
+### How it was measured (and what that does and does not tell you)
+The effect code was compiled with the firmware's own flags (`-O2 -ffreestanding -fno-builtin -mcpu=cortex-m7 -mfpu=fpv5-sp-d16`) and run on an emulated Cortex-M7 (QEMU, instruction counting). The figures are **instructions per 128-sample block**. They are repeatable and show relative savings reliably, but they are not cycle counts: they ignore cache misses, SDRAM latency and divide/sqrt stalls. At 528 MHz one block is about 1.53 M cycles, so "% of core" below assumes about one instruction per cycle and is an estimate only. Real CPU load on the device is unmeasured.
+
+| Effect | Before | After | Saved | ~% of core before -> after |
+|---|---|---|---|---|
+| Plate | 180,600 | 83,300 | 54% | 11.8 -> 5.4 |
+| Hall | 185,200 | 98,300 | 47% | 12.1 -> 6.4 |
+| Spring | 112,100 | 68,800 | 39% | 7.3 -> 4.5 |
+| Room | 94,200 | 52,800 | 44% | 6.2 -> 3.4 |
+| Gated | 99,300 | 57,000 | 43% | 6.5 -> 3.7 |
+| Mod: Phaser | 119,400 | 44,400 | 63% | 7.8 -> 2.9 |
+| Mod: Chorus / Flanger | 34,100 / 34,900 | 28,000 / 28,800 | 18% | 2.2 -> 1.8 |
+| Freq Shifter (stereo) | 66,800 | 29,200 | 56% | 4.4 -> 1.9 |
+| Freq Shifter (send, Spread 0) | 66,800 | 14,600 | 78% | 4.4 -> 1.0 |
+| Ring Mod (stereo / send, Width 0) | 11,600 | 5,700 / 4,400 | 51% / 62% | |
+| Pitch Shifter | 23,800 | 22,100 | 7% | |
+| Comp, Dirt, Gate | 13,000 / 14,000 / 6,100 | 11,300 / 11,100 / 5,000 | 13-21% | |
+| EQ | 9,400 | 9,100 | 3% | |
+
+### What changed
+1. **`fabsf` / `sqrtf` were real function calls.** The firmware builds with `-ffreestanding -fno-builtin`, which turns them into library calls instead of one FPU instruction. All effect code now uses `fxAbs`/`fxSqrt` (`__builtin_` versions). Output is bit-identical. This alone was 10-27% on every effect.
+2. **Fixed delay taps are worked out once per block** (`Tap`, `makeTap`, `tapRead`) instead of clamping, splitting and wrapping a float position for every read. Applies to Plate, Spring, Room, Hall, Gated.
+3. **Room/Hall/Gated line lengths are ramped.** The length glide and the Hall's modulation are evaluated once per 16 samples and interpolated linearly in between, instead of a sine and a smoothing step per line per sample. A Room that has finished gliding uses fixed taps.
+4. **Reverb loop gains are cached.** `loopGain` (a `powf` per line) is only recomputed when Size or Decay changes.
+5. **Phaser coefficient at control rate.** The allpass coefficient (a `tanf` and an `exp2f` per channel per sample) is now computed every 8 samples and interpolated.
+6. **Frequency Shifter:** per-sample denormal tests removed from the Hilbert filter (states are flushed once per block), the chain is unrolled, and a send with Spread 0 now processes one channel instead of two (the result is identical). Switching Spread from 0 to non-zero starts the right side from the left's state, so there is no click.
+7. **Ring Mod** shares one carrier between the channels when Width is 0, and a send with Width 0 processes one channel.
+8. **Constant-gain mixing** in the rack skips the per-sample gain ramp when the gain has not changed.
+9. **Effect code runs from fast code RAM** (`.audio_ram_functions`, the section `update()` already uses) so it is not refetched from flash after other audio code evicts it from the instruction cache (`FXBUS_FAST`). This costs about 14.5 KB of ITC (now 65% full on Tracker+). The benefit of this change is **not measured** (the emulator has no flash cache model).
+
+### Does it still sound the same?
+Compared against the Stage 3 code on a noise+tone stimulus with every parameter at default, minimum, maximum and random values, plus a parameter jump mid-stream (host test and an offline comparison):
+
+| Effect | Difference from before |
+|---|---|
+| Comp, EQ, Dirt, Freq Shift, Pitch Shift, Ring Mod, Gate | identical (bit-exact) |
+| Plate, Spring | below -100 dB |
+| Room, Gated, Hall | about -79 to -86 dB (inaudible) |
+| Phaser | below -100 dB at normal rates; about -44 dB only with Rate at maximum (50 Hz) and full Depth |
+
+The default-setting output energy of the reverbs, phaser and frequency shifter is also recorded in the host test as a regression check. The address-sanitiser/UB-sanitiser run of the whole host test is clean.
+
+### Verification
+- Host tests: 29,498 checks, 0 failures. Sanitiser run clean.
+- Compilation: Tracker+ with the flag on and off, and Mini with the flag on, all build. DTC is unchanged by this pass (352 KB region: 98.15% on, flag-on Mini 97.69%).
+- Emulated instruction counts: as above.
+- Hardware: **not tested.**
+
+### Findings that were not changed
+- **Hall modulation phase bug (present since Stage 2).** The phase passed to `lfoSine` is `lfo + k/8` and is never wrapped, so for most of each LFO cycle lines 2-7 are modulated by up to about 245 samples instead of the intended 2.5. The Hall you hardware-tested sounds that way, so the optimised code reproduces it exactly. Wrapping the phase is a one-line change; it would make the Hall's modulation much subtler (a sound change that needs your approval).
+- **DTC use of the effect bus: +4.9 KB** (flag on vs off). 2,080 B is the 8 extra audio blocks from `AudioMemory(88)` (it was 80); 2,160 B is the larger audio engine object; about 500 B is the master params. Going back to `AudioMemory(80)` would return 2 KB, but needs a measurement of peak block use on hardware first.
+- Delay-line RAM: a reverb needs 148 KB (Plate), 107 KB (Hall) or about 40 KB (Spring, Room, Gated) but every send slot is allocated 160 KB. The pool is 608 of 640 KB reserved.
+
+### Options that were not applied (need your decision)
+- Store reverb delay lines as 16-bit instead of 32-bit float: halves the effect RAM (about 250 KB saved) at a small CPU cost and a -96 dB noise floor in the reverb tails.
+- Share one reverb memory pool between the sends instead of 160 KB each (saves RAM only if you accept a limit on how many Plates/Halls can be active).
+- Spring with fewer dispersion stages (24 instead of 36): about 20% cheaper, but changes the character and needs retuning by ear.
+- Compiler flags (`-O3`, `-ffast-math`) measured mixed (some effects slightly better, Plate worse) and would affect the whole firmware, so they were not changed.
+- Meter decimation and other rack-level trims are worth under 1% of the core.
+
+### Please test
+Everything should sound as it did in Stage 3. Mainly listen for differences on: Hall (all settings), Room and Gated while turning Size, Plate, Spring, Phaser at high Rate, Freq Shifter on a send then raising Spread, Ring Mod Width up from 0. Check for crackles with several reverbs and shifters active together; CPU headroom should be noticeably better than in Stage 3.
+
