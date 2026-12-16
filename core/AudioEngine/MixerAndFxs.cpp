@@ -54,6 +54,10 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
           &masterFx, channel, &postMasterMixer[channel], 0));
         connections.push_back(new AudioConnection(
           &rack, AudioEffectRack::kOutPostReturnLeft + channel, &postMasterMixer[channel], 1));
+        connections.push_back(new AudioConnection(
+          &shortDelay, channel, &postMasterMixer[channel], 2));
+        connections.push_back(new AudioConnection(
+          &polyverb, channel, &postMasterMixer[channel], 3));
     }
 #else
     connections.push_back(new AudioConnection(
@@ -71,12 +75,10 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
                                                   &tracksAndSendsMixer[channel],
                                                   TrackAndFxsChannels::kDryMixChannel));
 
-#ifndef EFFECT_BUS
         connections.push_back(new AudioConnection(
           &shortDelay, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kDelayChannel));
         connections.push_back(new AudioConnection(
           &polyverb, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kReverbChannel));
-#endif
         connections.push_back(new AudioConnection(&polyverb, channel, &polyverbRMS[channel], 0));
         connections.push_back(new AudioConnection(&shortDelay, channel, &delayRMS[channel], 0));
         connections.push_back(

@@ -20,7 +20,6 @@ __NOINIT(EXTERNAL_RAM) float busBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float preReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float postReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float sendBuffer[fxbus::kSends][2][kFrames];
-__NOINIT(EXTERNAL_RAM) float legacyReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float masterBuffer[2][kFrames];
 
 __NOINIT(EXTERNAL_RAM) FxSlot busSlots[fxbus::kBuses];
@@ -347,9 +346,6 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
         }
     }
 
-    bool delayReturnRouted = false;
-    bool reverbReturnRouted = false;
-
     // Sends are deliberately processed in ascending order. A processed stereo output can therefore
     // be accumulated into a later send's input before that send is processed in this same block.
     for (int s = 0; s < fxbus::kSends; s++)
@@ -376,17 +372,18 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
                                                               : in[kInReverbReturnLeft];
             audio_block_t* returnR = c.type == fxbus::kDelay ? in[kInDelayReturnRight]
                                                               : in[kInReverbReturnRight];
-            if (c.type == fxbus::kDelay)
-                delayReturnRouted = true;
-            else
-                reverbReturnRouted = true;
             sendStereoActive[s] = false;
 
-            if (returnL || returnR)
+            // Final stock Delay/Reverb returns are connected directly to the appropriate
+            // Pre-Master or Post-Master mixer input. Only intermediate routes re-enter
+            // this rack, where the stereo return is accumulated into the later Send.
+            if ((returnL || returnR) &&
+                fxbus::sendDestination(routing, s) != fxbus::kSendDestinationMaster)
             {
                 load(sendBuffer[s][0], returnL);
                 load(sendBuffer[s][1], returnR);
-                routeSendOutput(s, sendBuffer[s][0], sendBuffer[s][1]);
+                const uint8_t destination = fxbus::sendDestination(routing, s);
+                addStereoToSend(destination, sendBuffer[s][0], sendBuffer[s][1]);
                 sendMeter[s].add(sendBuffer[s][0], sendBuffer[s][1], kFrames);
             }
             continue;
@@ -431,21 +428,6 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
         sendStereoActive[s] = sendStereo[s] && !send[s].quiet;
         routeSendOutput(s, sendBuffer[s][0], sendBuffer[s][1]);
         sendMeter[s].add(sendBuffer[s][0], sendBuffer[s][1], kFrames);
-    }
-
-    // If a legacy effect is changed to another type while its tail is still sounding, do not discard
-    // that tail. Until the slot is assigned again, let the remaining return reach Master.
-    if (!delayReturnRouted && (in[kInDelayReturnLeft] || in[kInDelayReturnRight]))
-    {
-        load(legacyReturnBuffer[0], in[kInDelayReturnLeft]);
-        load(legacyReturnBuffer[1], in[kInDelayReturnRight]);
-        addMasterReturn(legacyReturnBuffer[0], legacyReturnBuffer[1]);
-    }
-    if (!reverbReturnRouted && (in[kInReverbReturnLeft] || in[kInReverbReturnRight]))
-    {
-        load(legacyReturnBuffer[0], in[kInReverbReturnLeft]);
-        load(legacyReturnBuffer[1], in[kInReverbReturnRight]);
-        addMasterReturn(legacyReturnBuffer[0], legacyReturnBuffer[1]);
     }
 
     for (int i = 0; i < kInputs; i++)

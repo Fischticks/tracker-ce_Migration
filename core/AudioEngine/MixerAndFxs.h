@@ -72,7 +72,7 @@ class MixerAndFxs
     }
     AudioEffectRack* getRack() { return &rack; }
     AudioEffectMasterSlot* getMasterFx() { return &masterFx; }
-    AudioMixer<2>* getPostMasterMixer(MixerAndFxChannelType channel)
+    AudioMixer<4>* getPostMasterMixer(MixerAndFxChannelType channel)
     {
         return &postMasterMixer[(int)channel];
     }
@@ -93,7 +93,7 @@ class MixerAndFxs
       tracksAndSendsMixer[(int)MixerAndFxChannelType::kChannelCount];
 #ifdef EFFECT_BUS
     AudioEffectMasterSlot masterFx;
-    AudioMixer<2> postMasterMixer[(int)MixerAndFxChannelType::kChannelCount];
+    AudioMixer<4> postMasterMixer[(int)MixerAndFxChannelType::kChannelCount];
 #endif
 
     AudioAnalyzeRMS delayRMS[(int)MixerAndFxChannelType::kChannelCount];
