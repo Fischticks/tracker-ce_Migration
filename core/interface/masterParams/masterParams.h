@@ -6,6 +6,9 @@
 
 #include "mtStructs.h"
 #include "EffectBus/effectBusConfig.h"
+#ifdef EFFECT_BUS
+#include "EffectBus/effectDsp.h"
+#endif
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
