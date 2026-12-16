@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "reverbDsp.h"
+
 namespace fxbus
 {
 
@@ -20,20 +22,37 @@ enum FxType : uint8_t
     kReverb, // stock reverb, send slots only
     kDelay,  // stock delay, send slots only
     kMod,    // Chorus / Phaser / Flanger (stored values of the types above must not change)
+    kPlate,  // send-only reverbs from here
+    kSpring,
+    kRoom,
+    kHall,
+    kGated,
     kFxTypeCount
 };
 
 inline const char* fxName(uint8_t type)
 {
     static const char* const kNames[kFxTypeCount] = { "Bypass", "Comp",   "EQ",    "Dirt",
-                                                      "Reverb", "Delay", "Mod FX" };
+                                                      "Reverb", "Delay", "Mod FX", "Plate",
+                                                      "Spring", "Room",  "Hall",   "Gated" };
     return type < kFxTypeCount ? kNames[type] : kNames[0];
 }
 
 // True for the effects that are processed by this module (and have their own edit screen).
+inline bool isRevFx(uint8_t type)
+{
+    return type >= kPlate && type <= kGated;
+}
+
+// Effects that may only sit in a send slot (their input is the mono send mix).
+inline bool isSendOnly(uint8_t type)
+{
+    return type == kReverb || type == kDelay || isRevFx(type);
+}
+
 inline bool isRackFx(uint8_t type)
 {
-    return type == kComp || type == kEq || type == kDirt || type == kMod;
+    return type == kComp || type == kEq || type == kDirt || type == kMod || isRevFx(type);
 }
 
 static constexpr int kMaxParams = 6;
@@ -51,6 +70,7 @@ enum EqParam { kEqLowGain, kEqLowFreq, kEqHighGain, kEqHighFreq, kEqParams };
 enum DirtParam { kDirtMode, kDirtDrive, kDirtBias, kDirtLevel, kDirtMix, kDirtParams };
 enum ModParam { kModType, kModRate, kModDepth, kModFeedback, kModMix, kModWidth, kModParams };
 enum ModType { kModChorus, kModPhaser, kModFlanger, kModTypes };
+enum RevParam { kRevSize, kRevDecay, kRevDamp, kRevPreDelay, kRevWidth, kRevParams };
 enum DirtMode { kDirtSoft, kDirtHard, kDirtSaturate, kDirtAsym, kDirtFold, kDirtCrush, kDirtRate, kDirtModes };
 
 inline int paramCount(uint8_t type)
@@ -61,6 +81,11 @@ inline int paramCount(uint8_t type)
         case kEq: return kEqParams;
         case kDirt: return kDirtParams;
         case kMod: return kModParams;
+        case kPlate:
+        case kSpring:
+        case kRoom:
+        case kHall:
+        case kGated: return kRevParams;
         default: return 0;
     }
 }
@@ -85,6 +110,18 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         { "Type", 0, kModTypes - 1, 0 }, { "Rate", 0, 100, 40 },  { "Depth", 0, 100, 50 },
         { "Feedback", -100, 100, 0 },    { "Mix", 0, 100, 50 },   { "Width", 0, 100, 100 },
     };
+    static const ParamSpec kRevSpec[kRevParams] = {
+        { "Size", 0, 100, 50 }, { "Decay", 0, 100, 50 }, { "Damping", 0, 100, 40 },
+        { "Pre-delay", 0, 100, 0 }, { "Width", 0, 100, 100 },
+    };
+    static const ParamSpec kSpringSpec[kRevParams] = {
+        { "Length", 0, 100, 50 }, { "Decay", 0, 100, 50 }, { "Damping", 0, 100, 40 },
+        { "Pre-delay", 0, 100, 0 }, { "Width", 0, 100, 100 },
+    };
+    static const ParamSpec kGatedSpec[kRevParams] = {
+        { "Size", 0, 100, 50 }, { "Hold", 0, 100, 40 }, { "Damping", 0, 100, 40 },
+        { "Pre-delay", 0, 100, 0 }, { "Width", 0, 100, 100 },
+    };
     static const ParamSpec kNone = { "", 0, 0, 0 };
     if (index < 0 || index >= paramCount(type))
         return kNone;
@@ -94,6 +131,12 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         return kEqSpec[index];
     if (type == kMod)
         return kModSpec[index];
+    if (type == kSpring)
+        return kSpringSpec[index];
+    if (type == kGated)
+        return kGatedSpec[index];
+    if (isRevFx(type))
+        return kRevSpec[index];
     return kDirtSpec[index];
 }
 
@@ -125,6 +168,19 @@ inline const char* listParamName(uint8_t type, int index, int value)
 // 0.02 Hz .. 50 Hz, exponential: equal steps are equal ratios, so slow rates keep their resolution.
 inline float modRateHz(int v) { return 0.02f * powf(2500.0f, v / 100.0f); }
 
+inline float revHoldMs(int v) { return 20.0f * powf(20.0f, v / 100.0f); }
+inline float revRt60(uint8_t type, int v)
+{
+    switch (type)
+    {
+        case kRoom: return 0.2f * powf(20.0f, v / 100.0f);
+        case kHall: return 0.6f * powf(20.0f, v / 100.0f);
+        case kPlate: return 0.3f * powf(33.0f, v / 100.0f);
+        case kSpring: return 0.4f * powf(15.0f, v / 100.0f);
+        default: return 1.8f; // Gated: fixed long tail, the gate shapes it
+    }
+}
+
 inline float compAttackMs(int v) { return 0.1f * powf(1000.0f, v / 60.0f); }
 inline float compReleaseMs(int v) { return 10.0f * powf(100.0f, v / 40.0f); }
 inline float eqLowHz(int v) { return 40.0f * powf(12.5f, v / 20.0f); }
@@ -154,6 +210,18 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
             case kEqHighFreq: snprintf(out, size, "%.1f kHz", eqHighHz(value) / 1000.0f); return;
             default: snprintf(out, size, "%d dB", value); return;
         }
+    }
+    else if (isRevFx(type))
+    {
+        if (index == kRevPreDelay)
+            snprintf(out, size, "%d ms", value);
+        else if (index == kRevDecay && type == kGated)
+            snprintf(out, size, "%.0f ms", revHoldMs(value));
+        else if (index == kRevDecay)
+            snprintf(out, size, "%.1f s", revRt60(type, value));
+        else
+            snprintf(out, size, "%d%%", value);
+        return;
     }
     else if (type == kMod)
     {
@@ -199,6 +267,7 @@ struct Coeffs
     // dirt
     uint8_t mode;
     float drive, bias, level, holdPeriod, quantSteps;
+    RevCoeffs rev;
     // modulation
     float modInc, modDepth, modFb, modMix, modWidth;
     // all
@@ -261,6 +330,20 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
         c.quantSteps = powf(2.0f, 15.0f - p[kDirtDrive] * 0.13f);         // 16 bits .. 3 bits
         c.mix = p[kDirtMix] / 100.0f;
     }
+    else if (isRevFx(type))
+    {
+        c.rev.algo = type == kPlate    ? kRevPlate
+                     : type == kSpring ? kRevSpring
+                     : type == kRoom   ? kRevRoom
+                     : type == kHall   ? kRevHall
+                                       : kRevGated;
+        c.rev.size = p[kRevSize] / 100.0f;
+        c.rev.rt60 = revRt60(type, p[kRevDecay]);
+        c.rev.damp = p[kRevDamp] / 100.0f * 0.92f;
+        c.rev.pre = p[kRevPreDelay] * 0.001f * sampleRate;
+        c.rev.width = p[kRevWidth] / 100.0f;
+        c.rev.hold = revHoldMs(p[kRevDecay]) * 0.001f * sampleRate;
+    }
     else if (type == kMod)
     {
         c.mode = (uint8_t)p[kModType];
@@ -290,6 +373,8 @@ struct State
     float held[2], phase[2];
     // modulation: delay lines live in memory the rack hands out (2 x kModLine floats per slot)
     float* mem;
+    int memFloats;
+    RevState rv;
     int writePos;
     float lfo;
     float apz[2][kModStages];
@@ -301,8 +386,10 @@ struct State
 inline void resetState(State& s)
 {
     float* const mem = s.mem;
+    const int memFloats = s.memFloats;
     s = State {};
     s.mem = mem;
+    s.memFloats = memFloats;
     s.needClear = true;
     s.phase[0] = s.phase[1] = 1.0e9f; // take the first sample immediately
 }
@@ -478,14 +565,6 @@ inline void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
     s.prevIn[ch] = prevU;
 }
 
-// Sine from a 0..1 phase, parabolic approximation (about 1 % error, plenty for an LFO).
-inline float lfoSine(float phase)
-{
-    const float x = (phase * 2.0f - 1.0f) * 3.14159265f;
-    const float y = 1.27323954f * x - 0.405284735f * x * fabsf(x);
-    return 0.225f * (y * fabsf(y) - y) + y;
-}
-
 inline void processMod(State& s, const Coeffs& c, float* l, float* r, int n, float sampleRate)
 {
     if (s.mem == nullptr)
@@ -587,6 +666,12 @@ inline void process(State& s, const Coeffs& c, float* l, float* r, int n)
     }
     else if (c.type == kMod)
         processMod(s, c, l, r, n, 44100.0f);
+    else if (isRevFx(c.type))
+    {
+        if (s.needClear)
+            s.needClear = false; // the reverb lays out and clears its memory itself
+        revProcess(s.rv, s.mem, s.memFloats, c.rev, l, r, n);
+    }
     else if (c.type == kDirt)
     {
         processDirt(s, c, 0, l, n);

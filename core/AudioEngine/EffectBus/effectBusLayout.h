@@ -72,7 +72,7 @@ uint8_t slotType(const Store& store, int slot)
     if (raw == 0 || raw > kFxTypeCount)
         return defaultType(slot);
     const uint8_t type = raw - 1;
-    if (slot >= kSlotBus1 && (type == kReverb || type == kDelay))
+    if (slot >= kSlotBus1 && isSendOnly(type))
         return kBypass;
     if (slot <= kSlotSend3 && (type == kEq || type == kDirt)) // inserts only: sends are mono, see docs
         return kBypass;
@@ -87,10 +87,10 @@ bool typeAllowed(const Store& store, int slot, uint8_t type)
         return false;
     if (slot <= kSlotSend3 && (type == kEq || type == kDirt))
         return false;
-    if (type != kReverb && type != kDelay)
-        return true;
-    if (slot > kSlotSend3)
+    if (slot > kSlotSend3 && isSendOnly(type))
         return false;
+    if (type != kReverb && type != kDelay)
+        return true; // the new reverbs are send-only but may sit in several sends
     for (int other = kSlotSend1; other <= kSlotSend3; other++)
     {
         if (other != slot && slotType(store, other) == type)

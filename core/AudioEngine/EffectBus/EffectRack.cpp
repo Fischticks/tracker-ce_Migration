@@ -24,14 +24,24 @@ __NOINIT(EXTERNAL_RAM) FxSlot busSlots[fxbus::kBuses];
 __NOINIT(EXTERNAL_RAM) FxSlot sendSlots[fxbus::kSends];
 __NOINIT(EXTERNAL_RAM) FxSlot masterSlot;
 __NOINIT(EXTERNAL_RAM) float sendRight[kFrames];
-// Delay line memory for the modulation effect, one fixed share per slot (carved out of the sample pool,
-// see EFFECT_BUS_POOL_SIZE in mtStructs.h). Slots: 0-2 sends, 3-5 buses, 6 master.
-__NOINIT(EXTERNAL_RAM) float modPool[fxbus::kSlotCount][fxbus::kModMemFloats];
-static_assert(sizeof(modPool) <= EFFECT_BUS_POOL_SIZE, "raise EFFECT_BUS_POOL_SIZE");
+// Effect memory (delay lines), a fixed share per slot, carved out of the sample pool (EFFECT_BUS_POOL_SIZE in
+// mtStructs.h). Send slots can hold a reverb and get fxbus::kRevMemFloats; buses and master only need Mod FX.
+__NOINIT(EXTERNAL_RAM) float sendPool[fxbus::kSends][fxbus::kRevMemFloats];
+__NOINIT(EXTERNAL_RAM) float insertPool[fxbus::kBuses + 1][fxbus::kModMemFloats];
+static_assert(sizeof(sendPool) + sizeof(insertPool) <= EFFECT_BUS_POOL_SIZE, "raise EFFECT_BUS_POOL_SIZE");
 
 void initSlot(FxSlot& s, int index)
 {
-    s.state.mem = modPool[index];
+    if (index <= fxbus::kSlotSend3)
+    {
+        s.state.mem = sendPool[index];
+        s.state.memFloats = fxbus::kRevMemFloats;
+    }
+    else
+    {
+        s.state.mem = insertPool[index - fxbus::kSlotBus1];
+        s.state.memFloats = fxbus::kModMemFloats;
+    }
     s.published = 0;
     s.coeffs[0] = s.coeffs[1] = fxbus::Coeffs {};
     s.runningType = fxbus::kBypass;
@@ -275,9 +285,9 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
             continue;
         if (!hasInput)
             memset(sendBuffer[s], 0, sizeof(sendBuffer[s]));
-        // The send input is mono. Effects that make a stereo image (Mod FX) get the mono signal on both
+        // The send input is mono. Effects that make a stereo image (Mod FX, the reverbs) get the mono signal on both
         // channels and return left and right separately; the others return the mono result to both sides.
-        const bool stereoOut = c.type == fxbus::kMod;
+        const bool stereoOut = c.type == fxbus::kMod || fxbus::isRevFx(c.type);
         if (stereoOut)
             memcpy(sendRight, sendBuffer[s], sizeof(sendRight));
         fxbus::process(send[s].state, c, sendBuffer[s], stereoOut ? sendRight : nullptr, kFrames);

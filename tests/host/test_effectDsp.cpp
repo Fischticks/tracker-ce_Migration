@@ -2,6 +2,7 @@
 #include "effectBusLayout.h"
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 static int checks = 0;
 static int failures = 0;
@@ -195,6 +196,130 @@ static void testMod()
     CHECK(fabsf(level[0] - level[2]) > 0.02f);
 }
 
+// Feeds an impulse (then silence) to a reverb on a mono input, returns energy in windows of the left/right output.
+struct RevResult
+{
+    bool ok = true;
+    double early = 0, late = 0, tail = 0, diff = 0;
+    float peak = 0;
+};
+
+static RevResult revRun(uint8_t type, const int* p, float impulse, int blocks)
+{
+    static float memory[kRevMemFloats + 2 * 64];
+    for (int i = 0; i < kRevMemFloats + 128; i++)
+        memory[i] = 12345.0f; // canary: the effect must not touch outside its share
+    State s = {};
+    s.mem = memory + 64;
+    s.memFloats = kRevMemFloats;
+    resetState(s);
+    const Coeffs c = makeCoeffs(type, p, kRate);
+    RevResult res;
+    float l[kBlock], r[kBlock];
+    for (int block = 0; block < blocks; block++)
+    {
+        for (int i = 0; i < kBlock; i++)
+            l[i] = r[i] = (block == 0 && i == 0) ? impulse : 0.0f;
+        process(s, c, l, r, kBlock);
+        for (int i = 0; i < kBlock; i++)
+        {
+            if (!std::isfinite(l[i]) || !std::isfinite(r[i]))
+                res.ok = false;
+            res.peak = fmaxf(res.peak, fmaxf(fabsf(l[i]), fabsf(r[i])));
+            const double e = (double)l[i] * l[i] + (double)r[i] * r[i];
+            res.diff += (double)(l[i] - r[i]) * (l[i] - r[i]);
+            if (block < 40)
+                res.early += e;
+            else if (block < 80)
+                res.late += e;
+            else if (block >= blocks - 40)
+                res.tail += e;
+        }
+    }
+    for (int i = 0; i < 64; i++)
+        if (memory[i] != 12345.0f || memory[64 + kRevMemFloats + i] != 12345.0f)
+            res.ok = false;
+    return res;
+}
+
+static void testReverbs()
+{
+    const uint8_t types[5] = { kPlate, kSpring, kRoom, kHall, kGated };
+    for (uint8_t type : types)
+    {
+        CHECK(isRevFx(type) && isRackFx(type) && isSendOnly(type));
+        CHECK(paramCount(type) == kRevParams);
+        for (int i = 0; i < kRevParams; i++)
+        {
+            const ParamSpec sp = paramSpec(type, i);
+            CHECK(sp.min <= sp.def && sp.def <= sp.max);
+        }
+        // Defaults: sound, bounded, stereo, decaying.
+        int def[kMaxParams];
+        for (int i = 0; i < kRevParams; i++)
+            def[i] = paramSpec(type, i).def;
+        RevResult r = revRun(type, def, 1.0f, 600);
+        CHECK(r.ok);
+        CHECK(r.early > 1.0e-4);
+        CHECK(r.peak < 4.0f);
+        CHECK(r.diff > 1.0e-5); // left and right differ for a mono input
+        CHECK(r.tail < r.early * 0.1);
+
+        // Extremes in every parameter stay finite and inside the memory share.
+        for (int param = 0; param < kRevParams; param++)
+        {
+            for (int extreme = 0; extreme < 2; extreme++)
+            {
+                int p[kMaxParams];
+                for (int i = 0; i < kRevParams; i++)
+                    p[i] = paramSpec(type, i).def;
+                p[param] = extreme ? paramSpec(type, param).max : paramSpec(type, param).min;
+                RevResult x = revRun(type, p, 1.0f, 500);
+                CHECK(x.ok);
+                CHECK(x.peak < 8.0f);
+            }
+        }
+        // Silence in, silence out.
+        RevResult z = revRun(type, def, 0.0f, 100);
+        CHECK(z.ok && z.peak == 0.0f);
+        // Width 0 collapses to mono.
+        int narrow[kMaxParams];
+        for (int i = 0; i < kRevParams; i++)
+            narrow[i] = def[i];
+        narrow[kRevWidth] = 0;
+        CHECK(revRun(type, narrow, 1.0f, 200).diff < 1.0e-9);
+    }
+    // A longer Decay leaves more energy later (not for Gated, where the same control is Hold).
+    for (uint8_t type : { kPlate, kSpring, kRoom, kHall })
+    {
+        int shortP[kMaxParams], longP[kMaxParams];
+        for (int i = 0; i < kRevParams; i++)
+            shortP[i] = longP[i] = paramSpec(type, i).def;
+        shortP[kRevDecay] = 10;
+        longP[kRevDecay] = 90;
+        CHECK(revRun(type, longP, 1.0f, 600).late > 2.0 * revRun(type, shortP, 1.0f, 600).late);
+    }
+    // Gated: the tail is cut shortly after the hold time, so a sustained decay stays quiet.
+    int gated[kMaxParams];
+    for (int i = 0; i < kRevParams; i++)
+        gated[i] = paramSpec(kGated, i).def;
+    gated[kRevDecay] = 0; // 20 ms hold
+    const RevResult g = revRun(kGated, gated, 1.0f, 600);
+    gated[kRevDecay] = 100; // 400 ms hold
+    const RevResult gl = revRun(kGated, gated, 1.0f, 600);
+    CHECK(g.late < gl.late * 0.2);
+    CHECK(g.ok && gl.ok);
+    CHECK(revHoldMs(0) < revHoldMs(100));
+
+    // Layout memory fits for every algorithm, in the share the rack provides.
+    static float mem[kRevMemFloats];
+    for (uint8_t algo = 0; algo < kRevAlgos; algo++)
+    {
+        RevState rs = {};
+        CHECK(revLayout(rs, mem, kRevMemFloats, algo));
+    }
+}
+
 static void testLayout()
 {
     MemStore m;
@@ -222,6 +347,21 @@ static void testLayout()
     // A project that holds EQ or Dirt in a send slot (older build) opens as Bypass there.
     m.bytes[kOffType + kSlotSend1] = kEq + 1;
     CHECK(slotType(m, kSlotSend1) == kBypass);
+    m.bytes[kOffType + kSlotSend1] = 0;
+
+    // The new reverbs: send slots only, several sends may hold one.
+    for (uint8_t type : { kPlate, kSpring, kRoom, kHall, kGated })
+    {
+        for (int slot = kSlotSend1; slot <= kSlotSend3; slot++)
+            CHECK(typeAllowed(m, slot, type));
+        for (int slot = kSlotBus1; slot <= kSlotMaster; slot++)
+            CHECK(!typeAllowed(m, slot, type));
+        m.bytes[kOffType + kSlotBus2] = type + 1; // an older or edited project cannot put one on a bus
+        CHECK(slotType(m, kSlotBus2) == kBypass);
+        m.bytes[kOffType + kSlotBus2] = 0;
+    }
+    setSlotType(m, kSlotSend1, kPlate);
+    CHECK(typeAllowed(m, kSlotSend2, kPlate));
     m.bytes[kOffType + kSlotSend1] = 0;
 
     // Reverb and Delay: send slots only, one instance each.
@@ -278,6 +418,7 @@ int main()
     testParamTables();
     testDsp();
     testMod();
+    testReverbs();
     testLayout();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
