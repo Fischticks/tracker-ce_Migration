@@ -71,12 +71,12 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
                                                   &tracksAndSendsMixer[channel],
                                                   TrackAndFxsChannels::kDryMixChannel));
 
+#ifndef EFFECT_BUS
         connections.push_back(new AudioConnection(
           &shortDelay, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kDelayChannel));
-
         connections.push_back(new AudioConnection(
           &polyverb, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kReverbChannel));
-
+#endif
         connections.push_back(new AudioConnection(&polyverb, channel, &polyverbRMS[channel], 0));
         connections.push_back(new AudioConnection(&shortDelay, channel, &delayRMS[channel], 0));
         connections.push_back(
