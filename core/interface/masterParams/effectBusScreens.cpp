@@ -308,7 +308,9 @@ void drawSendFxScreen()
         if (send < 2)
             showCover(send, send * 2 + 1, 1);
         else
-            showCover(2, 5, 3);
+            // Column 5 belongs to Send 3's value area; columns 6 and 7 now
+            // hold the new Routing button and the existing Back button.
+            showCover(2, 5, 1);
     }
     setButtonCell(6, "Routing");
     setButtonCell(kBackColumn, "Back");
