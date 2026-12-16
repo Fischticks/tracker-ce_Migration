@@ -117,6 +117,7 @@ AUDIO_CORE_FLASH void AudioEffectShortDelay::clear()
     blockUpdate();
     //    AudioNoInterrupts();
     headIdx = 0;
+    stereoProcessing = false;
     lastFilterInLeft = 0;
     lastFilterInRight = 0;
     lastFilterInMono = 0;
