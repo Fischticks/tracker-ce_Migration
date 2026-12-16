@@ -165,6 +165,7 @@ AudioEffectRack::AudioEffectRack()
 
 void AudioEffectRack::begin()
 {
+    memset(sendStereoActive, 0, sizeof(sendStereoActive));
     for (int i = 0; i < fxbus::kBuses; i++)
         initSlot(bus[i], fxbus::kSlotBus1 + i);
     for (int i = 0; i < fxbus::kSends; i++)
