@@ -126,14 +126,14 @@ class cMasterParams : public ModuleBase
     // Global Mixer page: one strip per button. Synths have their own page.
     enum
     {
-        send1VolumeScreenPosition,
-        delayVolumeScreenPosition,
-        reverbVolumeScreenPosition,
+        lineInVolumeScreenPosition,
         bus1VolumeScreenPosition,
         bus2VolumeScreenPosition,
         bus3VolumeScreenPosition,
+        send1VolumeScreenPosition,
+        reverbVolumeScreenPosition, // Send 2 (stock Reverb)
+        delayVolumeScreenPosition,  // Send 3 (stock Delay)
         dryMixVolumeScreenPosition,
-        lineInVolumeScreenPosition,
         screenPositionCount
     };
     static constexpr int synthVolumeScreenPositionStart = 0;
@@ -362,8 +362,8 @@ class cMasterParams : public ModuleBase
     strList limiterSidechainData;
 
 #ifdef EFFECT_BUS
-    // 8 bars, plus the right channel of the four stereo strips on the Global Mixer.
-    static constexpr uint8_t kBarCount = 12;
+    // 8 primary bars plus the right channel of Line In, Send 1-3 and Dry Mix.
+    static constexpr uint8_t kBarCount = 13;
 #ifndef FEATURE_SYNTH
 #error "MOD_EFFECT_BUS needs FEATURE_SYNTH (the Effect Bus screens use the synth meter bars)"
 #endif
@@ -377,7 +377,8 @@ class cMasterParams : public ModuleBase
     uint32_t levelBarColors[kBarCount][5] = {
         { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
         { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
-        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
+        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
+        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
     };
 #else
     strBarData barData[8];
@@ -593,7 +594,7 @@ class cMasterParams : public ModuleBase
 
     bool busStripIsEdited[8] = {};
     bool ignoreBusStripRelease[8] = {};
-    strTrackLevel send1Level;
+    strTrackLevel sendLevelMeter[fxbus::kSends][2];
     strTrackLevel busLevelMeter[3];
 #endif
 };
