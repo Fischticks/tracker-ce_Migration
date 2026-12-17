@@ -446,7 +446,6 @@ void openScreenFromMainPage(uint8_t button, uint8_t state)
     static const cMasterParams::FxScreen kScreens[] = {
         cMasterParams::FxScreen::kInput, cMasterParams::FxScreen::kBus1,
         cMasterParams::FxScreen::kBus2,  cMasterParams::FxScreen::kBus3,
-        cMasterParams::FxScreen::kSendFx, cMasterParams::FxScreen::kMasterFx,
     };
     if (state != buttonPress || button < 1 || button > 7)
         return;

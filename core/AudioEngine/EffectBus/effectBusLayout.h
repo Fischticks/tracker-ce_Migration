@@ -5,7 +5,7 @@
 //
 // Nothing in the project or instrument file formats moves. The bytes live in space those formats already
 // reserve and that stock firmware writes as zero:
-//   - project:    strMtValues::midiInstrument[16].reserved[7]  (112 bytes, 83 used here)
+//   - project:    strMtValues::midiInstrument[16].reserved[7]  (112 bytes, 84 used here)
 //   - instrument: strInstrument::sampleModReserved[0..1]        (Send 1 amount, Bus Select)
 // Zero always means "default", so existing projects open with stock routing and sound.
 
