@@ -274,3 +274,33 @@ The 16-bit storage costs the Plate, Room, Hall and Gated about 4-6% more than St
 ### Please test
 Hall (is the character acceptable: smoother, less pitchy), Spring (drip character, decay), 16-bit reverb tails (listen to long Plate/Hall tails at low level for graininess or hiss; saturation on loud input), Phaser/Chorus/Flanger parameter sweeps, and that the sample memory shown by the firmware has grown by about 276 KB.
 
+
+## 8. Stage 6 record: review and optimisation of the expanded send/bus routing
+
+Status: **implemented, compiled, host-tested. Not hardware tested.**
+
+Scope: review of the routing work added to V002 by another contributor (commit 94835c4: `SendRouting`, `SendReturns`, `BusRouting`, stereo stock Delay/Reverb returns, `postMasterMixer`). Routing topologies and audible behaviour are meant to be unchanged; only the amount of work done per block changes.
+
+### Findings (source review)
+1. Mono sends were always processed through two buffers (two loads, a copy after processing).
+2. Bus-to-send taps used four ramped adds per tap.
+3. Stock Delay/Reverb sends had lost the original zero-copy pass-through (float conversion, two stores and two block allocations every block).
+4. Series routes (1>2>3 etc.) forced the downstream send to stereo even for a mono source.
+5. Meters and `settled` scans processed a duplicate channel for mono signals.
+6. `AudioEffectShortDelay::update` scanned up to 128 samples to test for identical L/R inputs even when both inputs were the same block.
+
+### Changes
+- `EffectRack.cpp`: `addRampedSum` helper (one pass, constant-gain fast path); send buffers carry a `sendHasRight` flag and stay mono until a genuinely stereo source arrives (then promoted by copying channel 0); `transmitStereo` sends one block to both outputs for mono; stock Delay/Reverb plain-input sends pass the input block straight through; meters/`settled` get `nullptr` for the right channel when mono.
+- `effect_shortDelay.cpp`: identical-input scan skipped when both inputs are the same block.
+- Preserved: ascending send order, stereo tail state across blocks (`sendStereoActive`), transparent bypassed sends in series routes, stock returns re-entering the rack only for intermediate routes.
+
+### Verification actually performed
+- Host tests: 29,549 checks, 0 failures.
+- Builds succeeded: Tracker+ with `MOD_EFFECT_BUS` on (DTC 356,048 B, 98.78%; ITC 88,024 B), Tracker+ off (DTC 348,864 B), Mini on (DTC 354,392 B).
+- NOT done: the new send-path logic has no dedicated host test (it lives in the engine, not the DSP headers); no instruction counts measured for the routing code; no hardware test.
+
+### Please test on hardware
+Every Send/Bus routing option and Pre/Post-master return choice with mono and stereo sources (including a mono source into a stereo effect later in a series chain); stock Delay and Reverb sends (levels, tails, ping-pong width); bypassing a middle send in a series route; and meters.
+
+### Notes
+DTC is higher than Stage 5 mainly because the routing change raised `AudioMemory` to 96 (about 2 KB per 8 blocks' worth of buffers); lowering it needs peak-usage data from hardware.

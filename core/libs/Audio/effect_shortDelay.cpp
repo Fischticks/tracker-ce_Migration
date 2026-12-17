@@ -180,8 +180,9 @@ AUDIO_CORE_RAM void AudioEffectShortDelay::update(void)
                                                    : (inputRight != nullptr ? inputRight->data : zeroblock);
     int16_t* const rightData = inputRight != nullptr ? inputRight->data
                                                      : (inputLeft != nullptr ? inputLeft->data : zeroblock);
+    // Same block on both inputs (mono send, or a missing channel): no scan needed.
     bool identicalInput = true;
-    for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+    for (int i = 0; leftData != rightData && i < AUDIO_BLOCK_SAMPLES; i++)
     {
         if (leftData[i] != rightData[i])
         {
