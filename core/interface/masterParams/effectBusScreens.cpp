@@ -308,9 +308,22 @@ void drawSendFxScreen()
         if (send < 2)
             showCover(send, send * 2 + 1, 1);
         else
+            // Restore the original full-width background across columns 5-7.
             showCover(2, 5, 3);
     }
+    setButtonCell(6, "Routing");
     setButtonCell(kBackColumn, "Back");
+}
+
+void drawSendRoutingScreen()
+{
+    clearScreen("Routing");
+    setCell(0, "Routing", fxbus::sendRoutingName(effectBus::sendRouting()));
+    setCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
+    setButtonCell(kBackColumn, "Back");
+    showCover(0, 0, 2);
+    showCover(1, 2, 5);
+    showCover(2, kBackColumn, 1);
 }
 
 void drawMasterFxScreen()
@@ -435,11 +448,21 @@ void openScreenFromMainPage(uint8_t button, uint8_t state)
     static const cMasterParams::FxScreen kScreens[] = {
         cMasterParams::FxScreen::kInput, cMasterParams::FxScreen::kBus1,
         cMasterParams::FxScreen::kBus2,  cMasterParams::FxScreen::kBus3,
-        cMasterParams::FxScreen::kSendFx, cMasterParams::FxScreen::kMasterFx,
     };
-    if (state != buttonPress || button < 1 || button > 6)
+    if (state != buttonPress || button < 1 || button > 7)
         return;
-    masterParams.closeToFxScreen(kScreens[button - 1]);
+    if (button == 5)
+    {
+        effectBus::setBusRouting((effectBus::busRouting() + 1) % fxbus::kBusRoutingCount);
+        masterParams.showMainFxPage();
+        return;
+    }
+    if (button == 6)
+        masterParams.closeToFxScreen(cMasterParams::FxScreen::kSendFx);
+    else if (button == 7)
+        masterParams.closeToFxScreen(cMasterParams::FxScreen::kMasterFx);
+    else
+        masterParams.closeToFxScreen(kScreens[button - 1]);
 }
 
 void fxButtonHandler(uint8_t button, uint8_t state)
@@ -588,10 +611,12 @@ void cMasterParams::showMainFxPage()
     display.setControlColors(barControl[0], display.getTheme().activeBarColors);
     showVolume();
 
-    static const char* const kEntries[] = { "Input",    "Bus FX 1", "Bus FX 2",
-                                            "Bus FX 3", "Send FX",  "Master" };
-    for (uint8_t i = 0; i < 6; i++)
+    static const char* const kEntries[] = { "Input", "Bus FX 1", "Bus FX 2", "Bus FX 3" };
+    for (uint8_t i = 0; i < 4; i++)
         setButtonCell(i + 1, kEntries[i]);
+    setCell(5, "Bus Routing", fxbus::busRoutingName(effectBus::busRouting()));
+    setButtonCell(6, "Send FX");
+    setButtonCell(7, "Master");
 
     showCover(0, 1, 7);
     selectedPlace = 0;
@@ -602,7 +627,7 @@ void cMasterParams::showMainFxPage()
 
 void cMasterParams::bindMainFxButtons()
 {
-    for (uint8_t button = interfaceButton1; button <= interfaceButton6; button++)
+    for (uint8_t button = interfaceButton1; button <= interfaceButton7; button++)
         ip->setButtonObj(button, openScreenFromMainPage);
 }
 
@@ -661,6 +686,7 @@ void cMasterParams::drawFxScreen(bool valueRefresh)
         case FxScreen::kBus2:
         case FxScreen::kBus3: drawBusScreen(); break;
         case FxScreen::kSendFx: drawSendFxScreen(); break;
+        case FxScreen::kSendRouting: drawSendRoutingScreen(); break;
         case FxScreen::kMasterFx: drawMasterFxScreen(); break;
         case FxScreen::kEdit: drawEditScreen(); break;
         default: gValueRefresh = false; return;
@@ -732,6 +758,12 @@ void cMasterParams::fxButton(uint8_t button)
                 switchToMaster();
                 return;
             }
+            if (button == 6)
+            {
+                fxPlace = 0;
+                openFxScreen(FxScreen::kSendRouting);
+                return;
+            }
             if (button > 5)
                 return;
             if (button % 2)
@@ -741,6 +773,22 @@ void cMasterParams::fxButton(uint8_t button)
             }
             if (again)
                 cycleSlotType(button / 2);
+            fxPlace = button;
+            break;
+
+        case FxScreen::kSendRouting:
+            if (button == kBackColumn)
+            {
+                fxPlace = 6;
+                openFxScreen(FxScreen::kSendFx);
+                return;
+            }
+            if (button > 1)
+                return;
+            if (again && button == 0)
+                effectBus::setSendRouting((effectBus::sendRouting() + 1) % fxbus::kSendRoutingCount);
+            else if (again && button == 1)
+                effectBus::setSendReturns((effectBus::sendReturns() + 1) % fxbus::kSendReturnsCount);
             fxPlace = button;
             break;
 
@@ -845,7 +893,19 @@ void cMasterParams::fxChange(int16_t value, bool fromWheel)
             }
             break;
 
-        case FxScreen::kSendFx: stepSlotType(fxPlace / 2, listValue); break;
+        case FxScreen::kSendFx:
+            if (fxPlace < 6)
+                stepSlotType(fxPlace / 2, listValue);
+            break;
+
+        case FxScreen::kSendRouting:
+            if (fxPlace == 0)
+                effectBus::setSendRouting(
+                  clamp<int>(effectBus::sendRouting() + listStep, 0, fxbus::kSendRoutingCount - 1));
+            else if (fxPlace == 1)
+                effectBus::setSendReturns(
+                  clamp<int>(effectBus::sendReturns() + listStep, 0, fxbus::kSendReturnsCount - 1));
+            break;
 
         case FxScreen::kMasterFx:
             if (fxPlace == 0)
@@ -899,7 +959,15 @@ void cMasterParams::fxSetDefault()
 
         case FxScreen::kSendFx:
             // Does nothing if the default (Reverb or Delay) is in use on another send.
-            fxbus::setSlotType(effectBus::project, fxPlace / 2, fxbus::defaultType(fxPlace / 2));
+            if (fxPlace < 6)
+                fxbus::setSlotType(effectBus::project, fxPlace / 2, fxbus::defaultType(fxPlace / 2));
+            break;
+
+        case FxScreen::kSendRouting:
+            if (fxPlace == 0)
+                effectBus::setSendRouting(fxbus::kSendAllToMaster);
+            else if (fxPlace == 1)
+                effectBus::setSendReturns(fxbus::kSendReturnsPreMaster);
             break;
 
         case FxScreen::kMasterFx:
@@ -936,7 +1004,8 @@ void cMasterParams::fxMove(int8_t direction)
         case FxScreen::kBus1:
         case FxScreen::kBus2:
         case FxScreen::kBus3: mask = 0b00011101; break;
-        case FxScreen::kSendFx: mask = 0b00010101; break;
+        case FxScreen::kSendFx: mask = 0b01010101; break;
+        case FxScreen::kSendRouting: mask = 0b00000011; break;
         case FxScreen::kMasterFx: mask = 0b01110001; break;
         case FxScreen::kEdit:
             mask = (1 << fxbus::paramCount(fxbus::slotType(effectBus::project, fxEditSlot))) - 1;

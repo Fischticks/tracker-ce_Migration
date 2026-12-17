@@ -10,7 +10,7 @@ class AudioEffectShortDelay : public AudioStream
 {
   public:
     AudioEffectShortDelay(void)
-      : AudioStream(1, inputQueueArray)
+      : AudioStream(2, inputQueueArray)
     {
         blockUpdate();
     }
@@ -31,6 +31,12 @@ class AudioEffectShortDelay : public AudioStream
     void setFilterFrequency(float frequency);
     virtual void update(void);
     bool process(int16_t input[], int16_t outputLeft[], int16_t outputRight[], int sampleCount);
+    bool processStereo(int16_t inputLeft[],
+                       int16_t inputRight[],
+                       bool monoInput,
+                       int16_t outputLeft[],
+                       int16_t outputRight[],
+                       int sampleCount);
     void clear();
     void blockUpdate();
     void unblockUpdate();
@@ -56,13 +62,14 @@ class AudioEffectShortDelay : public AudioStream
     int16_t* pingpongDelaylineLeft;
     int16_t* monoDelayline;
     uint32_t headIdx;
-    audio_block_t* inputQueueArray[1];
+    audio_block_t* inputQueueArray[2];
     uint32_t timeInSamples;
     uint8_t feedback;
     volatile bool noRefresh;
     uint8_t
       isPingpong; // uint8_t allows to use conditionally execution instead conditionally branch
     bool isSync;
+    bool stereoProcessing = false;
     FilterCoeffs filterCoeffs;
     int32_t lastFilterInRight;
     int32_t lastFilterInLeft;

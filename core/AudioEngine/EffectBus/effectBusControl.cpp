@@ -122,6 +122,44 @@ void applyEffects()
 void applyLevels()
 {
     AudioEffectRack* rack = mixers()->getRack();
+    const uint8_t routing = sendRouting();
+    const uint8_t returns = sendReturns();
+    const uint8_t busRoute = busRouting();
+    int delaySlot = -1;
+    int reverbSlot = -1;
+    for (int s = 0; s < fxbus::kSends; s++)
+    {
+        const uint8_t type = fxbus::slotType(project, s);
+        if (type == fxbus::kDelay)
+            delaySlot = s;
+        else if (type == fxbus::kReverb)
+            reverbSlot = s;
+    }
+    const bool delayToMaster =
+      delaySlot < 0 || fxbus::sendDestination(routing, delaySlot) == fxbus::kSendDestinationMaster;
+    const bool reverbToMaster =
+      reverbSlot < 0 || fxbus::sendDestination(routing, reverbSlot) == fxbus::kSendDestinationMaster;
+    const bool preMaster = returns == fxbus::kSendReturnsPreMaster;
+    const bool postMaster = returns == fxbus::kSendReturnsPostMaster;
+    for (int ch = 0; ch < (int)MixerAndFxChannelType::kChannelCount; ch++)
+    {
+        const MixerAndFxChannelType channel = (MixerAndFxChannelType)ch;
+        auto* trackSends = mixers()->getTracksAndSendsMixer(channel);
+        trackSends->gain(MixerAndFxs<audioEngine::kVoices>::TrackAndFxsChannels::kDelayChannel,
+                         delayToMaster && preMaster ? 1.0f : 0.0f);
+        trackSends->gain(MixerAndFxs<audioEngine::kVoices>::TrackAndFxsChannels::kReverbChannel,
+                         reverbToMaster && preMaster ? 1.0f : 0.0f);
+        auto* postMixer = mixers()->getPostMasterMixer(channel);
+        postMixer->gain(2, delayToMaster && postMaster ? 1.0f : 0.0f);
+        postMixer->gain(3, reverbToMaster && postMaster ? 1.0f : 0.0f);
+    }
+
+    // Publish the rack routing after the direct stock-return gains have begun their
+    // block-ramped transition, avoiding a full-block duplicate or missing return.
+    rack->sendRouting = routing;
+    rack->sendReturns = returns;
+    rack->busRouting = busRoute;
+
     const bool postFader = mtProject.values.sendsMode == sendsModePostFader;
     const float sendVolume[fxbus::kSends] = {
         send1Muted() ? 0.0f : volumeGain(send1Volume()),
@@ -284,6 +322,13 @@ void setInputSource(int source)
         project.set(fxbus::kOffInputSource, (uint8_t)source);
 }
 
+uint8_t sendRouting() { return fxbus::sendRouting(project); }
+uint8_t sendReturns() { return fxbus::sendReturns(project); }
+uint8_t busRouting() { return fxbus::busRouting(project); }
+void setSendRouting(int routing) { fxbus::setSendRouting(project, routing); }
+void setSendReturns(int returns) { fxbus::setSendReturns(project, returns); }
+void setBusRouting(int routing) { fxbus::setBusRouting(project, routing); }
+
 void unmuteHeadphonesLater()
 {
     mutedFor = 0;
@@ -300,6 +345,13 @@ void init()
 {
     mixers()->getRack()->begin();
     mixers()->getMasterFx()->begin();
+    for (int ch = 0; ch < (int)MixerAndFxChannelType::kChannelCount; ch++)
+    {
+        mixers()->getPostMasterMixer((MixerAndFxChannelType)ch)->gain(0, 1.0f);
+        mixers()->getPostMasterMixer((MixerAndFxChannelType)ch)->gain(1, 1.0f);
+        mixers()->getPostMasterMixer((MixerAndFxChannelType)ch)->gain(2, 0.0f);
+        mixers()->getPostMasterMixer((MixerAndFxChannelType)ch)->gain(3, 0.0f);
+    }
 
     // Mixer inputs start at unity gain: silence everything that is not routed yet.
     for (int i = 0; i < MixerAndFxs<audioEngine::kVoices>::kSendsInputsCount; i++)

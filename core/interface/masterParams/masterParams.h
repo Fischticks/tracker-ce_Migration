@@ -102,6 +102,7 @@ class cMasterParams : public ModuleBase
         kBus2,
         kBus3,
         kSendFx,
+        kSendRouting,
         kMasterFx,
         kEdit
     };

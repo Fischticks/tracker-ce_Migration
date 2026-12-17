@@ -35,8 +35,9 @@ struct FxMeter
 
 // Buses and sends.
 //   inputs:  0-5 bus 1-3 L/R mixes, 6 Send 1 mix (tracks and line in), 7 synth Send 1 mix,
-//            8 Send 2 mix, 9 Send 3 mix
-//   outputs: 0/1 stereo return to the master mixer, 2 stock delay input, 3 stock reverb input
+//            8 Send 2 mix, 9 Send 3 mix, 10/11 stock Delay return L/R, 12/13 stock Reverb return L/R
+//   outputs: 0/1 pre-master stereo return, 2/3 stock Delay input L/R, 4/5 stock Reverb input L/R,
+//            6/7 post-master stereo return
 class AudioEffectRack : public AudioStream
 {
   public:
@@ -47,14 +48,22 @@ class AudioEffectRack : public AudioStream
         kInSynthSend1 = 7,
         kInSend2 = 8,
         kInSend3 = 9,
-        kInputs = 10
+        kInDelayReturnLeft = 10,
+        kInDelayReturnRight = 11,
+        kInReverbReturnLeft = 12,
+        kInReverbReturnRight = 13,
+        kInputs = 14
     };
     enum
     {
         kOutReturnLeft,
         kOutReturnRight,
-        kOutDelay,
-        kOutReverb
+        kOutDelayLeft,
+        kOutDelayRight,
+        kOutReverbLeft,
+        kOutReverbRight,
+        kOutPostReturnLeft,
+        kOutPostReturnRight
     };
 
     AudioEffectRack();
@@ -66,6 +75,10 @@ class AudioEffectRack : public AudioStream
     FxSlot (&send)[fxbus::kSends];
     float busGain[fxbus::kBuses] = {};                  // bus return level
     float busSendGain[fxbus::kBuses][fxbus::kSends] = {}; // post-effect bus signal into each send
+    volatile uint8_t sendRouting = fxbus::kSendAllToMaster;
+    volatile uint8_t busRouting = fxbus::kBusAllToMaster;
+    volatile uint8_t sendReturns = fxbus::kSendReturnsPreMaster;
+    bool sendStereoActive[fxbus::kSends] = {};
 
     FxMeter busMeter[fxbus::kBuses] = {};
     FxMeter sendMeter[fxbus::kSends] = {};

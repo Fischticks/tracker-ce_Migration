@@ -695,6 +695,41 @@ static void testLayout()
         CHECK(decodeVolume(encodeVolume(v)) == v);
 }
 
+static void testSendRouting()
+{
+    MemStore m;
+    static const uint8_t expected[fxbus::kSendRoutingCount][fxbus::kSends] = {
+        { fxbus::kSendDestinationMaster, fxbus::kSendDestinationMaster, fxbus::kSendDestinationMaster },
+        { fxbus::kSendDestination2, fxbus::kSendDestination3, fxbus::kSendDestinationMaster },
+        { fxbus::kSendDestination3, fxbus::kSendDestinationMaster, fxbus::kSendDestinationMaster },
+        { fxbus::kSendDestinationMaster, fxbus::kSendDestination3, fxbus::kSendDestinationMaster },
+        { fxbus::kSendDestination3, fxbus::kSendDestination3, fxbus::kSendDestinationMaster },
+        { fxbus::kSendDestination2, fxbus::kSendDestinationMaster, fxbus::kSendDestinationMaster },
+    };
+
+    CHECK(fxbus::kOffEnd <= fxbus::kProjectBytes);
+    CHECK(fxbus::sendRouting(m) == fxbus::kSendAllToMaster);
+    CHECK(fxbus::sendReturns(m) == fxbus::kSendReturnsPreMaster);
+    for (int routing = 0; routing < fxbus::kSendRoutingCount; routing++)
+    {
+        for (int send = 0; send < fxbus::kSends; send++)
+        {
+            const uint8_t destination = fxbus::sendDestination(routing, send);
+            CHECK(destination == expected[routing][send]);
+            CHECK(destination == fxbus::kSendDestinationMaster || destination > send);
+        }
+    }
+
+    fxbus::setSendRouting(m, fxbus::kSend1And2To3);
+    fxbus::setSendReturns(m, fxbus::kSendReturnsPostMaster);
+    CHECK(fxbus::sendRouting(m) == fxbus::kSend1And2To3);
+    CHECK(fxbus::sendReturns(m) == fxbus::kSendReturnsPostMaster);
+    m.set(fxbus::kOffSendRouting, 255);
+    m.set(fxbus::kOffSendReturns, 255);
+    CHECK(fxbus::sendRouting(m) == fxbus::kSendAllToMaster);
+    CHECK(fxbus::sendReturns(m) == fxbus::kSendReturnsPreMaster);
+}
+
 int main()
 {
     testParamTables();
@@ -706,6 +741,7 @@ int main()
     testMonoPaths();
     testHallModulationRange();
     testLayout();
+    testSendRouting();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

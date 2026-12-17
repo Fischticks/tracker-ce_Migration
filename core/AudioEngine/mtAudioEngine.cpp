@@ -180,12 +180,16 @@ void audioEngine::init(Platform* platform, [[maybe_unused]] Synth* synth)
 
 #ifdef PLATFORM_IMX
 #ifdef EFFECT_BUS
-    AudioMemory(88); // the bus mixers, rack and master slot hold a few more blocks
+    AudioMemory(96); // stereo send routing, rack returns and the post-master return mixer need extra blocks
 #else
     AudioMemory(80);
 #endif
 #else
+#ifdef EFFECT_BUS
+    AudioMemory(78);
+#else
     AudioMemory(70);
+#endif
 #endif
     AudioPlayMemory::initGranularShapeLookup();
     AudioPlayMemory::initNotesLookup();
@@ -567,9 +571,9 @@ void audioEngine::connectMixerToOutput(MixerAndFxs<kVoices>* mixerAndFxs, AudioO
 {
 #ifdef EFFECT_BUS
     connections.push_back(new AudioConnection(
-      mixerAndFxs->getMasterFx(), 0, output->getLimiter(AudioOutput::OutputChannels::kLeft), 0));
+      mixerAndFxs->getPostMasterMixer(MixerAndFxChannelType::kLeft), 0, output->getLimiter(AudioOutput::OutputChannels::kLeft), 0));
     connections.push_back(new AudioConnection(
-      mixerAndFxs->getMasterFx(), 1, output->getLimiter(AudioOutput::OutputChannels::kRight), 0));
+      mixerAndFxs->getPostMasterMixer(MixerAndFxChannelType::kRight), 0, output->getLimiter(AudioOutput::OutputChannels::kRight), 0));
 #else
     connections.push_back(
       new AudioConnection(mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft),
@@ -1667,6 +1671,8 @@ void audioEngine::setSaturationType(SaturationType type)
     getMixerAndFx()->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft)->setSaturationType(type);
     getMixerAndFx()->getTracksAndSendsMixer(MixerAndFxChannelType::kRight)->setSaturationType(type);
 #ifdef EFFECT_BUS
+    getMixerAndFx()->getPostMasterMixer(MixerAndFxChannelType::kLeft)->setSaturationType(type);
+    getMixerAndFx()->getPostMasterMixer(MixerAndFxChannelType::kRight)->setSaturationType(type);
     for (int bus = 0; bus < fxbus::kBuses; bus++)
     {
         getMixerAndFx()->getBusMixer(bus, MixerAndFxChannelType::kLeft)->setSaturationType(type);
