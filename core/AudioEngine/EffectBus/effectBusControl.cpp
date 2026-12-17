@@ -301,15 +301,14 @@ uint8_t inputDestination()
     return bus <= fxbus::kBuses ? bus : 0;
 }
 uint8_t lineSend1() { return fxbus::percent(project.get(fxbus::kOffLineSend1)); }
-// Zero-filled project storage means the Input's Send 1 starts muted.
-bool lineSend1Muted() { return project.get(fxbus::kOffLineSend1Mute) == 0; }
+bool lineSend1Muted() { return project.get(fxbus::kOffLineSend1Mute) != 0; }
 void setInputDestination(int bus)
 {
     if (bus >= 0 && bus <= fxbus::kBuses)
         project.set(fxbus::kOffInputDestination, (uint8_t)bus);
 }
 void setLineSend1(int value) { project.set(fxbus::kOffLineSend1, fxbus::percent(value)); }
-void setLineSend1Muted(bool muted) { project.set(fxbus::kOffLineSend1Mute, muted ? 0 : 1); }
+void setLineSend1Muted(bool muted) { project.set(fxbus::kOffLineSend1Mute, muted); }
 
 uint8_t inputSource()
 {
@@ -344,6 +343,15 @@ const char* destinationName(int bus)
 
 void init()
 {
+    // Migrate the original zero-filled default to muted once, while preserving the
+    // established 0 = unmuted / 1 = muted encoding for subsequent user changes.
+    if (project.get(fxbus::kOffLineSend1MuteInitialized) == 0)
+    {
+        if (project.get(fxbus::kOffLineSend1Mute) == 0)
+            project.set(fxbus::kOffLineSend1Mute, 1);
+        project.set(fxbus::kOffLineSend1MuteInitialized, 1);
+    }
+
     mixers()->getRack()->begin();
     mixers()->getMasterFx()->begin();
     for (int ch = 0; ch < (int)MixerAndFxChannelType::kChannelCount; ch++)
