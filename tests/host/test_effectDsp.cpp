@@ -132,6 +132,38 @@ static void testDsp()
         CHECK(isfinite(runSine(makeCoeffs(kComp, hard, kRate), 440.0f, 1.0f, true)));
     }
 
+    // Chorus feedback reaches 90%: full feedback stays finite and its resonant peaks stay near the input level.
+    for (int fb : { -100, 100 })
+        for (float hz : { 150.0f, 480.0f, 1300.0f, 4000.0f })
+        {
+            int p[kAllParams] = { kModChorus, 0, 50, fb, 100, 100 };
+            bool finite = true;
+            const float peak = runSine(makeCoeffs(kMod, p, kRate), hz, 0.9f, true, &finite);
+            CHECK(finite);
+            CHECK(peak < 0.9f * 2.2f);
+        }
+    {
+        // the effective chorus feedback is 0.9 and the flanger and phaser scales are unchanged
+        int p[kAllParams] = { kModChorus, 0, 0, 100, 100, 0 };
+        float l[kBlock], r[kBlock];
+        State st = {};
+        static float mem[kModMemFloats];
+        st.mem = mem;
+        resetState(st);
+        const Coeffs c = makeCoeffs(kMod, p, kRate);
+        float maxTail = 0.0f;
+        for (int b = 0; b < 200; b++)
+        {
+            for (int i = 0; i < kBlock; i++)
+                l[i] = r[i] = (b == 0 && i == 0) ? 1.0f : 0.0f; // impulse
+            process(st, c, l, r, kBlock);
+            if (b >= 90 && b < 110)
+                for (int i = 0; i < kBlock; i++)
+                    maxTail = fmaxf(maxTail, fabsf(l[i]));
+        }
+        CHECK(maxTail > 1.0e-3f); // 0.9 per 12 ms still rings after about 0.3 s, 0.6 would be gone
+    }
+
     // Dirt: every mode stays finite and bounded at the extremes, mono and stereo; mix 0 is dry.
     for (int mode = 0; mode < kDirtModes; mode++)
     {

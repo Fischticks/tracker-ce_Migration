@@ -851,7 +851,9 @@ static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r,
     float* const line[2] = { s.mem, s.mem + kModLine };
     float* const io[2] = { l, r };
     const int channels = r ? 2 : 1;
-    const float fbScale = c.mode == kModFlanger ? 0.95f : (c.mode == kModPhaser ? 0.9f : 0.6f);
+    // Chorus feedback reaches 90% (it was 60%); its wet compensation and feedback limiter are chorus only
+    const float fbScale = c.mode == kModFlanger ? 0.95f : 0.9f; // Phaser 0.9, Chorus 0.9
+    const bool chorus = c.mode == kModChorus;
     int w = s.writePos;
     float lfo = s.lfo;
 
@@ -869,7 +871,7 @@ static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r,
             fb = s.smooth[1] * fbScale;
             mix = s.smooth[2];
             depthSamples = depth * 0.007f * sampleRate;
-            wetGain = 1.0f - 0.6f * fxAbs(fb);
+            wetGain = 1.0f - (chorus ? 0.70f : 0.6f) * fxAbs(fb);
         }
         lfo += c.modInc;
         if (lfo >= 1.0f)
@@ -920,7 +922,10 @@ static FXBUS_FAST void processMod(State& s, const Coeffs& c, float* l, float* r,
                 const float a = line[ch][ip & kModMask];
                 const float b = line[ch][(ip + 1) & kModMask];
                 const float tap = a + (b - a) * frac;
-                float write = in + fb * tap;
+                float fbTerm = fb * tap;
+                if (chorus) // saturating feedback: identical for small signals, keeps a loud resonance from running away
+                    fbTerm /= 1.0f + 0.25f * fxAbs(fbTerm);
+                float write = in + fbTerm;
                 write = write > 4.0f ? 4.0f : (write < -4.0f ? -4.0f : write);
                 line[ch][w] = fxAbs(write) < 1.0e-15f ? 0.0f : write;
                 // a high feedback comb rings loudly: bring the wet level down with it

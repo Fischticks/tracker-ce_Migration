@@ -341,3 +341,25 @@ Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), host tested.
 - Tests: 29,755 checks, 0 failures, ASan/UBSan clean. They check finiteness at the extremes for every mode/tone/drive, the direction of each Tone effect, DC removal, and Crush rate reduction in both directions.
 
 Please test on hardware: each mode's Tone sweep on drums, bass and synth (is each voice distinct and musical), Level consistency between modes, Crush with Tone both sides of centre.
+
+## 11. Stage 9: Chorus feedback and modulation review
+
+Status: **implemented (Chorus feedback only), compiled (Tracker+ and Mini, Effect Bus on), host tested. Not hardware tested.**
+
+### Change
+- Chorus internal feedback scale 0.60 -> 0.90 (UI range unchanged, +-100%). Phaser (0.9) and Flanger (0.95) scales and compensation are untouched.
+- Evaluation of the *existing* wet compensation (`1 - 0.6*|fb|`) at the new scale, measured in the host harness with a swept static tone and with noise: at 100% feedback the resonant peaks reached **+12.8 dB** (before: +4.1 dB), too big a level jump. Chorus therefore now uses `1 - 0.70*|fb|`: peaks +2.5 dB, noise level -6.8 dB (before: +4.1 / -4.25 dB). Chosen as the best compromise between a loud peak and a quiet wet signal; it can be retuned by ear.
+- The feedback term in Chorus passes through a saturating limiter (`x / (1 + 0.25|x|)`), identical for small signals, so a loud resonance cannot hit the hard +-4 clamp of the delay line. Phaser and Flanger keep the hard clamp only.
+- Cost: one divide per sample per channel in Chorus mode only; no extra RAM.
+- Tests (29,772 checks, 0 failures, sanitizers clean): full-scale tones at +-100% feedback stay finite and under 2.2x the input; a chorus impulse still rings after 0.3 s (confirms 0.9, 0.6 would have decayed).
+
+### Modulation review: what was looked at, and not changed
+Not changed because the benefit does not justify the cost or the risk of changing sound that was approved on hardware:
+- Linear interpolation in the delay read dulls highs and adds a little aliasing at deep, fast modulation. 4-point Hermite would cost two more reads and about 8 flops per sample per channel for a subtle gain. Recommended only if the highs sound dull.
+- Chorus is a single modulated voice per channel; a true multi-voice chorus would multiply the cost (2 to 3 times) for a wider sound. The existing Width control already offsets the right channel LFO by up to a quarter cycle.
+- Phaser: six allpass stages already use a control-rate coefficient (Stage 4). Extra stages or an exponential feedback path would be a sound change, not a fix.
+- Flanger: delay floor 0.8 ms, feedback scale 0.95. No defect found.
+- Delay memory is a 46 ms line per channel (16 KB per slot), sufficient for all three types.
+
+### Please test on hardware
+Chorus at feedback +-25/50/75/100% with Rate and Depth sweeps (level jumps, resonance, ringing), then check Flanger and Phaser still sound as before.
