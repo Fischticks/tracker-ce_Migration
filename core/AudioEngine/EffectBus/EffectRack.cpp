@@ -17,6 +17,7 @@ constexpr float kSilent = 0.5f / 32768.0f; // below half an int16 step
 
 // Work buffers, only touched by the audio interrupt. Every use writes them before reading.
 __NOINIT(EXTERNAL_RAM) float busBuffer[2][kFrames];
+__NOINIT(EXTERNAL_RAM) float busUpstreamBuffer[fxbus::kBuses][2][kFrames];
 __NOINIT(EXTERNAL_RAM) float preReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float postReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float sendBuffer[fxbus::kSends][2][kFrames];
@@ -192,10 +193,14 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
     const uint8_t routing = sendRouting < fxbus::kSendRoutingCount
                               ? sendRouting
                               : fxbus::kSendAllToMaster;
+    const uint8_t busRoute = busRouting < fxbus::kBusRoutingCount
+                               ? busRouting
+                               : fxbus::kBusAllToMaster;
     const uint8_t returns = sendReturns == fxbus::kSendReturnsPostMaster
                               ? fxbus::kSendReturnsPostMaster
                               : fxbus::kSendReturnsPreMaster;
 
+    bool busUpstreamUsed[fxbus::kBuses] = {};
     bool sendUsed[fxbus::kSends] = {};
     bool sendUpstreamUsed[fxbus::kSends] = {};
     bool sendStereo[fxbus::kSends] = {};
@@ -204,6 +209,16 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
     bool preReturnUsed = false;
     bool postReturnUsed = false;
 
+    auto addStereoToBus = [&](int b, const float* left, const float* right, float from, float to)
+    {
+        if (!busUpstreamUsed[b])
+        {
+            memset(busUpstreamBuffer[b], 0, sizeof(busUpstreamBuffer[b]));
+            busUpstreamUsed[b] = true;
+        }
+        addRamped(busUpstreamBuffer[b][0], left, from, to);
+        addRamped(busUpstreamBuffer[b][1], right, from, to);
+    };
     auto addMonoToSend = [&](int s, const audio_block_t* block)
     {
         if (block == nullptr)
@@ -314,21 +329,40 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
         const float to = busGain[b];
         appliedBusGain[b] = to;
 
-        const bool hasInput = inL || inR;
+        const bool hasLocalInput = inL || inR;
+        const bool hasInput = hasLocalInput || busUpstreamUsed[b];
         const bool process = hasInput || (fxbus::isRackFx(c.type) && !bus[b].quiet);
         if (process)
         {
             load(busBuffer[0], inL);
             load(busBuffer[1], inR);
+            if (busUpstreamUsed[b])
+            {
+                for (int i = 0; i < kFrames; i++)
+                {
+                    busBuffer[0][i] += busUpstreamBuffer[b][0][i];
+                    busBuffer[1][i] += busUpstreamBuffer[b][1][i];
+                }
+            }
             if (fxbus::isRackFx(c.type))
             {
                 fxbus::process(bus[b].state, c, busBuffer[0], busBuffer[1], kFrames);
                 bus[b].quiet = !hasInput && settled(bus[b].state, c, busBuffer[0], busBuffer[1]);
             }
-            clearPreReturn();
-            addRamped(preReturnBuffer[0], busBuffer[0], from, to);
-            addRamped(preReturnBuffer[1], busBuffer[1], from, to);
             busMeter[b].add(busBuffer[0], busBuffer[1], kFrames);
+
+            // Apply this bus's return level before its sole destination, whether Master or a later Bus FX stage.
+            const uint8_t destination = fxbus::busDestination(busRoute, b);
+            if (destination == fxbus::kSendDestinationMaster)
+            {
+                clearPreReturn();
+                addRamped(preReturnBuffer[0], busBuffer[0], from, to);
+                addRamped(preReturnBuffer[1], busBuffer[1], from, to);
+            }
+            else
+            {
+                addStereoToBus(destination, busBuffer[0], busBuffer[1], from, to);
+            }
         }
 
         for (int s = 0; s < fxbus::kSends; s++)

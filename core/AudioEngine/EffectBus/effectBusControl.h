@@ -57,8 +57,10 @@ void setInputSource(int source);
 
 uint8_t sendRouting();
 uint8_t sendReturns();
+uint8_t busRouting();
 void setSendRouting(int routing);
 void setSendReturns(int returns);
+void setBusRouting(int routing);
 // Ends the headphone mute that covers switching to the mic.
 void unmuteHeadphonesLater();
 

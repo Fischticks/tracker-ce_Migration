@@ -76,6 +76,7 @@ class AudioEffectRack : public AudioStream
     float busGain[fxbus::kBuses] = {};                  // bus return level
     float busSendGain[fxbus::kBuses][fxbus::kSends] = {}; // post-effect bus signal into each send
     volatile uint8_t sendRouting = fxbus::kSendAllToMaster;
+    volatile uint8_t busRouting = fxbus::kBusAllToMaster;
     volatile uint8_t sendReturns = fxbus::kSendReturnsPreMaster;
     bool sendStereoActive[fxbus::kSends] = {};
 

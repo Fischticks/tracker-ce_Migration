@@ -124,6 +124,7 @@ void applyLevels()
     AudioEffectRack* rack = mixers()->getRack();
     const uint8_t routing = sendRouting();
     const uint8_t returns = sendReturns();
+    const uint8_t busRoute = busRouting();
     int delaySlot = -1;
     int reverbSlot = -1;
     for (int s = 0; s < fxbus::kSends; s++)
@@ -157,6 +158,7 @@ void applyLevels()
     // block-ramped transition, avoiding a full-block duplicate or missing return.
     rack->sendRouting = routing;
     rack->sendReturns = returns;
+    rack->busRouting = busRoute;
 
     const bool postFader = mtProject.values.sendsMode == sendsModePostFader;
     const float sendVolume[fxbus::kSends] = {
@@ -322,8 +324,10 @@ void setInputSource(int source)
 
 uint8_t sendRouting() { return fxbus::sendRouting(project); }
 uint8_t sendReturns() { return fxbus::sendReturns(project); }
+uint8_t busRouting() { return fxbus::busRouting(project); }
 void setSendRouting(int routing) { fxbus::setSendRouting(project, routing); }
 void setSendReturns(int returns) { fxbus::setSendReturns(project, returns); }
+void setBusRouting(int routing) { fxbus::setBusRouting(project, routing); }
 
 void unmuteHeadphonesLater()
 {

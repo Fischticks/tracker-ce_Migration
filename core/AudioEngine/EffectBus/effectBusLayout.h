@@ -49,6 +49,17 @@ enum SendReturns : uint8_t
     kSendReturnsCount
 };
 
+enum BusRouting : uint8_t
+{
+    kBusAllToMaster = 0,
+    kBus1To2To3,
+    kBus1To3,
+    kBus2To3,
+    kBus1And2To3,
+    kBus1To2,
+    kBusRoutingCount
+};
+
 enum SendDestination : uint8_t
 {
     kSendDestination1 = 0,
@@ -78,6 +89,7 @@ enum Layout : int
     kOffInputSource = kOffSynthBus + kSynthSlots,        // 0 = Line In, 1 = Lowgain Mic, 2 = Highgain Mic
     kOffSendRouting,                                     // 0 = All > Mstr; 1..5 = routing topologies
     kOffSendReturns,                                     // 0 = Pre-Master, 1 = Post-Master
+    kOffBusRouting,                                      // 0..5 = Bus FX routing topology
     kOffEnd
 };
 
@@ -268,6 +280,51 @@ inline const char* sendRoutingName(int routing)
 inline const char* sendReturnsName(int returns)
 {
     return returns == kSendReturnsPostMaster ? "Post-Master" : "Pre-Master";
+}
+
+template<class Store>
+inline uint8_t busRouting(const Store& store)
+{
+    const uint8_t value = store.get(kOffBusRouting);
+    return value < kBusRoutingCount ? value : kBusAllToMaster;
+}
+
+template<class Store>
+inline void setBusRouting(Store& store, int value)
+{
+    if (value >= 0 && value < kBusRoutingCount)
+        store.set(kOffBusRouting, (uint8_t)value);
+}
+
+inline uint8_t busDestination(int routing, int bus)
+{
+    if (bus < 0 || bus >= kBuses)
+        return kSendDestinationMaster;
+    switch (routing)
+    {
+        case kBus1To2To3:
+            return bus == 0 ? kSendDestination2
+                            : (bus == 1 ? kSendDestination3 : kSendDestinationMaster);
+        case kBus1To3:
+            return bus == 0 ? kSendDestination3 : kSendDestinationMaster;
+        case kBus2To3:
+            return bus == 1 ? kSendDestination3 : kSendDestinationMaster;
+        case kBus1And2To3:
+            return bus < 2 ? kSendDestination3 : kSendDestinationMaster;
+        case kBus1To2:
+            return bus == 0 ? kSendDestination2 : kSendDestinationMaster;
+        case kBusAllToMaster:
+        default:
+            return kSendDestinationMaster;
+    }
+}
+
+inline const char* busRoutingName(int routing)
+{
+    static const char* const names[kBusRoutingCount] = {
+        "All > Mstr", "1 > 2 > 3", "1 > 3", "2 > 3", "1+2 > 3", "1 > 2"
+    };
+    return names[routing >= 0 && routing < kBusRoutingCount ? routing : kBusAllToMaster];
 }
 
 inline uint8_t percent(int value)

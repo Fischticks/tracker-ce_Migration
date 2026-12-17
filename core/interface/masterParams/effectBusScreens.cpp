@@ -448,10 +448,20 @@ void openScreenFromMainPage(uint8_t button, uint8_t state)
         cMasterParams::FxScreen::kBus2,  cMasterParams::FxScreen::kBus3,
         cMasterParams::FxScreen::kSendFx, cMasterParams::FxScreen::kMasterFx,
     };
-    if (state != buttonPress || button < 1 || button > 6)
+    if (state != buttonPress || button < 1 || button > 7)
         return;
-    masterParams.closeToFxScreen(kScreens[button - 1]);
-}
+    if (button == 5)
+    {
+        effectBus::setBusRouting((effectBus::busRouting() + 1) % fxbus::kBusRoutingCount);
+        masterParams.showMainFxPage();
+        return;
+    }
+    if (button == 6)
+        masterParams.closeToFxScreen(cMasterParams::FxScreen::kSendFx);
+    else if (button == 7)
+        masterParams.closeToFxScreen(cMasterParams::FxScreen::kMasterFx);
+    else
+        masterParams.closeToFxScreen(kScreens[button - 1]);}
 
 void fxButtonHandler(uint8_t button, uint8_t state)
 {
@@ -599,10 +609,12 @@ void cMasterParams::showMainFxPage()
     display.setControlColors(barControl[0], display.getTheme().activeBarColors);
     showVolume();
 
-    static const char* const kEntries[] = { "Input",    "Bus FX 1", "Bus FX 2",
-                                            "Bus FX 3", "Send FX",  "Master" };
-    for (uint8_t i = 0; i < 6; i++)
+    static const char* const kEntries[] = { "Input", "Bus FX 1", "Bus FX 2", "Bus FX 3" };
+    for (uint8_t i = 0; i < 4; i++)
         setButtonCell(i + 1, kEntries[i]);
+    setCell(5, "Bus Routing", fxbus::busRoutingName(effectBus::busRouting()));
+    setButtonCell(6, "Send FX");
+    setButtonCell(7, "Master");
 
     showCover(0, 1, 7);
     selectedPlace = 0;
@@ -613,7 +625,7 @@ void cMasterParams::showMainFxPage()
 
 void cMasterParams::bindMainFxButtons()
 {
-    for (uint8_t button = interfaceButton1; button <= interfaceButton6; button++)
+    for (uint8_t button = interfaceButton1; button <= interfaceButton7; button++)
         ip->setButtonObj(button, openScreenFromMainPage);
 }
 
