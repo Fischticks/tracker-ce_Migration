@@ -99,6 +99,16 @@ void setButtonCell(uint8_t column, const char* name, bool enabled = true)
     display.refreshControl(masterParams.label[column]);
 }
 
+// A button that shows its current option without becoming a wheel-selectable control.
+void setValueButtonCell(uint8_t column, const char* name, const char* value)
+{
+    display.setControlValue(masterParams.label[column], 0);
+    display.setControlColors(masterParams.label[column], display.getTheme().activeLabelsColors);
+    display.setControlText(masterParams.label[column], name);
+    display.setControlText2(masterParams.label[column], value);
+    display.refreshControl(masterParams.label[column]);
+}
+
 void setBar(uint8_t column, int percent, bool muted = false)
 {
     masterParams.barData[column].value = muted ? display.getTheme().grey_22 : display.getTheme().white;
@@ -318,9 +328,11 @@ void drawSendFxScreen()
 void drawSendRoutingScreen()
 {
     clearScreen("Routing");
-    setCell(0, "Routing", fxbus::sendRoutingName(effectBus::sendRouting()));
-    setCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
+    setValueButtonCell(0, "Routing", fxbus::sendRoutingName(effectBus::sendRouting()));
+    setValueButtonCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
     setButtonCell(kBackColumn, "Back");
+
+    // One continuous blank panel spans both option buttons, including the area above them.
     showCover(0, 0, 2);
     showCover(1, 2, 5);
     showCover(2, kBackColumn, 1);
@@ -692,8 +704,15 @@ void cMasterParams::drawFxScreen(bool valueRefresh)
         default: gValueRefresh = false; return;
     }
     gValueRefresh = false;
-    if (!valueRefresh)
+    if (fxScreen == FxScreen::kSendRouting)
+    {
+        display.setControlHide(frameControl);
+        display.refreshControl(frameControl);
+    }
+    else if (!valueRefresh)
+    {
         showFrame(fxPlace);
+    }
     display.synchronizeRefresh();
     lightUpPadBoard();
 }
@@ -783,14 +802,15 @@ void cMasterParams::fxButton(uint8_t button)
                 openFxScreen(FxScreen::kSendFx);
                 return;
             }
-            if (button > 1)
-                return;
-            if (again && button == 0)
+            if (button == 0)
                 effectBus::setSendRouting((effectBus::sendRouting() + 1) % fxbus::kSendRoutingCount);
-            else if (again && button == 1)
+            else if (button == 1)
                 effectBus::setSendReturns((effectBus::sendReturns() + 1) % fxbus::kSendReturnsCount);
-            fxPlace = button;
-            break;
+            else
+                return;
+            // These are momentary option buttons, not selectable parameters.
+            drawFxScreen(true);
+            return;
 
         case FxScreen::kMasterFx:
             switch (button)
@@ -899,12 +919,7 @@ void cMasterParams::fxChange(int16_t value, bool fromWheel)
             break;
 
         case FxScreen::kSendRouting:
-            if (fxPlace == 0)
-                effectBus::setSendRouting(
-                  clamp<int>(effectBus::sendRouting() + listStep, 0, fxbus::kSendRoutingCount - 1));
-            else if (fxPlace == 1)
-                effectBus::setSendReturns(
-                  clamp<int>(effectBus::sendReturns() + listStep, 0, fxbus::kSendReturnsCount - 1));
+            // Routing and Returns are changed only by pressing their option buttons.
             break;
 
         case FxScreen::kMasterFx:
@@ -1005,7 +1020,7 @@ void cMasterParams::fxMove(int8_t direction)
         case FxScreen::kBus2:
         case FxScreen::kBus3: mask = 0b00011101; break;
         case FxScreen::kSendFx: mask = 0b01010101; break;
-        case FxScreen::kSendRouting: mask = 0b00000011; break;
+        case FxScreen::kSendRouting: mask = 0; break;
         case FxScreen::kMasterFx: mask = 0b01110001; break;
         case FxScreen::kEdit:
             mask = (1 << fxbus::paramCount(fxbus::slotType(effectBus::project, fxEditSlot))) - 1;
