@@ -26,11 +26,12 @@ struct FxSlot
 
 struct FxMeter
 {
-    float sum;
+    float sum[2];
     uint32_t blocks;
 
     void add(const float* l, const float* r, int n);
-    float read(); // RMS since the last read, -1 when no audio block has passed
+    float read(); // combined stereo RMS, -1 when no audio block has passed
+    void read(float& left, float& right); // independent channel RMS values
 };
 
 // Buses and sends.
