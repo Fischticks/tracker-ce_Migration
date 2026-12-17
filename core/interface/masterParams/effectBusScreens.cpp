@@ -332,10 +332,8 @@ void drawSendRoutingScreen()
     setValueButtonCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
     setButtonCell(kBackColumn, "Back");
 
-    // One continuous blank panel spans both option buttons, including the area above them.
-    showCover(0, 0, 2);
-    showCover(1, 2, 5);
-    showCover(2, kBackColumn, 1);
+    // One uninterrupted background panel spans both options and Back.
+    showCover(0, 0, 8);
 }
 
 void drawMasterFxScreen()
