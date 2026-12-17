@@ -10,6 +10,7 @@
 
 #include "reverbDsp.h"
 #include "shiftDsp.h"
+#include "tapeDsp.h"
 
 namespace fxbus
 {
@@ -32,6 +33,7 @@ enum FxType : uint8_t
     kPitchShift,
     kRingMod,
     kGate,
+    kTape, // send-only echo
     kFxTypeCount
 };
 
@@ -40,7 +42,7 @@ inline const char* fxName(uint8_t type)
     static const char* const kNames[kFxTypeCount] = { "Bypass", "Comp",   "EQ",    "Dirt",
                                                       "Reverb", "Delay", "Mod FX", "Plate",
                                                       "Spring", "Room",  "Hall",   "Gated", "FreqShift",
-                                                      "PitchShift", "Ring Mod", "Gate" };
+                                                      "PitchShift", "Ring Mod", "Gate", "Tape Echo" };
     return type < kFxTypeCount ? kNames[type] : kNames[0];
 }
 
@@ -53,19 +55,19 @@ inline bool isRevFx(uint8_t type)
 // Effects that may only sit in a send slot (their input is the mono send mix).
 inline bool isSendOnly(uint8_t type)
 {
-    return type == kReverb || type == kDelay || isRevFx(type);
+    return type == kReverb || type == kDelay || type == kTape || isRevFx(type);
 }
 
 inline bool isRackFx(uint8_t type)
 {
     return type == kComp || type == kEq || type == kDirt || type == kMod || isRevFx(type) ||
-           type == kFreqShift || type == kPitchShift || type == kRingMod || type == kGate;
+           type == kFreqShift || type == kPitchShift || type == kRingMod || type == kGate || type == kTape;
 }
 
 // Effects that turn the mono send mix into a stereo result (the rack gives them both channels).
 inline bool makesStereo(uint8_t type)
 {
-    return type == kMod || isRevFx(type) || type == kFreqShift || type == kRingMod;
+    return type == kMod || isRevFx(type) || type == kFreqShift || type == kRingMod || type == kTape;
 }
 
 static constexpr int kMaxParams = 6;   // parameters stored in the original per-slot block
@@ -92,6 +94,7 @@ enum FsParam { kFsShift, kFsFeedback, kFsSpread, kFsMix, kFsParams };
 enum PitchParam { kPitchSemis, kPitchFine, kPitchGrain, kPitchMix, kPitchParams };
 enum RingParam { kRingFreq, kRingWaveform, kRingMix, kRingWidth, kRingParams };
 enum GateParam { kGateThreshold, kGateAttack, kGateHold, kGateRelease, kGateRange, kGateParams };
+enum TapeParam { kTapeTime, kTapeFeedback, kTapeTone, kTapeWow, kTapeWidth, kTapeDrive, kTapeParams };
 enum DirtMode { kDirtSoft, kDirtHard, kDirtSaturate, kDirtAsym, kDirtFold, kDirtCrush, kDirtModes };
 
 inline int paramCount(uint8_t type)
@@ -106,6 +109,7 @@ inline int paramCount(uint8_t type)
         case kPitchShift: return kPitchParams;
         case kRingMod: return kRingParams;
         case kGate: return kGateParams;
+        case kTape: return kTapeParams;
         case kPlate:
         case kSpring:
         case kRoom:
@@ -156,6 +160,10 @@ inline ParamSpec paramSpec(uint8_t type, int index)
     static const ParamSpec kRingSpec[kRingParams] = {
         { "Freq", 0, 100, 50 }, { "Wave", 0, kRingWaves - 1, 0 }, { "Mix", 0, 100, 100 }, { "Width", 0, 100, 0 },
     };
+    static const ParamSpec kTapeSpec[kTapeParams] = {
+        { "Time", 0, 100, 50 }, { "Feedback", 0, 100, 40 }, { "Tone", -50, 50, 0 },
+        { "Wow", 0, 100, 20 },  { "Width", 0, 100, 60 },    { "Drive", 0, 100, 25 },
+    };
     static const ParamSpec kGateSpec[kGateParams] = {
         { "Threshold", -60, 0, -40 }, { "Attack", 0, 100, 20 }, { "Hold", 0, 100, 40 },
         { "Release", 0, 100, 40 },    { "Range", 0, 80, 60 },
@@ -177,6 +185,8 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         return kRingSpec[index];
     if (type == kGate)
         return kGateSpec[index];
+    if (type == kTape)
+        return kTapeSpec[index];
     if (type == kSpring)
         return kSpringSpec[index];
     if (type == kGated)
@@ -228,6 +238,9 @@ inline float fsShiftHz(int v)
     return v < 0 ? -hz : hz;
 }
 inline float pitchGrainMs(int v) { return 20.0f + 0.4f * v; } // 20..60 ms: the line also holds the alignment search
+// Tape echo: 40 .. 400 ms, exponential
+inline float tapeTimeMs(int v) { return 40.0f * powf(10.0f, v / 100.0f); }
+inline float tapeToneHz(int v) { return 2500.0f * powf(4.0f, v / 50.0f); }
 inline float ringFreqHz(int v) { return 5.0f * powf(1000.0f, v / 100.0f); }
 inline float gateAttackMs(int v) { return 0.1f * powf(500.0f, v / 100.0f); }
 inline float gateHoldMs(int v) { return 1.0f * powf(500.0f, v / 100.0f); }
@@ -300,6 +313,15 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
         {
             case kRingFreq: snprintf(out, size, "%.0f Hz", ringFreqHz(value)); return;
             case kRingWaveform: snprintf(out, size, "%s", listParamName(type, index, value)); return;
+            default: snprintf(out, size, "%d%%", value); return;
+        }
+    }
+    else if (type == kTape)
+    {
+        switch (index)
+        {
+            case kTapeTime: snprintf(out, size, "%.0f ms", tapeTimeMs(value)); return;
+            case kTapeTone: snprintf(out, size, "%.1f kHz", tapeToneHz(value) / 1000.0f); return;
             default: snprintf(out, size, "%d%%", value); return;
         }
     }
@@ -382,6 +404,7 @@ struct Coeffs
     PitchCoeffs pitch;
     RingCoeffs ring;
     GateCoeffs gate;
+    TapeCoeffs tape;
     // modulation
     float modInc, modDepth, modFb, modMix, modWidth;
     // all
@@ -514,6 +537,18 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
         c.ring.mix = p[kRingMix] / 100.0f;
         c.ring.width = p[kRingWidth] / 100.0f;
     }
+    else if (type == kTape)
+    {
+        c.tape.time = tapeTimeMs(p[kTapeTime]) * 0.001f * sampleRate;
+        if (c.tape.time > (float)kTapeMaxSamples)
+            c.tape.time = (float)kTapeMaxSamples;
+        c.tape.fb = p[kTapeFeedback] / 100.0f * 0.95f;
+        c.tape.lpA = 1.0f - expf(-6.2831853f * tapeToneHz(p[kTapeTone]) / sampleRate);
+        c.tape.satK = p[kTapeDrive] / 100.0f * 2.0f;
+        c.tape.wowDepth = p[kTapeWow] / 100.0f * 0.003f * sampleRate;   // up to +-3 ms of wow
+        c.tape.flutDepth = p[kTapeWow] / 100.0f * 0.0003f * sampleRate; // and +-0.3 ms of flutter
+        c.tape.width = p[kTapeWidth] / 100.0f;
+    }
     else if (type == kGate)
     {
         c.gate.threshold = dbToLin((float)p[kGateThreshold]);
@@ -560,6 +595,7 @@ struct State
     PitchState pitch;
     RingState ring;
     GateState gate;
+    TapeState tape;
     int writePos;
     float lfo;
     float apz[2][kModStages];
@@ -958,6 +994,8 @@ static FXBUS_FAST void process(State& s, const Coeffs& c, float* l, float* r, in
         ringProcess(s.ring, c.ring, l, r, n);
     else if (c.type == kGate)
         gateProcess(s.gate, c.gate, l, r, n);
+    else if (c.type == kTape)
+        tapeProcess(s.tape, s.mem, s.memFloats, c.tape, l, r, n);
     else if (isRevFx(c.type))
     {
         if (s.needClear)

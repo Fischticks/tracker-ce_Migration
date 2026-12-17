@@ -146,9 +146,9 @@ bool typeAllowed(const Store& store, int slot, uint8_t type)
 // The order effects are listed and stepped through, grouped by purpose. It is a display order only: the stored
 // type values (the FxType enum) are unchanged.
 //   Dynamics: Comp, Gate | Tone: EQ, Dirt | Modulation: Mod FX, Ring Mod | Pitch: FreqShift, PitchShift |
-//   Delay | Reverb
+//   Delay, Tape Echo | Reverb
 static constexpr uint8_t kDisplayOrder[] = { kBypass, kComp, kGate, kEq, kDirt, kMod, kRingMod, kFreqShift,
-                                             kPitchShift, kDelay, kReverb, kPlate, kSpring, kRoom, kHall, kGated };
+                                             kPitchShift, kDelay, kTape, kReverb, kPlate, kSpring, kRoom, kHall, kGated };
 static constexpr int kDisplayCount = (int)(sizeof(kDisplayOrder) / sizeof(kDisplayOrder[0]));
 static_assert(kDisplayCount == kFxTypeCount, "every effect type must appear once in kDisplayOrder");
 

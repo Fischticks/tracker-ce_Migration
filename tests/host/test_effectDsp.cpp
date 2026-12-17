@@ -173,6 +173,81 @@ static void testDsp()
         CHECK(lo > 0.0f && 20.0f * log10f(hi / lo) < 3.5f);
     }
 
+    // Tape Echo: an impulse comes back after Time, then as darker repeats; Width 100 is a ping-pong; stable at full feedback.
+    {
+        auto run = [](int time, int fb, int tone, int wow, int width, int drive, int blocks, float* peakL, float* peakR,
+                      int* firstL, int* firstR) {
+            int p[kAllParams] = { time, fb, tone, wow, width, drive };
+            const Coeffs c = makeCoeffs(kTape, p, kRate);
+            static float mem[kRevMemFloats];
+            State st = {};
+            st.mem = mem;
+            st.memFloats = kRevMemFloats;
+            resetState(st);
+            float l[kBlock], r[kBlock];
+            bool finite = true;
+            *peakL = *peakR = 0.0f;
+            *firstL = *firstR = -1;
+            for (int b = 0; b < blocks; b++)
+            {
+                for (int i = 0; i < kBlock; i++)
+                    l[i] = r[i] = (b == 0 && i == 0) ? 1.0f : 0.0f;
+                process(st, c, l, r, kBlock);
+                for (int i = 0; i < kBlock; i++)
+                {
+                    finite = finite && std::isfinite(l[i]) && std::isfinite(r[i]) && fabsf(l[i]) < 4.0f && fabsf(r[i]) < 4.0f;
+                    *peakL = fmaxf(*peakL, fabsf(l[i]));
+                    *peakR = fmaxf(*peakR, fabsf(r[i]));
+                    if (*firstL < 0 && fabsf(l[i]) > 0.05f) *firstL = b * kBlock + i;
+                    if (*firstR < 0 && fabsf(r[i]) > 0.05f) *firstR = b * kBlock + i;
+                }
+            }
+            return finite;
+        };
+        float pl, pr;
+        int fl, fr;
+        // Time 50 = 126 ms = 5567 samples; no wow, no drive, dual mono
+        CHECK(run(50, 0, 0, 0, 0, 0, 80, &pl, &pr, &fl, &fr));
+        CHECK(abs(fl - 5567) < 40 && abs(fr - 5567) < 40 && pl > 0.5f);
+        // ping-pong: the first echo is on the left, the second one (at twice the time) is on the right only
+        CHECK(run(50, 60, 0, 0, 100, 0, 200, &pl, &pr, &fl, &fr));
+        CHECK(fl > 0 && fr > fl + 4000);
+        // full feedback, full drive, full wow: finite and bounded for 20 s
+        for (int width : { 0, 100 })
+            CHECK(run(100, 100, 50, 100, width, 100, 7000, &pl, &pr, &fl, &fr));
+        // repeats get darker: a bright click loses more high frequencies than level over the repeats
+        {
+            int p[kAllParams] = { 20, 70, -20, 0, 0, 0 };
+            const Coeffs c = makeCoeffs(kTape, p, kRate);
+            static float mem[kRevMemFloats];
+            State st = {};
+            st.mem = mem;
+            st.memFloats = kRevMemFloats;
+            resetState(st);
+            float l[kBlock], r[kBlock];
+            const int period = (int)c.tape.time;
+            double firstHf = 0, thirdHf = 0, firstLf = 0, thirdLf = 0;
+            float prevL = 0;
+            for (int b = 0; b < 120; b++)
+            {
+                for (int i = 0; i < kBlock; i++)
+                    l[i] = r[i] = (b == 0 && i == 0) ? 1.0f : 0.0f;
+                process(st, c, l, r, kBlock);
+                for (int i = 0; i < kBlock; i++)
+                {
+                    const int n = b * kBlock + i;
+                    const int rep = (n + period / 2) / period; // repeat number
+                    const float hf = l[i] - prevL; // first difference: emphasises the top
+                    prevL = l[i];
+                    if (rep == 1) { firstHf += hf * hf; firstLf += l[i] * l[i]; }
+                    if (rep == 3) { thirdHf += hf * hf; thirdLf += l[i] * l[i]; }
+                }
+            }
+            CHECK(firstLf > 0 && thirdLf > 0);
+            CHECK(thirdHf / thirdLf < firstHf / firstLf * 0.8); // proportionally less top on the later repeat
+        }
+    }
+
     // Chorus feedback reaches 90%: full feedback stays finite and its resonant peaks stay near the input level.
     for (int fb : { -100, 100 })
         for (float hz : { 150.0f, 480.0f, 1300.0f, 4000.0f })
@@ -807,7 +882,7 @@ static void testLayout()
     // The Send FX screen builds all three lists together. The default project has
     // 12, 13 and 13 allowed entries respectively; the UI row must hold the full
     // effect registry, not an arbitrary smaller fixed count.
-    const uint8_t expectedSendEntries[kSends] = { 11, 12, 12 }; // Compressor is no longer offered in sends
+    const uint8_t expectedSendEntries[kSends] = { 12, 13, 13 }; // Compressor is no longer offered in sends, Tape Echo added
     for (int slot = kSlotSend1; slot <= kSlotSend3; slot++)
     {
         uint8_t allowed = 0;

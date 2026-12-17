@@ -395,3 +395,21 @@ Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), host tested.
 - Tests: 29,801 checks, 0 failures, sanitizers clean (compressor hidden in sends, still allowed on buses/Master, stored Comp in a send still stepped away from correctly, display order complete and grouped).
 
 Please test on hardware: the effect lists on a Send, a Bus and Master (order, selection, a wheel sweep through the whole list); open a project saved with a Compressor in a send.
+
+## 14. Stage 12: Tape Echo (the additional Delay)
+
+Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), host tested, instruction count measured in the emulator. Not hardware tested.**
+
+### Design decision: why not a plain second delay
+A clean or lightly filtered stereo delay would duplicate the stock Delay. Tape Echo differs in character: the delay time glides when changed (a pitch slide, not a click), wow and flutter modulate it, and every repeat passes through a saturator and a low-pass plus a 90 Hz low cut so repeats get rounder and darker; Width makes it a ping-pong. The stock Delay stays the clean digital one.
+
+### Implementation
+- New effect type `kTape` (appended after `kGate`, so no stored type value changes), name "Tape Echo", file `tapeDsp.h`. Send slots only (`isSendOnly`): not offered on buses or Master. Several sends may hold one. Listed after Delay in the Delay group.
+- Controls (6): Time (40-400 ms, exponential, default 126 ms), Feedback (0-95% internally, default 40), Tone (loop low-pass 625 Hz .. 10 kHz, default 2.5 kHz), Wow (wow of up to +-3 ms plus flutter up to +-0.3 ms, default 20), Width (0 = two parallel echoes, 100 = ping-pong, default 60), Drive (saturation in the loop, default 25). The send level controls the wet amount (like the reverbs), so there is no Mix control.
+- Memory: the send slot's existing 78 KB effect block, used as two 16-bit lines of 19,968 samples (453 ms); no new RAM. State is a few dozen bytes per slot.
+- CPU: 25,200 instructions per 128-sample block in the emulator (Room 56,000, Plate 87,600). It is not offered on buses (a bus slot's memory block is about 186 ms, so a long echo does not fit there without growing RAM).
+- Stability: loop gain is limited to 0.95 and the saturator is a rational soft clip, so the loop stays bounded; the host test runs full feedback/drive/wow for 20 s in both width modes.
+- Tests (29,823 checks, 0 failures, sanitizers clean): the first echo arrives at the set time (+-40 samples), ping-pong puts the second echo on the other channel, later repeats have proportionally less top end, and full-feedback stability. Tracker+ DTC 356,228 B (98.83%).
+
+### Please test on hardware
+Tape Echo in a send with drums, a synth and vocals: Time sweeps (should slide, no clicks), feedback to maximum (should build and saturate, not run away), Width from 0 to 100, Wow, and compare against the stock Delay for character.
