@@ -310,17 +310,19 @@ void drawSendFxScreen()
 {
     static const char* const kEditNames[fxbus::kSends] = { "S1 Edit", "S2 Edit", "S3 Edit" };
     clearScreen("Send FX");
+
+    // Draw the background panels before the selectors and labels so that
+    // the third selector cannot be obscured by the right-hand panel refresh.
+    showCover(0, 1, 1);
+    showCover(1, 3, 1);
+    showCover(2, 5, 3);
+
     for (uint8_t send = 0; send < fxbus::kSends; send++)
     {
         const uint8_t type = fxbus::slotType(effectBus::project, send);
         setCell(send * 2, kSlotNames[send], fxbus::fxName(type));
         showTypeList(send, send * 2, send);
         setButtonCell(send * 2 + 1, kEditNames[send], type != fxbus::kBypass);
-        if (send < 2)
-            showCover(send, send * 2 + 1, 1);
-        else
-            // Restore the original full-width background across columns 5-7.
-            showCover(2, 5, 3);
     }
     setButtonCell(6, "Routing");
     setButtonCell(kBackColumn, "Back");
@@ -1029,7 +1031,7 @@ void cMasterParams::fxMove(int8_t direction)
         case FxScreen::kBus1:
         case FxScreen::kBus2:
         case FxScreen::kBus3: mask = 0b00011101; break;
-        case FxScreen::kSendFx: mask = 0b01010101; break;
+        case FxScreen::kSendFx: mask = 0b00010101; break;
         case FxScreen::kSendRouting: mask = 0; break;
         case FxScreen::kMasterFx: mask = 0b01110001; break;
         case FxScreen::kEdit:
