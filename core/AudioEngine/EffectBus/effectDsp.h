@@ -83,8 +83,8 @@ struct ParamSpec
 };
 
 enum CompParam { kCompThreshold, kCompRatio, kCompAttack, kCompRelease, kCompMakeup, kCompMix, kCompKnee, kCompParams };
-// Fixed crossovers (about 250 Hz and 2.5 kHz): the DJ style EQ has gains only.
-enum EqParam { kEqLow, kEqMid, kEqHigh, kEqParams };
+// Three bands, crossovers at Low Freq (about 250 Hz by default) and High Freq (about 2.5 kHz).
+enum EqParam { kEqLow, kEqMid, kEqHigh, kEqLowFreq, kEqHighFreq, kEqParams };
 static constexpr int kEqKill = -40; // the bottom of an EQ gain is a full kill, shown as "Kill"
 enum DirtParam { kDirtMode, kDirtDrive, kDirtTone, kDirtLevel, kDirtMix, kDirtParams };
 enum ModParam { kModType, kModRate, kModDepth, kModFeedback, kModMix, kModWidth, kModParams };
@@ -130,6 +130,8 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         { "Low", kEqKill, 6, 0 },
         { "Mid", kEqKill, 6, 0 },
         { "High", kEqKill, 6, 0 },
+        { "Low Freq", 0, 100, 50 },
+        { "High Freq", 0, 100, 44 },
     };
     static const ParamSpec kDirtSpec[kDirtParams] = {
         { "Mode", 0, kDirtModes - 1, 0 }, { "Drive", 0, 100, 25 }, { "Tone", -50, 50, 0 },
@@ -261,8 +263,8 @@ inline float revRt60(uint8_t type, int v)
 
 inline float compAttackMs(int v) { return 0.1f * powf(1000.0f, v / 60.0f); }
 inline float compReleaseMs(int v) { return 10.0f * powf(100.0f, v / 40.0f); }
-static constexpr float kEqLowCrossHz = 250.0f;
-static constexpr float kEqHighCrossHz = 2500.0f;
+inline float eqLowHz(int v) { return 80.0f * powf(10.0f, v / 100.0f); }   //  80 .. 800 Hz, 50 = 253 Hz
+inline float eqHighHz(int v) { return 1000.0f * powf(8.0f, v / 100.0f); } // 1 .. 8 kHz, 44 = 2.5 kHz
 
 inline void formatParam(uint8_t type, int index, int value, char* out, int size)
 {
@@ -283,7 +285,11 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
     }
     else if (type == kEq)
     {
-        if (value <= kEqKill)
+        if (index == kEqLowFreq)
+            snprintf(out, size, "%.0f Hz", eqLowHz(value));
+        else if (index == kEqHighFreq)
+            snprintf(out, size, "%.1f kHz", eqHighHz(value) / 1000.0f);
+        else if (value <= kEqKill)
             snprintf(out, size, "Kill");
         else
             snprintf(out, size, "%+d dB", value);
@@ -471,10 +477,10 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
     }
     else if (type == kEq)
     {
-        c.eqLp1 = butterLowpass(kEqLowCrossHz, sampleRate);
-        c.eqAp1 = butterAllpass(kEqLowCrossHz, sampleRate);
-        c.eqLp2 = butterLowpass(kEqHighCrossHz, sampleRate);
-        c.eqAp2 = butterAllpass(kEqHighCrossHz, sampleRate);
+        c.eqLp1 = butterLowpass(eqLowHz(p[kEqLowFreq]), sampleRate);
+        c.eqAp1 = butterAllpass(eqLowHz(p[kEqLowFreq]), sampleRate);
+        c.eqLp2 = butterLowpass(eqHighHz(p[kEqHighFreq]), sampleRate);
+        c.eqAp2 = butterAllpass(eqHighHz(p[kEqHighFreq]), sampleRate);
         c.eqGain[0] = eqGainLin(p[kEqLow]);
         c.eqGain[1] = eqGainLin(p[kEqMid]);
         c.eqGain[2] = eqGainLin(p[kEqHigh]);

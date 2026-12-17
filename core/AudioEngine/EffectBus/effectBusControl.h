@@ -53,6 +53,8 @@ void setLineSend1Muted(bool muted);
 
 // Physical input monitored outside the recorder: 0 = Line In, 1 = Lowgain Mic, 2 = Highgain Mic.
 uint8_t inputSource();
+int inputGainDb(); // -24 .. +24, 0 by default
+void setInputGainDb(int db);
 void setInputSource(int source);
 
 uint8_t sendRouting();

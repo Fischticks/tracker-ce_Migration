@@ -413,3 +413,19 @@ A clean or lightly filtered stereo delay would duplicate the stock Delay. Tape E
 
 ### Please test on hardware
 Tape Echo in a send with drums, a synth and vocals: Time sweeps (should slide, no clicks), feedback to maximum (should build and saturate, not run away), Width from 0 to 100, Wow, and compare against the stock Delay for character.
+
+## 15. Stage 13: EQ crossover frequencies and Input Gain
+
+Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), EQ host tested. Input Gain has no host test (it is engine and UI code) and neither is hardware tested.**
+
+### EQ frequency controls (requested after Stage 7)
+- Two parameters were appended to the EQ: Low Freq (80 Hz .. 800 Hz, default 253 Hz) and High Freq (1 kHz .. 8 kHz, default 2.5 kHz). The three gain parameters keep their positions and the defaults reproduce the Stage 7 crossovers, so EQ settings saved with Stage 7 load unchanged. The two ranges cannot overlap (800 Hz below 1 kHz), so the bands cannot cross.
+- Host tests (29,867 checks, 0 failures, sanitizers clean): flat at unity for every Low/High frequency pair across the ranges, the crossovers actually move (a high kill at 8 kHz leaves 4 kHz alone and removes 15 kHz; a low kill with the crossover at 800 Hz removes 400 Hz, which the default crossover leaves).
+- Cost: none beyond four coefficient calculations when a parameter changes.
+
+### Input Gain (Effect Bus Input screen)
+- New **Gain** control in the sixth column of the Input screen: -24 .. +24 dB in 1 dB steps, default 0, shown as a bar and a dB value; the default action (reset to default) sets it to 0 dB. It is a project setting stored in one appended byte (`kOffInputGain`, 0 = 0 dB), so existing projects load at 0 dB.
+- Where it acts: a digital amplifier per channel (`AudioAmplifier`) placed first in the live input path, after the stereo-to-mono selection and before the input meter and the gate. Everything fed from the live input (dry path to Master or a Bus, Send 1, the stock Reverb and Delay sends) sees the adjusted signal, as does the input level meter. The sample recorder and USB recording are not affected (the recorder keeps its own gain settings).
+- It is digital gain, so it cannot improve a noisy source and boosting into a hot analogue signal cannot undo clipping at the converter. The mic preamp gain (analogue) is unchanged and still set in the recorder.
+- Cost: two amplifier objects in the audio graph (a few hundred cycles per block) and one byte of project data. Tracker+ DTC 356,296 B (98.85%).
+- Unverified until tested on a device: the gain being audible at the line input and mic inputs, no clicks when it is turned, and the meter reading.

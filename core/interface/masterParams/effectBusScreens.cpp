@@ -281,8 +281,14 @@ void drawInputScreen()
         setBar(column, values[send], muted[send]);
     }
 
+    // Input Gain: digital gain on the live input, -24 .. +24 dB
+    const int gain = effectBus::inputGainDb();
+    snprintf(masterParams.fxValueText[5], sizeof(masterParams.fxValueText[5]), "%+d dB", gain);
+    setCell(5, "Gain", masterParams.fxValueText[5]);
+    setBar(5, (gain - fxbus::kInputGainMin) * 100 / (fxbus::kInputGainMax - fxbus::kInputGainMin));
+
     setButtonCell(kBackColumn, "Back");
-    showCover(0, 5, 3);
+    showCover(0, 6, 2);
 }
 
 void drawBusScreen()
@@ -751,9 +757,9 @@ void cMasterParams::fxButton(uint8_t button)
                 switchToMaster();
                 return;
             }
-            if (button > 4)
+            if (button > 5)
                 return;
-            if (button >= 2 && buttons->isButtonPressed(interfaceButtonShift))
+            if (button >= 2 && button <= 4 && buttons->isButtonPressed(interfaceButtonShift))
             {
                 toggleLineSendMute(button - 2);
                 break;
@@ -910,6 +916,8 @@ void cMasterParams::fxChange(int16_t value, bool fromWheel)
             else if (fxPlace == 1)
                 effectBus::setInputDestination(
                   clamp<int>(effectBus::inputDestination() + listStep, 0, fxbus::kBuses));
+            else if (fxPlace == 5)
+                effectBus::setInputGainDb(effectBus::inputGainDb() + value);
             else
                 setLineSendValue(fxPlace - 2, lineSendValue(fxPlace - 2) + value);
             break;
@@ -973,6 +981,8 @@ void cMasterParams::fxSetDefault()
                 effectBus::setInputSource(0);
             else if (fxPlace == 1)
                 effectBus::setInputDestination(0);
+            else if (fxPlace == 5)
+                effectBus::setInputGainDb(0);
             else
                 setLineSendValue(fxPlace - 2, 0);
             break;
@@ -1029,7 +1039,7 @@ void cMasterParams::fxMove(int8_t direction)
     uint8_t mask = 0;
     switch (fxScreen)
     {
-        case FxScreen::kInput: mask = 0b00011111; break;
+        case FxScreen::kInput: mask = 0b00111111; break;
         case FxScreen::kBus1:
         case FxScreen::kBus2:
         case FxScreen::kBus3: mask = 0b00011101; break;

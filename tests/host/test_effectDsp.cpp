@@ -81,7 +81,10 @@ static void testDsp()
 
     // EQ: three bands with fixed crossovers; flat by default, each band kills its own range only.
     {
-        auto eq = [](int lo, int mid, int hi) { int p[kAllParams] = { lo, mid, hi }; return makeCoeffs(kEq, p, kRate); };
+        auto eq = [](int lo, int mid, int hi, int lf = 50, int hf = 44) {
+            int p[kAllParams] = { lo, mid, hi, lf, hf };
+            return makeCoeffs(kEq, p, kRate);
+        };
         auto db = [&](const Coeffs& c, float hz) { return toDb(runSine(c, hz, 0.1f, true) / 0.1f); };
         const Coeffs flat = eq(0, 0, 0);
         for (float hz : { 40.0f, 120.0f, 250.0f, 700.0f, 2500.0f, 6000.0f, 15000.0f })
@@ -97,6 +100,16 @@ static void testDsp()
         CHECK(fabsf(db(eq(0, 0, 6), 12000.0f) - 6.0f) < 0.5f);
         CHECK(fabsf(db(eq(-12, 0, 0), 40.0f) + 12.0f) < 0.5f);
         CHECK(db(eq(kEqKill, kEqKill, kEqKill), 1000.0f) < -100.0f);
+        // The crossovers move: a high kill with the High Freq at 8 kHz keeps 4 kHz and removes 14 kHz; a low kill with
+        // the Low Freq at 800 Hz removes 400 Hz that the default 253 Hz crossover leaves alone.
+        CHECK(fabsf(db(eq(0, 0, kEqKill, 50, 100), 4000.0f)) < 1.0f);
+        CHECK(db(eq(0, 0, kEqKill, 50, 100), 15000.0f) < -25.0f);
+        CHECK(db(eq(kEqKill, 0, 0, 100, 44), 400.0f) < -12.0f);
+        CHECK(fabsf(db(eq(kEqKill, 0, 0, 0, 44), 400.0f)) < 1.5f);
+        for (int lf : { 0, 50, 100 })
+            for (int hf : { 0, 44, 100 })
+                for (float hz : { 60.0f, 500.0f, 3000.0f, 12000.0f })
+                    CHECK(fabsf(db(eq(0, 0, 0, lf, hf), hz)) < 0.3f); // flat at unity for every crossover pair
         // Stereo and mono stay finite, and a gain change is ramped (no step larger than the signal itself).
         {
             State st = {};

@@ -2,6 +2,7 @@
 #define AUDIOENGINE_AUDIOINPUT_H_
 
 #include "Audio.h"
+#include "EffectBus/effectBusConfig.h" // defines EFFECT_BUS
 
 class AudioInput
 {
@@ -24,6 +25,9 @@ class AudioInput
     AudioInputStream* getUsbStream();
     AudioAnalyzeRMS* getStreamRmsI2s(InputChannels channel);
     AudioAmplifier* getUsbRecordingAmplifier(InputChannels channel);
+#ifdef EFFECT_BUS
+    AudioAmplifier* getStreamAmplifier(InputChannels channel); // Input Gain of the Effect Bus, before the gate
+#endif
 
   private:
     AudioInputStream i2sStream;
@@ -37,6 +41,9 @@ class AudioInput
     // live stream has the setting to pick one of the stereo channels, so it's better to use
     // AudioStereoToMono instead of mixer
     AudioStereoToMono stereoToMono;
+#ifdef EFFECT_BUS
+    AudioAmplifier streamAmplifier[InputChannels::kChannelsCount];
+#endif
     AudioEffectDynamics gate[InputChannels::kChannelsCount];
     AudioAnalyzeRMS streamRms[InputChannels::kChannelsCount];
 

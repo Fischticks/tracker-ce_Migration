@@ -93,9 +93,13 @@ enum Layout : int
     kOffLineSend1MuteInitialized,                        // one-time default migration marker
     kOffExtraParams,                                     // [slot][kExtraParams]  parameters from index kMaxParams up, same encoding
     kOffExtraEnd = kOffExtraParams + kSlotCount * kExtraParams - 1,
+    kOffInputGain,                                       // 0 = 0 dB, else dB + kInputGainMax + 1
     kOffEnd
 };
 
+// Input gain: digital gain on the live input stream, in dB
+static constexpr int kInputGainMin = -24;
+static constexpr int kInputGainMax = 24;
 static constexpr int kProjectBytes = 112;
 static_assert(kOffEnd <= kProjectBytes, "Effect Bus settings do not fit in the reserved project bytes");
 

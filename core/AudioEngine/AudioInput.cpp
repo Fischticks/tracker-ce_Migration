@@ -39,6 +39,23 @@ AudioInput::AudioInput()
                                               0));
 
     // live processing i2s
+#ifdef EFFECT_BUS
+    // Input Gain sits first, so the level meter and the gate both see the adjusted signal.
+    connections.push_back(new AudioConnection(
+      &stereoToMono, InputChannels::kLeft, &streamAmplifier[InputChannels::kLeft], 0));
+    connections.push_back(new AudioConnection(
+      &stereoToMono, InputChannels::kRight, &streamAmplifier[InputChannels::kRight], 0));
+    AudioStream* const streamSource[kChannelsCount] = { &streamAmplifier[InputChannels::kLeft],
+                                                        &streamAmplifier[InputChannels::kRight] };
+    connections.push_back(
+      new AudioConnection(streamSource[InputChannels::kLeft], 0, &streamRms[InputChannels::kLeft], 0));
+    connections.push_back(
+      new AudioConnection(streamSource[InputChannels::kRight], 0, &streamRms[InputChannels::kRight], 0));
+    connections.push_back(
+      new AudioConnection(streamSource[InputChannels::kLeft], 0, &gate[InputChannels::kLeft], 0));
+    connections.push_back(
+      new AudioConnection(streamSource[InputChannels::kRight], 0, &gate[InputChannels::kRight], 0));
+#else
     connections.push_back(new AudioConnection(
       &stereoToMono, InputChannels::kLeft, &streamRms[InputChannels::kLeft], 0));
     connections.push_back(new AudioConnection(
@@ -48,7 +65,15 @@ AudioInput::AudioInput()
       new AudioConnection(&stereoToMono, InputChannels::kLeft, &gate[InputChannels::kLeft], 0));
     connections.push_back(
       new AudioConnection(&stereoToMono, InputChannels::kRight, &gate[InputChannels::kRight], 0));
+#endif
 }
+
+#ifdef EFFECT_BUS
+AudioAmplifier* AudioInput::getStreamAmplifier(InputChannels channel)
+{
+    return &streamAmplifier[channel];
+}
+#endif
 
 AudioEffectDynamics* AudioInput::getGate(InputChannels channel)
 {

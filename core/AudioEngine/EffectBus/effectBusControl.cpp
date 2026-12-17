@@ -316,6 +316,21 @@ uint8_t inputSource()
     return source < fxbus::kInputSources ? source : 0;
 }
 
+int inputGainDb()
+{
+    const uint8_t raw = project.get(fxbus::kOffInputGain);
+    if (raw == 0)
+        return 0;
+    const int db = (int)raw - 1 + fxbus::kInputGainMin;
+    return db > fxbus::kInputGainMax ? 0 : db;
+}
+
+void setInputGainDb(int db)
+{
+    db = db < fxbus::kInputGainMin ? fxbus::kInputGainMin : (db > fxbus::kInputGainMax ? fxbus::kInputGainMax : db);
+    project.set(fxbus::kOffInputGain, db == 0 ? 0 : (uint8_t)(db - fxbus::kInputGainMin + 1));
+}
+
 void setInputSource(int source)
 {
     if (source >= 0 && source < fxbus::kInputSources)
@@ -433,6 +448,7 @@ void sync()
 #endif
         applyLineRoute();
         applyLineSend1();
+        engine.setInputStreamGain(powf(10.0f, inputGainDb() / 20.0f));
     }
 
     if (volumeChanged)

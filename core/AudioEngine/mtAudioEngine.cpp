@@ -1694,6 +1694,14 @@ void audioEngine::endInputSettleMute()
 }
 #endif
 
+#ifdef EFFECT_BUS
+void audioEngine::setInputStreamGain(float gain)
+{
+    input.getStreamAmplifier(AudioInput::InputChannels::kLeft)->gain(gain);
+    input.getStreamAmplifier(AudioInput::InputChannels::kRight)->gain(gain);
+}
+#endif
+
 void audioEngine::setInputConfigOutsideRecorderInterfaceModule()
 {
 #ifdef EFFECT_BUS

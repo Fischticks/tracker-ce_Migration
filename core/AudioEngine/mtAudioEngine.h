@@ -68,6 +68,9 @@ class audioEngine
     void refreshAllSends();
     void forceLineInStreamVolume(uint8_t value);
     void refreshLineInStreamVolume();
+#ifdef EFFECT_BUS
+    void setInputStreamGain(float gain);
+#endif
     void refreshLineInStreamDelaySend();
     void refreshLineInStreamReverbSend();
     void disableLineInImpact();
