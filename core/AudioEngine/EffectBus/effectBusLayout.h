@@ -5,7 +5,7 @@
 //
 // Nothing in the project or instrument file formats moves. The bytes live in space those formats already
 // reserve and that stock firmware writes as zero:
-//   - project:    strMtValues::midiInstrument[16].reserved[7]  (112 bytes, 84 used here)
+//   - project:    strMtValues::midiInstrument[16].reserved[7]  (112 bytes, 85 used here)
 //   - instrument: strInstrument::sampleModReserved[0..1]        (Send 1 amount, Bus Select)
 // Zero always means "default", so existing projects open with stock routing and sound.
 
@@ -90,6 +90,7 @@ enum Layout : int
     kOffSendRouting,                                     // 0 = All > Mstr; 1..5 = routing topologies
     kOffSendReturns,                                     // 0 = Pre-Master, 1 = Post-Master
     kOffBusRouting,                                      // 0..5 = Bus FX routing topology
+    kOffLineSend1MuteInitialized,                        // one-time default migration marker
     kOffEnd
 };
 
