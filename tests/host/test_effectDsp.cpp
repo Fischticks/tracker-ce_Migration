@@ -807,7 +807,7 @@ static void testLayout()
     // The Send FX screen builds all three lists together. The default project has
     // 12, 13 and 13 allowed entries respectively; the UI row must hold the full
     // effect registry, not an arbitrary smaller fixed count.
-    const uint8_t expectedSendEntries[kSends] = { 12, 13, 13 };
+    const uint8_t expectedSendEntries[kSends] = { 11, 12, 12 }; // Compressor is no longer offered in sends
     for (int slot = kSlotSend1; slot <= kSlotSend3; slot++)
     {
         uint8_t allowed = 0;
@@ -823,7 +823,7 @@ static void testLayout()
     {
         CHECK(!typeAllowed(m, slot, kEq));
         CHECK(!typeAllowed(m, slot, kDirt));
-        CHECK(typeAllowed(m, slot, kComp));
+        CHECK(!typeAllowed(m, slot, kComp));
         CHECK(typeAllowed(m, slot, kMod));
     }
     for (int slot = kSlotBus1; slot <= kSlotMaster; slot++)
@@ -831,6 +831,25 @@ static void testLayout()
         CHECK(typeAllowed(m, slot, kEq));
         CHECK(typeAllowed(m, slot, kDirt));
         CHECK(typeAllowed(m, slot, kMod));
+    }
+    // Compressor stays available on buses and Master, and one already stored in a send keeps working there.
+    for (int slot = kSlotBus1; slot <= kSlotMaster; slot++)
+        CHECK(typeAllowed(m, slot, kComp));
+    m.bytes[kOffType + kSlotSend1] = kComp + 1;
+    CHECK(slotType(m, kSlotSend1) == kComp);
+    CHECK(stepType(m, kSlotSend1, -1) == kBypass);
+    CHECK(stepType(m, kSlotSend1, +1) == kGate); // next offered type after Comp in the display order
+    m.bytes[kOffType + kSlotSend1] = 0;
+    // Display order covers every type once and keeps the groups together
+    {
+        bool seen[kFxTypeCount] = {};
+        for (int i = 0; i < kDisplayCount; i++)
+            seen[kDisplayOrder[i]] = true;
+        for (int t = 0; t < kFxTypeCount; t++)
+            CHECK(seen[t]);
+        CHECK(displayIndex(kRingMod) == displayIndex(kMod) + 1);
+        CHECK(displayIndex(kPitchShift) == displayIndex(kFreqShift) + 1);
+        CHECK(displayIndex(kGated) == kDisplayCount - 1);
     }
     // A project that holds EQ or Dirt in a send slot (older build) opens as Bypass there.
     m.bytes[kOffType + kSlotSend1] = kEq + 1;

@@ -384,3 +384,14 @@ Keep PitchShift (no removal needed, no ID changes). Limitations that remain: cho
 
 ### Please test on hardware
 Single notes, bass and vocals up and down by 3, 7 and 12 semitones, at several Grain settings; then chords and drums; watch for clicks at the restart points and for added latency.
+
+## 13. Stage 11: Send FX Compressor availability and effect grouping
+
+Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), host tested. Not hardware tested.**
+
+- **Compressor in Send FX**: `typeAllowed()` no longer offers Comp in send slots (the only selection paths are the list, wheel stepping and button cycling, all of which go through `typeAllowed`/`stepType`/`cycleType`). `slotType()` is unchanged, so a Compressor stored in a send by an earlier build still loads and runs; it stays shown in that slot's list until another type is chosen. Comp remains available on buses and Master. Send list sizes are now 11 / 12 / 12 (was 12 / 13 / 13).
+- **Grouping**: effects are now listed and stepped in `kDisplayOrder`: Bypass | Comp, Gate | EQ, Dirt | Mod FX, Ring Mod | FreqShift, PitchShift | Delay | Reverb, Plate, Spring, Room, Hall, Gated. This is a display order only; stored type IDs are untouched (no renumbering). Group headings were not added: the list shows one line per effect, and I did not want to add non-selectable rows to a list whose selection is an index into the allowed effects. The order itself keeps each group together; headings can follow if wanted after seeing it on the device.
+- Files: `effectBusLayout.h`, `effectBusScreens.cpp` (list filling), `tests/host/test_effectDsp.cpp`.
+- Tests: 29,803 checks, 0 failures, sanitizers clean (compressor hidden in sends, still allowed on buses/Master, stored Comp in a send still stepped away from correctly, display order complete and grouped).
+
+Please test on hardware: the effect lists on a Send, a Bus and Master (order, selection, a wheel sweep through the whole list); open a project saved with a Compressor in a send.

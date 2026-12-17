@@ -129,8 +129,8 @@ bool typeAllowed(const Store& store, int slot, uint8_t type)
 {
     if (type >= kFxTypeCount)
         return false;
-    if (slot <= kSlotSend3 && (type == kEq || type == kDirt))
-        return false;
+    if (slot <= kSlotSend3 && (type == kEq || type == kDirt || type == kComp))
+        return false; // not offered in sends; a Compressor already stored in a send still loads and runs (slotType)
     if (slot > kSlotSend3 && isSendOnly(type))
         return false;
     if (type != kReverb && type != kDelay)
@@ -143,15 +143,32 @@ bool typeAllowed(const Store& store, int slot, uint8_t type)
     return true;
 }
 
+// The order effects are listed and stepped through, grouped by purpose. It is a display order only: the stored
+// type values (the FxType enum) are unchanged.
+//   Dynamics: Comp, Gate | Tone: EQ, Dirt | Modulation: Mod FX, Ring Mod | Pitch: FreqShift, PitchShift |
+//   Delay | Reverb
+static constexpr uint8_t kDisplayOrder[] = { kBypass, kComp, kGate, kEq, kDirt, kMod, kRingMod, kFreqShift,
+                                             kPitchShift, kDelay, kReverb, kPlate, kSpring, kRoom, kHall, kGated };
+static constexpr int kDisplayCount = (int)(sizeof(kDisplayOrder) / sizeof(kDisplayOrder[0]));
+static_assert(kDisplayCount == kFxTypeCount, "every effect type must appear once in kDisplayOrder");
+
+inline int displayIndex(uint8_t type)
+{
+    for (int i = 0; i < kDisplayCount; i++)
+        if (kDisplayOrder[i] == type)
+            return i;
+    return 0;
+}
+
 // Next selectable type in the given direction. Does not wrap, so a turn of the wheel has end stops.
 template<class Store>
 uint8_t stepType(const Store& store, int slot, int direction)
 {
     const int current = slotType(store, slot);
-    for (int type = current + direction; type >= 0 && type < kFxTypeCount; type += direction)
+    for (int i = displayIndex((uint8_t)current) + direction; i >= 0 && i < kDisplayCount; i += direction)
     {
-        if (typeAllowed(store, slot, (uint8_t)type))
-            return (uint8_t)type;
+        if (typeAllowed(store, slot, kDisplayOrder[i]))
+            return kDisplayOrder[i];
     }
     return (uint8_t)current;
 }
@@ -161,9 +178,10 @@ template<class Store>
 uint8_t cycleType(const Store& store, int slot)
 {
     const int current = slotType(store, slot);
-    for (int i = 1; i <= kFxTypeCount; i++)
+    const int start = displayIndex((uint8_t)current);
+    for (int i = 1; i <= kDisplayCount; i++)
     {
-        const uint8_t type = (uint8_t)((current + i) % kFxTypeCount);
+        const uint8_t type = kDisplayOrder[(start + i) % kDisplayCount];
         if (typeAllowed(store, slot, type))
             return type;
     }

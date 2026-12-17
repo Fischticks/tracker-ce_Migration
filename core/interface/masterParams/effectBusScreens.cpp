@@ -149,9 +149,11 @@ uint8_t fillTypeList(uint8_t listIndex, int slot, uint8_t& count)
     const uint8_t current = fxbus::slotType(effectBus::project, slot);
     uint8_t selected = 0;
     count = 0;
-    for (uint8_t type = 0; type < fxbus::kFxTypeCount; type++)
+    for (int position = 0; position < fxbus::kDisplayCount; position++)
     {
-        if (!fxbus::typeAllowed(effectBus::project, slot, type))
+        const uint8_t type = fxbus::kDisplayOrder[position];
+        // A type that is no longer offered but is stored in this slot (a Compressor in a send) stays listed
+        if (type != current && !fxbus::typeAllowed(effectBus::project, slot, type))
             continue;
         // Keep the UI buffer safe if the effect registry and list capacity ever diverge.
         if (count >= cMasterParams::kFxListLines)
