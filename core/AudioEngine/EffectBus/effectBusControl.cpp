@@ -301,14 +301,15 @@ uint8_t inputDestination()
     return bus <= fxbus::kBuses ? bus : 0;
 }
 uint8_t lineSend1() { return fxbus::percent(project.get(fxbus::kOffLineSend1)); }
-bool lineSend1Muted() { return project.get(fxbus::kOffLineSend1Mute) != 0; }
+// Zero-filled project storage means the Input's Send 1 starts muted.
+bool lineSend1Muted() { return project.get(fxbus::kOffLineSend1Mute) == 0; }
 void setInputDestination(int bus)
 {
     if (bus >= 0 && bus <= fxbus::kBuses)
         project.set(fxbus::kOffInputDestination, (uint8_t)bus);
 }
 void setLineSend1(int value) { project.set(fxbus::kOffLineSend1, fxbus::percent(value)); }
-void setLineSend1Muted(bool muted) { project.set(fxbus::kOffLineSend1Mute, muted); }
+void setLineSend1Muted(bool muted) { project.set(fxbus::kOffLineSend1Mute, muted ? 0 : 1); }
 
 uint8_t inputSource()
 {
