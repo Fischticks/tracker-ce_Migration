@@ -46,19 +46,20 @@ const uint16_t kColumnFrames[8][4] = {
 const char* const kSourceNames[] = { "Line In", "Lowgain Mic", "Highgain Mic" };
 const char* const kSlotNames[fxbus::kSlotCount] = { "Send 1",   "Send 2",   "Send 3",   "Bus FX 1",
                                                     "Bus FX 2", "Bus FX 3", "Master FX" };
-const char* const kBusStripNames[8] = { "Send FX",  "Delay",    "Reverb",  "Bus FX 1",
-                                        "Bus FX 2", "Bus FX 3", "Dry Mix", "Line In" };
+const char* const kBusStripNames[8] = { "Line In", "Bus FX 1", "Bus FX 2", "Bus FX 3",
+                                        "Send 1",  "Send 2",   "Send 3",   "Dry Mix" };
 constexpr uint8_t kDefaultStripVolume = fxbus::kUnityVolume;
 
-// Right channel bar of the stereo strips, -1 for the mono ones.
+// Right channel bar of the stereo strips, -1 for the mono Bus FX strips.
 int rightBarOfStrip(uint8_t strip)
 {
     switch (strip)
     {
-        case cMasterParams::delayVolumeScreenPosition: return 8;
-        case cMasterParams::reverbVolumeScreenPosition: return 9;
-        case cMasterParams::dryMixVolumeScreenPosition: return 10;
-        case cMasterParams::lineInVolumeScreenPosition: return 11;
+        case cMasterParams::lineInVolumeScreenPosition: return 8;
+        case cMasterParams::send1VolumeScreenPosition: return 9;
+        case cMasterParams::reverbVolumeScreenPosition: return 10;
+        case cMasterParams::delayVolumeScreenPosition: return 11;
+        case cMasterParams::dryMixVolumeScreenPosition: return 12;
         default: return -1;
     }
 }
@@ -577,6 +578,17 @@ void showChangedLevel(uint8_t bar, cMasterParams::strTrackLevel& level)
         masterParams.showLevelBar(bar, &level);
     level.lastValue = level.value;
 }
+
+cMasterParams::strTrackLevel* sendMeterLevel(uint8_t send, uint8_t channel)
+{
+    const uint8_t type = fxbus::slotType(effectBus::project, send);
+    if (type == fxbus::kReverb)
+        return &masterParams.reverbLevel[channel];
+    if (type == fxbus::kDelay)
+        return &masterParams.delayLevel[channel];
+    return &masterParams.sendLevelMeter[send][channel];
+}
+
 } // namespace
 
 // ---------------------------------------------------------------- set up and navigation
@@ -1105,13 +1117,14 @@ void cMasterParams::showBusMixerScreen()
 // Redraws every meter at its present level.
 void cMasterParams::refreshBusMixerDisplay()
 {
-    showLevelBar(send1VolumeScreenPosition, &send1Level);
+    for (uint8_t s = 0; s < fxbus::kSends; s++)
+    {
+        const uint8_t strip = send1VolumeScreenPosition + s;
+        showLevelBar(strip, sendMeterLevel(s, 0));
+        showLevelBar(rightBarOfStrip(strip), sendMeterLevel(s, 1));
+    }
     for (uint8_t b = 0; b < 3; b++)
         showLevelBar(bus1VolumeScreenPosition + b, &busLevelMeter[b]);
-    showLevelBar(delayVolumeScreenPosition, &delayLevel[0]);
-    showLevelBar(rightBarOfStrip(delayVolumeScreenPosition), &delayLevel[1]);
-    showLevelBar(reverbVolumeScreenPosition, &reverbLevel[0]);
-    showLevelBar(rightBarOfStrip(reverbVolumeScreenPosition), &reverbLevel[1]);
     showLevelBar(dryMixVolumeScreenPosition, &dryMixLevel[0]);
     showLevelBar(rightBarOfStrip(dryMixVolumeScreenPosition), &dryMixLevel[1]);
     showLevelBar(lineInVolumeScreenPosition, &lineInLevel[0]);
@@ -1120,8 +1133,13 @@ void cMasterParams::refreshBusMixerDisplay()
 
 void cMasterParams::resetBusMixerLevels()
 {
-    resetLevel(&send1Level);
-    effectBus::sendLevel(0);
+    for (uint8_t s = 0; s < fxbus::kSends; s++)
+    {
+        resetLevel(&sendLevelMeter[s][0]);
+        resetLevel(&sendLevelMeter[s][1]);
+        float left, right;
+        effectBus::sendLevels(s, left, right);
+    }
     for (int b = 0; b < 3; b++)
     {
         resetLevel(&busLevelMeter[b]);
@@ -1136,9 +1154,18 @@ void cMasterParams::updateBusMixer()
     calcLineInLevel();
     calcDryMixLevel(); // has to follow the three above
 
-    const float send = effectBus::sendLevel(0);
-    if (send >= 0.0f)
-        calcLevel(&send1Level, send);
+    for (uint8_t s = 0; s < fxbus::kSends; s++)
+    {
+        float left, right;
+        effectBus::sendLevels(s, left, right); // Drain rack meter even when a stock effect owns the displayed VU.
+        const uint8_t type = fxbus::slotType(effectBus::project, s);
+        if (type == fxbus::kDelay || type == fxbus::kReverb)
+            continue; // Stock effects expose their own true stereo RMS meters.
+        if (left >= 0.0f)
+            calcLevel(&sendLevelMeter[s][0], left);
+        if (right >= 0.0f)
+            calcLevel(&sendLevelMeter[s][1], right);
+    }
     for (int b = 0; b < 3; b++)
     {
         const float level = effectBus::busLevel(b);
@@ -1151,13 +1178,14 @@ void cMasterParams::updateBusMixer()
         return;
     timer = 0;
 
-    showChangedLevel(send1VolumeScreenPosition, send1Level);
+    for (uint8_t s = 0; s < fxbus::kSends; s++)
+    {
+        const uint8_t strip = send1VolumeScreenPosition + s;
+        showChangedLevel(strip, *sendMeterLevel(s, 0));
+        showChangedLevel(rightBarOfStrip(strip), *sendMeterLevel(s, 1));
+    }
     for (uint8_t b = 0; b < 3; b++)
         showChangedLevel(bus1VolumeScreenPosition + b, busLevelMeter[b]);
-    showChangedLevel(delayVolumeScreenPosition, delayLevel[0]);
-    showChangedLevel(rightBarOfStrip(delayVolumeScreenPosition), delayLevel[1]);
-    showChangedLevel(reverbVolumeScreenPosition, reverbLevel[0]);
-    showChangedLevel(rightBarOfStrip(reverbVolumeScreenPosition), reverbLevel[1]);
     showChangedLevel(dryMixVolumeScreenPosition, dryMixLevel[0]);
     showChangedLevel(rightBarOfStrip(dryMixVolumeScreenPosition), dryMixLevel[1]);
     showChangedLevel(lineInVolumeScreenPosition, lineInLevel[0]);
