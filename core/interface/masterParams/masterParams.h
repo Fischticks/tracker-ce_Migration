@@ -374,12 +374,7 @@ class cMasterParams : public ModuleBase
 #endif
 #ifdef FEATURE_SYNTH
     strBarData barData[kBarCount];
-    uint32_t levelBarColors[kBarCount][5] = {
-        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
-        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
-        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 },
-        { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
-    };
+    uint32_t levelBarColors[kBarCount][5] = {}; // all zero, whatever the bar count (11 without the Effect Bus, 13 with)
 #else
     strBarData barData[8];
     uint32_t levelBarColors[8][5] = {
