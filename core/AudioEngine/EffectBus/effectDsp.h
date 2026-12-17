@@ -227,7 +227,7 @@ inline float fsShiftHz(int v)
     const float hz = 0.5f * powf(2000.0f, (float)((v < 0 ? -v : v) - 1) / 99.0f);
     return v < 0 ? -hz : hz;
 }
-inline float pitchGrainMs(int v) { return 20.0f + 0.6f * v; }
+inline float pitchGrainMs(int v) { return 20.0f + 0.4f * v; } // 20..60 ms: the line also holds the alignment search
 inline float ringFreqHz(int v) { return 5.0f * powf(1000.0f, v / 100.0f); }
 inline float gateAttackMs(int v) { return 0.1f * powf(500.0f, v / 100.0f); }
 inline float gateHoldMs(int v) { return 1.0f * powf(500.0f, v / 100.0f); }

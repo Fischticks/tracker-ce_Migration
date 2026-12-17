@@ -129,8 +129,16 @@ static FXBUS_FAST void fsProcess(FsState& s, const FsCoeffs& c, float* l, float*
 
 //==================================================================================================
 // Pitch shifter: two read taps on a delay line, each sweeping through the line at (ratio - 1) samples per
-// sample and crossfaded with complementary raised-cosine windows so the jump of one tap is inaudible. Latency
-// is between 2 samples and one window; transients are smeared and a slow warble is audible at large shifts.
+// sample and crossfaded with complementary raised-cosine windows. The taps are not simply 180 degrees apart: every
+// time a tap restarts (its window is zero) it is moved to the position, within +-kPitchSearch samples, where its
+// next few milliseconds best match what the other tap is playing (a waveform-similarity overlap-add, WSOLA, step).
+// Periodic material then crossfades in phase instead of combing, which is what made the plain version warble.
+// Latency is kPitchBase plus up to one window. Chords and noise are still only approximately aligned.
+
+static constexpr int kPitchSearch = 256; // search range, samples either side
+static constexpr int kPitchBase = 2 + kPitchSearch + 196; // minimum delay: room for the search and its look-ahead
+static constexpr int kPitchSpan = 96;    // samples of the other tap compared
+static constexpr int kPitchLook = 190;   // look-ahead limit of the comparison, always behind the write head
 
 struct PitchCoeffs
 {
@@ -143,6 +151,7 @@ struct PitchState
 {
     int w;
     float phase;
+    float off[2]; // alignment offset of each tap, samples
     bool cleared;
 };
 
@@ -157,6 +166,54 @@ inline float pitchRead(const float* line, int w, float delay)
     const float f = pos - (float)i;
     const int j = i + 1 >= kPitchLine ? 0 : i + 1;
     return line[i] + (line[j] - line[i]) * f;
+}
+
+// How well the next samples read at delay dm match the next samples read at delay dOther (normalised, larger is better).
+inline float pitchMatch(const float* mem, int w, int dOther, int dm, float ratio, int span, int step, bool stereo)
+{
+    float dot = 0.0f, en = 1.0e-9f;
+    for (int j = 0; j < span; j += step)
+    {
+        const int jj = (int)((float)j * ratio);
+        const int ia = (w - dOther + jj) & (kPitchLine - 1);
+        const int ib = (w - dm + jj) & (kPitchLine - 1);
+        const float a = stereo ? mem[ia] + mem[ia + kPitchLine] : mem[ia];
+        const float b = stereo ? mem[ib] + mem[ib + kPitchLine] : mem[ib];
+        dot += a * b;
+        en += b * b;
+    }
+    return dot > 0.0f ? dot * dot / en : 0.0f;
+}
+
+// Offset, in samples, to add to the nominal delay dNom of a restarting tap. Coarse search, then a fine one.
+inline float pitchAlign(const float* mem, int w, int dOther, int dNom, float ratio, bool stereo)
+{
+    int span = (int)((float)kPitchLook / ratio);
+    span = span > kPitchSpan ? kPitchSpan : (span < 8 ? 8 : span);
+    float best = -1.0f;
+    int bestK = 0;
+    for (int k = -kPitchSearch; k <= kPitchSearch; k += 4)
+    {
+        const float sc = pitchMatch(mem, w, dOther, dNom + k, ratio, span, 4, stereo);
+        if (sc > best)
+        {
+            best = sc;
+            bestK = k;
+        }
+    }
+    int fineK = bestK;
+    for (int k = bestK - 3; k <= bestK + 3; k++)
+    {
+        if (k < -kPitchSearch || k > kPitchSearch || k == bestK)
+            continue;
+        const float sc = pitchMatch(mem, w, dOther, dNom + k, ratio, span, 2, stereo);
+        if (sc > best)
+        {
+            best = sc;
+            fineK = k;
+        }
+    }
+    return best > 0.0f ? (float)fineK : 0.0f;
 }
 
 static FXBUS_FAST void pitchProcess(PitchState& s, float* mem, int memFloats, const PitchCoeffs& c, float* l, float* r, int n)
@@ -174,24 +231,43 @@ static FXBUS_FAST void pitchProcess(PitchState& s, float* mem, int memFloats, co
     const float inc = (c.ratio - 1.0f) / c.window;
     int w = s.w;
     float p = s.phase;
+    float off1 = s.off[0], off2 = s.off[1];
     for (int i = 0; i < n; i++)
     {
+        const float pPrev = p;
         p += inc;
+        bool wrap1 = false;
         if (p >= 1.0f)
+        {
             p -= 1.0f;
+            wrap1 = true;
+        }
         else if (p < 0.0f)
+        {
             p += 1.0f;
+            wrap1 = true;
+        }
         float p2 = p + 0.5f;
         if (p2 >= 1.0f)
             p2 -= 1.0f;
+        float p2Prev = pPrev + 0.5f;
+        if (p2Prev >= 1.0f)
+            p2Prev -= 1.0f;
+        const bool wrap2 = inc > 0.0f ? p2 < p2Prev : p2 > p2Prev;
+        if (wrap1)
+            off1 = pitchAlign(mem, w, (int)((float)kPitchBase + off2 + c.window * (1.0f - p2)),
+                              (int)((float)kPitchBase + c.window * (1.0f - p)), c.ratio, r != nullptr);
+        if (wrap2)
+            off2 = pitchAlign(mem, w, (int)((float)kPitchBase + off1 + c.window * (1.0f - p)),
+                              (int)((float)kPitchBase + c.window * (1.0f - p2)), c.ratio, r != nullptr);
         // 0.5 - 0.5 cos(2 pi p), and its complement at the other tap
         float q = p + 0.25f;
         if (q >= 1.0f)
             q -= 1.0f;
         const float g1 = 0.5f + 0.5f * lfoSine(q); // lfoSine(x) = -sin(2 pi x), so this is 0.5 - 0.5 cos
         const float g2 = 1.0f - g1;
-        const float d1 = 2.0f + c.window * (1.0f - p);
-        const float d2 = 2.0f + c.window * (1.0f - p2);
+        const float d1 = (float)kPitchBase + off1 + c.window * (1.0f - p);
+        const float d2 = (float)kPitchBase + off2 + c.window * (1.0f - p2);
         for (int ch = 0; ch < channels; ch++)
         {
             const float in = io[ch][i];
@@ -203,6 +279,8 @@ static FXBUS_FAST void pitchProcess(PitchState& s, float* mem, int memFloats, co
     }
     s.w = w;
     s.phase = p;
+    s.off[0] = off1;
+    s.off[1] = off2;
 }
 
 //==================================================================================================

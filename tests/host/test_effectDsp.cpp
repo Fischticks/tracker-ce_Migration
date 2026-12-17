@@ -132,6 +132,47 @@ static void testDsp()
         CHECK(isfinite(runSine(makeCoeffs(kComp, hard, kRate), 440.0f, 1.0f, true)));
     }
 
+    // PitchShift: a harmonic tone shifted up or down keeps a steady level (the unaligned version warbled by 4-8 dB).
+    for (int semis : { 7, -5, 12 })
+    {
+        int p[kAllParams] = { semis, 0, 100, 100 };
+        const Coeffs c = makeCoeffs(kPitchShift, p, kRate);
+        static float mem[kPitchMemFloats];
+        State st = {};
+        st.mem = mem;
+        st.memFloats = kPitchMemFloats;
+        resetState(st);
+        float l[kBlock], r[kBlock];
+        float lo = 1.0e9f, hi = 0.0f;
+        int n = 0;
+        for (int b = 0; b < 500; b++)
+        {
+            for (int i = 0; i < kBlock; i++, n++)
+            {
+                float v = 0.0f;
+                for (int h = 1; h <= 8; h++)
+                    v += sinf(2.0f * 3.14159265f * 330.0f * h * n / kRate) / h;
+                l[i] = r[i] = 0.3f * v;
+            }
+            process(st, c, l, r, kBlock);
+            // level over 8 blocks (about 23 ms), longer than the signal's own period
+            static float acc;
+            for (int i = 0; i < kBlock; i++)
+                acc += l[i] * l[i];
+            if ((b & 7) == 7)
+            {
+                const float e = sqrtf(acc / (8 * kBlock));
+                acc = 0.0f;
+                if (b >= 250)
+                {
+                    lo = fminf(lo, e);
+                    hi = fmaxf(hi, e);
+                }
+            }
+        }
+        CHECK(lo > 0.0f && 20.0f * log10f(hi / lo) < 3.5f);
+    }
+
     // Chorus feedback reaches 90%: full feedback stays finite and its resonant peaks stay near the input level.
     for (int fb : { -100, 100 })
         for (float hz : { 150.0f, 480.0f, 1300.0f, 4000.0f })

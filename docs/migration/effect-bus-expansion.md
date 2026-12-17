@@ -363,3 +363,24 @@ Not changed because the benefit does not justify the cost or the risk of changin
 
 ### Please test on hardware
 Chorus at feedback +-25/50/75/100% with Rate and Depth sweeps (level jumps, resonance, ringing), then check Flanger and Phaser still sound as before.
+
+## 12. Stage 10: PitchShift investigation and replacement
+
+Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), host tested, instruction count measured in the emulator. Not hardware tested.**
+
+### Investigation
+- Why the old one sounded poor: two delay-line taps 180 degrees apart, crossfaded with raised-cosine windows, no alignment. Each time a tap restarts it lands on an unrelated point of the waveform, so the two taps are out of phase during the crossfade. Periodic material combs and the level warbles at (ratio - 1) / window Hz.
+- Alternatives considered: phase vocoder / FFT (too much RAM, latency and CPU for a send/bus effect on this hardware); granular with random jitter (hides the warble but sounds rough); plain longer grains (less warble, more smear); waveform-similarity overlap-add (WSOLA/SOLA) added to the existing two-tap structure (chosen: same memory, modest CPU, large gain on pitched material). Feedback was not added: it would not address the quality problem.
+- Prototype first (offline, a harmonic tone shifted by +7, -5 and +12 semitones): output spectrum energy on the expected harmonics went from about 0-10% to the maximum for the metric used, and level modulation dropped substantially.
+
+### Implementation
+- Whenever a tap restarts (its window is zero) it is moved, within +-256 samples (+-5.8 ms), to the position where the next 96 samples (fewer at large up-shifts) best match what the other tap is playing, using normalised cross-correlation (coarse search in steps of 4, then a fine search of +-3). Stereo uses the sum of both channels so both channels keep the same alignment.
+- The minimum delay is now 454 samples (10.3 ms) so the search and its look-ahead stay behind the write head. Grain range is 20..60 ms (was 20..80) so the unchanged 4096-sample line still holds everything. Parameter IDs and ranges are unchanged; only the Grain mapping changed.
+- RAM: unchanged (the same line). CPU: 35,840 instructions per 128-sample block at +12 semitones in the emulator (was 21,900 at Stage 5); the search runs only when a tap restarts, so the cost peaks at large shifts. For reference Plate is 87,600 and Hall 102,800.
+- Verified: host test measuring the level of a shifted harmonic tone over about 23 ms: 0.2 to 0.4 dB of modulation at +7, -5 and +12 (the old algorithm measured 1.5 to 2.9 dB with the same test). Host tests: 29,775 checks, 0 failures, sanitizers clean.
+
+### Recommendation
+Keep PitchShift (no removal needed, no ID changes). Limitations that remain: chords, noise and drums are only loosely aligned, so they still smear; the upward shift of single notes and bass lines should now be much steadier. If it still does not satisfy on hardware, removing it from the picker (keeping its ID alive) remains an option.
+
+### Please test on hardware
+Single notes, bass and vocals up and down by 3, 7 and 12 semitones, at several Grain settings; then chords and drums; watch for clicks at the restart points and for added latency.
