@@ -321,7 +321,9 @@ void drawSendRoutingScreen()
     setCell(0, "Routing", fxbus::sendRoutingName(effectBus::sendRouting()));
     setCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
     setButtonCell(kBackColumn, "Back");
-    showCover(0, 2, 5);
+    showCover(0, 0, 2);
+    showCover(1, 2, 5);
+    showCover(2, kBackColumn, 1);
 }
 
 void drawMasterFxScreen()
