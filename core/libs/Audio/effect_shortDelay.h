@@ -69,6 +69,7 @@ class AudioEffectShortDelay : public AudioStream
     uint8_t
       isPingpong; // uint8_t allows to use conditionally execution instead conditionally branch
     bool isSync;
+    bool stereoProcessing = false;
     FilterCoeffs filterCoeffs;
     int32_t lastFilterInRight;
     int32_t lastFilterInLeft;
