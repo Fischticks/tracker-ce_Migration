@@ -20,6 +20,7 @@ __NOINIT(EXTERNAL_RAM) float busBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float preReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float postReturnBuffer[2][kFrames];
 __NOINIT(EXTERNAL_RAM) float sendBuffer[fxbus::kSends][2][kFrames];
+__NOINIT(EXTERNAL_RAM) float sendUpstreamBuffer[fxbus::kSends][2][kFrames];
 __NOINIT(EXTERNAL_RAM) float masterBuffer[2][kFrames];
 
 __NOINIT(EXTERNAL_RAM) FxSlot busSlots[fxbus::kBuses];
@@ -197,6 +198,7 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
                               : fxbus::kSendReturnsPreMaster;
 
     bool sendUsed[fxbus::kSends] = {};
+    bool sendUpstreamUsed[fxbus::kSends] = {};
     bool sendStereo[fxbus::kSends] = {};
     for (int s = 0; s < fxbus::kSends; s++)
         sendStereo[s] = sendStereoActive[s];
@@ -221,6 +223,23 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
     };
     auto addStereoToSend = [&](int s, const float* left, const float* right)
     {
+        // Keep upstream audio separate from local mono taps. A bypassed Send must pass
+        // through only this upstream signal, never the Send's own track/bus taps.
+        if (!sendUpstreamUsed[s])
+        {
+            memcpy(sendUpstreamBuffer[s][0], left, sizeof(sendUpstreamBuffer[s][0]));
+            memcpy(sendUpstreamBuffer[s][1], right, sizeof(sendUpstreamBuffer[s][1]));
+            sendUpstreamUsed[s] = true;
+        }
+        else
+        {
+            for (int i = 0; i < kFrames; i++)
+            {
+                sendUpstreamBuffer[s][0][i] += left[i];
+                sendUpstreamBuffer[s][1][i] += right[i];
+            }
+        }
+
         if (!sendUsed[s])
         {
             memcpy(sendBuffer[s][0], left, sizeof(sendBuffer[s][0]));
@@ -393,7 +412,14 @@ AUDIO_CORE_RAM void AudioEffectRack::update()
 
         if (!fxbus::isRackFx(c.type))
         {
+            // Bypass is transparent only for a real upstream series input. Local
+            // track/bus taps remain discarded, even when they are mixed with upstream.
             sendStereoActive[s] = false;
+            if (c.type == fxbus::kBypass && sendUpstreamUsed[s])
+            {
+                routeSendOutput(s, sendUpstreamBuffer[s][0], sendUpstreamBuffer[s][1]);
+                sendMeter[s].add(sendUpstreamBuffer[s][0], sendUpstreamBuffer[s][1], kFrames);
+            }
             continue;
         }
 
