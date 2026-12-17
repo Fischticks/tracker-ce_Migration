@@ -468,7 +468,11 @@ void setLineInEnabled(bool enabled)
 }
 
 float busLevel(int bus) { return mixers()->getRack()->busMeter[bus].read(); }
-float sendLevel(int send) { return mixers()->getRack()->sendMeter[send].read(); }
+
+void sendLevels(int send, float& left, float& right)
+{
+    mixers()->getRack()->sendMeter[send].read(left, right);
+}
 
 } // namespace effectBus
 
