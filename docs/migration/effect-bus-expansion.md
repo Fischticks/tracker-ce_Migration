@@ -304,3 +304,23 @@ Every Send/Bus routing option and Pre/Post-master return choice with mono and st
 
 ### Notes
 DTC is higher than Stage 5 mainly because the routing change raised `AudioMemory` to 96 (about 2 KB per 8 blocks' worth of buffers); lowering it needs peak-usage data from hardware.
+
+## 9. Effect improvement handoff: audit, decisions and Stage 7 (EQ and Compressor Knee)
+
+### 9.1 Audit findings (verified by reading V002 source)
+- Persisted layout (`effectBusLayout.h`): `kMaxParams` is 6 and the Compressor already used all 6, so Knee could not be a 7th parameter in the original block without shifting every later field. Knee is stored in a new appended block (`kOffExtraParams`, `kExtraParams` = 2 per slot, 14 bytes at the end of the layout).
+- The owner byte records which effect the stored parameters belong to. EQ now has a different layout, so EQ uses a distinct owner tag (`ownerTag`, type | 0x40) and old EQ settings read as defaults (flat).
+- Compressor is currently *allowed* in Send slots (only EQ and Dirt are excluded); this is corrected in a later stage, see 9.3.
+- The flag-off Tracker+ build is broken on current V002 by `masterParams.h:382` (`levelBarColors[11][5]` with 13 initialisers, from the Global Mixer meter commits). Not touched here; it is independent of this work and the flag-on and Mini builds are unaffected.
+
+### 9.2 Stage 7: implemented (compiled, host tested, NOT hardware tested)
+- **EQ**: Low / Mid / High gains only, range Kill (-40) .. +6 dB, no frequency controls. Fixed crossovers 250 Hz and 2.5 kHz. Linkwitz-Riley 4th order: Low = LP1, rest = AP1 - LP1, Mid = LP2(rest), High = AP2(rest) - Mid, and the Low band is run through AP2 so the bands stay in phase. At unity the sum is a flat all-pass; a killed band is removed at 24 dB per octave. Gains ramp across each block. 7 biquads per channel (the old EQ used 2). No extra RAM beyond about 100 bytes of filter state per slot.
+- **Compressor Knee**: 7th parameter, 0 .. 24 dB, default 6 dB. The default uses the same arithmetic as the former fixed knee. Hard knee (0) starts reducing exactly at the threshold. No extra per-sample cost.
+- Host tests: 29,586 checks, 0 failures, ASan/UBSan clean. They cover flat response, kill depth per band, boosts, mono/stereo finite output, gain ramping, knee behaviour, the appended parameter storage and the old EQ reading as defaults.
+- Builds: Tracker+ flag-on and Mini compile (Tracker+ DTC 356,220 B, 98.83%). Instruction cost of the new EQ was not measured.
+
+### 9.3 Still to do from the handoff
+Dirt Tone (per-mode character, Crush/Rate merge with |Tone| driving rate reduction), Chorus feedback, modulation review, PitchShift investigation, new Delay (must prove it is distinct from stock Delay), removing Compressor from Send selection (selection hidden, a stored Compressor keeps working), effect list grouping.
+
+### Please test on hardware
+EQ on a bus: all three kills on full-range music, sweeping gains (any zipper), flat setting transparency, boost headroom; Compressor with Knee at 0, 6 (should sound as before) and 24.

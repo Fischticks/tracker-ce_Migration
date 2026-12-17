@@ -48,7 +48,7 @@ static float runSine(const Coeffs& c, float freq, float amp, bool stereo, bool* 
 
 static Coeffs defaults(uint8_t type, int override = -1, int value = 0)
 {
-    int p[kMaxParams] = {};
+    int p[kAllParams] = {};
     for (int i = 0; i < paramCount(type); i++)
         p[i] = paramSpec(type, i).def;
     if (override >= 0)
@@ -62,7 +62,7 @@ static void testParamTables()
 {
     for (int type = 0; type < kFxTypeCount; type++)
     {
-        CHECK(paramCount(type) <= kMaxParams);
+        CHECK(paramCount(type) <= kAllParams);
         for (int i = 0; i < paramCount(type); i++)
         {
             const ParamSpec s = paramSpec(type, i);
@@ -79,11 +79,58 @@ static void testDsp()
     CHECK(runSine(defaults(kComp), 440.0f, 0.9f, true) < 0.4f);
     CHECK(fabsf(runSine(defaults(kComp, kCompMix, 0), 440.0f, 0.9f, true) - 0.9f) < 0.01f);
 
-    // EQ: flat by default, shelves move only their own end.
-    CHECK(fabsf(toDb(runSine(defaults(kEq), 1000.0f, 0.1f, true) / 0.1f)) < 0.1f);
-    CHECK(fabsf(toDb(runSine(defaults(kEq, kEqLowGain, 12), 30.0f, 0.1f, true) / 0.1f) - 12.0f) < 1.5f);
-    CHECK(fabsf(toDb(runSine(defaults(kEq, kEqLowGain, 12), 8000.0f, 0.1f, true) / 0.1f)) < 0.3f);
-    CHECK(fabsf(toDb(runSine(defaults(kEq, kEqHighGain, -12), 18000.0f, 0.1f, true) / 0.1f) + 12.0f) < 1.5f);
+    // EQ: three bands with fixed crossovers; flat by default, each band kills its own range only.
+    {
+        auto eq = [](int lo, int mid, int hi) { int p[kAllParams] = { lo, mid, hi }; return makeCoeffs(kEq, p, kRate); };
+        auto db = [&](const Coeffs& c, float hz) { return toDb(runSine(c, hz, 0.1f, true) / 0.1f); };
+        const Coeffs flat = eq(0, 0, 0);
+        for (float hz : { 40.0f, 120.0f, 250.0f, 700.0f, 2500.0f, 6000.0f, 15000.0f })
+            CHECK(fabsf(db(flat, hz)) < 0.2f); // all-pass sum: flat magnitude, no crossover dip or peak
+        const Coeffs killLow = eq(kEqKill, 0, 0), killMid = eq(0, kEqKill, 0), killHigh = eq(0, 0, kEqKill);
+        CHECK(db(killLow, 40.0f) < -40.0f);
+        CHECK(fabsf(db(killLow, 1000.0f)) < 1.0f && fabsf(db(killLow, 8000.0f)) < 0.3f);
+        CHECK(db(killMid, 700.0f) < -25.0f);
+        CHECK(fabsf(db(killMid, 40.0f)) < 0.5f && fabsf(db(killMid, 12000.0f)) < 0.5f);
+        CHECK(db(killHigh, 12000.0f) < -40.0f);
+        CHECK(fabsf(db(killHigh, 700.0f)) < 1.0f && fabsf(db(killHigh, 40.0f)) < 0.3f);
+        CHECK(fabsf(db(eq(6, 0, 0), 40.0f) - 6.0f) < 0.5f);
+        CHECK(fabsf(db(eq(0, 0, 6), 12000.0f) - 6.0f) < 0.5f);
+        CHECK(fabsf(db(eq(-12, 0, 0), 40.0f) + 12.0f) < 0.5f);
+        CHECK(db(eq(kEqKill, kEqKill, kEqKill), 1000.0f) < -100.0f);
+        // Stereo and mono stay finite, and a gain change is ramped (no step larger than the signal itself).
+        {
+            State st = {};
+            resetState(st);
+            const Coeffs a = eq(0, 0, 0), b = eq(kEqKill, kEqKill, kEqKill);
+            float l[128], r[128];
+            for (int i = 0; i < 128; i++)
+                l[i] = r[i] = 0.5f;
+            process(st, a, l, r, 128);
+            for (int i = 0; i < 128; i++)
+                l[i] = r[i] = 0.5f;
+            process(st, b, l, r, 128);
+            float maxStep = 0.0f;
+            bool finite = true;
+            for (int i = 1; i < 128; i++)
+            {
+                maxStep = fmaxf(maxStep, fabsf(l[i] - l[i - 1]));
+                finite = finite && std::isfinite(l[i]) && l[i] == r[i];
+            }
+            CHECK(finite);
+            CHECK(maxStep < 0.1f);
+        }
+    }
+
+    // Compressor knee: 6 dB (the default) matches the old fixed knee; hard knee starts exactly at the threshold.
+    {
+        int hard[kAllParams] = { -18, 4, 40, 20, 0, 100, 0 };
+        int soft[kAllParams] = { -18, 4, 40, 20, 0, 100, 24 };
+        const float peakHard = runSine(makeCoeffs(kComp, hard, kRate), 440.0f, 0.1259f, true); // -18 dB
+        const float peakSoft = runSine(makeCoeffs(kComp, soft, kRate), 440.0f, 0.1259f, true);
+        CHECK(peakHard > 0.1259f * 0.97f);   // at the threshold a hard knee has not started to reduce
+        CHECK(peakSoft < peakHard * 0.995f); // a wide knee is already reducing there
+        CHECK(isfinite(runSine(makeCoeffs(kComp, hard, kRate), 440.0f, 1.0f, true)));
+    }
 
     // Dirt: every mode stays finite and bounded at the extremes, mono and stereo; mix 0 is dry.
     for (int mode = 0; mode < kDirtModes; mode++)
@@ -92,14 +139,14 @@ static void testDsp()
         {
             for (int bias = -50; bias <= 50; bias += 50)
             {
-                int p[kMaxParams] = { mode, drive, bias, 0, 100 };
+                int p[kAllParams] = { mode, drive, bias, 0, 100 };
                 bool finite = true;
                 const float peak = runSine(makeCoeffs(kDirt, p, kRate), 997.0f, 1.0f, mode % 2 == 0, &finite);
                 CHECK(finite);
                 CHECK(peak <= 2.5f);
             }
         }
-        int dry[kMaxParams] = { mode, 100, 0, 0, 0 };
+        int dry[kAllParams] = { mode, 100, 0, 0, 0 };
         CHECK(fabsf(runSine(makeCoeffs(kDirt, dry, kRate), 440.0f, 0.5f, true) - 0.5f) < 0.01f);
     }
 }
@@ -157,7 +204,7 @@ static void testMod()
             {
                 for (int depth = 0; depth <= 100; depth += 100)
                 {
-                    int p[kMaxParams] = { type, rate, depth, fb, 100, 100 };
+                    int p[kAllParams] = { type, rate, depth, fb, 100, 100 };
                     bool ok = true;
                     float a, b, d;
                     modRun(p, 440.0f, 0.8f, &a, &b, &d, &ok);
@@ -166,17 +213,17 @@ static void testMod()
             }
         }
         // Mix 0 is the dry signal.
-        int dry[kMaxParams] = { type, 40, 50, 50, 0, 100 };
+        int dry[kAllParams] = { type, 40, 50, 50, 0, 100 };
         bool ok = true;
         float a, b, d;
         modRun(dry, 440.0f, 0.5f, &a, &b, &d, &ok);
         CHECK(ok && fabsf(a - 0.5f / sqrtf(2.0f)) < 0.01f && d < 0.001f);
 
         // Width 0: both channels identical. Width 100 with a mono input: they differ.
-        int narrow[kMaxParams] = { type, 60, 80, 0, 100, 0 };
+        int narrow[kAllParams] = { type, 60, 80, 0, 100, 0 };
         modRun(narrow, 1000.0f, 0.5f, &a, &b, &d, &ok);
         CHECK(d < 0.001f);
-        int wide[kMaxParams] = { type, 60, 80, 0, 100, 100 };
+        int wide[kAllParams] = { type, 60, 80, 0, 100, 100 };
         modRun(wide, 1000.0f, 0.5f, &a, &b, &d, &ok);
         CHECK(d > 0.01f);
     }
@@ -186,7 +233,7 @@ static void testMod()
     const int fbs[3] = { -90, 0, 90 };
     for (int i = 0; i < 3; i++)
     {
-        int p[kMaxParams] = { kModFlanger, 0, 0, fbs[i], 100, 0 };
+        int p[kAllParams] = { kModFlanger, 0, 0, fbs[i], 100, 0 };
         bool ok = true;
         float b, d;
         modRun(p, 1000.0f, 0.3f, &level[i], &b, &d, &ok);
@@ -255,7 +302,7 @@ static void testReverbs()
             CHECK(sp.min <= sp.def && sp.def <= sp.max);
         }
         // Defaults: sound, bounded, stereo, decaying.
-        int def[kMaxParams];
+        int def[kAllParams];
         for (int i = 0; i < kRevParams; i++)
             def[i] = paramSpec(type, i).def;
         RevResult r = revRun(type, def, 1.0f, 600);
@@ -270,7 +317,7 @@ static void testReverbs()
         {
             for (int extreme = 0; extreme < 2; extreme++)
             {
-                int p[kMaxParams];
+                int p[kAllParams];
                 for (int i = 0; i < kRevParams; i++)
                     p[i] = paramSpec(type, i).def;
                 p[param] = extreme ? paramSpec(type, param).max : paramSpec(type, param).min;
@@ -283,7 +330,7 @@ static void testReverbs()
         RevResult z = revRun(type, def, 0.0f, 100);
         CHECK(z.ok && z.peak == 0.0f);
         // Width 0 collapses to mono.
-        int narrow[kMaxParams];
+        int narrow[kAllParams];
         for (int i = 0; i < kRevParams; i++)
             narrow[i] = def[i];
         narrow[kRevWidth] = 0;
@@ -292,7 +339,7 @@ static void testReverbs()
     // A longer Decay leaves more energy later (not for Gated, where the same control is Hold).
     for (uint8_t type : { kPlate, kSpring, kRoom, kHall })
     {
-        int shortP[kMaxParams], longP[kMaxParams];
+        int shortP[kAllParams], longP[kAllParams];
         for (int i = 0; i < kRevParams; i++)
             shortP[i] = longP[i] = paramSpec(type, i).def;
         shortP[kRevDecay] = 10;
@@ -300,7 +347,7 @@ static void testReverbs()
         CHECK(revRun(type, longP, 1.0f, 600).late > 2.0 * revRun(type, shortP, 1.0f, 600).late);
     }
     // Gated: the tail is cut shortly after the hold time, so a sustained decay stays quiet.
-    int gated[kMaxParams];
+    int gated[kAllParams];
     for (int i = 0; i < kRevParams; i++)
         gated[i] = paramSpec(kGated, i).def;
     gated[kRevDecay] = 0; // 20 ms hold
@@ -371,7 +418,7 @@ static void testShifters()
     // Frequency shifter: +/- shift moves the partial by the shift in Hz, and only that way.
     for (int sign = -1; sign <= 1; sign += 2)
     {
-        int p[kMaxParams] = { sign * 63, 0, 0, 100 }; // 0.5 * 2000^(62/99) = about 58 Hz... measured below
+        int p[kAllParams] = { sign * 63, 0, 0, 100 }; // 0.5 * 2000^(62/99) = about 58 Hz... measured below
         const float hz = fsShiftHz(p[kFsShift]);
         sineThrough(kFreqShift, p, 1000.0f, 0.5f, out, 8192, &finite);
         const float want = toneLevel(out, 8192, 1000.0f + hz);
@@ -381,7 +428,7 @@ static void testShifters()
         CHECK(toneLevel(out, 8192, 1000.0f) < 0.05f);
     }
     {
-        int p[kMaxParams] = { 100, 0, 0, 100 }; // 1 kHz up
+        int p[kAllParams] = { 100, 0, 0, 100 }; // 1 kHz up
         sineThrough(kFreqShift, p, 600.0f, 0.5f, out, 8192, &finite);
         CHECK(toneLevel(out, 8192, 1600.0f) > 0.3f);
         CHECK(toneLevel(out, 8192, 400.0f) < 0.08f);
@@ -390,30 +437,30 @@ static void testShifters()
     CHECK(fsShiftHz(-50) == -fsShiftHz(50));
     for (int fb = 0; fb <= 90; fb += 90)
     {
-        int p[kMaxParams] = { 100, fb, 100, 100 };
+        int p[kAllParams] = { 100, fb, 100, 100 };
         sineThrough(kFreqShift, p, 220.0f, 0.9f, out, 8192, &finite);
     }
 
     // Pitch shifter: octave up, octave down, unity.
     {
-        int up[kMaxParams] = { 12, 0, 50, 100 };
+        int up[kAllParams] = { 12, 0, 50, 100 };
         sineThrough(kPitchShift, up, 1000.0f, 0.5f, out, 8192, &finite);
         CHECK(toneLevel(out, 8192, 2000.0f) > 0.2f);
         CHECK(toneLevel(out, 8192, 2000.0f) > 3.0f * toneLevel(out, 8192, 1000.0f));
-        int down[kMaxParams] = { -12, 0, 50, 100 };
+        int down[kAllParams] = { -12, 0, 50, 100 };
         sineThrough(kPitchShift, down, 1000.0f, 0.5f, out, 8192, &finite);
         CHECK(toneLevel(out, 8192, 500.0f) > 0.2f);
         CHECK(toneLevel(out, 8192, 500.0f) > 3.0f * toneLevel(out, 8192, 1000.0f));
-        int same[kMaxParams] = { 0, 0, 50, 100 };
+        int same[kAllParams] = { 0, 0, 50, 100 };
         sineThrough(kPitchShift, same, 1000.0f, 0.5f, out, 8192, &finite);
         CHECK(fabsf(toneLevel(out, 8192, 1000.0f) - 0.5f) < 0.03f);
-        int dry[kMaxParams] = { 12, 0, 50, 0 };
+        int dry[kAllParams] = { 12, 0, 50, 0 };
         sineThrough(kPitchShift, dry, 1000.0f, 0.5f, out, 8192, &finite);
         CHECK(fabsf(toneLevel(out, 8192, 1000.0f) - 0.5f) < 0.01f);
         for (int semis = -24; semis <= 24; semis += 12)
             for (int grain = 0; grain <= 100; grain += 100)
             {
-                int p[kMaxParams] = { semis, 50, grain, 100 };
+                int p[kAllParams] = { semis, 50, grain, 100 };
                 sineThrough(kPitchShift, p, 330.0f, 0.9f, out, 8192, &finite);
             }
     }
@@ -421,34 +468,34 @@ static void testShifters()
     // Ring modulator: sidebands at f +/- carrier, no component at f.
     {
         const float carrier = ringFreqHz(40);
-        int p[kMaxParams] = { 40, kRingSine, 100, 0 };
+        int p[kAllParams] = { 40, kRingSine, 100, 0 };
         sineThrough(kRingMod, p, 1000.0f, 0.5f, out, 8192, &finite);
         CHECK(toneLevel(out, 8192, 1000.0f + carrier) > 0.1f);
         CHECK(toneLevel(out, 8192, 1000.0f - carrier) > 0.1f);
         CHECK(toneLevel(out, 8192, 1000.0f) < 0.02f);
         for (int wave = 0; wave < kRingWaves; wave++)
         {
-            int q[kMaxParams] = { 100, wave, 100, 100 };
+            int q[kAllParams] = { 100, wave, 100, 100 };
             sineThrough(kRingMod, q, 440.0f, 0.9f, out, 8192, &finite);
             for (int i = 0; i < 8192; i++)
                 CHECK(fabsf(out[i]) <= 1.2f);
         }
-        int dry[kMaxParams] = { 40, kRingSine, 0, 0 };
+        int dry[kAllParams] = { 40, kRingSine, 0, 0 };
         sineThrough(kRingMod, dry, 1000.0f, 0.5f, out, 8192, &finite);
         CHECK(fabsf(toneLevel(out, 8192, 1000.0f) - 0.5f) < 0.01f);
     }
 
     // Gate: loud passes, quiet is cut by the range, hold keeps it open briefly.
     {
-        int p[kMaxParams] = { -30, 10, 40, 30, 60 };
+        int p[kAllParams] = { -30, 10, 40, 30, 60 };
         sineThrough(kGate, p, 440.0f, 0.5f, out, 8192, &finite); // -6 dB, above the threshold
         CHECK(fabsf(toneLevel(out, 8192, 440.0f) - 0.5f) < 0.02f);
         sineThrough(kGate, p, 440.0f, 0.005f, out, 8192, &finite); // -46 dB, below it
         CHECK(toneLevel(out, 8192, 440.0f) < 0.005f * 0.02f);
-        int shallow[kMaxParams] = { -30, 10, 40, 30, 6 };
+        int shallow[kAllParams] = { -30, 10, 40, 30, 6 };
         sineThrough(kGate, shallow, 440.0f, 0.005f, out, 8192, &finite);
         CHECK(fabsf(toneLevel(out, 8192, 440.0f) - 0.005f * 0.5f) < 0.0005f); // 6 dB down
-        int range0[kMaxParams] = { -30, 10, 40, 30, 0 };
+        int range0[kAllParams] = { -30, 10, 40, 30, 0 };
         sineThrough(kGate, range0, 440.0f, 0.005f, out, 8192, &finite);
         CHECK(fabsf(toneLevel(out, 8192, 440.0f) - 0.005f) < 0.0003f); // range 0 = no gating
     }
@@ -476,7 +523,7 @@ static void testOptimisationRegression()
     for (const Ref& ref : refs)
     {
         const int type = ref.type;
-        int p[kMaxParams] = {};
+        int p[kAllParams] = {};
         for (int i = 0; i < paramCount(type); i++)
             p[i] = paramSpec(type, i).def;
         if (type == kMod)
@@ -515,7 +562,7 @@ static void testMonoPaths()
 {
     static float mem[kPitchMemFloats];
     {
-        int p[kMaxParams] = { 40, 20, 0, 70 }; // shift, feedback, spread 0, mix
+        int p[kAllParams] = { 40, 20, 0, 70 }; // shift, feedback, spread 0, mix
         const Coeffs c = makeCoeffs(kFreqShift, p, kRate);
         CHECK(!makesStereo(c));
         State a = {}, b = {};
@@ -546,9 +593,9 @@ static void testMonoPaths()
             CHECK(fabsf(rc[i] - ra2[i]) < 1.0e-5f);
     }
     {
-        int p[kMaxParams] = { 40, 20, 50, 0 };
+        int p[kAllParams] = { 40, 20, 50, 0 };
         CHECK(makesStereo(makeCoeffs(kFreqShift, p, kRate))); // Spread 50
-        int q[kMaxParams] = { 50, kRingSine, 100, 0 };
+        int q[kAllParams] = { 50, kRingSine, 100, 0 };
         CHECK(!makesStereo(makeCoeffs(kRingMod, q, kRate)));
         q[kRingWidth] = 30;
         CHECK(makesStereo(makeCoeffs(kRingMod, q, kRate)));
@@ -561,7 +608,7 @@ static void testMonoPaths()
 static void testHallModulationRange()
 {
     static float mem[kRevMemFloats];
-    int p[kMaxParams] = {};
+    int p[kAllParams] = {};
     for (int i = 0; i < paramCount(kHall); i++)
         p[i] = paramSpec(kHall, i).def;
     State s = {};
@@ -668,7 +715,7 @@ static void testLayout()
     CHECK(getParam(m, kSlotBus1, kCompThreshold) == -40);
     setParam(m, kSlotBus1, kCompThreshold, -7);
     setSlotType(m, kSlotBus1, kEq);
-    CHECK(getParam(m, kSlotBus1, kEqLowFreq) == 9);
+    CHECK(getParam(m, kSlotBus1, kEqMid) == 0);
     setSlotType(m, kSlotBus1, kComp);
     CHECK(getParam(m, kSlotBus1, kCompThreshold) == -7);
     setSlotType(m, kSlotBus1, kDirt);
@@ -676,12 +723,29 @@ static void testLayout()
     setSlotType(m, kSlotBus1, kComp);
     CHECK(getParam(m, kSlotBus1, kCompThreshold) == -18);
 
+    // The Compressor's 7th parameter (Knee) is stored in the appended block and leaves the original block alone.
+    setSlotType(m, kSlotBus2, kComp);
+    CHECK(getParam(m, kSlotBus2, kCompKnee) == 6);
+    setParam(m, kSlotBus2, kCompMix, 40);
+    setParam(m, kSlotBus2, kCompKnee, 20);
+    CHECK(getParam(m, kSlotBus2, kCompKnee) == 20 && getParam(m, kSlotBus2, kCompMix) == 40);
+    setParam(m, kSlotBus2, kCompKnee, 99);
+    CHECK(getParam(m, kSlotBus2, kCompKnee) == 24);
+    // An EQ saved by the older two-shelf layout reads as flat defaults rather than as reinterpreted values.
+    m.bytes[kOffType + kSlotBus3] = kEq + 1;
+    m.bytes[kOffOwner + kSlotBus3] = kEq;
+    m.bytes[kOffParams + kSlotBus3 * kMaxParams] = 20;
+    CHECK(getParam(m, kSlotBus3, kEqLow) == 0);
+    setParam(m, kSlotBus3, kEqLow, -5);
+    CHECK(getParam(m, kSlotBus3, kEqLow) == -5 && getParam(m, kSlotBus3, kEqMid) == 0);
+    m.bytes[kOffType + kSlotBus3] = 0;
+
     // Garbage in the reserved bytes cannot produce an invalid type or value.
     memset(m.bytes, 0xff, sizeof(m.bytes));
     for (int slot = 0; slot < kSlotCount; slot++)
     {
         CHECK(slotType(m, slot) < kFxTypeCount);
-        for (int i = 0; i < kMaxParams; i++)
+        for (int i = 0; i < kAllParams; i++)
         {
             const ParamSpec s = paramSpec(slotType(m, slot), i);
             CHECK(getParam(m, slot, i) >= s.min && getParam(m, slot, i) <= s.max);

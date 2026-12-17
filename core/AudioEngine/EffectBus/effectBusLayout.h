@@ -91,6 +91,8 @@ enum Layout : int
     kOffSendReturns,                                     // 0 = Pre-Master, 1 = Post-Master
     kOffBusRouting,                                      // 0..5 = Bus FX routing topology
     kOffLineSend1MuteInitialized,                        // one-time default migration marker
+    kOffExtraParams,                                     // [slot][kExtraParams]  parameters from index kMaxParams up, same encoding
+    kOffExtraEnd = kOffExtraParams + kSlotCount * kExtraParams - 1,
     kOffEnd
 };
 
@@ -178,14 +180,25 @@ void setSlotType(Store& store, int slot, uint8_t type)
 
 // Parameters are kept while the slot is switched to another type and back. The first edit made under a
 // different effect replaces them.
+// Where a parameter is stored: the first kMaxParams in the original block, later ones in the appended block.
+inline int paramOffset(int slot, int index)
+{
+    return index < kMaxParams ? kOffParams + slot * kMaxParams + index
+                              : kOffExtraParams + slot * kExtraParams + (index - kMaxParams);
+}
+
+// The owner byte records which effect, and which parameter layout of it, the stored values belong to. The three band
+// EQ replaced a differently laid out one, so its tag differs and old EQ settings read as defaults (flat).
+inline uint8_t ownerTag(uint8_t type) { return type == kEq ? (uint8_t)(type | 0x40) : type; }
+
 template<class Store>
 int getParam(const Store& store, int slot, int index)
 {
     const uint8_t type = slotType(store, slot);
     const ParamSpec spec = paramSpec(type, index);
-    if (index < 0 || index >= paramCount(type) || store.get(kOffOwner + slot) != type)
+    if (index < 0 || index >= paramCount(type) || store.get(kOffOwner + slot) != ownerTag(type))
         return spec.def;
-    const uint8_t raw = store.get(kOffParams + slot * kMaxParams + index);
+    const uint8_t raw = store.get(paramOffset(slot, index));
     return raw == 0 ? spec.def : clampParam(type, index, spec.min + raw - 1);
 }
 
@@ -195,15 +208,15 @@ void setParam(Store& store, int slot, int index, int value)
     const uint8_t type = slotType(store, slot);
     if (index < 0 || index >= paramCount(type))
         return;
-    if (store.get(kOffOwner + slot) != type)
+    if (store.get(kOffOwner + slot) != ownerTag(type))
     {
-        for (int i = 0; i < kMaxParams; i++)
-            store.set(kOffParams + slot * kMaxParams + i, 0);
-        store.set(kOffOwner + slot, type);
+        for (int i = 0; i < kAllParams; i++)
+            store.set(paramOffset(slot, i), 0);
+        store.set(kOffOwner + slot, ownerTag(type));
     }
     const ParamSpec spec = paramSpec(type, index);
     value = clampParam(type, index, value);
-    store.set(kOffParams + slot * kMaxParams + index, (uint8_t)(value - spec.min + 1));
+    store.set(paramOffset(slot, index), (uint8_t)(value - spec.min + 1));
 }
 
 // Fader positions, stored so that zero means unity.

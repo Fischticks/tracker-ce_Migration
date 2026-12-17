@@ -68,7 +68,9 @@ inline bool makesStereo(uint8_t type)
     return type == kMod || isRevFx(type) || type == kFreqShift || type == kRingMod;
 }
 
-static constexpr int kMaxParams = 6;
+static constexpr int kMaxParams = 6;   // parameters stored in the original per-slot block
+static constexpr int kExtraParams = 2; // later parameters (index >= kMaxParams) live in an appended block
+static constexpr int kAllParams = kMaxParams + kExtraParams;
 
 struct ParamSpec
 {
@@ -78,8 +80,10 @@ struct ParamSpec
     int16_t def;
 };
 
-enum CompParam { kCompThreshold, kCompRatio, kCompAttack, kCompRelease, kCompMakeup, kCompMix, kCompParams };
-enum EqParam { kEqLowGain, kEqLowFreq, kEqHighGain, kEqHighFreq, kEqParams };
+enum CompParam { kCompThreshold, kCompRatio, kCompAttack, kCompRelease, kCompMakeup, kCompMix, kCompKnee, kCompParams };
+// Fixed crossovers (about 250 Hz and 2.5 kHz): the DJ style EQ has gains only.
+enum EqParam { kEqLow, kEqMid, kEqHigh, kEqParams };
+static constexpr int kEqKill = -40; // the bottom of an EQ gain is a full kill, shown as "Kill"
 enum DirtParam { kDirtMode, kDirtDrive, kDirtBias, kDirtLevel, kDirtMix, kDirtParams };
 enum ModParam { kModType, kModRate, kModDepth, kModFeedback, kModMix, kModWidth, kModParams };
 enum ModType { kModChorus, kModPhaser, kModFlanger, kModTypes };
@@ -116,12 +120,12 @@ inline ParamSpec paramSpec(uint8_t type, int index)
     static const ParamSpec kCompSpec[kCompParams] = {
         { "Thresh", -40, 0, -18 }, { "Ratio", 1, 20, 4 },    { "Attack", 0, 60, 40 },
         { "Release", 0, 40, 20 },  { "Makeup", 0, 24, 0 },   { "Mix", 0, 100, 100 },
+        { "Knee", 0, 24, 6 },
     };
     static const ParamSpec kEqSpec[kEqParams] = {
-        { "Low", -12, 12, 0 },
-        { "Low Freq", 0, 20, 9 },
-        { "High", -12, 12, 0 },
-        { "High Freq", 0, 20, 13 },
+        { "Low", kEqKill, 6, 0 },
+        { "Mid", kEqKill, 6, 0 },
+        { "High", kEqKill, 6, 0 },
     };
     static const ParamSpec kDirtSpec[kDirtParams] = {
         { "Mode", 0, kDirtModes - 1, 0 }, { "Drive", 0, 100, 25 }, { "Bias", -50, 50, 0 },
@@ -244,8 +248,8 @@ inline float revRt60(uint8_t type, int v)
 
 inline float compAttackMs(int v) { return 0.1f * powf(1000.0f, v / 60.0f); }
 inline float compReleaseMs(int v) { return 10.0f * powf(100.0f, v / 40.0f); }
-inline float eqLowHz(int v) { return 40.0f * powf(12.5f, v / 20.0f); }
-inline float eqHighHz(int v) { return 1500.0f * powf(8.0f, v / 20.0f); }
+static constexpr float kEqLowCrossHz = 250.0f;
+static constexpr float kEqHighCrossHz = 2500.0f;
 
 inline void formatParam(uint8_t type, int index, int value, char* out, int size)
 {
@@ -260,17 +264,17 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
             case kCompAttack: snprintf(out, size, "%.1f ms", compAttackMs(value)); return;
             case kCompRelease: snprintf(out, size, "%.0f ms", compReleaseMs(value)); return;
             case kCompMakeup: snprintf(out, size, "%d dB", value); return;
+            case kCompKnee: snprintf(out, size, "%d dB", value); return;
             default: break;
         }
     }
     else if (type == kEq)
     {
-        switch (index)
-        {
-            case kEqLowFreq: snprintf(out, size, "%.0f Hz", eqLowHz(value)); return;
-            case kEqHighFreq: snprintf(out, size, "%.1f kHz", eqHighHz(value) / 1000.0f); return;
-            default: snprintf(out, size, "%d dB", value); return;
-        }
+        if (value <= kEqKill)
+            snprintf(out, size, "Kill");
+        else
+            snprintf(out, size, "%+d dB", value);
+        return;
     }
     else if (type == kFreqShift)
     {
@@ -360,9 +364,10 @@ struct Coeffs
 {
     uint8_t type;
     // compressor
-    float thresholdDb, kneeStartLin, slope, attack, release, makeup;
-    // EQ
-    Biquad low, high;
+    float thresholdDb, kneeStartLin, slope, attack, release, makeup, kneeHalf, knee2;
+    // EQ: Linkwitz-Riley crossovers (lp is used twice, as the 4th order low-pass) and their all-pass sums
+    Biquad eqLp1, eqAp1, eqLp2, eqAp2;
+    float eqGain[3];
     // dirt
     uint8_t mode;
     float drive, bias, level, holdPeriod, quantSteps;
@@ -377,41 +382,58 @@ struct Coeffs
     float mix;
 };
 
-static constexpr float kKneeDb = 6.0f;
 
 inline float dbToLin(float db) { return powf(10.0f, db / 20.0f); }
 
-// RBJ shelving filters, shelf slope 1.
-inline Biquad shelf(float freq, float gainDb, float sampleRate, bool high)
+// RBJ 2nd order Butterworth (Q = 1/sqrt 2) low-pass and all-pass. Two cascaded low-passes make a Linkwitz-Riley
+// 4th order low-pass, and that low-pass plus its high-pass is exactly this all-pass.
+inline Biquad butterLowpass(float freq, float sampleRate)
 {
-    const float a = powf(10.0f, gainDb / 40.0f);
     const float w = 2.0f * 3.14159265f * freq / sampleRate;
     const float cw = cosf(w);
-    const float k = 2.0f * fxSqrt(a) * sinf(w) * 0.70710678f;
-    const float s = high ? -1.0f : 1.0f; // high shelf mirrors the sign of the cosine terms
-    const float a0 = (a + 1.0f) + s * (a - 1.0f) * cw + k;
+    const float alpha = sinf(w) * 0.70710678f;
+    const float a0 = 1.0f + alpha;
     Biquad q;
-    q.b0 = a * ((a + 1.0f) - s * (a - 1.0f) * cw + k) / a0;
-    q.b1 = s * 2.0f * a * ((a - 1.0f) - s * (a + 1.0f) * cw) / a0;
-    q.b2 = a * ((a + 1.0f) - s * (a - 1.0f) * cw - k) / a0;
-    q.a1 = s * -2.0f * ((a - 1.0f) + s * (a + 1.0f) * cw) / a0;
-    q.a2 = ((a + 1.0f) + s * (a - 1.0f) * cw - k) / a0;
+    q.b0 = 0.5f * (1.0f - cw) / a0;
+    q.b1 = (1.0f - cw) / a0;
+    q.b2 = q.b0;
+    q.a1 = -2.0f * cw / a0;
+    q.a2 = (1.0f - alpha) / a0;
     return q;
 }
+
+inline Biquad butterAllpass(float freq, float sampleRate)
+{
+    const float w = 2.0f * 3.14159265f * freq / sampleRate;
+    const float cw = cosf(w);
+    const float alpha = sinf(w) * 0.70710678f;
+    const float a0 = 1.0f + alpha;
+    Biquad q;
+    q.b0 = (1.0f - alpha) / a0;
+    q.b1 = -2.0f * cw / a0;
+    q.b2 = 1.0f;
+    q.a1 = q.b1;
+    q.a2 = q.b0;
+    return q;
+}
+
+inline float eqGainLin(int v) { return v <= kEqKill ? 0.0f : dbToLin((float)v); }
 
 inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
 {
     Coeffs c = {};
     c.type = type;
     c.mix = 1.0f;
-    int p[kMaxParams] = {};
+    int p[kAllParams] = {};
     for (int i = 0; i < paramCount(type); i++)
         p[i] = clampParam(type, i, params[i]);
 
     if (type == kComp)
     {
         c.thresholdDb = (float)p[kCompThreshold];
-        c.kneeStartLin = dbToLin(c.thresholdDb - kKneeDb * 0.5f);
+        c.kneeHalf = p[kCompKnee] * 0.5f;
+        c.knee2 = 2.0f * (float)p[kCompKnee];
+        c.kneeStartLin = dbToLin(c.thresholdDb - c.kneeHalf);
         c.slope = 1.0f - 1.0f / (float)p[kCompRatio];
         c.attack = expf(-1.0f / (compAttackMs(p[kCompAttack]) * 0.001f * sampleRate));
         c.release = expf(-1.0f / (compReleaseMs(p[kCompRelease]) * 0.001f * sampleRate));
@@ -420,8 +442,13 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
     }
     else if (type == kEq)
     {
-        c.low = shelf(eqLowHz(p[kEqLowFreq]), (float)p[kEqLowGain], sampleRate, false);
-        c.high = shelf(eqHighHz(p[kEqHighFreq]), (float)p[kEqHighGain], sampleRate, true);
+        c.eqLp1 = butterLowpass(kEqLowCrossHz, sampleRate);
+        c.eqAp1 = butterAllpass(kEqLowCrossHz, sampleRate);
+        c.eqLp2 = butterLowpass(kEqHighCrossHz, sampleRate);
+        c.eqAp2 = butterAllpass(kEqHighCrossHz, sampleRate);
+        c.eqGain[0] = eqGainLin(p[kEqLow]);
+        c.eqGain[1] = eqGainLin(p[kEqMid]);
+        c.eqGain[2] = eqGainLin(p[kEqHigh]);
     }
     else if (type == kDirt)
     {
@@ -499,7 +526,9 @@ static constexpr int kModStages = 6;
 struct State
 {
     float env;
-    float z[2][2][2]; // [channel][filter][delay]
+    float z[2][7][2]; // [channel][filter][delay]
+    float eqGain[3];  // gains the EQ is currently at (ramped to the new ones over a block)
+    bool eqInit;
     float prevIn[2], prevF[2];
     float dcIn[2], dcOut[2];
     float held[2], phase[2];
@@ -593,12 +622,12 @@ static FXBUS_FAST void processComp(State& s, const Coeffs& c, float* l, float* r
         {
             const float over = fastLog2(env) * dbPerLog2 - c.thresholdDb;
             float reduction;
-            if (over >= kKneeDb * 0.5f)
+            if (over >= c.kneeHalf)
                 reduction = c.slope * over;
             else
             {
-                const float k = over + kKneeDb * 0.5f;
-                reduction = k > 0.0f ? c.slope * k * k / (2.0f * kKneeDb) : 0.0f;
+                const float k = over + c.kneeHalf; // only reached with a knee wider than 0
+                reduction = k > 0.0f ? c.slope * k * k / c.knee2 : 0.0f;
             }
             gain *= fastPow2(-reduction / dbPerLog2);
         }
@@ -610,19 +639,59 @@ static FXBUS_FAST void processComp(State& s, const Coeffs& c, float* l, float* r
     s.env = env < 1.0e-9f ? 0.0f : env;
 }
 
-inline void processBiquad(const Biquad& q, float* z, float* x, int n)
+// Transposed direct form II step.
+inline float biquadStep(const Biquad& q, float* z, float in)
 {
-    float z1 = z[0], z2 = z[1];
-    for (int i = 0; i < n; i++)
+    const float out = q.b0 * in + z[0];
+    z[0] = q.b1 * in - q.a1 * out + z[1];
+    z[1] = q.b2 * in - q.a2 * out;
+    return out;
+}
+
+// DJ style three band EQ. Low = LR4 low-pass at the first crossover; the rest (all-pass minus low) is split again
+// at the second crossover into Mid (LR4 low-pass) and High (all-pass minus mid). The low band goes through the
+// second all-pass so the three bands stay in phase. At unity gains the bands add up to a flat all-pass, and a
+// band at "Kill" is removed at 24 dB per octave with no leakage from the other bands.
+static FXBUS_FAST void processEq(State& s, const Coeffs& c, float* l, float* r, int n)
+{
+    float* const io[2] = { l, r };
+    if (!s.eqInit)
     {
-        const float in = x[i];
-        const float out = q.b0 * in + z1;
-        z1 = q.b1 * in - q.a1 * out + z2;
-        z2 = q.b2 * in - q.a2 * out;
-        x[i] = out;
+        for (int b = 0; b < 3; b++)
+            s.eqGain[b] = c.eqGain[b];
+        s.eqInit = true;
     }
-    z[0] = fxAbs(z1) < 1.0e-12f ? 0.0f : z1;
-    z[1] = fxAbs(z2) < 1.0e-12f ? 0.0f : z2;
+    float step[3];
+    for (int b = 0; b < 3; b++)
+        step[b] = (c.eqGain[b] - s.eqGain[b]) / (float)n;
+    for (int ch = 0; ch < 2; ch++)
+    {
+        float* const x = io[ch];
+        if (!x)
+            continue;
+        float (*z)[2] = s.z[ch];
+        float g0 = s.eqGain[0], g1 = s.eqGain[1], g2 = s.eqGain[2];
+        for (int i = 0; i < n; i++)
+        {
+            const float in = x[i];
+            const float low = biquadStep(c.eqLp1, z[1], biquadStep(c.eqLp1, z[0], in));
+            const float rest = biquadStep(c.eqAp1, z[2], in) - low;
+            const float mid = biquadStep(c.eqLp2, z[4], biquadStep(c.eqLp2, z[3], rest));
+            const float high = biquadStep(c.eqAp2, z[5], rest) - mid;
+            const float lowAligned = biquadStep(c.eqAp2, z[6], low);
+            g0 += step[0];
+            g1 += step[1];
+            g2 += step[2];
+            x[i] = g0 * lowAligned + g1 * mid + g2 * high;
+        }
+        for (int f = 0; f < 7; f++)
+        {
+            z[f][0] = fxAbs(z[f][0]) < 1.0e-12f ? 0.0f : z[f][0];
+            z[f][1] = fxAbs(z[f][1]) < 1.0e-12f ? 0.0f : z[f][1];
+        }
+    }
+    for (int b = 0; b < 3; b++)
+        s.eqGain[b] = c.eqGain[b];
 }
 
 // Shapers and their antiderivatives, used for first order antiderivative anti-aliasing (ADAA).
@@ -830,16 +899,7 @@ static FXBUS_FAST void process(State& s, const Coeffs& c, float* l, float* r, in
     if (c.type == kComp)
         processComp(s, c, l, r, n);
     else if (c.type == kEq)
-    {
-        float* ch[2] = { l, r };
-        for (int i = 0; i < 2; i++)
-        {
-            if (!ch[i])
-                continue;
-            processBiquad(c.low, s.z[i][0], ch[i], n);
-            processBiquad(c.high, s.z[i][1], ch[i], n);
-        }
-    }
+        processEq(s, c, l, r, n);
     else if (c.type == kMod)
         processMod(s, c, l, r, n, 44100.0f);
     else if (c.type == kFreqShift)

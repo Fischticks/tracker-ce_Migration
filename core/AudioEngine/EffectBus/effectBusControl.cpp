@@ -107,7 +107,7 @@ void applyEffects()
     for (int slot = 0; slot < fxbus::kSlotCount; slot++)
     {
         const uint8_t type = fxbus::slotType(project, slot);
-        int params[fxbus::kMaxParams] = {};
+        int params[fxbus::kAllParams] = {};
         for (int i = 0; i < fxbus::paramCount(type); i++)
             params[i] = fxbus::getParam(project, slot, i);
         const fxbus::Coeffs coeffs = fxbus::makeCoeffs(type, params, kSampleRate);
