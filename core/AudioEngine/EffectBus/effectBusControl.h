@@ -81,7 +81,7 @@ void setLineInEnabled(bool enabled);
 
 // RMS since the last call, -1 when nothing new.
 float busLevel(int bus);
-float sendLevel(int send);
+void sendLevels(int send, float& left, float& right);
 
 } // namespace effectBus
 
