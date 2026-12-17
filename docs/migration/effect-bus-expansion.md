@@ -324,3 +324,20 @@ Dirt Tone (per-mode character, Crush/Rate merge with |Tone| driving rate reducti
 
 ### Please test on hardware
 EQ on a bus: all three kills on full-range music, sweeping gains (any zipper), flat setting transparency, boost headroom; Compressor with Knee at 0, 6 (should sound as before) and 24.
+
+## 10. Stage 8: Dirt Tone and Crush/Rate merge
+
+Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), host tested. Not hardware tested.** The Effect-Bus-off build was not run (instruction: no builds for the preceding `levelBarColors` fix).
+
+- **Bias is now Tone** (same parameter slot, range -50..+50, default 0). Each mode has its own Tone voice:
+  - Soft: tilt before the shaper, dark/round (-) to bright/edgy (+). One-pole pivot at 800 Hz.
+  - Hard: bass before the clipper, fat (-) to tight (+). Pivot 300 Hz.
+  - Saturate: (+) sag, loud input pulls the drive down; (-) starve, a dead zone around zero for gritty crossover distortion.
+  - Asym: the former bias, DC removed (as before).
+  - Fold: symmetry offset, now with DC removal.
+  - Crush: sample-rate reduction from |Tone| (1..32 samples, exponential), so either direction works. Tone 0 is exactly the former Crush. Drive still sets bit depth.
+- **Rate mode removed** (modes are now Soft, Hard, Saturate, Asym, Fold, Crush). Dirt settings from earlier builds read as defaults (the owner tag for Dirt changed), per the instruction that legacy test projects need not be preserved.
+- Cost: Soft/Hard add one one-pole filter per sample when Tone is not 0; Saturate adds an envelope follower and one divide per sample when Tone is not 0; Crush replaces two modes with one loop of similar cost. No extra RAM except about 16 bytes of state per slot. Tone 0 leaves Soft, Hard, Saturate, Asym and Crush behaving as before (Fold now also removes DC; this only matters with Tone not 0).
+- Tests: 29,755 checks, 0 failures, ASan/UBSan clean. They check finiteness at the extremes for every mode/tone/drive, the direction of each Tone effect, DC removal, and Crush rate reduction in both directions.
+
+Please test on hardware: each mode's Tone sweep on drums, bass and synth (is each voice distinct and musical), Level consistency between modes, Crush with Tone both sides of centre.

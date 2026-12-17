@@ -84,7 +84,7 @@ enum CompParam { kCompThreshold, kCompRatio, kCompAttack, kCompRelease, kCompMak
 // Fixed crossovers (about 250 Hz and 2.5 kHz): the DJ style EQ has gains only.
 enum EqParam { kEqLow, kEqMid, kEqHigh, kEqParams };
 static constexpr int kEqKill = -40; // the bottom of an EQ gain is a full kill, shown as "Kill"
-enum DirtParam { kDirtMode, kDirtDrive, kDirtBias, kDirtLevel, kDirtMix, kDirtParams };
+enum DirtParam { kDirtMode, kDirtDrive, kDirtTone, kDirtLevel, kDirtMix, kDirtParams };
 enum ModParam { kModType, kModRate, kModDepth, kModFeedback, kModMix, kModWidth, kModParams };
 enum ModType { kModChorus, kModPhaser, kModFlanger, kModTypes };
 enum RevParam { kRevSize, kRevDecay, kRevDamp, kRevPreDelay, kRevWidth, kRevParams };
@@ -92,7 +92,7 @@ enum FsParam { kFsShift, kFsFeedback, kFsSpread, kFsMix, kFsParams };
 enum PitchParam { kPitchSemis, kPitchFine, kPitchGrain, kPitchMix, kPitchParams };
 enum RingParam { kRingFreq, kRingWaveform, kRingMix, kRingWidth, kRingParams };
 enum GateParam { kGateThreshold, kGateAttack, kGateHold, kGateRelease, kGateRange, kGateParams };
-enum DirtMode { kDirtSoft, kDirtHard, kDirtSaturate, kDirtAsym, kDirtFold, kDirtCrush, kDirtRate, kDirtModes };
+enum DirtMode { kDirtSoft, kDirtHard, kDirtSaturate, kDirtAsym, kDirtFold, kDirtCrush, kDirtModes };
 
 inline int paramCount(uint8_t type)
 {
@@ -128,7 +128,7 @@ inline ParamSpec paramSpec(uint8_t type, int index)
         { "High", kEqKill, 6, 0 },
     };
     static const ParamSpec kDirtSpec[kDirtParams] = {
-        { "Mode", 0, kDirtModes - 1, 0 }, { "Drive", 0, 100, 25 }, { "Bias", -50, 50, 0 },
+        { "Mode", 0, kDirtModes - 1, 0 }, { "Drive", 0, 100, 25 }, { "Tone", -50, 50, 0 },
         { "Level", -24, 12, 0 },          { "Mix", 0, 100, 100 },
     };
     static const ParamSpec kModSpec[kModParams] = {
@@ -206,7 +206,7 @@ inline int listParamCount(uint8_t type, int index)
 
 inline const char* listParamName(uint8_t type, int index, int value)
 {
-    static const char* const kDirtNames[kDirtModes] = { "Soft", "Hard", "Saturate", "Asym", "Fold", "Crush", "Rate" };
+    static const char* const kDirtNames[kDirtModes] = { "Soft", "Hard", "Saturate", "Asym", "Fold", "Crush" };
     static const char* const kModNames[kModTypes] = { "Chorus", "Phaser", "Flanger" };
     if (value < 0 || value >= listParamCount(type, index))
         return "";
@@ -254,7 +254,7 @@ static constexpr float kEqHighCrossHz = 2500.0f;
 inline void formatParam(uint8_t type, int index, int value, char* out, int size)
 {
     static const char* const kModes[kDirtModes] = { "Soft", "Hard",  "Saturate", "Asym",
-                                                    "Fold", "Crush", "Rate" };
+                                                    "Fold", "Crush" };
     if (type == kComp)
     {
         switch (index)
@@ -348,6 +348,11 @@ inline void formatParam(uint8_t type, int index, int value, char* out, int size)
             snprintf(out, size, "%d dB", value);
             return;
         }
+        if (index == kDirtTone)
+        {
+            snprintf(out, size, "%+d", value);
+            return;
+        }
     }
     snprintf(out, size, "%d", value);
 }
@@ -371,6 +376,7 @@ struct Coeffs
     // dirt
     uint8_t mode;
     float drive, bias, level, holdPeriod, quantSteps;
+    float tone, toneA, toneK; // Tone -1..1, the pre-filter coefficient and gain of the mode
     RevCoeffs rev;
     FsCoeffs fs;
     PitchCoeffs pitch;
@@ -454,9 +460,22 @@ inline Coeffs makeCoeffs(uint8_t type, const int* params, float sampleRate)
     {
         c.mode = (uint8_t)p[kDirtMode];
         c.drive = dbToLin(p[kDirtDrive] * 0.36f); // 0..36 dB
-        c.bias = c.mode == kDirtAsym ? p[kDirtBias] / 50.0f * 0.8f : 0.0f;
+        // Tone gives each mode its own second voice (see processDirt)
+        const float t = p[kDirtTone] / 50.0f;
+        c.tone = t;
+        c.bias = (c.mode == kDirtAsym || c.mode == kDirtFold) ? t * 0.8f : 0.0f;
         c.level = dbToLin((float)p[kDirtLevel]);
-        c.holdPeriod = 1.0f + p[kDirtDrive] * 0.31f;                      // 1..32 samples
+        c.holdPeriod = exp2f(5.0f * fxAbs(t));                            // Crush: 1..32 samples, either direction
+        float pivotHz = 800.0f;
+        c.toneK = 0.0f;
+        if (c.mode == kDirtSoft)
+            c.toneK = t > 0.0f ? 1.5f * t : 0.9f * t;                     // dark .. bright
+        else if (c.mode == kDirtHard)
+        {
+            pivotHz = 300.0f;
+            c.toneK = -t;                                                 // fat (bass added) .. tight (bass cut)
+        }
+        c.toneA = 1.0f - expf(-6.2831853f * pivotHz / sampleRate);
         c.quantSteps = powf(2.0f, 15.0f - p[kDirtDrive] * 0.13f);         // 16 bits .. 3 bits
         c.mix = p[kDirtMix] / 100.0f;
     }
@@ -532,6 +551,7 @@ struct State
     float prevIn[2], prevF[2];
     float dcIn[2], dcOut[2];
     float held[2], phase[2];
+    float toneLp[2], toneEnv[2]; // Dirt Tone: pre-filter state, and the Saturate sag follower
     // modulation: delay lines live in memory the rack hands out (2 x kModLine floats per slot)
     float* mem;
     int memFloats;
@@ -722,20 +742,19 @@ inline float shapeIntegral(uint8_t mode, float u)
     }
 }
 
+// Tone is a second, mode specific control, so each mode keeps its own voice:
+//   Soft      tilt before the shaper: dark and round (-) to bright and edgy (+)
+//   Hard      bass before the clipper: fat, loose lows (-) to tight, bass-cut clipping (+)
+//   Saturate  (+) sag: loud input pulls the drive down like a tired valve stage; (-) starve: a dead zone around zero
+//             that adds gritty crossover distortion to quiet signal
+//   Asym      bias: the asymmetry (even harmonics), DC removed
+//   Fold      symmetry: shifts the fold pattern, DC removed
+//   Crush     sample rate reduction, the more of it the further Tone is from the centre in either direction
 static FXBUS_FAST void processDirt(State& s, const Coeffs& c, int ch, float* x, int n)
 {
     if (c.mode == kDirtCrush)
     {
         const float inv = 1.0f / c.quantSteps;
-        for (int i = 0; i < n; i++)
-        {
-            const float y = floorf(x[i] * c.quantSteps + 0.5f) * inv * c.level;
-            x[i] += c.mix * (y - x[i]);
-        }
-        return;
-    }
-    if (c.mode == kDirtRate)
-    {
         float phase = s.phase[ch], held = s.held[ch];
         for (int i = 0; i < n; i++)
         {
@@ -745,7 +764,8 @@ static FXBUS_FAST void processDirt(State& s, const Coeffs& c, int ch, float* x, 
                 phase = phase >= 2.0f * c.holdPeriod ? 0.0f : phase - c.holdPeriod;
                 held = x[i];
             }
-            x[i] += c.mix * (held * c.level - x[i]);
+            const float y = floorf(held * c.quantSteps + 0.5f) * inv * c.level;
+            x[i] += c.mix * (y - x[i]);
         }
         s.phase[ch] = phase;
         s.held[ch] = held;
@@ -753,12 +773,33 @@ static FXBUS_FAST void processDirt(State& s, const Coeffs& c, int ch, float* x, 
     }
 
     const bool adaa = c.mode != kDirtFold;
-    const float offset = c.mode == kDirtAsym ? shape(c.mode, c.bias) : 0.0f;
+    const bool dcBlock = c.mode == kDirtAsym || c.mode == kDirtFold;
+    const float offset = dcBlock ? shape(c.mode, c.bias) : 0.0f;
+    const bool tilt = (c.mode == kDirtSoft || c.mode == kDirtHard) && c.toneK != 0.0f;
+    const float sag = c.mode == kDirtSaturate && c.tone > 0.0f ? 2.0f * c.tone : 0.0f;
+    const float dead = c.mode == kDirtSaturate && c.tone < 0.0f ? -0.5f * c.tone : 0.0f;
+    float lp = s.toneLp[ch], env = s.toneEnv[ch];
     float prevU = s.prevIn[ch];
     float prevF = adaa ? shapeIntegral(c.mode, prevU) : 0.0f;
     for (int i = 0; i < n; i++)
     {
-        const float u = x[i] * c.drive + c.bias;
+        float in = x[i];
+        if (tilt)
+        {
+            lp += c.toneA * (in - lp);
+            in = c.mode == kDirtSoft ? in + c.toneK * (in - lp) : in + c.toneK * lp;
+        }
+        float u = in * c.drive + c.bias;
+        if (sag > 0.0f)
+        {
+            env += 0.003f * (fxAbs(u) - env);
+            u /= 1.0f + sag * env;
+        }
+        else if (dead > 0.0f)
+        {
+            const float a = fxAbs(u);
+            u *= a / (a + dead);
+        }
         float y;
         if (adaa)
         {
@@ -770,7 +811,7 @@ static FXBUS_FAST void processDirt(State& s, const Coeffs& c, int ch, float* x, 
         else
             y = shape(c.mode, u);
         prevU = u;
-        if (c.mode == kDirtAsym)
+        if (dcBlock)
         {
             // remove the DC offset the bias creates
             const float raw = y - offset;
@@ -781,6 +822,8 @@ static FXBUS_FAST void processDirt(State& s, const Coeffs& c, int ch, float* x, 
         x[i] += c.mix * (y * c.level - x[i]);
     }
     s.prevIn[ch] = prevU;
+    s.toneLp[ch] = fxAbs(lp) < 1.0e-12f ? 0.0f : lp;
+    s.toneEnv[ch] = env < 1.0e-9f ? 0.0f : env;
 }
 
 static constexpr int kPhaserStep = 8; // control rate of the phaser allpass coefficient, in samples (power of two)

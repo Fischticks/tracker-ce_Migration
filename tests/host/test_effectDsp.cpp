@@ -149,6 +149,92 @@ static void testDsp()
         int dry[kAllParams] = { mode, 100, 0, 0, 0 };
         CHECK(fabsf(runSine(makeCoeffs(kDirt, dry, kRate), 440.0f, 0.5f, true) - 0.5f) < 0.01f);
     }
+
+    // Dirt Tone: each mode has its own voice, and the extremes stay finite and bounded.
+    {
+        auto dirt = [](int mode, int drive, int tone, float hz, float amp, float* rms, float* dc) {
+            int p[kAllParams] = { mode, drive, tone, 0, 100 };
+            const Coeffs c = makeCoeffs(kDirt, p, kRate);
+            State st = {};
+            resetState(st);
+            float l[kBlock];
+            double sum = 0, sq = 0;
+            int count = 0, n = 0;
+            bool finite = true;
+            for (int block = 0; block < 300; block++)
+            {
+                for (int i = 0; i < kBlock; i++, n++)
+                    l[i] = amp * sinf(2.0f * 3.14159265f * hz * n / kRate);
+                process(st, c, l, nullptr, kBlock);
+                for (int i = 0; i < kBlock; i++)
+                {
+                    finite = finite && std::isfinite(l[i]) && fabsf(l[i]) < 4.0f;
+                    if (block >= 200)
+                    {
+                        sum += l[i];
+                        sq += (double)l[i] * l[i];
+                        count++;
+                    }
+                }
+            }
+            if (rms) *rms = (float)sqrt(sq / count);
+            if (dc) *dc = (float)(sum / count);
+            return finite;
+        };
+        for (int mode = 0; mode < kDirtModes; mode++)
+            for (int tone : { -50, -25, 0, 25, 50 })
+                for (int drive : { 0, 50, 100 })
+                {
+                    float r, d;
+                    CHECK(dirt(mode, drive, tone, 997.0f, 1.0f, &r, &d));
+                    CHECK(dirt(mode, drive, tone, 60.0f, 0.05f, &r, &d));
+                }
+        float a, b, c0, d0;
+        // Soft: positive Tone passes more of a high tone (relative to a low one) than negative Tone
+        dirt(kDirtSoft, 40, -50, 6000.0f, 0.3f, &a, nullptr);
+        dirt(kDirtSoft, 40, 50, 6000.0f, 0.3f, &b, nullptr);
+        CHECK(b > a * 1.5f);
+        // Hard: positive Tone cuts bass before clipping, negative adds it
+        dirt(kDirtHard, 40, -50, 80.0f, 0.3f, &a, nullptr);
+        dirt(kDirtHard, 40, 50, 80.0f, 0.3f, &b, nullptr);
+        CHECK(a > b * 1.3f);
+        // Saturate: positive Tone sags a loud tone, negative removes quiet signal (dead zone)
+        dirt(kDirtSaturate, 60, 0, 440.0f, 0.8f, &a, nullptr);
+        dirt(kDirtSaturate, 60, 50, 440.0f, 0.8f, &b, nullptr);
+        CHECK(b < a * 0.9f);
+        dirt(kDirtSaturate, 60, 0, 440.0f, 0.01f, &a, nullptr);
+        dirt(kDirtSaturate, 60, -50, 440.0f, 0.01f, &b, nullptr);
+        CHECK(b < a * 0.7f);
+        // Asym and Fold: Tone changes the waveform but the DC is removed
+        dirt(kDirtAsym, 15, 0, 440.0f, 0.5f, &a, &d0);
+        dirt(kDirtAsym, 15, 40, 440.0f, 0.5f, &b, &c0);
+        CHECK(fabsf(a - b) > 0.005f && fabsf(c0) < 0.02f && fabsf(d0) < 0.02f);
+        dirt(kDirtFold, 50, 0, 440.0f, 0.5f, &a, &d0);
+        dirt(kDirtFold, 50, 40, 440.0f, 0.5f, &b, &c0);
+        CHECK(fabsf(a - b) > 0.01f && fabsf(c0) < 0.03f);
+        // Crush: Tone is a sample rate reducer in both directions; 0 is the former Crush
+        {
+            int p0[kAllParams] = { kDirtCrush, 50, 0, 0, 100 }, pp[kAllParams] = { kDirtCrush, 50, 40, 0, 100 },
+                pm[kAllParams] = { kDirtCrush, 50, -40, 0, 100 };
+            const Coeffs c0c = makeCoeffs(kDirt, p0, kRate), cpp = makeCoeffs(kDirt, pp, kRate), cm = makeCoeffs(kDirt, pm, kRate);
+            CHECK(c0c.holdPeriod == 1.0f && cpp.holdPeriod > 10.0f && cpp.holdPeriod == cm.holdPeriod);
+            State s0 = {}, s1 = {};
+            resetState(s0);
+            resetState(s1);
+            float x0[kBlock], x1[kBlock];
+            for (int i = 0; i < kBlock; i++)
+                x0[i] = x1[i] = 0.7f * sinf(0.05f * i);
+            process(s0, c0c, x0, nullptr, kBlock);
+            process(s1, cpp, x1, nullptr, kBlock);
+            int steps = 0, steps0 = 0;
+            for (int i = 1; i < kBlock; i++)
+            {
+                steps += x1[i] != x1[i - 1];
+                steps0 += x0[i] != x0[i - 1];
+            }
+            CHECK(steps < steps0 / 4); // held samples: far fewer changes than the plain bit crusher
+        }
+    }
 }
 
 // Mono sine in, stereo out through the Mod FX; returns RMS of the left, right and left-right difference.

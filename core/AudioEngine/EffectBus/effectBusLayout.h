@@ -188,8 +188,8 @@ inline int paramOffset(int slot, int index)
 }
 
 // The owner byte records which effect, and which parameter layout of it, the stored values belong to. The three band
-// EQ replaced a differently laid out one, so its tag differs and old EQ settings read as defaults (flat).
-inline uint8_t ownerTag(uint8_t type) { return type == kEq ? (uint8_t)(type | 0x40) : type; }
+// EQ and the Tone based Dirt replaced differently laid out ones, so their tags differ and old settings read as defaults.
+inline uint8_t ownerTag(uint8_t type) { return type == kEq || type == kDirt ? (uint8_t)(type | 0x40) : type; }
 
 template<class Store>
 int getParam(const Store& store, int slot, int index)
