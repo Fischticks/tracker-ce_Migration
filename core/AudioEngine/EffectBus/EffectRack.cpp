@@ -158,10 +158,16 @@ AUDIO_CORE_RAM const fxbus::Coeffs& FxSlot::prepare()
 
 AUDIO_CORE_RAM void FxMeter::add(const float* l, const float* r, int n)
 {
-    float total = 0.0f;
+    float left = 0.0f;
+    float right = 0.0f;
     for (int i = 0; i < n; i++)
-        total += r ? 0.5f * (l[i] * l[i] + r[i] * r[i]) : l[i] * l[i];
-    sum += total / n;
+    {
+        left += l[i] * l[i];
+        const float rv = r ? r[i] : l[i];
+        right += rv * rv;
+    }
+    sum[0] += left / n;
+    sum[1] += right / n;
     blocks++;
 }
 
@@ -169,10 +175,23 @@ float FxMeter::read()
 {
     if (blocks == 0)
         return -1.0f;
-    const float rms = fxbus::fxSqrt(sum / blocks);
-    sum = 0.0f;
+    const float rms = fxbus::fxSqrt((sum[0] + sum[1]) / (2.0f * blocks));
+    sum[0] = sum[1] = 0.0f;
     blocks = 0;
     return rms;
+}
+
+void FxMeter::read(float& left, float& right)
+{
+    if (blocks == 0)
+    {
+        left = right = -1.0f;
+        return;
+    }
+    left = fxbus::fxSqrt(sum[0] / blocks);
+    right = fxbus::fxSqrt(sum[1] / blocks);
+    sum[0] = sum[1] = 0.0f;
+    blocks = 0;
 }
 
 AudioEffectRack::AudioEffectRack()
