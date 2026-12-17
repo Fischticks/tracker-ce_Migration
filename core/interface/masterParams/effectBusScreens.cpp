@@ -460,7 +460,8 @@ void openScreenFromMainPage(uint8_t button, uint8_t state)
     else if (button == 7)
         masterParams.closeToFxScreen(cMasterParams::FxScreen::kMasterFx);
     else
-        masterParams.closeToFxScreen(kScreens[button - 1]);}
+        masterParams.closeToFxScreen(kScreens[button - 1]);
+}
 
 void fxButtonHandler(uint8_t button, uint8_t state)
 {
