@@ -183,6 +183,7 @@ class Sequencer
             FX_TYPE_R1,
             FX_TYPE_GRANULAR_LENGTH = FX_TYPE_R1,
             FX_TYPE_R2,
+            FX_TYPE_SEND1 = FX_TYPE_R2,
             FX_TYPE_R3,
             FX_TYPE_R7,
             FX_TYPE_R8,

@@ -40,7 +40,7 @@ AUDIO_CORE_RAM void playerEngine::seqFx(uint8_t fx_id, uint8_t fx_val, uint8_t f
         fx_id == Sequencer::strFxConsts::FX_TYPE_BIT_DEPTH ||
         fx_id == Sequencer::strFxConsts::FX_TYPE_DELAY_SEND ||
         fx_id == Sequencer::strFxConsts::FX_TYPE_REVERB_SEND ||
-        fx_id == Sequencer::strFxConsts::FX_TYPE_R2 ||
+        fx_id == Sequencer::strFxConsts::FX_TYPE_SEND1 ||
         fx_id == Sequencer::strFxConsts::FX_TYPE_REVERSE_PLAYBACK ||
         fx_id == Sequencer::strFxConsts::FX_TYPE_OVERDRIVE ||
         fx_id == Sequencer::strFxConsts::FX_TYPE_TUNE ||
@@ -66,7 +66,7 @@ AUDIO_CORE_RAM void playerEngine::seqFx(uint8_t fx_id, uint8_t fx_val, uint8_t f
         case Sequencer::strFxConsts::FX_TYPE_BIT_DEPTH: fxBitDepth(fx_val, fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_DELAY_SEND: fxDelaySend(fx_val, fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_REVERB_SEND: fxReverbSend(fx_val, fx_n); break;
-        case Sequencer::strFxConsts::FX_TYPE_R2: fxSend1(fx_val, fx_n); break;
+        case Sequencer::strFxConsts::FX_TYPE_SEND1: fxSend1(fx_val, fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_REVERSE_PLAYBACK:
             fxReversePlayback(fx_val, fx_n);
             break;
@@ -127,7 +127,7 @@ AUDIO_CORE_RAM void playerEngine::endFx(uint8_t fx_id, uint8_t fx_n)
         case Sequencer::strFxConsts::FX_TYPE_BIT_DEPTH: endFxBitDepth(fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_DELAY_SEND: endFxDelaySend(fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_REVERB_SEND: endFxReverbSend(fx_n); break;
-        case Sequencer::strFxConsts::FX_TYPE_R2: endFxSend1(fx_n); break;
+        case Sequencer::strFxConsts::FX_TYPE_SEND1: endFxSend1(fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_REVERSE_PLAYBACK: endFxReversePlayback(fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_OVERDRIVE: endFxOverdrive(fx_n); break;
         case Sequencer::strFxConsts::FX_TYPE_TUNE: endFxTune(fx_n); break;
@@ -366,8 +366,8 @@ void playerEngine::fxReverbSend(uint8_t fx_val, uint8_t fx_n)
 void playerEngine::fxSend1(uint8_t fx_val, uint8_t fx_n)
 {
     uint8_t otherFx_n = !fx_n;
-    const uint8_t maxFxSend1 = sequencer.getFxMax(Sequencer::strFxConsts::FX_TYPE_R2);
-    const uint8_t minFxSend1 = sequencer.getFxMin(Sequencer::strFxConsts::FX_TYPE_R2);
+    const uint8_t maxFxSend1 = sequencer.getFxMax(Sequencer::strFxConsts::FX_TYPE_SEND1);
+    const uint8_t minFxSend1 = sequencer.getFxMin(Sequencer::strFxConsts::FX_TYPE_SEND1);
 
     if (fx_n == MOST_SIGNIFICANT_FX)
     {
@@ -1409,8 +1409,8 @@ void playerEngine::endFxSend1(uint8_t fx_n)
         trackControlParameter[(int)controlType::sequencerMode + otherFx_n]
                              [(int)parameterList::send1])
     {
-        const uint8_t maxFxSend1 = sequencer.getFxMax(Sequencer::strFxConsts::FX_TYPE_R2);
-        const uint8_t minFxSend1 = sequencer.getFxMin(Sequencer::strFxConsts::FX_TYPE_R2);
+        const uint8_t maxFxSend1 = sequencer.getFxMax(Sequencer::strFxConsts::FX_TYPE_SEND1);
+        const uint8_t minFxSend1 = sequencer.getFxMin(Sequencer::strFxConsts::FX_TYPE_SEND1);
         currentSeqModValues.send1 = mapClamped<int>(
           lastSeqVal[otherFx_n], minFxSend1, maxFxSend1, SEND_MIN, SEND_MAX);
     }

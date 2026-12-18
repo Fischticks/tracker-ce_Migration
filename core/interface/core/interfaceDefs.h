@@ -379,7 +379,7 @@ class InterfaceGlobals
         Sequencer::strFxConsts::enFxType::FX_TYPE_SAMPLE_SLICE,
         Sequencer::strFxConsts::enFxType::FX_TYPE_GRANULAR_LENGTH,
         Sequencer::strFxConsts::enFxType::FX_TYPE_PANNING,
-        Sequencer::strFxConsts::enFxType::FX_TYPE_R2,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_SEND1,
         Sequencer::strFxConsts::enFxType::FX_TYPE_REVERB_SEND,
         Sequencer::strFxConsts::enFxType::FX_TYPE_DELAY_SEND,
         Sequencer::strFxConsts::enFxType::FX_TYPE_SLIDE_UP,

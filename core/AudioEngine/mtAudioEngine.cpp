@@ -56,7 +56,7 @@ std::map<uint8_t, audioEngine::SynthParam> audioEngine::fxIdToSynthParam = {
     { Sequencer::strFxConsts::FX_TYPE_DELAY_SEND, SynthParam::kDelaySend },
     { Sequencer::strFxConsts::FX_TYPE_REVERB_SEND, SynthParam::kReverbSend },
 #ifdef EFFECT_BUS
-    { Sequencer::strFxConsts::FX_TYPE_R2, SynthParam::kSend1 },
+    { Sequencer::strFxConsts::FX_TYPE_SEND1, SynthParam::kSend1 },
 #endif
     { Sequencer::strFxConsts::FX_TYPE_VOLUME, SynthParam::kVolume },
     { Sequencer::strFxConsts::FX_TYPE_SEND_CC_A, SynthParam::kMacro1 },
@@ -1196,7 +1196,7 @@ AUDIO_CORE_RAM bool audioEngine::isSynthFx(uint8_t fx_id)
         case Sequencer::strFxConsts::FX_TYPE_SEND_CC_F:
         case Sequencer::strFxConsts::FX_TYPE_REVERB_SEND: return true;
 #ifdef EFFECT_BUS
-        case Sequencer::strFxConsts::FX_TYPE_R2: return true;
+        case Sequencer::strFxConsts::FX_TYPE_SEND1: return true;
 #endif
         default: return false;
     }
