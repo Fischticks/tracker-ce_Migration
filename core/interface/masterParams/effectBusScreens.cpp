@@ -43,7 +43,7 @@ const uint16_t kColumnFrames[8][4] = {
     { kColumnWidth * 7 + 1, 31, kColumnWidth - 3, 391 },
 };
 
-const char* const kSourceNames[] = { "Line In", "Lowgain Mic", "Highgain Mic" };
+const char* const kSourceNames[] = { "Line In", "Mic LG", "Mic HG" };
 const char* const kSlotNames[fxbus::kSlotCount] = { "Send 1",   "Send 2",   "Send 3",   "Bus FX 1",
                                                     "Bus FX 2", "Bus FX 3", "Master FX" };
 const char* const kBusStripNames[8] = { "Line In", "Bus FX 1", "Bus FX 2", "Bus FX 3",
