@@ -71,9 +71,11 @@ enum
     mtPerfSynth3Macro4,
     mtPerfSynth3Macro5,
     mtPerfSynth3Macro6,
+#ifdef EFFECT_BUS
     mtPerfSynth1Send1,
     mtPerfSynth2Send1,
     mtPerfSynth3Send1,
+#endif
 #endif
     //--- dodwac efekty powyzej /\ ---
     mtPerfSend1,
@@ -615,6 +617,7 @@ cPerformFx synth3Macro6(mtPerfSynth3Macro6,
                         resetSynthMacro<2, 5>,
                         &synthFxSetup);
 
+#ifdef EFFECT_BUS
 template<int synthIdx>
 void setSynthSend1Performance(uint8_t, int16_t value)
 {
@@ -650,6 +653,7 @@ cPerformFx synth3Send1(mtPerfSynth3Send1,
                        resetSynthSend1Performance<2>,
                        &synthFxSetup);
 
+#endif
 #endif
 
 //########## SAMPLE PLAYBACK
