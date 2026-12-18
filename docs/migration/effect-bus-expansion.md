@@ -444,3 +444,27 @@ Signal trace after the fix (`AudioInput`, `audioEngine::connectInputToMixer`, `c
 - Update order was checked: the input object is created before the mixers and the output, so the amplifier updates ahead of its new destinations and adds no block of latency.
 
 Not changed: gain range, default, UI, amplifier, recording queues and gains, effect DSP, routing topology. Files: `AudioInput.h/.cpp`, `mtAudioEngine.cpp`.
+
+## 17. Final review: ChatGPT's Send 1 / Input Send changes and whole-system pass
+
+Reviewed origin/V002 at 158f4b2 (26 commits after f3e58f6). **No firmware code was changed in this stage.** Documentation only.
+
+### 17.1 Verification actually performed
+- Host DSP tests: 29,867 checks, 0 failures (ASan/UBSan). The DSP headers are untouched by ChatGPT's commits.
+- Compile only (no hardware): Tracker+ flag-on, Tracker+ flag-off and Mini flag-on all build with no errors. Mini flag-off was not built.
+- DTC: Tracker+ flag-on 356,968 B (99.03%, up 672 B from 98.85% before ChatGPT's changes); flag-off 349,376 B (96.93%); Mini flag-on 98.58%. ITC 69.19%.
+- Nothing from Stage 3 onward, including ChatGPT's new Send 1 Pattern/Perform FX and the generic Input Sends, has been hardware tested.
+
+### 17.2 Findings on the new code (read-only review)
+- Sample Send 1 Pattern FX and Perform FX follow the existing Reverb/Delay Send pattern exactly. They reuse `DELAY_SEND_MASK`, so no extra refresh path or per-block cost is added; everything runs at control rate.
+- Synth Send 1 goes through the existing `SynthParam` dirty-flag mechanism (`kSend1`, `setSynthSend1`). It is applied only when a value changes, not per block.
+- `effectBus::sync()` stays gated by the snapshot compare, so the generic Input Send and `applySynths` work runs only when a setting changes.
+- Minor, not worth changing: `refreshLineInStreamDelaySend` and `refreshLineInStreamReverbSend` both now call `refreshLineSends()` (six mixer gain writes each), so UI paths that call both do it twice. This is UI-rate and negligible.
+- `performanceFxCycleId` does a linear search over the Perform FX list on each browse step. Trivial UI cost.
+- No audio-rate inefficiencies were found in the new code.
+
+### 17.3 Whole-system pass
+- Buses, Sends and Master already skip processing when there is no input and the tail has settled (`settled()` checks), and mono signals stay on one buffer until something stereo arrives. The audit items on this list (mono-bus handling, silent-tail checks) are already covered.
+- Compiler flags are already -O3 -ffast-math. Further reverb RAM cuts and packed 16-bit math were judged not worthwhile.
+- Not done, left as options: an on-device diagnostic (cycle counter per effect plus peak `AudioMemory` use) to measure real headroom, spreading PitchShift's alignment search across blocks, and an EQ bypass when all gains are 0 dB.
+- **Remaining risk:** DTC is at 99.03%, about 3.3 KB free on Tracker+. Any further RAM growth needs an `AudioMemory` / DTC reclaim first, and that should be measured on hardware.
