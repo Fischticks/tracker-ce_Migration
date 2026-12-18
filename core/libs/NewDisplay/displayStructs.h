@@ -1,4 +1,3 @@
-
 #ifndef LIBS_NEWDISPLAY_DISPLAYSTRUCTS_H_
 #define LIBS_NEWDISPLAY_DISPLAYSTRUCTS_H_
 
@@ -18,7 +17,7 @@ extern "C"
 //							DEFINICJE
 // #########################################################################
 
-const uint8_t controlsCount = 65;
+const uint8_t controlsCount = 96;
 
 const uint32_t imgRamAddress = 670000;
 const uint32_t imgSizeMax = 1000000 - imgRamAddress;
@@ -215,11 +214,6 @@ extern const strBitmap bitmaps[];
 extern strGetProps getProps;
 
 #define FONT_INDEX_FROM_STYLE (((style >> 8) & 15) - 1)
-
-uint16_t getTextWidth(const strFont* font, const char* text, uint16_t length);
-uint16_t getMaxTextLengthThatFitSpecificWidth(const strFont* font,
-                                              const char* text,
-                                              uint16_t widthLimit);
 
 // NIE-EDITABLE
 constexpr uint8_t controlsRefreshQueueSize = controlsCount + 1;
