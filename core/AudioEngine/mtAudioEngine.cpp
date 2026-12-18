@@ -983,6 +983,10 @@ void audioEngine::forceLineInStreamVolume(uint8_t value)
 
 void audioEngine::refreshLineInStreamDelaySend()
 {
+#ifdef EFFECT_BUS
+    effectBus::refreshLineSends();
+    return;
+#else
     float gain = AMP_MUTED;
 
     if (!mtProject.values.lineInDelaySendMute && !mtProject.values.delayMute)
@@ -1008,10 +1012,15 @@ void audioEngine::refreshLineInStreamDelaySend()
 
     preDelayMixer->gain(8, gain);
     preDelayMixer->gain(9, gain);
+#endif
 }
 
 void audioEngine::refreshLineInStreamReverbSend()
 {
+#ifdef EFFECT_BUS
+    effectBus::refreshLineSends();
+    return;
+#else
     float gain = AMP_MUTED;
 
     if (!mtProject.values.lineInReverbSendMute && !mtProject.values.reverbMute)
@@ -1037,6 +1046,7 @@ void audioEngine::refreshLineInStreamReverbSend()
 
     prePolyverbMixer->gain(8, gain);
     prePolyverbMixer->gain(9, gain);
+#endif
 }
 
 void audioEngine::disableLineInImpact()
