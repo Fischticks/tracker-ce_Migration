@@ -215,6 +215,11 @@ extern strGetProps getProps;
 
 #define FONT_INDEX_FROM_STYLE (((style >> 8) & 15) - 1)
 
+uint16_t getTextWidth(const strFont* font, const char* text, uint16_t length);
+uint16_t getMaxTextLengthThatFitSpecificWidth(const strFont* font,
+                                              const char* text,
+                                              uint16_t widthLimit);
+
 // NIE-EDITABLE
 constexpr uint8_t controlsRefreshQueueSize = controlsCount + 1;
 
