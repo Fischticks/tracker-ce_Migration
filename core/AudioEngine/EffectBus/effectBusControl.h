@@ -45,11 +45,10 @@ void setSend1Volume(int value);
 void setSend1Muted(bool muted);
 
 uint8_t inputDestination(); // 0 = Master, 1..3 = Bus FX
-uint8_t lineSend1();
-bool lineSend1Muted();
+uint8_t lineSend(int send);
 void setInputDestination(int bus);
-void setLineSend1(int value);
-void setLineSend1Muted(bool muted);
+void setLineSend(int send, int value);
+void refreshLineSends();
 
 // Physical input monitored outside the recorder: 0 = Line In, 1 = Lowgain Mic, 2 = Highgain Mic.
 uint8_t inputSource();
