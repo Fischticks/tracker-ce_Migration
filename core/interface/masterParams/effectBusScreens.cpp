@@ -249,8 +249,6 @@ void showFrame(uint8_t column)
 void drawInputScreen()
 {
     clearScreen("Input");
-    const bool shift = masterParams.buttons->isButtonPressed(interfaceButtonShift);
-
     for (uint8_t i = 0; i < fxbus::kInputSources; i++)
         masterParams.fxListTexts[0][i] = kSourceNames[i];
     for (uint8_t i = 0; i <= fxbus::kBuses; i++)
@@ -261,24 +259,14 @@ void drawInputScreen()
     setCell(1, "Destination", effectBus::destinationName(effectBus::inputDestination()));
     setList(1, 1, fxbus::kBuses + 1, effectBus::inputDestination());
 
-    // Send 2 and Send 3 are the stock line in Reverb and Delay sends.
-    const uint8_t values[fxbus::kSends] = { effectBus::lineSend1(), mtProject.values.lineInReverbSend,
-                                            mtProject.values.lineInDelaySend };
-    const bool muted[fxbus::kSends] = { effectBus::lineSend1Muted(),
-                                        mtProject.values.lineInReverbSendMute != 0,
-                                        mtProject.values.lineInDelaySendMute != 0 };
+    // All three controls address the generic Effect Bus Send slots.
     for (uint8_t send = 0; send < fxbus::kSends; send++)
     {
         const uint8_t column = 2 + send;
-        if (shift)
-            snprintf(masterParams.fxValueText[column],
-                     sizeof(masterParams.fxValueText[column]),
-                     "%s",
-                     muted[send] ? "Unmute" : "Mute");
-        else
-            formatLevel(masterParams.fxValueText[column], sizeof(masterParams.fxValueText[column]), values[send]);
+        const uint8_t value = effectBus::lineSend(send);
+        formatLevel(masterParams.fxValueText[column], sizeof(masterParams.fxValueText[column]), value);
         setCell(column, kSlotNames[send], masterParams.fxValueText[column]);
-        setBar(column, values[send], muted[send]);
+        setBar(column, value);
     }
 
     // Input Gain: digital gain on the live input, -24 .. +24 dB
@@ -339,8 +327,9 @@ void drawSendFxScreen()
 void drawSendRoutingScreen()
 {
     clearScreen("Routing");
-    setValueButtonCell(0, "Routing", fxbus::sendRoutingName(effectBus::sendRouting()));
-    setValueButtonCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
+    // These remain button-operated options, but use the two-line value renderer.
+    setCell(0, "Routing", fxbus::sendRoutingName(effectBus::sendRouting()));
+    setCell(1, "Returns", fxbus::sendReturnsName(effectBus::sendReturns()));
     setButtonCell(kBackColumn, "Back");
 
     // One uninterrupted background panel spans both options and Back.
@@ -418,50 +407,12 @@ void cycleSlotType(int slot)
 
 void setLineSendValue(uint8_t send, int value)
 {
-    value = clamp<int>(value, 0, LINE_IN_SEND_MAX);
-    if (send == 0)
-    {
-        effectBus::setLineSend1(value);
-        return;
-    }
-    newFileManager.setProjectStructChanged();
-    if (send == 1)
-    {
-        mtProject.values.lineInReverbSend = value;
-        engine.refreshLineInStreamReverbSend();
-    }
-    else
-    {
-        mtProject.values.lineInDelaySend = value;
-        engine.refreshLineInStreamDelaySend();
-    }
+    effectBus::setLineSend(send, clamp<int>(value, 0, LINE_IN_SEND_MAX));
 }
 
 int lineSendValue(uint8_t send)
 {
-    if (send == 0)
-        return effectBus::lineSend1();
-    return send == 1 ? mtProject.values.lineInReverbSend : mtProject.values.lineInDelaySend;
-}
-
-void toggleLineSendMute(uint8_t send)
-{
-    if (send == 0)
-    {
-        effectBus::setLineSend1Muted(!effectBus::lineSend1Muted());
-        return;
-    }
-    newFileManager.setProjectStructChanged();
-    if (send == 1)
-    {
-        mtProject.values.lineInReverbSendMute = !mtProject.values.lineInReverbSendMute;
-        engine.refreshLineInStreamReverbSend();
-    }
-    else
-    {
-        mtProject.values.lineInDelaySendMute = !mtProject.values.lineInDelaySendMute;
-        engine.refreshLineInStreamDelaySend();
-    }
+    return effectBus::lineSend(send);
 }
 
 void openScreenFromMainPage(uint8_t button, uint8_t state)
@@ -759,11 +710,6 @@ void cMasterParams::fxButton(uint8_t button)
             }
             if (button > 5)
                 return;
-            if (button >= 2 && button <= 4 && buttons->isButtonPressed(interfaceButtonShift))
-            {
-                toggleLineSendMute(button - 2);
-                break;
-            }
             if (again && button == 0)
                 effectBus::setInputSource((effectBus::inputSource() + 1) % fxbus::kInputSources);
             else if (again && button == 1)
