@@ -268,7 +268,7 @@ void delayClear(uint8_t track)
 }
 const fxSetup delaySetup = { -100, 100, nullptr };
 
-cPerformFx delayPerfFx(mtPerfDelaySend, "Sample delay send", delaySet, delayClear, &delaySetup);
+cPerformFx delayPerfFx(mtPerfDelaySend, "Sample Send 3", delaySet, delayClear, &delaySetup);
 
 //########## SEND 1 ########################################################################
 void send1Set(uint8_t track, int16_t value)
@@ -302,7 +302,7 @@ void reverbClear(uint8_t track)
 const fxSetup reverbSetup = { -100, 100, nullptr };
 
 cPerformFx reverbPerfFx(mtPerfReverbSend,
-                        "Sample reverb snd",
+                        "Sample Send 2",
                         reverbSet,
                         reverbClear,
                         &reverbSetup);
@@ -360,7 +360,7 @@ const fxSetup synthFxSetup = { .min = -100, .max = 100, .isGlobalFx = true };
 
 cPerformFx synth1ReverbSend(
   mtPerfSynth1ReverbSend,
-  "S1 reverb send",
+  "S1 Send 2",
   [](uint8_t, int16_t value)
   {
       const int synthIdx = 0;
@@ -384,7 +384,7 @@ cPerformFx synth1ReverbSend(
 
 cPerformFx synth2ReverbSend(
   mtPerfSynth2ReverbSend,
-  "S2 reverb send",
+  "S2 Send 2",
   [](uint8_t, int16_t value)
   {
       const int synthIdx = 1;
@@ -408,7 +408,7 @@ cPerformFx synth2ReverbSend(
 
 cPerformFx synth3ReverbSend(
   mtPerfSynth3ReverbSend,
-  "S3 reverb send",
+  "S3 Send 2",
   [](uint8_t, int16_t value)
   {
       const int synthIdx = 2;
@@ -433,7 +433,7 @@ cPerformFx synth3ReverbSend(
 // delay
 cPerformFx synth1DelaySend(
   mtPerfSynth1DelaySend,
-  "S1 delay send",
+  "S1 Send 3",
   [](uint8_t, int16_t value)
   {
       const int synthIdx = 0;
@@ -457,7 +457,7 @@ cPerformFx synth1DelaySend(
 
 cPerformFx synth2DelaySend(
   mtPerfSynth2DelaySend,
-  "S2 delay send",
+  "S2 Send 3",
   [](uint8_t, int16_t value)
   {
       const int synthIdx = 1;
@@ -481,7 +481,7 @@ cPerformFx synth2DelaySend(
 
 cPerformFx synth3DelaySend(
   mtPerfSynth3DelaySend,
-  "S3 delay send",
+  "S3 Send 3",
   [](uint8_t, int16_t value)
   {
       const int synthIdx = 2;

@@ -379,6 +379,7 @@ class InterfaceGlobals
         Sequencer::strFxConsts::enFxType::FX_TYPE_SAMPLE_SLICE,
         Sequencer::strFxConsts::enFxType::FX_TYPE_GRANULAR_LENGTH,
         Sequencer::strFxConsts::enFxType::FX_TYPE_PANNING,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_R2,
         Sequencer::strFxConsts::enFxType::FX_TYPE_REVERB_SEND,
         Sequencer::strFxConsts::enFxType::FX_TYPE_DELAY_SEND,
         Sequencer::strFxConsts::enFxType::FX_TYPE_SLIDE_UP,
@@ -435,8 +436,9 @@ class InterfaceGlobals
                                                                   "S - Slice",
                                                                   "z - Granular Length",
                                                                   "P - Panning",
-                                                                  "t - Reverb Send",
-                                                                  "s - Delay Send",
+                                                                  "1 - Send 1",
+                                                                  "2 - Send 2",
+                                                                  "3 - Send 3",
                                                                   "F - Slide up",
                                                                   "J - Slide down",
                                                                   "n - Random Note",
@@ -497,8 +499,9 @@ class InterfaceGlobals
                                                                        "Slice",
                                                                        "Gran Length",
                                                                        "Panning",
-                                                                       "Reverb Send",
-                                                                       "Delay Send",
+                                                                       "Send 1",
+                                                                       "Send 2",
+                                                                       "Send 3",
                                                                        "Slide up",
                                                                        "Slide down",
                                                                        "Rnd Note",
@@ -587,8 +590,9 @@ class InterfaceGlobals
         &fxNames[45][0],
         &fxNames[46][0],
         &fxNames[47][0],
-#ifdef MOD_RETRIGGER_FX
         &fxNames[48][0],
+#ifdef MOD_RETRIGGER_FX
+        &fxNames[49][0],
 #endif
     };
 
@@ -642,8 +646,9 @@ class InterfaceGlobals
         &fxShortNames[45][0],
         &fxShortNames[46][0],
         &fxShortNames[47][0],
-#ifdef MOD_RETRIGGER_FX
         &fxShortNames[48][0],
+#ifdef MOD_RETRIGGER_FX
+        &fxShortNames[49][0],
 #endif
     };
 

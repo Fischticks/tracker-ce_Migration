@@ -190,7 +190,6 @@ void applyLevels()
 #ifdef FEATURE_SYNTH
 void applySynths()
 {
-    const float sendVolume = send1Muted() ? 0.0f : volumeGain(send1Volume());
     for (int part = 0; part < kSynthParts; part++)
     {
         const int bus = synthBus(part);
