@@ -1,4 +1,5 @@
 #include <string.h>
+#include <stddef.h>
 
 #include "ConfigManager.h"
 #include "Platform.h"
@@ -152,6 +153,9 @@ void readConfig()
     }
 
     bool saveConfigAtEnd = false;
+#ifdef PLATFORM_IMX
+    bool migrateLegacyUsbAudioMode = false;
+#endif
 
     if (strcmp(mtConfig.header.id, "EEPROM") != 0) // nie rozpoznana zawartosc eepromu
     {
@@ -186,6 +190,17 @@ void readConfig()
             // odczyt
             configManager->readData(offsetToRead, eepromStructsPtr[i], sizeToRead);
 
+#ifdef PLATFORM_IMX
+            // A stored 'common' block that ends right after usbAudioMode predates usbSpeedMode, so its
+            // usbAudioMode still uses the legacy numbering (translated below).
+            if (eepromStructsPtr[i] == (uint8_t*)&mtConfig.common &&
+                sizeFromEeprom > offsetof(strMtConfig::strCommonValues, usbAudioMode) &&
+                sizeFromEeprom <= offsetof(strMtConfig::strCommonValues, usbSpeedMode))
+            {
+                migrateLegacyUsbAudioMode = true;
+            }
+#endif
+
             // nadanie aktulanej wielkosci podstruktury - to jest przy zapisie
             // memcpy(eepromStructsPtr[i], &eepromStructsSizes[i], 2);
 
@@ -197,6 +212,20 @@ void readConfig()
                 break;
             }
         }
+
+#ifdef PLATFORM_IMX
+        if (migrateLegacyUsbAudioMode)
+        {
+            // V002 / old upstream: 2 = Output (28 out), 3 = In/Out (2 in, 28 out).
+            // Now:                 3 = Output (28 out), 5 = In/Out (2 in, 28 out).
+            if (mtConfig.common.usbAudioMode == 3)
+                mtConfig.common.usbAudioMode = 5;
+            else if (mtConfig.common.usbAudioMode == 2)
+                mtConfig.common.usbAudioMode = 3;
+            // Save right away so the translation can never be applied twice.
+            saveConfigAtEnd = true;
+        }
+#endif
 
         // napraw zawartosc
         checkConfig();
@@ -487,8 +516,27 @@ void checkConfig()
     else if (mtConfig.common.equalSliceNumber > 48)
         mtConfig.common.equalSliceNumber = 8;
 
+#ifdef PLATFORM_IMX
+    if (mtConfig.common.usbAudioMode >= 6)
+        mtConfig.common.usbAudioMode = 0;
+#else
     if (mtConfig.common.usbAudioMode >= 4)
         mtConfig.common.usbAudioMode = 0;
+#endif
+
+    if (mtConfig.common.usbSpeedMode >= 2)
+        mtConfig.common.usbSpeedMode = 0;
+
+#ifdef PLATFORM_IMX
+    if (mtConfig.common.usbSpeedMode == 1)
+    {
+        // Full-Speed cannot carry 28 channels
+        if (mtConfig.common.usbAudioMode == 3)
+            mtConfig.common.usbAudioMode = 2;
+        else if (mtConfig.common.usbAudioMode == 5)
+            mtConfig.common.usbAudioMode = 4;
+    }
+#endif
 
     // TODO dodac zapis spowrotem do configu jesli np przy sprawdzaniu wazne dane sie nie zgadzały
     // TODO
@@ -605,6 +653,7 @@ void resetConfig()
     // common ----------------------------------------
     mtConfig.common.equalSliceNumber = 8;
     mtConfig.common.usbAudioMode = 0;
+    mtConfig.common.usbSpeedMode = 0;
 }
 
 uint16_t sizes[10];

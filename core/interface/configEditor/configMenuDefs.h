@@ -240,17 +240,28 @@ const char* const slaveClockComp[kExternalClockCompMaxVal + 1] = {
     "-6", "-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "6",
 };
 
+#ifdef PLATFORM_IMX
+const char* const kUsbAudioList[6] = {
+    "Off",
+    "Input (2 in)",
+    "Output (2 out)",
+    "Output (28 out)",
+    "In/Out (2 in, 2 out)",
+    "In/Out (2 in, 28 out)",
+};
+
+const char* const kUsbSpeedList[2] = {
+    "High-Speed",
+    "Full-Speed",
+};
+#else
 const char* const kUsbAudioList[4] = {
     "Off",
     "Input (2 in)",
-#ifdef PLATFORM_IMX
-    "Output (28 out)",
-    "In/Out (2 in, 28 out)",
-#else
     "Output (2 out)",
     "In/Out (2 in, 2 out)",
-#endif
 };
+#endif
 //############################################################################################
 //						OPISY PARAMETROW MENU CONFIG (SD keys -> /System/Text/config_hints.txt)
 //############################################################################################
