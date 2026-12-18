@@ -83,14 +83,14 @@ enum Layout : int
     kOffSend1Mute,
     kOffInputDestination,                                // 0 = Master, 1..3 = Bus FX
     kOffLineSend1,                                       // 0..100
-    kOffLineSend1Mute,
+    kOffLineSend1Mute,                                // legacy per-input mute; read only during migration
     kOffSynthSend1,                                      // [part] 0..100
     kOffSynthBus = kOffSynthSend1 + kSynthSlots,         // [part] 0 = Master, 1..3
     kOffInputSource = kOffSynthBus + kSynthSlots,        // 0 = Line In, 1 = Lowgain Mic, 2 = Highgain Mic
     kOffSendRouting,                                     // 0 = All > Mstr; 1..5 = routing topologies
     kOffSendReturns,                                     // 0 = Pre-Master, 1 = Post-Master
     kOffBusRouting,                                      // 0..5 = Bus FX routing topology
-    kOffLineSend1MuteInitialized,                        // one-time default migration marker
+    kOffLineSend1MuteInitialized,                        // legacy Send 1 migration marker; retained for layout stability
     kOffExtraParams,                                     // [slot][kExtraParams]  parameters from index kMaxParams up, same encoding
     kOffExtraEnd = kOffExtraParams + kSlotCount * kExtraParams - 1,
     kOffInputGain,                                       // 0 = 0 dB, else dB + kInputGainMax + 1
