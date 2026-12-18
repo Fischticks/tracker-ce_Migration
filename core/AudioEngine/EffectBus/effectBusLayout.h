@@ -94,6 +94,9 @@ enum Layout : int
     kOffExtraParams,                                     // [slot][kExtraParams]  parameters from index kMaxParams up, same encoding
     kOffExtraEnd = kOffExtraParams + kSlotCount * kExtraParams - 1,
     kOffInputGain,                                       // 0 = 0 dB, else dB + kInputGainMax + 1
+    kOffLineSend2,                                        // generic Input Send 2 amount, 0..100
+    kOffLineSend3,                                        // generic Input Send 3 amount, 0..100
+    kOffLineSendMigration,                                // one-time migration from legacy amounts and mute flags
     kOffEnd
 };
 
