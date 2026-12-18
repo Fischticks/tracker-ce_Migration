@@ -100,15 +100,6 @@ void setButtonCell(uint8_t column, const char* name, bool enabled = true)
     display.refreshControl(masterParams.label[column]);
 }
 
-// A button that shows its current option without becoming a wheel-selectable control.
-void setValueButtonCell(uint8_t column, const char* name, const char* value)
-{
-    display.setControlValue(masterParams.label[column], 0);
-    display.setControlColors(masterParams.label[column], display.getTheme().activeLabelsColors);
-    display.setControlText(masterParams.label[column], name);
-    display.setControlText2(masterParams.label[column], value);
-    display.refreshControl(masterParams.label[column]);
-}
 
 void setBar(uint8_t column, int percent, bool muted = false)
 {
