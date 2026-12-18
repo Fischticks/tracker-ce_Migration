@@ -79,7 +79,6 @@ enum
 #endif
     //--- dodwac efekty powyzej /\ ---
     mtPerfSend1,
-
     performanceFxesCount
 };
 
@@ -135,7 +134,6 @@ uint8_t performanceFxCycleId(uint8_t position)
     }
     return position < performanceFxesCount ? order[position] : 0;
 }
-
 
 cPerformEngine performance(performanceFxesCount, performanceDataSource, performanceDataSourceCount);
 
