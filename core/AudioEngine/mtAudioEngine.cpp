@@ -41,7 +41,9 @@ const audioEngine::SynthParamBoundaries
       { kCCMinValue, kCCMaxValue },
       { kCCMinValue, kCCMaxValue },
       { kCCMinValue, kCCMaxValue },
+#ifdef EFFECT_BUS
       { 0.0f, 100.0f }
+#endif
 
   };
 std::map<uint8_t, audioEngine::SynthValuesSource> audioEngine::fxNumberToSynthValuesSource = {
@@ -53,7 +55,9 @@ std::map<uint8_t, audioEngine::SynthParam> audioEngine::fxIdToSynthParam = {
     { Sequencer::strFxConsts::FX_TYPE_PANNING, SynthParam::kPanning },
     { Sequencer::strFxConsts::FX_TYPE_DELAY_SEND, SynthParam::kDelaySend },
     { Sequencer::strFxConsts::FX_TYPE_REVERB_SEND, SynthParam::kReverbSend },
+#ifdef EFFECT_BUS
     { Sequencer::strFxConsts::FX_TYPE_R2, SynthParam::kSend1 },
+#endif
     { Sequencer::strFxConsts::FX_TYPE_VOLUME, SynthParam::kVolume },
     { Sequencer::strFxConsts::FX_TYPE_SEND_CC_A, SynthParam::kMacro1 },
     { Sequencer::strFxConsts::FX_TYPE_SEND_CC_B, SynthParam::kMacro2 },
@@ -1190,8 +1194,10 @@ AUDIO_CORE_RAM bool audioEngine::isSynthFx(uint8_t fx_id)
         case Sequencer::strFxConsts::FX_TYPE_SEND_CC_D:
         case Sequencer::strFxConsts::FX_TYPE_SEND_CC_E:
         case Sequencer::strFxConsts::FX_TYPE_SEND_CC_F:
-        case Sequencer::strFxConsts::FX_TYPE_REVERB_SEND:
+        case Sequencer::strFxConsts::FX_TYPE_REVERB_SEND: return true;
+#ifdef EFFECT_BUS
         case Sequencer::strFxConsts::FX_TYPE_R2: return true;
+#endif
         default: return false;
     }
 }
@@ -1354,6 +1360,7 @@ AUDIO_CORE_RAM void audioEngine::setSynthReverbSend(int synthIdx, float value)
     mixerAndFxs.getPreFxMixer(MixerAndFxs<kVoices>::FxType::kReverb)->gain(mixerInputIdx, gain);
 }
 
+#ifdef EFFECT_BUS
 AUDIO_CORE_RAM void audioEngine::setSynthSend1(int synthIdx, float value)
 {
     float gain = effectBus::send1Muted()
@@ -1363,6 +1370,7 @@ AUDIO_CORE_RAM void audioEngine::setSynthSend1(int synthIdx, float value)
     mixerAndFxs.getSynthSend1Mixer()->gain(synthIdx, gain);
     mixerAndFxs.getSynthSend1Mixer()->gain(kSynthParts + synthIdx, gain);
 }
+#endif
 
 AUDIO_CORE_RAM void audioEngine::setSynthPanning(int synthIdx, float value)
 {
@@ -1425,7 +1433,9 @@ AUDIO_CORE_RAM void audioEngine::applySynthValue(int synthIdx, SynthParam param,
     {
         case SynthParam::kDelaySend: setSynthDelaySend(synthIdx, value); break;
         case SynthParam::kReverbSend: setSynthReverbSend(synthIdx, value); break;
+#ifdef EFFECT_BUS
         case SynthParam::kSend1: setSynthSend1(synthIdx, value); break;
+#endif
         case SynthParam::kPanning: setSynthPanning(synthIdx, value); break;
         case SynthParam::kVolume: setSynthGain(synthIdx, value); break;
 

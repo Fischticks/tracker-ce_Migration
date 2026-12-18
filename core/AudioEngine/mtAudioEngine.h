@@ -114,7 +114,9 @@ class audioEngine
         kMacro4,
         kMacro5,
         kMacro6,
+#ifdef EFFECT_BUS
         kSend1,
+#endif
         kSynthParamsCount
     };
 
@@ -209,7 +211,9 @@ class audioEngine
     float calculateParamValue(int synthIdx, SynthParam param);
     void setSynthDelaySend(int synthIdx, float value);
     void setSynthReverbSend(int synthIdx, float value);
+#ifdef EFFECT_BUS
     void setSynthSend1(int synthIdx, float value);
+#endif
     void setSynthPanning(int synthIdx, float value);
     void setSynthGain(int synthIdx, float value);
     void setSynthMacro(int synthIdx, int macroIdx, float value);
