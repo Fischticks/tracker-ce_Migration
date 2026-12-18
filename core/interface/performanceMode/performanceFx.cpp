@@ -71,6 +71,9 @@ enum
     mtPerfSynth3Macro4,
     mtPerfSynth3Macro5,
     mtPerfSynth3Macro6,
+    mtPerfSynth1Send1,
+    mtPerfSynth2Send1,
+    mtPerfSynth3Send1,
 #endif
     //--- dodwac efekty powyzej /\ ---
     mtPerfSend1,
@@ -611,6 +614,41 @@ cPerformFx synth3Macro6(mtPerfSynth3Macro6,
                         setSynthMacro<2, 5>,
                         resetSynthMacro<2, 5>,
                         &synthFxSetup);
+
+template<int synthIdx>
+void setSynthSend1Performance(uint8_t, int16_t value)
+{
+    const auto paramIdx = audioEngine::SynthParam::kSend1;
+    float paramValue = map<float>(value,
+                                  synthFxSetup.min,
+                                  synthFxSetup.max,
+                                  -audioEngine::synthParamsBoundaries[paramIdx].max,
+                                  audioEngine::synthParamsBoundaries[paramIdx].max);
+    engine.setSynthParam(
+      paramIdx, synthIdx, paramValue, audioEngine::SynthValuesSource::kPerformance);
+}
+template<int synthIdx>
+void resetSynthSend1Performance(uint8_t)
+{
+    engine.cleanSynthParam(
+      audioEngine::SynthParam::kSend1, synthIdx, audioEngine::SynthValuesSource::kPerformance);
+}
+
+cPerformFx synth1Send1(mtPerfSynth1Send1,
+                       "S1 Send 1",
+                       setSynthSend1Performance<0>,
+                       resetSynthSend1Performance<0>,
+                       &synthFxSetup);
+cPerformFx synth2Send1(mtPerfSynth2Send1,
+                       "S2 Send 1",
+                       setSynthSend1Performance<1>,
+                       resetSynthSend1Performance<1>,
+                       &synthFxSetup);
+cPerformFx synth3Send1(mtPerfSynth3Send1,
+                       "S3 Send 1",
+                       setSynthSend1Performance<2>,
+                       resetSynthSend1Performance<2>,
+                       &synthFxSetup);
 
 #endif
 
