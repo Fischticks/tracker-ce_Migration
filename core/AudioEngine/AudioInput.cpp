@@ -124,3 +124,23 @@ AudioAmplifier* AudioInput::getUsbRecordingAmplifier(InputChannels channel)
 {
     return &usbRecordingAmplifier[channel];
 }
+
+AudioStream* AudioInput::getLiveSource(InputChannels channel)
+{
+#ifdef EFFECT_BUS
+    return &streamAmplifier[channel];
+#else
+    (void)channel;
+    return &stereoToMono;
+#endif
+}
+
+unsigned char AudioInput::getLiveSourceOutput(InputChannels channel)
+{
+#ifdef EFFECT_BUS
+    (void)channel;
+    return 0; // the amplifier has a single output per channel
+#else
+    return (unsigned char)channel; // the stereo/mono selector: output 0 is left, 1 is right
+#endif
+}

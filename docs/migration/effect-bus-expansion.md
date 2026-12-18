@@ -429,3 +429,18 @@ Status: **implemented, compiled (Tracker+ and Mini, Effect Bus on), EQ host test
 - It is digital gain, so it cannot improve a noisy source and boosting into a hot analogue signal cannot undo clipping at the converter. The mic preamp gain (analogue) is unchanged and still set in the recorder.
 - Cost: two amplifier objects in the audio graph (a few hundred cycles per block) and one byte of project data. Tracker+ DTC 356,296 B (98.85%).
 - Unverified until tested on a device: the gain being audible at the line input and mic inputs, no clicks when it is turned, and the meter reading.
+
+## 16. Input Gain routing correction
+
+Status: **implemented, compiled (Tracker+ with the Effect Bus on and off, Mini on), not hardware tested.**
+
+Defect: Stage 13 inserted the Input Gain amplifier only in front of the meter and the gate, so only the gated paths (Delay/Reverb pre-mixers and Send 1) heard it.
+
+Signal trace after the fix (`AudioInput`, `audioEngine::connectInputToMixer`, `connectInputToOutput`):
+- i2s stream -> stereo/mono selector (`stereoToMono`) -> **recording RMS and recording queues** (unchanged, pre-gain).
+- `stereoToMono` -> Input Gain amplifier (`streamAmplifier`, one per channel) -> input meter; -> gate -> Delay/Reverb pre-mixers and Send 1 mixer (unchanged); and now also -> dry Tracks/Sends mixer input 3, every Bus mixer line-in input, and the four limiter-sidechain (direct monitoring) mux inputs.
+- Each destination has exactly one connection, so no destination receives the gain twice; the gate path and the new direct paths are separate branches of the same amplifier output.
+- New accessors `AudioInput::getLiveSource()/getLiveSourceOutput()` name the live source. With the Effect Bus off they return the stereo/mono selector itself, so the flag-off audio graph is identical to before.
+- Update order was checked: the input object is created before the mixers and the output, so the amplifier updates ahead of its new destinations and adds no block of latency.
+
+Not changed: gain range, default, UI, amplifier, recording queues and gains, effect DSP, routing topology. Files: `AudioInput.h/.cpp`, `mtAudioEngine.cpp`.

@@ -466,13 +466,13 @@ void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* m
     for (int bus = 0; bus < fxbus::kBuses; bus++)
     {
         connections.push_back(
-          new AudioConnection(input->getStereoToMono(),
-                              AudioInput::InputChannels::kLeft,
+          new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kLeft),
+                              input->getLiveSourceOutput(AudioInput::InputChannels::kLeft),
                               mixerAndFxs->getBusMixer(bus, MixerAndFxChannelType::kLeft),
                               MixerAndFxs<kVoices>::kBusLineInput));
         connections.push_back(
-          new AudioConnection(input->getStereoToMono(),
-                              AudioInput::InputChannels::kRight,
+          new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kRight),
+                              input->getLiveSourceOutput(AudioInput::InputChannels::kRight),
                               mixerAndFxs->getBusMixer(bus, MixerAndFxChannelType::kRight),
                               MixerAndFxs<kVoices>::kBusLineInput));
     }
@@ -481,14 +481,14 @@ void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* m
     constexpr int kTracksAndSendsMixerInputIdx = 3;
 
     connections.push_back(
-      new AudioConnection(input->getStereoToMono(),
-                          AudioInput::InputChannels::kLeft,
+      new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kLeft),
+                          input->getLiveSourceOutput(AudioInput::InputChannels::kLeft),
                           mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft),
                           kTracksAndSendsMixerInputIdx));
 
     connections.push_back(
-      new AudioConnection(input->getStereoToMono(),
-                          AudioInput::InputChannels::kRight,
+      new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kRight),
+                          input->getLiveSourceOutput(AudioInput::InputChannels::kRight),
                           mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kRight),
                           kTracksAndSendsMixerInputIdx));
 }
@@ -529,26 +529,26 @@ void audioEngine::connectInputToOutput(AudioInput* input, AudioOutput* output)
     constexpr int kRightInputMixerChannel = 9;
 
     connections.push_back(
-      new AudioConnection(input->getStereoToMono(),
-                          AudioInput::InputChannels::kLeft,
+      new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kLeft),
+                          input->getLiveSourceOutput(AudioInput::InputChannels::kLeft),
                           output->getLimiterSidechainMux(AudioOutput::OutputChannels::kLeft),
                           kLeftInputMixerChannel));
 
     connections.push_back(
-      new AudioConnection(input->getStereoToMono(),
-                          AudioInput::InputChannels::kRight,
+      new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kRight),
+                          input->getLiveSourceOutput(AudioInput::InputChannels::kRight),
                           output->getLimiterSidechainMux(AudioOutput::OutputChannels::kLeft),
                           kRightInputMixerChannel));
 
     connections.push_back(
-      new AudioConnection(input->getStereoToMono(),
-                          AudioInput::InputChannels::kLeft,
+      new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kLeft),
+                          input->getLiveSourceOutput(AudioInput::InputChannels::kLeft),
                           output->getLimiterSidechainMux(AudioOutput::OutputChannels::kRight),
                           kLeftInputMixerChannel));
 
     connections.push_back(
-      new AudioConnection(input->getStereoToMono(),
-                          AudioInput::InputChannels::kRight,
+      new AudioConnection(input->getLiveSource(AudioInput::InputChannels::kRight),
+                          input->getLiveSourceOutput(AudioInput::InputChannels::kRight),
                           output->getLimiterSidechainMux(AudioOutput::OutputChannels::kRight),
                           kRightInputMixerChannel));
 

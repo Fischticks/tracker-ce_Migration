@@ -17,6 +17,10 @@ class AudioInput
     AudioInput();
     AudioEffectDynamics* getGate(InputChannels channel);
     AudioStereoToMono* getStereoToMono();
+    // The live input as every monitoring and live-processing destination should read it: after Input Gain with the
+    // Effect Bus, otherwise straight from the stereo/mono selector. Recording keeps reading getStereoToMono().
+    AudioStream* getLiveSource(InputChannels channel);
+    unsigned char getLiveSourceOutput(InputChannels channel);
     AudioRecordQueue* getRecordingQueueI2s(int channel);
     AudioAnalyzeRMS* getRecordingRmsI2s(int channel);
     AudioRecordQueue* getRecordingQueueUsb(int channel);
