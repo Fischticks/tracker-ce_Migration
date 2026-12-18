@@ -630,12 +630,22 @@ void cPerformEngine::changeSlotFx(uint8_t slot, int8_t change)
         }
     }
 
-    if (fx + change >= fxCount)
-        fx = 0;
-    else if (fx + change < 0)
-        fx = fxCount - 1;
-    else
-        fx = fx + change;
+    int8_t cyclePosition = 0;
+    for (uint8_t i = 0; i < fxCount; ++i)
+    {
+        if (performanceFxCycleId(i) == fx)
+        {
+            cyclePosition = i;
+            break;
+        }
+    }
+
+    int16_t nextPosition = cyclePosition + change;
+    if (nextPosition >= fxCount)
+        nextPosition = 0;
+    else if (nextPosition < 0)
+        nextPosition = fxCount - 1;
+    fx = performanceFxCycleId(nextPosition);
 
     *(slotRowToValue + (4 * slot) + 0) = 0;
     *(slotRowToValue + (4 * slot) + 1) = 0;

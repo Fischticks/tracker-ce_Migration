@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+uint8_t performanceFxCycleId(uint8_t position);
+
 struct fxSetup
 {
     int16_t min;

@@ -79,8 +79,63 @@ enum
 #endif
     //--- dodwac efekty powyzej /\ ---
     mtPerfSend1,
+
     performanceFxesCount
 };
+
+// Stable FX IDs are retained for saved-project compatibility. This separate
+// sequence controls only the order used when browsing the Perform FX list.
+uint8_t performanceFxCycleId(uint8_t position)
+{
+    static uint8_t order[performanceFxesCount];
+    static bool initialized = false;
+    if (!initialized)
+    {
+        for (uint8_t i = 0; i < performanceFxesCount; ++i)
+            order[i] = i;
+
+        auto replaceGroup = [](uint8_t anchor, const uint8_t* group, uint8_t groupSize)
+        {
+            uint8_t reordered[performanceFxesCount];
+            uint8_t out = 0;
+            bool inserted = false;
+            for (uint8_t i = 0; i < performanceFxesCount; ++i)
+            {
+                bool member = false;
+                for (uint8_t j = 0; j < groupSize; ++j)
+                    member |= order[i] == group[j];
+
+                if (order[i] == anchor && !inserted)
+                {
+                    for (uint8_t j = 0; j < groupSize; ++j)
+                        reordered[out++] = group[j];
+                    inserted = true;
+                }
+                if (!member)
+                    reordered[out++] = order[i];
+            }
+            for (uint8_t i = 0; i < out; ++i)
+                order[i] = reordered[i];
+        };
+
+        const uint8_t sampleSends[] = { mtPerfSend1, mtPerfReverbSend, mtPerfDelaySend };
+        replaceGroup(mtPerfDelaySend, sampleSends, sizeof(sampleSends));
+
+#ifdef FEATURE_SYNTH
+#ifdef EFFECT_BUS
+        const uint8_t synthSends[] = {
+            mtPerfSynth1Send1, mtPerfSynth1ReverbSend, mtPerfSynth1DelaySend,
+            mtPerfSynth2Send1, mtPerfSynth2ReverbSend, mtPerfSynth2DelaySend,
+            mtPerfSynth3Send1, mtPerfSynth3ReverbSend, mtPerfSynth3DelaySend
+        };
+        replaceGroup(mtPerfSynth1ReverbSend, synthSends, sizeof(synthSends));
+#endif
+#endif
+        initialized = true;
+    }
+    return position < performanceFxesCount ? order[position] : 0;
+}
+
 
 cPerformEngine performance(performanceFxesCount, performanceDataSource, performanceDataSourceCount);
 
