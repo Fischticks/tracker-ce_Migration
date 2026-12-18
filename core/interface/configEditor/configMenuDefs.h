@@ -296,6 +296,9 @@ constexpr const char patternInfo[] = "patternInfo";
 constexpr const char noteDisplayModeDesc[] = "noteDisplayMode";
 constexpr const char confirmFileDeleteDesc[] = "confirmFileDelete";
 constexpr const char usbAudioDesc[] = "usbAudio";
+#ifdef PLATFORM_IMX
+constexpr const char usbSpeedDesc[] = "usbSpeed";
+#endif
 constexpr const char padsPrevDesc[] = "padsPrev";
 constexpr const char firmUpdDesc[] = "firmUpd";
 constexpr const char slaveClockCompDesc[] = "slaveClockComp";
