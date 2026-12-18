@@ -865,13 +865,14 @@ void playerEngine::endReverbSendPerformanceMode()
     trackControlParameter[(int)controlType::performanceMode][(int)parameterList::reverbSend] = 0;
     setRefreshBit(REVERB_SEND_MASK);
 }
+
 void playerEngine::endSend1PerformanceMode()
 {
     trackControlParameter[(int)controlType::performanceMode][(int)parameterList::send1] = 0;
     setRefreshBit(DELAY_SEND_MASK);
 }
 
-void playerEngine::endPointsPerformanceMode
+void playerEngine::endPointsPerformanceMode()
 {
     uint16_t startPoint, loopPoint1, loopPoint2, endPoint;
 
