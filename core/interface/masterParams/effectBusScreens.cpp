@@ -755,7 +755,7 @@ void cMasterParams::fxButton(uint8_t button)
         case FxScreen::kSendRouting:
             if (button == kBackColumn)
             {
-                fxPlace = 6;
+                fxPlace = 0;
                 openFxScreen(FxScreen::kSendFx);
                 return;
             }
