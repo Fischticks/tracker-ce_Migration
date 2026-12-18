@@ -114,6 +114,7 @@ class audioEngine
         kMacro4,
         kMacro5,
         kMacro6,
+        kSend1,
         kSynthParamsCount
     };
 
@@ -208,6 +209,7 @@ class audioEngine
     float calculateParamValue(int synthIdx, SynthParam param);
     void setSynthDelaySend(int synthIdx, float value);
     void setSynthReverbSend(int synthIdx, float value);
+    void setSynthSend1(int synthIdx, float value);
     void setSynthPanning(int synthIdx, float value);
     void setSynthGain(int synthIdx, float value);
     void setSynthMacro(int synthIdx, int macroIdx, float value);

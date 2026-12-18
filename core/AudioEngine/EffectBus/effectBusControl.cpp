@@ -194,9 +194,10 @@ void applySynths()
     for (int part = 0; part < kSynthParts; part++)
     {
         const int bus = synthBus(part);
-        const float send = volumeGain(synthSend1(part)) * sendVolume * 0.5f; // L and R are summed
-        mixers()->getSynthSend1Mixer()->gain(part, send);
-        mixers()->getSynthSend1Mixer()->gain(kSynthParts + part, send);
+        engine.setSynthParam(audioEngine::SynthParam::kSend1,
+                             part,
+                             synthSend1(part),
+                             audioEngine::SynthValuesSource::kInstrument);
         for (int ch = 0; ch < (int)MixerAndFxChannelType::kChannelCount; ch++)
         {
             const MixerAndFxChannelType channel = (MixerAndFxChannelType)ch;
