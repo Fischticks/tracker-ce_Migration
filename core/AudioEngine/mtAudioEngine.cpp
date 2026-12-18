@@ -953,6 +953,11 @@ void audioEngine::refreshAllSends()
 {
     refreshReverbVolume();
     refreshDelayVolume();
+#ifdef FEATURE_SYNTH
+#ifdef EFFECT_BUS
+    refreshSynthParam(SynthParam::kSend1);
+#endif
+#endif
     refreshLineInStreamDelaySend();
     refreshLineInStreamReverbSend();
 }
