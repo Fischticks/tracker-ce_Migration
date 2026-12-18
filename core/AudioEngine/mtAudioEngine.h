@@ -401,6 +401,7 @@ class playerEngine
         filterEnable,
         delaySend,
         reverbSend,
+        send1,
         overdrive,
         bitDepth,
         panning,
@@ -442,6 +443,7 @@ class playerEngine
         uint8_t filterEnable;
         uint8_t delaySend;
         uint8_t reverbSend;
+        uint8_t send1;
         int16_t panning;
         uint8_t overdrive;
         uint8_t bitDepth;
@@ -529,6 +531,7 @@ class playerEngine
         int8_t tune;
         int8_t delaySend;
         int8_t reverbSend;
+        int8_t send1;
         int8_t cutoff;
         int16_t wavetablePosition;
         int16_t granularPosition;
@@ -560,6 +563,7 @@ class playerEngine
     void changeTunePerformanceMode(int8_t value);
     void changeDelaySendPerformanceMode(int8_t value);
     void changeReverbSendPerformanceMode(int8_t value);
+    void changeSend1PerformanceMode(int8_t value);
     void changeStartPointPerformanceMode(int32_t value);
     void changeEndPointPerformanceMode(int32_t value);
     void changeCutoffPerformanceMode(int8_t value);
@@ -584,6 +588,7 @@ class playerEngine
     void endTunePerformanceMode();
     void endDelaySendPerformanceMode();
     void endReverbSendPerformanceMode();
+    void endSend1PerformanceMode();
     void endStartPointPerformanceMode();
     void endCutoffPerformanceMode();
     void endFilterTypePerformanceMode();
@@ -731,6 +736,7 @@ class playerEngine
     void fxBitDepth(uint8_t fx_val, uint8_t fx_n);
     void fxDelaySend(uint8_t fx_val, uint8_t fx_n);
     void fxReverbSend(uint8_t fx_val, uint8_t fx_n);
+    void fxSend1(uint8_t fx_val, uint8_t fx_n);
     void fxOverdrive(uint8_t fx_val, uint8_t fx_n);
     void fxReversePlayback(uint8_t fx_val, uint8_t fx_n);
     //***position
@@ -770,6 +776,7 @@ class playerEngine
     void endFxBitDepth(uint8_t fx_n);
     void endFxDelaySend(uint8_t fx_n);
     void endFxReverbSend(uint8_t fx_n);
+    void endFxSend1(uint8_t fx_n);
     void endFxOverdrive(uint8_t fx_n);
     void endFxReversePlayback(uint8_t fx_n);
     //****** position

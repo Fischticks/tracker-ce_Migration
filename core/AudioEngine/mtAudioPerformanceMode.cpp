@@ -123,6 +123,13 @@ void playerEngine::changeReverbSendPerformanceMode(int8_t value)
     setRefreshBit(REVERB_SEND_MASK);
 }
 
+void playerEngine::changeSend1PerformanceMode(int8_t value)
+{
+    performanceMod.send1 = value;
+    trackControlParameter[(int)controlType::performanceMode][(int)parameterList::send1] = 1;
+    setRefreshBit(DELAY_SEND_MASK);
+}
+
 void playerEngine::changeStartPointPerformanceMode(int32_t value)
 {
     for (int channel = 0; channel < (int)playMemPtr.size(); channel++)
@@ -858,8 +865,13 @@ void playerEngine::endReverbSendPerformanceMode()
     trackControlParameter[(int)controlType::performanceMode][(int)parameterList::reverbSend] = 0;
     setRefreshBit(REVERB_SEND_MASK);
 }
+void playerEngine::endSend1PerformanceMode()
+{
+    trackControlParameter[(int)controlType::performanceMode][(int)parameterList::send1] = 0;
+    setRefreshBit(DELAY_SEND_MASK);
+}
 
-void playerEngine::endPointsPerformanceMode()
+void playerEngine::endPointsPerformanceMode
 {
     uint16_t startPoint, loopPoint1, loopPoint2, endPoint;
 

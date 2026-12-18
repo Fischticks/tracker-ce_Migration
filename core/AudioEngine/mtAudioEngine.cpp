@@ -878,6 +878,7 @@ void audioEngine::performanceModeEndAll()
         instrumentPlayer[i].endPanningPerformanceMode();
         instrumentPlayer[i].endDelaySendPerformanceMode();
         instrumentPlayer[i].endReverbSendPerformanceMode();
+        instrumentPlayer[i].endSend1PerformanceMode();
         instrumentPlayer[i].endSamplePlaybackPerformanceMode();
         instrumentPlayer[i].endStartPointPerformanceMode();
         instrumentPlayer[i].endTunePerformanceMode();

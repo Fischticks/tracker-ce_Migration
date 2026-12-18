@@ -462,9 +462,20 @@ void playerEngine::handleUpdateRefreshDelay()
             modDelaySend(AMP_MUTED);
         }
 #ifdef EFFECT_BUS
-        // Send 1 is re-evaluated with the delay send. It follows the track mute, not the delay-only mute.
-        modSend1(muteState == MUTE_DISABLE ? effectBus::instrumentSend1(currentInstrument_idx)
-                                           : (uint8_t)AMP_MUTED);
+        // Send 1 shares the refresh cadence with Delay, but has its own Pattern/Perform FX state.
+        uint8_t localSend1 =
+          trackControlParameter[(int)controlType::sequencerMode][(int)parameterList::send1] ||
+              trackControlParameter[(int)controlType::sequencerMode2][(int)parameterList::send1]
+            ? currentSeqModValues.send1
+            : effectBus::instrumentSend1(currentInstrument_idx);
+
+        if (trackControlParameter[(int)controlType::performanceMode][(int)parameterList::send1])
+        {
+            localSend1 = clamp<int>(
+              (int)localSend1 + (int)performanceMod.send1, (int)SEND_MIN, (int)SEND_MAX);
+        }
+
+        modSend1(muteState == MUTE_DISABLE ? localSend1 : (uint8_t)AMP_MUTED);
 #endif
     }
 }

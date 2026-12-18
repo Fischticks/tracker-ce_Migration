@@ -73,6 +73,7 @@ enum
     mtPerfSynth3Macro6,
 #endif
     //--- dodwac efekty powyzej /\ ---
+    mtPerfSend1,
     performanceFxesCount
 };
 
@@ -265,6 +266,20 @@ void delayClear(uint8_t track)
 const fxSetup delaySetup = { -100, 100, nullptr };
 
 cPerformFx delayPerfFx(mtPerfDelaySend, "Sample delay send", delaySet, delayClear, &delaySetup);
+
+//########## SEND 1 ########################################################################
+void send1Set(uint8_t track, int16_t value)
+{
+    if (isSampleTrack(track))
+        instrumentPlayer[track].changeSend1PerformanceMode(value);
+}
+void send1Clear(uint8_t track)
+{
+    if (isSampleTrack(track))
+        instrumentPlayer[track].endSend1PerformanceMode();
+}
+const fxSetup send1Setup = { -100, 100, nullptr };
+cPerformFx send1PerfFx(mtPerfSend1, "Sample Send 1", send1Set, send1Clear, &send1Setup);
 
 //########## REVERB ########################################################################
 void reverbSet(uint8_t track, int16_t value)
