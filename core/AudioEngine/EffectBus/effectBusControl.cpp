@@ -85,20 +85,32 @@ void applyLineRoute()
     }
 }
 
-// Line in to Send 1, following the stock line-in send levels.
-void applyLineSend1()
+// The live input feeds the same three generic Send slots as instruments and Bus FX.
+// The legacy Reverb and Delay pre-FX mixers are the physical mixer inputs for Send 2 and Send 3.
+void applyLineSend(int send)
 {
     float gain = 0.0f;
-    if (lineInEnabled && !lineSend1Muted() && !send1Muted())
+    if (lineInEnabled && (send != 0 || !send1Muted()))
     {
-        gain = volumeGain(lineSend1()) / 2.0f;
+        gain = volumeGain(lineSend(send)) / 2.0f;
         if (mtProject.values.sendsMode == sendsModePostFader)
             gain *= mtProject.values.lineInMute ? 0.0f : volumeGain(mtProject.values.lineInVolume);
         if (gain < 0.01f)
             gain = 0.0f;
     }
-    mixers()->getSend1Mixer()->gain(8, gain);
-    mixers()->getSend1Mixer()->gain(9, gain);
+
+    AudioMixer<MixerAndFxs<audioEngine::kVoices>::kSendsInputsCount>* mixer =
+      send == 0 ? mixers()->getSend1Mixer()
+                : mixers()->getPreFxMixer(send == 1 ? MixerAndFxs<audioEngine::kVoices>::FxType::kReverb
+                                                    : MixerAndFxs<audioEngine::kVoices>::FxType::kDelay);
+    mixer->gain(8, gain);
+    mixer->gain(9, gain);
+}
+
+void applyLineSends()
+{
+    for (int send = 0; send < fxbus::kSends; send++)
+        applyLineSend(send);
 }
 
 void applyEffects()
@@ -300,15 +312,35 @@ uint8_t inputDestination()
     const uint8_t bus = project.get(fxbus::kOffInputDestination);
     return bus <= fxbus::kBuses ? bus : 0;
 }
-uint8_t lineSend1() { return fxbus::percent(project.get(fxbus::kOffLineSend1)); }
-bool lineSend1Muted() { return project.get(fxbus::kOffLineSend1Mute) != 0; }
+uint8_t lineSend(int send)
+{
+    if (send < 0 || send >= fxbus::kSends)
+        return 0;
+    const int offset = send == 0 ? fxbus::kOffLineSend1
+                       : send == 1 ? fxbus::kOffLineSend2
+                                   : fxbus::kOffLineSend3;
+    return fxbus::percent(project.get(offset));
+}
 void setInputDestination(int bus)
 {
     if (bus >= 0 && bus <= fxbus::kBuses)
         project.set(fxbus::kOffInputDestination, (uint8_t)bus);
 }
-void setLineSend1(int value) { project.set(fxbus::kOffLineSend1, fxbus::percent(value)); }
-void setLineSend1Muted(bool muted) { project.set(fxbus::kOffLineSend1Mute, muted); }
+void setLineSend(int send, int value)
+{
+    if (send < 0 || send >= fxbus::kSends)
+        return;
+    const int offset = send == 0 ? fxbus::kOffLineSend1
+                       : send == 1 ? fxbus::kOffLineSend2
+                                   : fxbus::kOffLineSend3;
+    project.set(offset, fxbus::percent(value));
+}
+
+void refreshLineSends()
+{
+    if (initialised)
+        applyLineSends();
+}
 
 uint8_t inputSource()
 {
@@ -358,13 +390,18 @@ const char* destinationName(int bus)
 
 void init()
 {
-    // Migrate the original zero-filled default to muted once, while preserving the
-    // established 0 = unmuted / 1 = muted encoding for subsequent user changes.
-    if (project.get(fxbus::kOffLineSend1MuteInitialized) == 0)
+    // Convert the three former per-input mute states into silence at -infinity dB.
+    // This marker is separate from the earlier Send 1 migration so projects already
+    // opened by an intermediate Effect Bus build are migrated exactly once.
+    if (project.get(fxbus::kOffLineSendMigration) == 0)
     {
-        if (project.get(fxbus::kOffLineSend1Mute) == 0)
-            project.set(fxbus::kOffLineSend1Mute, 1);
-        project.set(fxbus::kOffLineSend1MuteInitialized, 1);
+        if (project.get(fxbus::kOffLineSend1Mute) != 0)
+            project.set(fxbus::kOffLineSend1, 0);
+        project.set(fxbus::kOffLineSend2,
+                    mtProject.values.lineInReverbSendMute ? 0 : fxbus::percent(mtProject.values.lineInReverbSend));
+        project.set(fxbus::kOffLineSend3,
+                    mtProject.values.lineInDelaySendMute ? 0 : fxbus::percent(mtProject.values.lineInDelaySend));
+        project.set(fxbus::kOffLineSendMigration, 1);
     }
 
     mixers()->getRack()->begin();
@@ -447,7 +484,7 @@ void sync()
         applySynths();
 #endif
         applyLineRoute();
-        applyLineSend1();
+        applyLineSends();
         engine.setInputStreamGain(powf(10.0f, inputGainDb() / 20.0f));
     }
 
@@ -480,7 +517,7 @@ void setLineInDry(float gain)
 void setLineInEnabled(bool enabled)
 {
     lineInEnabled = enabled;
-    applyLineSend1();
+    applyLineSends();
 }
 
 float busLevel(int bus) { return mixers()->getRack()->busMeter[bus].read(); }
