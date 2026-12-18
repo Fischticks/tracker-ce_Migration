@@ -318,7 +318,7 @@ inline const char* sendRoutingName(int routing)
 
 inline const char* sendReturnsName(int returns)
 {
-    return returns == kSendReturnsPostMaster ? "PostMaster" : "Pre-Master";
+    return returns == kSendReturnsPostMaster ? "PostMstr" : "Pre-Mstr";
 }
 
 template<class Store>
