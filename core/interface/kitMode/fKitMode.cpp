@@ -611,10 +611,6 @@ void cKitMode::backToPerformance()
     fieldHasFocus = false;
     fieldEditActive = false;
     refreshPatternButtons();
-
-    // releaseAllMembers() marks the editor dirty. Clear that flag after the overlay is restored:
-    // the next update must not call refreshEditor(), which would redraw the Kit Editor over Pattern.
-    dirty = false;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -704,12 +700,7 @@ void cKitMode::onEditorButton(uint8_t button)
         case kits::kActReserved: status = statusReserved; break; // Pad/Kit Name, Import, Export
         default: break;
     }
-    // Back has switched the live view to the Pattern overlay. Do not schedule a Kit Editor
-    // refresh after that transition; refreshEditor() would make its controls visible again.
-    if (!patternModeActive)
-    {
-        dirty = true;
-    }
+    dirty = true;
 }
 
 void cKitMode::onArrow(uint8_t arrowButton)
