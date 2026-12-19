@@ -1245,8 +1245,14 @@ void cInstrumentEditor::showSynthParamsScreen()
     showSynthParamsLayer(syntPartIdx);
 #endif
 
-    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 6 + 1, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 2 - 3, 394);
+#ifdef EFFECT_BUS
+    // Layer 1 has no bar in columns 5 (Bus Select) and 6 (empty), so the cover starts at column 5.
+    const uint8_t firstCoveredColumn = synthMoreLayer ? 6 : 4;
+#else
+    const uint8_t firstCoveredColumn = 6;
+#endif
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * firstCoveredColumn + 1, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * (8 - firstCoveredColumn) - 3, 394);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 

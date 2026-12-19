@@ -22,7 +22,7 @@ Built only when `MOD_EFFECT_BUS` is on (`EFFECT_BUS`); without it the screen is 
 - **Send 1** (layer 2, column 4) uses the stored `effectBus::synthSend1/setSynthSend1`, 0–100, Delete resets to 0, dB label as the other sends.
 - Both values were already stored and already applied by the Effect Bus routing (`applySynths`); this change only adds the controls.
   No stored data, serialisation or audio-engine code was changed.
-- Column 6 on layer 1 is inert (no select, no frame). Switching layers clamps the selected column to the layer's range.
+- Column 6 on layer 1 is inert (no select, no frame). The existing blank-space cover is widened on layer 1 to start at column 5, so the bar areas above Bus Select and the empty column are covered (a first version left them as black rectangles). Switching layers clamps the selected column to the layer's range.
 
 ## Choices made without a specification (change on request)
 
