@@ -10,6 +10,9 @@
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
 #include "quantizeGrid.h"
 #endif
+#ifdef MOD_INSTRUMENT_KITS
+#include "kitData.h"
+#endif
 #include "util_math.h"
 #include <stdint.h>
 
@@ -544,6 +547,9 @@ class Sequencer
 #endif
 
             int16_t noteSource = -1;
+#ifdef MOD_INSTRUMENT_KITS
+            int16_t kitEventId = -1; // Kit event that opened this track (realtime recording), -1 = none
+#endif
 
             uint16_t uStep = 0;              // aktualny microstep
             int16_t actual_pos = 0;          // aktualna pozycja w stepach
@@ -1027,6 +1033,19 @@ class Sequencer
 
     void handleNoteOn(byte channel, byte pitch, int8_t volume, int16_t source);
     void handleNoteOff(byte channel, byte pitch, byte volume, int16_t source);
+#ifdef MOD_INSTRUMENT_KITS
+    // Instrument Kit entry points. Audition (idle) and realtime recording go through
+    // handleNoteOn/Off with a kit override; step recording writes the step directly.
+    enum KitStepResult : uint8_t
+    {
+        kKitStepWritten = 0,
+        kKitStepRefusedIncompatibleTrack, // Sample instrument on a non-Sample track
+        kKitStepRefusedNoSelection,
+    };
+    void kitNoteOn(const kits::Trigger& trigger);
+    void kitNoteOff(const kits::Trigger& trigger);
+    KitStepResult kitStepEntry(const kits::Trigger& trigger);
+#endif
     void updateTrackLengths(strPattern* pattern);
 
     uint8_t noMoreRecOpen();
@@ -1077,6 +1096,19 @@ class Sequencer
     };
 
   private:
+#ifdef MOD_INSTRUMENT_KITS
+    // Valid only for the duration of a kitNoteOn/kitNoteOff call.
+    struct strKitOverride
+    {
+        bool active = false;
+        uint8_t instrument = 0;
+        bool hasVelocity = false;
+        uint8_t velocity = 127;
+        bool hasFx[2] = { false, false }; // [0] displayed FX1 -> step->fx[1]; [1] displayed FX2 -> step->fx[0]
+        uint8_t fxType[2] = { 0, 0 };
+        uint8_t fxValue[2] = { 0, 0 };
+    } kitOverride;
+#endif
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
     struct strStepQuantize
     {

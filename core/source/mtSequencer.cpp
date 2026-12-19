@@ -3491,6 +3491,14 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
   int8_t velocity, // 0-127, historyczna wartosc specjalna -1 jest tozsama z 127
   int16_t source)  // nr pada, jesli midi to source = nuta+100,
 {
+#ifdef MOD_INSTRUMENT_KITS
+    if (kitOverride.active)
+    {
+        // Kit member velocity is honoured independently of the global Record Velocity setting.
+        velocity = kitOverride.hasVelocity ? static_cast<int8_t>(kitOverride.velocity) : 127;
+    }
+    else
+#endif
     if (!recVelocity() || velocity < 0)
     {
         velocity = 127;
@@ -3692,6 +3700,17 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                   padInstrumentEdit ? source : mtProject.values.lastUsedInstrument;
                 int inst =
                   changeInstrumentInSpecificOrder(newInstrument, 0, !isSampleTrack(tr));
+#ifdef MOD_INSTRUMENT_KITS
+                if (kitOverride.active)
+                {
+                    // Never redirect a kit member to another instrument: an incompatible track is skipped.
+                    if (isSampleInstrument(kitOverride.instrument) && !isSampleTrack(tr))
+                    {
+                        continue;
+                    }
+                    inst = kitOverride.instrument;
+                }
+#endif
                 velocity =
                   mapClamped<int>(velocity, 0, 127, 0, getInstrumentVelo(inst));
 
@@ -3704,6 +3723,9 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
 
                     player.track[tr].recOpen = 1;
                     player.track[tr].recNoteOnStepIdx = destinationStep;
+#ifdef MOD_INSTRUMENT_KITS
+                    player.track[tr].kitEventId = kitOverride.active ? source : -1;
+#endif
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
                     player.track[tr].recQuantFwdSteps = quantApplied ? quantFwd : 0;
                     if (stepQuantizedInstrument)
@@ -3728,6 +3750,26 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                         wasChangeInPattern = true;
                     }
 
+#ifdef MOD_INSTRUMENT_KITS
+                    if (kitOverride.active)
+                    {
+                        // The destination is guaranteed empty (checked above), so this never overwrites.
+                        if (kitOverride.hasVelocity)
+                        {
+                            step->volume = velocityToVolume(velocity);
+                        }
+                        for (uint8_t f = 0; f < 2; f++)
+                        {
+                            if (kitOverride.hasFx[f])
+                            {
+                                const uint8_t slot = f == 0 ? 1 : 0; // displayed FX1 = fx[1], FX2 = fx[0]
+                                step->fx[slot].type = kitOverride.fxType[f];
+                                step->fx[slot].value = kitOverride.fxValue[f];
+                            }
+                        }
+                    }
+                    else
+#endif
                     if (recVelocity())
                     {
                         step->volume = velocityToVolume(velocity);
@@ -3772,6 +3814,12 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
     else // czyli playMode / dogrywanie / wgrywanie akordów w edit
     {
         int instrument = mtProject.values.lastUsedInstrument;
+#ifdef MOD_INSTRUMENT_KITS
+        if (kitOverride.active)
+        {
+            instrument = kitOverride.instrument;
+        }
+#endif
         const int maxTracks = getProjectMaxTracks();
 
         for (int tryIdx = 0; tryIdx < maxTracks; tryIdx++)
@@ -3806,7 +3854,7 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                 else if (isSampleTrack(trackIdx))
                 {
                     instrumentPlayer[trackIdx].noteOff();
-                    instrumentPlayer[trackIdx].noteOn(mtProject.values.lastUsedInstrument,
+                    instrumentPlayer[trackIdx].noteOn(instrument,
                                                       note,
                                                       velocityToVolume(velocity),
                                                       0,
@@ -3817,7 +3865,11 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                     engine.setLastUsedVoice(trackIdx);
                 }
 
-                if (isEditMode() && trackIdx >= sel->firstTrack && trackIdx <= sel->lastTrack &&
+                if (
+#ifdef MOD_INSTRUMENT_KITS
+                    !kitOverride.active &&
+#endif
+                    isEditMode() && trackIdx >= sel->firstTrack && trackIdx <= sel->lastTrack &&
                     mtInterface.isPatternScreenActive() &&
                     mtPopups.getStepPopupState() == stepPopupNone)
                 {
@@ -3992,8 +4044,19 @@ void Sequencer::handleNoteOff(byte channel, // pochodzenie grida np. GRID_OUTSID
             for (uint8_t tr = 0; tr < kAllTracks; tr++)
             {
                 uint8_t destinationStep = getDestRecordingStep(tr, !recMicrotiming(), true);
+#ifdef MOD_INSTRUMENT_KITS
+                const bool kitRelease = kitOverride.active;
+#else
+                const bool kitRelease = false;
+#endif
                 const bool matchesRelease =
-                  padInstrumentEdit
+                  kitRelease
+#ifdef MOD_INSTRUMENT_KITS
+                    ? (player.track[tr].kitEventId == source)
+#else
+                    ? false
+#endif
+                    : padInstrumentEdit
                     ? (player.track[tr].stepSent.instrument == source ||
                        player.track[tr].stepSent.instrument ==
                          MIDI_INSTRUMENTS_START_IDX + (source % kMidiInstrumentsCount))

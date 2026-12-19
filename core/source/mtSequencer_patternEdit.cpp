@@ -2253,3 +2253,125 @@ AUDIO_CORE_RAM uint8_t Sequencer::isTrackEngineMuted(uint8_t track)
     return isSampleTrack(track) ? mtProject.values.trackMute[track]
                                 : mtProject.values.midiTrackMute[track % 8];
 }
+
+#ifdef MOD_INSTRUMENT_KITS
+// ---------------------------------------------------------------------------------------------
+// Instrument Kit entry points
+// ---------------------------------------------------------------------------------------------
+
+void Sequencer::kitNoteOn(const kits::Trigger& trigger)
+{
+    if (!trigger.valid)
+    {
+        return;
+    }
+    kitOverride.active = true;
+    kitOverride.instrument = trigger.instrument;
+    kitOverride.hasVelocity = trigger.hasVelocity;
+    kitOverride.velocity = trigger.velocity;
+    for (uint8_t f = 0; f < 2; f++)
+    {
+        kitOverride.hasFx[f] = trigger.hasFx[f];
+        kitOverride.fxType[f] = trigger.fxType[f];
+        kitOverride.fxValue[f] = trigger.fxValue[f];
+    }
+
+    // Realtime recording uses the existing realtime path; otherwise audition only (this path never
+    // writes the pattern outside realtime recording).
+    handleNoteOn(isRec() ? GRID_OUTSIDE_PATTERN : GRID_INSIDE_PATTERN,
+                 trigger.note,
+                 trigger.hasVelocity ? static_cast<int8_t>(trigger.velocity) : 127,
+                 trigger.eventId);
+
+    kitOverride.active = false;
+}
+
+void Sequencer::kitNoteOff(const kits::Trigger& trigger)
+{
+    kitOverride.active = true;
+    kitOverride.instrument = trigger.instrument;
+    handleNoteOff(isRec() ? GRID_OUTSIDE_PATTERN : GRID_INSIDE_PATTERN, trigger.note, 0, trigger.eventId);
+    kitOverride.active = false;
+
+    for (int t = 0; t < kAllTracks; t++)
+    {
+        if (player.track[t].kitEventId == trigger.eventId && !player.track[t].recOpen)
+        {
+            player.track[t].kitEventId = -1;
+        }
+    }
+}
+
+Sequencer::KitStepResult Sequencer::kitStepEntry(const kits::Trigger& trigger)
+{
+    strSelection* sel = &selection;
+    if (!trigger.valid || !isSelectionCorrect(sel) || !isSingleSelection(sel))
+    {
+        return kKitStepRefusedNoSelection;
+    }
+
+    // The member's instrument is never silently replaced: a Sample instrument only goes on a Sample track.
+    if (isSampleInstrument(trigger.instrument) && !isSampleTrack(sel->firstTrack))
+    {
+        return kKitStepRefusedIncompatibleTrack;
+    }
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    cancelStepQuantizeAdvance();
+    int8_t sqMicromove = -2; // -2: not Step Quantized
+    {
+        uint8_t sqStep;
+        int8_t mm;
+        if (stepQuantizeTarget(sel->firstTrack, sel->firstStep, sqStep, mm))
+        {
+            sqMicromove = mm;
+            sel->firstStep = sel->lastStep = sqStep;
+        }
+    }
+#endif
+
+    newFileManager.storePatternUndoRevision();
+
+    strPattern::strTrack::strStep* step = &currentPattern->track[sel->firstTrack].step[sel->firstStep];
+
+    if (kits::kStepEntryReplacesNoteInstrument || step->isNoteEmpty())
+    {
+        step->note = trigger.note;
+        step->instrument = trigger.instrument;
+    }
+
+    if (trigger.hasVelocity)
+    {
+        const int scaled = mapClamped<int>(trigger.velocity, 0, 127, 0, getInstrumentVelo(step->instrument));
+        step->volume = velocityToVolume(scaled);
+    }
+
+    for (uint8_t f = 0; f < 2; f++)
+    {
+        if (!trigger.hasFx[f])
+        {
+            continue;
+        }
+        const uint8_t slot = f == 0 ? 1 : 0; // displayed FX1 = fx[1], FX2 = fx[0]
+        if (kits::kStepEntryReplacesAssignedFx || step->fx[slot].type == 0)
+        {
+            step->fx[slot].type = trigger.fxType[f];
+            step->fx[slot].value = trigger.fxValue[f];
+        }
+    }
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    if (sqMicromove != -2)
+    {
+        step->micromove = sqMicromove;
+    }
+#endif
+
+    newFileManager.setActualPatternStructChanged();
+    if (!isPlay())
+    {
+        playSelection();
+    }
+    return kKitStepWritten;
+}
+#endif // MOD_INSTRUMENT_KITS
