@@ -75,7 +75,7 @@ class cKitMode : public ModuleBase
 
     kits::EditorNav nav;            // selected kit / pad / focus (pure, host-tested)
     uint8_t lastPlayed[8] = {};     // per kit: last pressed member + 1, 0 = none (runtime only)
-    Screen screen = screenPerformance;
+    Screen screen = screenEdit;
     bool chordLatch = false; // suppresses the entry chord until both modifiers have been released
     bool patternModeActive = false;
     bool dirty = true;
