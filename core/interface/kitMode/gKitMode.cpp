@@ -209,15 +209,6 @@ void cKitMode::initDisplayControls()
 
 void cKitMode::showEditorControls(bool show)
 {
-    // The Kit Editor owns a second set of function labels and a bottom background bar.
-    // They overlap the Pattern Editor controls and must be hidden when returning to the
-    // Pattern overlay; hiding only the grid/detail controls leaves the editor chrome behind.
-    for (uint8_t i = 0; i < 8; ++i)
-    {
-        show ? display.setControlShow(label[i]) : display.setControlHide(label[i]);
-    }
-    show ? display.setControlShow(bgLabel) : display.setControlHide(bgLabel);
-
     for (uint8_t i = 0; i < 16; ++i)
     {
         show ? display.setControlShow(memberCell[i]) : display.setControlHide(memberCell[i]);
