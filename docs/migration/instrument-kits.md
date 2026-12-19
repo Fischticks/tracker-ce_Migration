@@ -277,4 +277,4 @@ Hooks unchanged from the first pass: `core/interface/core/{interfaceDefs.h,inter
 `core/FileManager/*`, `custom-firmware.mk` (comment only). All kit code is guarded by `MOD_INSTRUMENT_KITS`.
 
 - Copy, Paste, and Delete follow the focused selection: the focused Pad/Kit grid takes precedence over a parameter that remains armed for rubber-pad editing.
-- Back from the Kit Editor returns to Kit Mode's Pattern overlay (Performance view), not plain Pattern View.
+- Back from the Kit Editor restores the Pattern Editor input map in place and returns to Kit Mode's Pattern overlay (Performance view), preserving the active Kit Mode module and selected Kit/Pad.

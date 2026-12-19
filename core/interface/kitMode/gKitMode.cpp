@@ -190,7 +190,7 @@ void cKitMode::initDisplayControls()
     // Align the larger description with the left edge of the unchanged parameter row.
     descriptionProperties.style = controlStyleRightX | controlStyleCenterY | controlStyleFont4;
     descriptionProperties.x = 790;
-    descriptionProperties.y = 312;
+    descriptionProperties.y = 324;
     descriptionProperties.w = 780;
     descriptionProperties.h = 28;
     descriptionLabel = display.createControl<cLabel>(&descriptionProperties);

@@ -565,10 +565,51 @@ void cKitMode::openEdit()
 void cKitMode::backToPerformance()
 {
     status = statusNone;
-    // The editor and Kit Performance view are two modes of this same module. Reactivate
-    // Kit Mode directly rather than returning to the Pattern Editor beneath the overlay.
-    uint8_t options = 0;
-    eventFunct(eventActivateKitMode, &patternEditor, &options, nullptr);
+    cancelKitDeleteConfirmation();
+    if (editorPopupOpen)
+    {
+        finishEditorPopup();
+    }
+    releaseAllMembers();
+    if (editorAuditionNeedsOff)
+    {
+        sequencer.kitNoteOff(editorAuditionTrigger);
+        editorAuditionNeedsOff = false;
+    }
+    sequencer.kitStopPreview();
+    memset(&editorClipboard, 0, sizeof(editorClipboard));
+
+    // Kit Mode is an overlay on Pattern Editor, not a second module instance. Rebuild the
+    // Pattern input map in place; activating Kit Mode again while it is already active is a no-op.
+    patternEditor.setDefaultScreenFunct();
+
+    // Keep Kit Mode's module-switch and mini-menu callbacks while restoring the Pattern controls.
+    ip->setButtonObj(interfaceButtonPerformance, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonParams, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonFile, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonConfig, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonMaster, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonSamplePlay, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonSampleEdit, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonSampleRec, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonSampleLoad, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonSong, buttonPress, functSwitchModule);
+    ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
+    for (uint8_t column = 0; column < kits::kBankSize; ++column)
+    {
+        ip->setButtonObj(interfaceButton0 + column, functEightButtons);
+    }
+
+    showEditorControls(false);
+    patternModeActive = true;
+    patternShiftHeld = false;
+    patternInstrHeld = false;
+    chordLatch = false;
+    editorShiftHeld = false;
+    functionSelectMode = false;
+    fieldHasFocus = false;
+    fieldEditActive = false;
+    refreshPatternButtons();
 }
 
 // ---------------------------------------------------------------------------------------------
