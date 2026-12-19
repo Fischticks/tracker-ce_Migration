@@ -555,7 +555,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
 
     kits::Kit& selectedKit = kits::kit(nav.kit);
     kits::Member& member = selectedKit.members[nav.pad];
-    kits::MutationResult result = kits::kMutationOk;
+    int result = kits::kMutationOk;
 
     switch (selectedField)
     {
