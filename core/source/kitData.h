@@ -248,9 +248,11 @@ struct EditorNav
     uint8_t pad = 0;
     Focus focus = kFocusPad;
 
-    // Editor selection is independent of Performance Mode's last-played member.
-    // Zero means that this Kit has not yet had an editor Pad selected.
-    uint8_t editorPadPlus1[kKitCount] = {};
+    // Per-Kit selected Pad history. Kit Mode pad presses and Kit Editor navigation both
+    // update this so the editor opens on the most recently selected member for that Kit.
+    // Performance Mode's own re-entry rule remains separately tracked by lastPlayed[].
+    // Zero means that no member has yet been selected for this Kit.
+    uint8_t lastSelectedPadPlus1[kKitCount] = {};
 
     // Performance Mode: select the last-played member, or Pad 1 when none has played.
     void enter(uint8_t lastPlayedPlus1) { pad = lastPlayedPlus1 ? lastPlayedPlus1 - 1 : 0; }
@@ -259,7 +261,7 @@ struct EditorNav
     void enterEditor()
     {
         focus = kFocusPad;
-        pad = editorPadPlus1[kit] ? editorPadPlus1[kit] - 1 : 0;
+        pad = lastSelectedPadPlus1[kit] ? lastSelectedPadPlus1[kit] - 1 : 0;
     }
 
     // Focus is exclusive; changing it never changes either grid's selection.
@@ -280,9 +282,9 @@ struct EditorNav
     {
         if (k < kKitCount && k != kit)
         {
-            editorPadPlus1[kit] = pad + 1;
+            lastSelectedPadPlus1[kit] = pad + 1;
             kit = k;
-            pad = editorPadPlus1[kit] ? editorPadPlus1[kit] - 1 : 0;
+            pad = lastSelectedPadPlus1[kit] ? lastSelectedPadPlus1[kit] - 1 : 0;
         }
     }
 
@@ -291,7 +293,7 @@ struct EditorNav
         if (p < kMemberCount)
         {
             pad = p;
-            editorPadPlus1[kit] = p + 1;
+            lastSelectedPadPlus1[kit] = p + 1;
         }
     }
 
