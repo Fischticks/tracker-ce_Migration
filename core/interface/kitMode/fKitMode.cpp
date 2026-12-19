@@ -1047,7 +1047,7 @@ static void pasteEditorSelection()
     }
     else
     {
-        KM->status = cKitMode::statusReserved;
+        KM->status = cKitMode::statusClipboardMismatch;
     }
     KM->dirty = true;
 }
