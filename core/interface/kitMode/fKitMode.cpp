@@ -46,13 +46,14 @@ void cKitMode::start(uint32_t options)
 {
     (void)options;
     moduleRefresh = 1;
-    screen = screenPerformance;
+    screen = screenEdit;
+    patternModeActive = false;
     status = statusNone;
     dirty = true;
     kits::Trigger discard[kits::kBankSize];
     held.cutOffAll(discard);
-    // The press that brought us here is still down; it must not count as the Kit Editor chord.
-    chordLatch = isHeld(interfaceButtonShift) || isHeld(interfaceButtonInstr);
+    chordLatch = false;
+    nav.enter(lastPlayed[nav.kit]);
 
     ip->setButtonObj(interfaceButtonPerformance, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonParams, buttonPress, functSwitchModule);
@@ -89,17 +90,13 @@ void cKitMode::stop()
     sequencer.kitStopPreview();
     sequencer.stopManualNotes();
     moduleRefresh = 0;
-    screen = screenPerformance;
+    patternModeActive = false;
     chordLatch = false;
     status = statusNone;
 }
 
 void cKitMode::update()
 {
-    if (screen == screenPerformance && currentLayer() != shownLayer)
-    {
-        dirty = true;
-    }
     if (dirty)
     {
         refresh(false);
@@ -110,22 +107,76 @@ void cKitMode::update()
 // Input
 // ---------------------------------------------------------------------------------------------
 
-void cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
+bool cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
 {
     (void)modifierButton;
+    if (!patternModeActive)
+    {
+        return false;
+    }
+
     const bool shiftHeld = isHeld(interfaceButtonShift);
     const bool instrHeld = isHeld(interfaceButtonInstr);
-
     if (!shiftHeld && !instrHeld)
     {
-        chordLatch = false; // both modifiers released: the chord can fire again
+        chordLatch = false;
     }
 
-    if (state == buttonPress && shiftHeld && instrHeld && !chordLatch && screen == screenPerformance)
+    if (state == buttonPress && shiftHeld && instrHeld && !chordLatch)
     {
         openEdit();
+        return true;
     }
-    dirty = true;
+
+    refreshPatternButtons();
+    return false;
+}
+
+void cKitMode::enterPatternMode()
+{
+    patternModeActive = true;
+    chordLatch = true; // the chord that entered the overlay must not immediately open the editor
+    status = statusNone;
+    refreshPatternButtons();
+}
+
+void cKitMode::leavePatternMode()
+{
+    if (!patternModeActive)
+    {
+        return;
+    }
+    cutOffHeld();
+    patternModeActive = false;
+    chordLatch = false;
+}
+
+void cKitMode::refreshPatternButtons()
+{
+    if (!patternModeActive)
+    {
+        return;
+    }
+
+    const Layer layer = currentLayer();
+    for (uint8_t column = 0; column < kits::kBankSize; ++column)
+    {
+        char labelText[6];
+        if (layer == layerKitSelect)
+        {
+            snprintf(labelText, sizeof(labelText), "K%d", column + 1);
+        }
+        else
+        {
+            const uint8_t member = memberFor(layer == layerChord ? layerBank1 : layer, column);
+            snprintf(labelText, sizeof(labelText), "P%02d", member + 1);
+        }
+
+        ip->setButtonObj(interfaceButton0 + column, functEightButtons);
+        display.setControlText(patternEditor.label[column], labelText);
+        display.setControlText2(patternEditor.label[column], "");
+        display.refreshControl(patternEditor.label[column]);
+    }
 }
 
 void cKitMode::onButton(uint8_t button, uint8_t state)
@@ -146,7 +197,7 @@ void cKitMode::onButton(uint8_t button, uint8_t state)
         return;
     }
 
-    if (screen == screenEdit)
+    if (!patternModeActive)
     {
         onEditorButton(button);
         return;
@@ -161,8 +212,8 @@ void cKitMode::onButton(uint8_t button, uint8_t state)
     {
         pressMember(button, memberFor(layer, button));
     }
-    // layerChord: inert by design
-    dirty = true;
+    // The chord itself is handled by onModifier; function buttons are inert while both are held.
+    refreshPatternButtons();
 }
 
 static void syncSelectionToCursor()
@@ -302,22 +353,27 @@ void cKitMode::selectKit(uint8_t kit)
     cutOffHeld();
     nav.selectKit(kit); // Performance kit change begins on Pad 1 (IK-D44)
     status = statusNone;
+    refreshPatternButtons();
 }
 
 void cKitMode::openEdit()
 {
+    if (!patternModeActive)
+    {
+        return;
+    }
+
     cutOffHeld();
-    screen = screenEdit;
-    status = statusNone;
-    nav.enter(lastPlayed[nav.kit]); // IK-D44 re-entry rule
-    showScreen();
+    patternModeActive = false;
+    chordLatch = false;
+    uint8_t options = 1; // open the Kit Editor, not a separate Kit performance screen
+    eventFunct(eventActivateKitMode, &patternEditor, &options, nullptr);
 }
 
 void cKitMode::backToPerformance()
 {
-    screen = screenPerformance;
     status = statusNone;
-    showScreen();
+    eventFunct(eventSwitchToPreviousModule, this, nullptr, nullptr);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -364,7 +420,7 @@ void cKitMode::onEditorButton(uint8_t button)
 
 void cKitMode::onArrow(uint8_t arrowButton)
 {
-    if (screen != screenEdit)
+    if (patternModeActive || screen != screenEdit)
     {
         return;
     }
