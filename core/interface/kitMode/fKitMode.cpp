@@ -944,6 +944,7 @@ static void copyEditorSelection()
     else
     {
         editorClipboard.kind = kClipboardPad;
+        editorClipboard.kitType = kits::kitConst(KM->nav.kit).type;
         editorClipboard.member = kits::kitConst(KM->nav.kit).members[KM->nav.pad];
         mtPopups.show(0, "Copied Pad");
     }
@@ -1036,7 +1037,25 @@ static void pasteEditorSelection()
     }
     else if (KM->nav.focus == kits::kFocusPad && editorClipboard.kind == kClipboardPad)
     {
-        kits::kit(KM->nav.kit).members[KM->nav.pad] = editorClipboard.member;
+        kits::Kit& destination = kits::kit(KM->nav.kit);
+        if (editorClipboard.member.flags & kits::kHasInstrument)
+        {
+            // An explicit Sample / MIDI instrument belongs to the source Kit's type.
+            // Preserve the untyped-first-assignment invariant when pasting into a new Kit.
+            if ((editorClipboard.kitType != kits::kTypeSample &&
+                 editorClipboard.kitType != kits::kTypeMidi) ||
+                (destination.type != kits::kTypeNone && destination.type != editorClipboard.kitType))
+            {
+                KM->status = cKitMode::statusClipboardMismatch;
+                KM->dirty = true;
+                return;
+            }
+            if (destination.type == kits::kTypeNone)
+            {
+                destination.type = editorClipboard.kitType;
+            }
+        }
+        destination.members[KM->nav.pad] = editorClipboard.member;
         pasted = true;
     }
 
