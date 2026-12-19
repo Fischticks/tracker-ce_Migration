@@ -132,8 +132,11 @@ int main()
     CHECK(setFx(0, 0, 0, 0, 1) == kMutationBadArgument);
     CHECK(clearFx(0, 0, 0) == kMutationOk);
     CHECK(!(kitConst(0).members[0].flags & kHasFx1) && (kitConst(0).members[0].flags & kHasFx2));
+    CHECK(setNote(0, 0, 64) == kMutationOk);
+    CHECK(setVelocity(0, 0, 100) == kMutationOk);
     CHECK(clearNote(0, 0) == kMutationOk);
-    CHECK(!(kitConst(0).members[0].flags & kHasNote) && kitConst(0).members[0].note == 0);
+    CHECK(!(kitConst(0).members[0].flags & (kHasNote | kHasVelocity)) &&
+          kitConst(0).members[0].note == 0 && kitConst(0).members[0].velocity == 0);
     CHECK(memberState(0, 0) == kMemberFxOnly); // FX2 remains after Note clear
     CHECK(clearFx(0, 0, 1) == kMutationOk && memberState(0, 0) == kMemberEmpty);
     CHECK(clearNote(0, 16) == kMutationBadArgument);
