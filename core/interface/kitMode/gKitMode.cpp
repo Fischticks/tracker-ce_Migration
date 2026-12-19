@@ -348,15 +348,20 @@ void cKitMode::refreshEditor()
     {
         patternEditor.fillInstrumentNames();
         uint8_t instrument = mtProject.values.lastUsedInstrument;
-        if (kit.type == kits::kTypeSynth && (kit.flags & kits::kKitHasSynth))
+        bool hasInstrument = true;
+        if (kit.type == kits::kTypeSynth)
         {
-            instrument = kit.synthInstrument;
+            hasInstrument = (kit.flags & kits::kKitHasSynth) != 0;
+            if (hasInstrument)
+            {
+                instrument = kit.synthInstrument;
+            }
         }
         else if (m.flags & kits::kHasInstrument)
         {
             instrument = m.instrument;
         }
-        if (instrument < kTotalInstrumentsCount)
+        if (hasInstrument && instrument < kTotalInstrumentsCount)
         {
             snprintf(ui.descriptionText, sizeof(ui.descriptionText), "%s",
                      interfaceGlobals.intrumentsNames[instrument]);
