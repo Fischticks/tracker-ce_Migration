@@ -565,7 +565,10 @@ void cKitMode::openEdit()
 void cKitMode::backToPerformance()
 {
     status = statusNone;
-    eventFunct(eventSwitchToPreviousModule, this, nullptr, nullptr);
+    // The editor and Kit Performance view are two modes of this same module. Reactivate
+    // Kit Mode directly rather than returning to the Pattern Editor beneath the overlay.
+    uint8_t options = 0;
+    eventFunct(eventActivateKitMode, &patternEditor, &options, nullptr);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -964,7 +967,7 @@ static void cancelKitDeleteConfirmation()
 
 static void copyEditorSelection()
 {
-    if (KM->fieldEditActive)
+    if (KM->fieldHasFocus)
     {
         const kits::Kit& kit = kits::kitConst(KM->nav.kit);
         const kits::Member& member = kit.members[KM->nav.pad];
@@ -1104,7 +1107,7 @@ static bool pasteEditorParameter()
 static void pasteEditorSelection()
 {
     bool pasted = false;
-    if (KM->fieldEditActive)
+    if (KM->fieldHasFocus)
     {
         pasted = pasteEditorParameter();
     }
@@ -1220,7 +1223,7 @@ static void functDelete(uint8_t state)
         return;
     }
 
-    if (KM->fieldEditActive)
+    if (KM->fieldHasFocus)
     {
         deleteEditorParameter();
     }

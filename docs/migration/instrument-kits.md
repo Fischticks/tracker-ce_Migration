@@ -275,3 +275,6 @@ and kit-switch cut-off; Kit Editor shell (replaces the placeholder screen); rewr
 `core/source/mtSequencer.{h,cpp}`, `core/source/mtSequencer_patternEdit.cpp`, `tests/host/test_instrumentKits.cpp`, this document.
 Hooks unchanged from the first pass: `core/interface/core/{interfaceDefs.h,interface.cpp}`, `core/interface/patternEditor/fPatternEdit.cpp`,
 `core/FileManager/*`, `custom-firmware.mk` (comment only). All kit code is guarded by `MOD_INSTRUMENT_KITS`.
+
+- Copy, Paste, and Delete follow the focused selection: the focused Pad/Kit grid takes precedence over a parameter that remains armed for rubber-pad editing.
+- Back from the Kit Editor returns to Kit Mode's Pattern overlay (Performance view), not plain Pattern View.

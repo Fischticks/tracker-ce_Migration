@@ -189,8 +189,8 @@ void cKitMode::initDisplayControls()
     descriptionProperties.text = const_cast<char*>("");
     // Align the larger description with the left edge of the unchanged parameter row.
     descriptionProperties.style = controlStyleRightX | controlStyleCenterY | controlStyleFont4;
-    descriptionProperties.x = 400;
-    descriptionProperties.y = 302;
+    descriptionProperties.x = 790;
+    descriptionProperties.y = 312;
     descriptionProperties.w = 780;
     descriptionProperties.h = 28;
     descriptionLabel = display.createControl<cLabel>(&descriptionProperties);
