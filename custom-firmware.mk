@@ -25,14 +25,11 @@ CUSTOM_DEFINES ?= \
     -DMOD_SHIFT_PATTERN_QUANTIZE \
     -DMOD_MIDI_SLOT_SELECT \
     -DMOD_RETRIGGER_FX \
-    -DMOD_EFFECT_BUS
+    -DMOD_EFFECT_BUS \
+    -DMOD_INSTRUMENT_KITS
 
-# Instrument Kit Mode (MOD_INSTRUMENT_KITS) remains opt-in because Tracker+ memory is tight.
-# Enable for a one-off build with ENABLE_INSTRUMENT_KITS=1; the GitHub Actions manual
-# workflow exposes the same option as a checkbox. This does not change the default firmware.
-ifneq ($(filter 1 true TRUE,$(ENABLE_INSTRUMENT_KITS)),)
-CUSTOM_DEFINES += -DMOD_INSTRUMENT_KITS
-endif
+# Instrument Kit Mode is part of the V004 default firmware build.
+# V003 remains the Kit-free CE compatibility baseline.
 # Details: docs/migration/instrument-kits.md
 
 # Effect Bus (Bus FX 1-3, Send 1-3, Master FX, input routing, and their screens).

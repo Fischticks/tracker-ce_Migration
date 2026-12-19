@@ -1,6 +1,6 @@
 # Instrument Kit Mode — framework reconciled with the accepted design
 
-Branch **V003**, flag `MOD_INSTRUMENT_KITS` (**off by default**, not in `CUSTOM_DEFINES`). Companion specifications live in
+Branch **V004**. `MOD_INSTRUMENT_KITS` is included in `CUSTOM_DEFINES` by default; there is no per-build Kit option. V003 is the Kit-free CE compatibility baseline. Companion specifications live in
 `Fischticks/ChatGPT_Prototyping` under `Instrument_Kits/` (Design_Decisions, Feature_Concept, Kit_Trigger_Architecture, Kit_Editor_UI,
 Design_History); they are authoritative for intended behaviour and are not copied here. Status labels: **Implemented** = in this
 branch and compiled; **Host-tested** = covered by `tests/host/test_instrumentKits.cpp`; **Not verified** = no automated or hardware
@@ -173,9 +173,9 @@ Toolchain: xPack arm-none-eabi-gcc 10.3.1, default feature list.
 | Check | Result |
 |---|---|
 | Host test (`tests/host/test_instrumentKits.cpp`) | Previous recorded result: **824 checks, 0 failures**; latest mutation/navigation additions have **not yet been run** |
-| Tracker+ default + `MOD_INSTRUMENT_KITS` | compiles and links |
-| Tracker+ default (flag off) | compiles and links; RAM regions identical to baseline |
-| Tracker Mini default + `MOD_INSTRUMENT_KITS` | compiles and links |
+| V004 Tracker+ default (Kit enabled) | previously compiled and linked; latest changes require a fresh build |
+
+| V004 Tracker Mini default (Kit enabled) | previously compiled and linked; latest changes require a fresh build |
 
 The host test covers (kitData only): unused kit untyped; first assignment sets the type, mismatch rejected; selection cannot type or
 dirty (no such operation); reset/delete returns to untyped; safe mutation API boundary/clear semantics (new tests not yet run);
@@ -212,15 +212,15 @@ Shift selects Pads 9-16 while the temporary Pad selector context is active.
 
 ## 10. Memory (Tracker+)
 
-Baseline V003 default build: DTC 359,652 B (796 B free), external RAM 67,103,972 B (4,892 B free).
+V003 Kit-free baseline: DTC 359,652 B (796 B free), external RAM 67,103,972 B (4,892 B free). V004 includes Kit Mode by default.
 
 | Build | DTC used (free) | External used (free) | ITC | OC |
 |---|---|---|---|---|
-| baseline / flag **off** | 359,652 B (796 B) — identical | 67,103,972 B (4,892 B) — identical | 91,736 B | 23,596 B |
-| flag **on** | 359,884 B (**564 B**) | 67,106,468 B (**2,396 B**) | 91,760 B | 23,596 B |
-| Mini, flag on | 360,276 B | 67,106,468 B | 91,744 B | 23,596 B |
+| V003 baseline (Kit-free) | 359,652 B (796 B) | 67,103,972 B (4,892 B) | 91,736 B | 23,596 B |
+| V004 Tracker+ (Kit enabled by default) | 359,884 B (**564 B**) | 67,106,468 B (**2,396 B**) | 91,760 B | 23,596 B |
+| V004 Tracker Mini (Kit enabled by default) | 360,276 B | 67,106,468 B | 91,744 B | 23,596 B |
 
-Flag on costs **+232 B DTC** and **+2,496 B external RAM** (+72 B DTC and +1,088 B external over the first-pass build, from the editor
+Including Kit Mode costs **+232 B DTC** and **+2,496 B external RAM** (+72 B DTC and +1,088 B external over the first-pass build, from the editor
 shell's text and colour buffers and the preview/event state). External RAM is the balancing pool (sample memory shrinks by the same
 amount), DTC is the tight region. Flag-off identity is shown by the region sizes, not by a binary diff. No Mini flag-off comparison.
 
@@ -260,9 +260,9 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 - Kit member edits, clipboard operations, and Delete currently change runtime data. The editor actions are not yet connected
   to the Kit sidecar save/dirty workflow, so these changes are not yet persistent across project reloads.
 - The latest pad-value mapping, audition, instrument-order, octave-jog, and description-layout refinements have not yet had a
-  host-test run or firmware build. The latest source must be manually built with `MOD_INSTRUMENT_KITS` enabled before device testing.
+  host-test run or firmware build. The latest V004 source must be manually built; Kit Mode is enabled in the default V004 configuration.
 - Audition limits in section 5; Kit events are monophonic on the cursor track. Realtime path overhead has not been measured.
-- The default CI build does not compile the feature flag; feature-specific firmware validation remains a manual build.
+- V004's manual firmware workflow builds Kit Mode as part of the default configuration; V003 remains Kit-free.
 ## 12. What Task 01 changed relative to `888b1db`
 
 Removed the implicit Sample type and the select-initialises-and-persists rule; sidecar v1 → v2; added `trigger()`/`ModeSink` shared
@@ -274,7 +274,7 @@ and kit-switch cut-off; Kit Editor shell (replaces the placeholder screen); rewr
 `core/source/kitData.{h,cpp}`, `core/FileManager/KitsStorage.{h,cpp}` (unchanged this task), `core/interface/kitMode/{kitMode.h,fKitMode.cpp,gKitMode.cpp}`,
 `core/source/mtSequencer.{h,cpp}`, `core/source/mtSequencer_patternEdit.cpp`, `tests/host/test_instrumentKits.cpp`, this document.
 Hooks unchanged from the first pass: `core/interface/core/{interfaceDefs.h,interface.cpp}`, `core/interface/patternEditor/fPatternEdit.cpp`,
-`core/FileManager/*`, `custom-firmware.mk` (comment only). All kit code is guarded by `MOD_INSTRUMENT_KITS`.
+`core/FileManager/*`, `custom-firmware.mk` (default feature definition). All kit code is guarded by `MOD_INSTRUMENT_KITS`.
 
 - Copy, Paste, and Delete follow the focused selection: the focused Pad/Kit grid takes precedence over a parameter that remains armed for rubber-pad editing.
 - Back from the Kit Editor restores the Pattern Editor input map in place and returns to Kit Mode's Pattern overlay (Performance view), preserving the active Kit Mode module and selected Kit/Pad.

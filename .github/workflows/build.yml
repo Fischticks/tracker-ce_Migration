@@ -3,12 +3,6 @@ name: Build Tracker CE Firmware
 on:
   # Firmware builds are deliberately opt-in. Use Actions -> Run workflow.
   workflow_dispatch:
-    inputs:
-      enable_instrument_kits:
-        description: 'Build with the experimental Instrument Kits feature (Tracker+ memory is tight)'
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -82,20 +76,14 @@ jobs:
           /tmp/test_performancePatternTimeline
 
       - name: Run Instrument Kits data and navigation host test
-        if: github.ref_name == 'V003' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'V003')
+        if: github.ref_name == 'V004' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'V004')
         run: |
           g++ -std=c++17 -Wall -Wextra -DMOD_INSTRUMENT_KITS -DKIT_DATA_HOST_TEST -Icore/source tests/host/test_instrumentKits.cpp core/source/kitData.cpp -o /tmp/test_instrumentKits
           /tmp/test_instrumentKits
 
       - name: Build Original Tracker, Tracker+, and Tracker Mini firmware
-        env:
-          ENABLE_INSTRUMENT_KITS: ${{ inputs.enable_instrument_kits }}
         run: |
           set -o pipefail
-          if [[ "${ENABLE_INSTRUMENT_KITS}" == "true" ]]; then
-            echo "Instrument Kits enabled for this workflow run. Cleaning first to prevent stale feature-flag objects."
-            make clean
-          fi
           POSTFIX_ARGS=""
           if [[ "${{ github.ref }}" != refs/tags/v* ]]; then
             SHORT_SHA=$(git rev-parse --short=7 HEAD)
