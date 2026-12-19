@@ -998,6 +998,7 @@ static void functEditorShortcut(uint8_t button, uint8_t state)
     {
         case interfaceButtonNote: index = 0; field = cKitMode::fieldNote; break;
         case interfaceButtonInstr: index = 1; field = cKitMode::fieldInstrument; break;
+        // The physical VOL key is Pattern FX1; the physical FX key is Pattern FX2.
         case interfaceButtonFx2: index = 2; field = cKitMode::fieldFx1; break;
         case interfaceButtonFx1: index = 3; field = cKitMode::fieldFx2; break;
         default: return;
