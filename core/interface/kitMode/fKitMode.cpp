@@ -64,7 +64,8 @@ struct EditorClipboard
 };
 
 // Keep the full-Kit clipboard out of the already tight DTC RAM region.
-__NOINIT(EXTERNAL_RAM) EditorClipboard editorClipboard;
+__NOINIT(EXTERNAL_RAM)
+EditorClipboard editorClipboard;
 } // namespace
 
 // ---------------------------------------------------------------------------------------------
