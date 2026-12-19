@@ -134,6 +134,8 @@ bool cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
 
 void cKitMode::enterPatternMode()
 {
+    // Clear the normal Shift mute-button presentation before taking over the eight labels.
+    patternEditor.refreshEditState();
     patternModeActive = true;
     chordLatch = true; // the chord that entered the overlay must not immediately open the editor
     status = statusNone;
