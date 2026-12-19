@@ -1,11 +1,7 @@
 name: Build Tracker CE Firmware
 
 on:
-  push:
-    branches: [ main, V001, V003 ]
-    tags: [ 'v*' ]
-  pull_request:
-    branches: [ main, V001, V003, 'migration/**' ]
+  # Firmware builds are deliberately opt-in. Use Actions -> Run workflow.
   workflow_dispatch:
     inputs:
       enable_instrument_kits:
@@ -18,9 +14,9 @@ permissions:
   contents: write
   pull-requests: write
 
-# Supersede stale builds when the same PR receives another commit.
+# Only manually requested firmware builds participate in concurrency control.
 concurrency:
-  group: firmware-validation-${{ github.event.pull_request.number || github.ref }}
+  group: firmware-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
