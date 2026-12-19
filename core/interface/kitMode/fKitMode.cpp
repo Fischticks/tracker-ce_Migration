@@ -1149,7 +1149,7 @@ static void functDelete(uint8_t state)
     else if (KM->nav.focus == kits::kFocusKit)
     {
         KM->kitDeleteConfirmationPending = true;
-        mtPopups.showInfoPopup("Delete this Kit?", "Delete again: confirm / Copy or arrows: cancel");
+        mtPopups.showInfoPopup("Delete this Kit?", "Delete again: yes; Copy/arrow: cancel");
     }
     else
     {
