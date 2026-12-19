@@ -1042,9 +1042,24 @@ class Sequencer
         kKitStepRefusedIncompatibleTrack, // Sample instrument on a non-Sample track
         kKitStepRefusedNoSelection,
     };
+    enum KitAuditionResult : uint8_t
+    {
+        kKitAuditionPreview = 0, // played through the ordinary Preview path (selection playback)
+        kKitAuditionDirect,      // sequencer is playing: Preview is ignored by design, direct note-on used
+        kKitAuditionNoSound,     // no Note / no resolved instrument
+        kKitAuditionRefusedIncompatibleTrack,
+        kKitAuditionRefusedNoSelection,
+        kKitAuditionUnavailableWhileRecording, // Preview is ignored during playback and the direct path would record
+    };
+    // Realtime recording (note-on / note-off pair) and the direct-audition fallback.
     void kitNoteOn(const kits::Trigger& trigger);
     void kitNoteOff(const kits::Trigger& trigger);
+    // Audition = Preview of the equivalent Pattern step; never writes Pattern data.
+    KitAuditionResult kitAudition(const kits::Trigger& trigger, uint8_t track, uint8_t step);
+    // Step Recording: replaces the whole destination note event.
     KitStepResult kitStepEntry(const kits::Trigger& trigger);
+    // Stops a Kit Preview that is still sounding (kit switch cut-off). Recording is not affected.
+    void kitStopPreview();
 #endif
     void updateTrackLengths(strPattern* pattern);
 
@@ -1108,6 +1123,15 @@ class Sequencer
         uint8_t fxType[2] = { 0, 0 };
         uint8_t fxValue[2] = { 0, 0 };
     } kitOverride;
+
+    // One-shot synthetic step consumed by play_microStep in place of the pattern step (Kit Audition).
+    struct strKitPreview
+    {
+        bool pending = false;
+        uint8_t row = 0;
+        strPattern::strTrack::strStep step;
+    } kitPreview;
+    int8_t kitScaledVolume(const kits::Trigger& trigger);
 #endif
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
     struct strStepQuantize

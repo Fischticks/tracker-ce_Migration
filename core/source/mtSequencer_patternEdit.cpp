@@ -2256,12 +2256,40 @@ AUDIO_CORE_RAM uint8_t Sequencer::isTrackEngineMuted(uint8_t track)
 
 #ifdef MOD_INSTRUMENT_KITS
 // ---------------------------------------------------------------------------------------------
-// Instrument Kit entry points
+// Instrument Kit entry points (see docs/migration/instrument-kits.md)
 // ---------------------------------------------------------------------------------------------
+
+namespace
+{
+// Builds the Pattern step a Kit trigger is equivalent to: only what the member stores is set,
+// everything else has the ordinary empty-step value.
+void buildKitStep(Sequencer& seq,
+                  const kits::Trigger& t,
+                  int8_t scaledVelocity, // already instrument-scaled by the caller; ignored if no velocity
+                  Sequencer::strPattern::strTrack::strStep& step)
+{
+    const kits::StepEvent e = kits::toStepEvent(t);
+    seq.clearStep(&step); // start from an empty step: absent member fields stay absent
+    step.note = e.note;
+    step.instrument = e.instrument;
+    if (e.hasVelocity)
+    {
+        step.volume = scaledVelocity;
+    }
+    for (uint8_t slot = 0; slot < 2; slot++)
+    {
+        if (e.fxSet[slot])
+        {
+            step.fx[slot].type = e.fxType[slot];
+            step.fx[slot].value = e.fxValue[slot];
+        }
+    }
+}
+} // namespace
 
 void Sequencer::kitNoteOn(const kits::Trigger& trigger)
 {
-    if (!trigger.valid)
+    if (!trigger.hasNote || !trigger.instrumentResolved)
     {
         return;
     }
@@ -2276,11 +2304,11 @@ void Sequencer::kitNoteOn(const kits::Trigger& trigger)
         kitOverride.fxValue[f] = trigger.fxValue[f];
     }
 
-    // Realtime recording uses the existing realtime path; otherwise audition only (this path never
-    // writes the pattern outside realtime recording).
+    // Realtime recording: the existing realtime branch (non-destructive, ordinary quantize, held-note
+    // tracking, note-off marker). Not recording: the direct audition fallback (sequencer playing).
     handleNoteOn(isRec() ? GRID_OUTSIDE_PATTERN : GRID_INSIDE_PATTERN,
                  trigger.note,
-                 trigger.hasVelocity ? static_cast<int8_t>(trigger.velocity) : 127,
+                 trigger.hasVelocity ? static_cast<int8_t>(trigger.velocity) : -1,
                  trigger.eventId);
 
     kitOverride.active = false;
@@ -2302,15 +2330,83 @@ void Sequencer::kitNoteOff(const kits::Trigger& trigger)
     }
 }
 
+// Step volume equivalent to the member velocity, scaled the same way as ordinary live entry.
+int8_t Sequencer::kitScaledVolume(const kits::Trigger& trigger)
+{
+    if (!trigger.hasVelocity) return -1;
+    const int scaled = mapClamped<int>(trigger.velocity, 0, 127, 0, getInstrumentVelo(trigger.instrument));
+    return velocityToVolume(scaled);
+}
+
+Sequencer::KitAuditionResult Sequencer::kitAudition(const kits::Trigger& trigger, uint8_t track, uint8_t step)
+{
+    if (!trigger.hasNote || !trigger.instrumentResolved)
+    {
+        return kKitAuditionNoSound; // IK-D49: no Note, no sound. Stored data is untouched.
+    }
+    if (track >= kAllTracks || step > MAXSTEP)
+    {
+        return kKitAuditionRefusedNoSelection;
+    }
+    // Provisional track policy (decision C deferred): never redirect a Sample instrument.
+    if (isSampleInstrument(trigger.instrument) && !isSampleTrack(track))
+    {
+        return kKitAuditionRefusedIncompatibleTrack;
+    }
+
+    if (player.isPlay && !player.selectionMode)
+    {
+        // Ordinary Preview (playSelection) is ignored while the pattern is playing, so the pattern
+        // player cannot be borrowed. Fall back to the direct note path and report it. While recording
+        // the direct path would write the pattern, so Audition is unavailable then.
+        if (isRec())
+        {
+            return kKitAuditionUnavailableWhileRecording;
+        }
+        kitNoteOn(trigger);
+        return kKitAuditionDirect;
+    }
+
+    // Preview of the equivalent step: the player consumes this synthetic step instead of the pattern
+    // step at the cursor. playSelection() needs a selection; the Pattern selection is restored
+    // immediately afterwards, so no Pattern state changes.
+    buildKitStep(*this, trigger, kitScaledVolume(trigger), kitPreview.step);
+    kitPreview.row = track;
+    kitPreview.pending = true;
+
+    const strSelection savedSelection = selection;
+    selection.firstStep = selection.lastStep = step;
+    selection.firstTrack = selection.lastTrack = track;
+    playSelection();
+    selection = savedSelection;
+
+    if (!(player.isPlay && player.selectionMode))
+    {
+        kitPreview.pending = false;
+        return kKitAuditionNoSound;
+    }
+    return kKitAuditionPreview;
+}
+
+void Sequencer::kitStopPreview()
+{
+    kitPreview.pending = false;
+    if (player.isPlay && player.selectionMode && !isRec())
+    {
+        stop();
+    }
+}
+
 Sequencer::KitStepResult Sequencer::kitStepEntry(const kits::Trigger& trigger)
 {
     strSelection* sel = &selection;
-    if (!trigger.valid || !isSelectionCorrect(sel) || !isSingleSelection(sel))
+    if (!trigger.hasNote || !trigger.instrumentResolved || !isSelectionCorrect(sel) ||
+        !isSingleSelection(sel))
     {
         return kKitStepRefusedNoSelection;
     }
 
-    // The member's instrument is never silently replaced: a Sample instrument only goes on a Sample track.
+    // Provisional track policy (decision C deferred): never redirect a Sample instrument.
     if (isSampleInstrument(trigger.instrument) && !isSampleTrack(sel->firstTrack))
     {
         return kKitStepRefusedIncompatibleTrack;
@@ -2334,31 +2430,9 @@ Sequencer::KitStepResult Sequencer::kitStepEntry(const kits::Trigger& trigger)
 
     strPattern::strTrack::strStep* step = &currentPattern->track[sel->firstTrack].step[sel->firstStep];
 
-    if (kits::kStepEntryReplacesNoteInstrument || step->isNoteEmpty())
-    {
-        step->note = trigger.note;
-        step->instrument = trigger.instrument;
-    }
-
-    if (trigger.hasVelocity)
-    {
-        const int scaled = mapClamped<int>(trigger.velocity, 0, 127, 0, getInstrumentVelo(step->instrument));
-        step->volume = velocityToVolume(scaled);
-    }
-
-    for (uint8_t f = 0; f < 2; f++)
-    {
-        if (!trigger.hasFx[f])
-        {
-            continue;
-        }
-        const uint8_t slot = f == 0 ? 1 : 0; // displayed FX1 = fx[1], FX2 = fx[0]
-        if (kits::kStepEntryReplacesAssignedFx || step->fx[slot].type == 0)
-        {
-            step->fx[slot].type = trigger.fxType[f];
-            step->fx[slot].value = trigger.fxValue[f];
-        }
-    }
+    // Confirmed policy: the Kit member replaces the WHOLE destination note event (Note, Instrument,
+    // Velocity, FX1, FX2, microtiming). Absent optional fields end up absent, never stale.
+    buildKitStep(*this, trigger, kitScaledVolume(trigger), *step);
 
 #ifdef MOD_SHIFT_PATTERN_QUANTIZE
     if (sqMicromove != -2)

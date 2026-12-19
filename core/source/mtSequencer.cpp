@@ -297,6 +297,16 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         memcpy((uint8_t*)&stepToSend,
                (uint8_t*)&patternRow.step[playerRow.actual_pos],
                sizeof(strPattern::strTrack::strStep));
+#ifdef MOD_INSTRUMENT_KITS
+        if (kitPreview.pending && kitPreview.row == row)
+        {
+            // Kit Audition: Preview of a synthetic step instead of the pattern step (nothing is written).
+            memcpy((uint8_t*)&stepToSend,
+                   (uint8_t*)&kitPreview.step,
+                   sizeof(strPattern::strTrack::strStep));
+            kitPreview.pending = false;
+        }
+#endif
 
         if (isCustomPlayMode(row))
         {
@@ -3492,10 +3502,10 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
   int16_t source)  // nr pada, jesli midi to source = nuta+100,
 {
 #ifdef MOD_INSTRUMENT_KITS
-    if (kitOverride.active)
+    if (kitOverride.active && kitOverride.hasVelocity)
     {
         // Kit member velocity is honoured independently of the global Record Velocity setting.
-        velocity = kitOverride.hasVelocity ? static_cast<int8_t>(kitOverride.velocity) : 127;
+        velocity = static_cast<int8_t>(kitOverride.velocity);
     }
     else
 #endif
@@ -3756,6 +3766,11 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                         // The destination is guaranteed empty (checked above), so this never overwrites.
                         if (kitOverride.hasVelocity)
                         {
+                            step->volume = velocityToVolume(velocity);
+                        }
+                        else if (recVelocity())
+                        {
+                            // No member velocity: ordinary realtime semantics (global Record Velocity).
                             step->volume = velocityToVolume(velocity);
                         }
                         for (uint8_t f = 0; f < 2; f++)
