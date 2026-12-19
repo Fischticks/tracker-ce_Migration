@@ -361,12 +361,13 @@ int main()
 
         nav.selectKit(4); // Performance Mode has deliberately different semantics
         CHECK(nav.kit == 4 && nav.pad == 0);
+        nav.selectPad(6); // selected-member history is retained separately from lastPlayed[]
         nav.enter(12);
         CHECK(nav.pad == 11); // Performance re-entry restores last-played Pad
         nav.enter(0);
         CHECK(nav.pad == 0); // no last-played Pad: Pad 1
         nav.enterEditor();
-        CHECK(nav.kit == 4 && nav.pad == 0 && nav.focus == kFocusPad);
+        CHECK(nav.kit == 4 && nav.pad == 6 && nav.focus == kFocusPad); // editor history remains independent
     }
 
     // ---- serialisation round trip, no-sidecar / damaged behaviour ----
