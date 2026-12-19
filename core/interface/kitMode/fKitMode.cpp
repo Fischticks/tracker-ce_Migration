@@ -338,7 +338,9 @@ kits::Mode currentMode()
 void cKitMode::pressMember(uint8_t button, uint8_t member)
 {
     lastPlayed[nav.kit] = member + 1;
-    nav.pad = member;
+    // A Kit Mode pad press is the latest member selection for this Kit. Store it
+    // through the same per-Kit selection path used by the editor so entry restores it.
+    nav.selectPad(member);
 
     KitModeSink sink;
     kits::Trigger trigger;
