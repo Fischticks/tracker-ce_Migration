@@ -828,7 +828,9 @@ void cKitMode::openEditorPopup(EditorField field)
             if (member.flags & flag)
             {
                 const int nameIndex = interfaceGlobals.fxIdToName(member.fxType[slot]);
-                mtProject.values.lastUsedFx = nameIndex > 0 ? nameIndex - 1 : 0;
+                const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
+                mtProject.values.lastUsedFx =
+                  nameIndex < fxCount ? static_cast<uint8_t>(nameIndex) : 0;
             }
             mtPopups.showStepPopup(stepPopupFx, mtProject.values.lastUsedFx);
             break;
