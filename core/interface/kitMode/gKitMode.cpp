@@ -390,7 +390,22 @@ void cKitMode::refreshEditor()
                                  controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
         display.setControlValue(label[column], 1);
         display.setControlColors(label[column], display.getTheme().activeLabelsColors);
-        display.setControlText(label[column], kits::kEditorLabels[column]);
+        const char* functionLabel = kits::kEditorLabels[column];
+        if (functionSelectMode)
+        {
+            if (nav.focus == kits::kFocusKit)
+            {
+                snprintf(ui.patternLabelText[column], sizeof(ui.patternLabelText[column]), "K%d", column + 1);
+            }
+            else
+            {
+                const uint8_t pad = static_cast<uint8_t>(column +
+                  (editorShiftHeld ? kits::kBankSize : 0));
+                snprintf(ui.patternLabelText[column], sizeof(ui.patternLabelText[column]), "P%02d", pad + 1);
+            }
+            functionLabel = ui.patternLabelText[column];
+        }
+        display.setControlText(label[column], const_cast<char*>(functionLabel));
         display.setControlText2(label[column], "");
         display.setControlShow(label[column]);
         display.refreshControl(label[column]);
