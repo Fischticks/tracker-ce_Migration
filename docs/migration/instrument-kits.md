@@ -185,9 +185,10 @@ three modes and only the active one runs; whole-event replacement model includin
 held-release identity and kit-switch cut-off; both-modifier chord inert; editor labels/order, focus exclusivity, navigation,
 last-played restore, inert operations; serialisation round trip, v1/damaged files, sanitising.
 
-**Not covered by any automated test and not performed:** Audition not mutating Pattern/undo/selection/recording position; Realtime
+**Not covered by any automated test:** Audition not mutating Pattern/undo/selection/recording position; Realtime
 non-destructiveness; Step and Realtime Quantize behaviour; recording continuity across a kit switch; editor rendering and highlight;
-save/open round trip on a device; any hardware or emulator run. These live in sequencer/display code that cannot be built on the host.
+save/open round trip on a device; the latest source-only pad mapping, audition note-off, instrument-order, octave-jog, and
+description-layout refinements on hardware. These live in sequencer/display code that cannot be built on the host.
 
 ## 9. Deferred and unresolved (no policy invented)
 
@@ -226,8 +227,9 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 ## 11. Current implementation status and limitations
 
 - The Pattern overlay, Shift+Instrument entry gesture, Kit Editor mockup appearance, physical parameter editing, and held-key
-  selectors have been confirmed on Tracker hardware by the user. The popup-label restoration, contextual selector, description, clipboard, and Delete changes are committed in source
-  but have not yet been built or hardware-tested.
+  selectors have been confirmed on Tracker hardware by the user. The user has also confirmed the entry/navigation flow, temporary
+  selector contexts, and Copy/Paste/Delete actions. The latest refinements listed below are committed in source but await a new
+  manual firmware build and hardware test.
 - Parameter editing: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note,
   Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder (and Shift+up/down) changes
   Note in octave steps; Shift+encoder cycles FX type while editing FX1/FX2.
@@ -235,7 +237,8 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
   to 0-127), not strike velocity. Instrument uses the corresponding instrument bank. FX values use pad position across each
   effect's `getFxMin()` / `getFxMax()` range, matching the Pattern Editor's pad-value convention.
 - A rubber-pad parameter edit auditions the updated selected Kit Pad through the shared Preview path. Empty or note-less
-  members remain silent. The existing Preview limitations in section 5 still apply.
+  members remain silent. When normal Pattern playback requires the direct audition fallback, the audition is held until the
+  originating rubber-pad or Audition-button release. The existing Preview limitations in section 5 still apply.
 - The full Instrument selector is ordered Sample instruments, MIDI channels, then Synth instruments. Its displayed positions
   now map directly to the global instrument indices used by Kit data; Synth detail labels display Synth 1-3 rather than the
   global instrument number.
