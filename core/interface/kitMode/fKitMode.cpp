@@ -669,7 +669,9 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
 
             const int minValue = sequencer.getFxMin(fxType);
             const int maxValue = sequencer.getFxMax(fxType);
-            int value = changeFxType ? fxValue : fxValue + delta;
+            int value = changeFxType
+                           ? ((member.flags & flag) ? fxValue : sequencer.getFxDefault(fxType))
+                           : fxValue + delta;
             if (value < minValue) value = minValue;
             if (value > maxValue) value = maxValue;
             fxValue = static_cast<uint8_t>(value);
