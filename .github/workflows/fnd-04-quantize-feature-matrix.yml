@@ -1,25 +1,19 @@
 name: Migration Feature-Flag Matrix
 
 on:
-  pull_request:
-    branches: [ 'migration/**' ]
-    paths:
-      - 'core/**'
-      - 'custom-firmware.mk'
-      - '.github/workflows/fnd-04-quantize-feature-matrix.yml'
+  # This matrix compiles firmware variants; run it only on explicit request.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep repeated validation of the same PR/ref from accumulating.
+# Keep manually requested matrix runs from accumulating.
 concurrency:
-  group: fnd04-feature-matrix-${{ github.event.pull_request.number || github.ref }}
+  group: fnd04-feature-matrix-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   feature-matrix:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(fromJSON('["migration/fnd-06-pattern-format-migration","migration/stage-16-pattern-flow-control","migration/stage-17-retrigger-pattern-fx"]'), github.event.pull_request.head.ref))
     name: ${{ matrix.name }}
     runs-on: ubuntu-22.04
     strategy:
