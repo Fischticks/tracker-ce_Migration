@@ -6,16 +6,11 @@
 #include "core/modulesBase.h"
 #include "kitData.h"
 
-// Instrument Kit Mode: a performance view reached from Pattern with Shift + Instrument.
-//
-// Input model (the eight physical buttons below the screen, interfaceButton0..7):
-//   layer        = f(Shift held, Instrument held), evaluated on every button event
-//   neither      : members 1-8
-//   Shift        : members 9-16 (momentary)
-//   Instrument   : buttons 1-8 select kits 1-8 (hold layer, not a toggle)
-//   both         : reserved for the Shift+Instrument chord (Kit Edit); the 8 buttons are inert
-// A held member keeps the identity it had at press time (kits::Trigger copy), so its note-off is
-// correct even when the layer changes before release.
+// Instrument Kit Mode is an overlay on the existing Pattern Editor. It remaps only the eight
+// function buttons and their labels; the Pattern view and its other controls remain active.
+// Holding Shift selects Pads 9-16; holding Instrument selects Kits 1-8. A second
+// Shift+Instrument chord opens the separate Kit Editor module.
+// A held member keeps its press-time identity so note-off remains correct across layer changes.
 class cKitMode : public ModuleBase
 {
   public:
@@ -27,8 +22,7 @@ class cKitMode : public ModuleBase
 
     enum Screen : uint8_t
     {
-        screenPerformance = 0,
-        screenEdit, // placeholder: no editing is implemented, only Back
+        screenEdit = 0,
     };
 
     using Layer = kits::Layer;
@@ -55,7 +49,11 @@ class cKitMode : public ModuleBase
 
     // ---- input ----
     void onButton(uint8_t button, uint8_t state);
-    void onModifier(uint8_t modifierButton, uint8_t state);
+    bool onModifier(uint8_t modifierButton, uint8_t state);
+    void enterPatternMode();
+    void leavePatternMode();
+    bool isPatternModeActive() const { return patternModeActive; }
+    void refreshPatternButtons();
     void releaseAllMembers();
     void pressMember(uint8_t button, uint8_t member);
     void releaseMember(uint8_t button);
@@ -70,7 +68,6 @@ class cKitMode : public ModuleBase
     // ---- display ----
     void showScreen();
     void refresh(bool force);
-    void refreshPerformance(Layer layer);
     void refreshEditor();
     void showEditorControls(bool show);
 
@@ -79,14 +76,14 @@ class cKitMode : public ModuleBase
     kits::EditorNav nav;            // selected kit / pad / focus (pure, host-tested)
     uint8_t lastPlayed[8] = {};     // per kit: last pressed member + 1, 0 = none (runtime only)
     Screen screen = screenPerformance;
-    bool chordLatch = false; // set on entry: the entering Shift+Instrument press must not open Kit Edit
+    bool chordLatch = false; // suppresses the entry chord until both modifiers have been released
+    bool patternModeActive = false;
     bool dirty = true;
     Status status = statusNone;
 
     kits::HeldTable held; // identity captured at press time, closed exactly once
 
-    // controls
-    hControl body[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    // Kit Editor controls. The Pattern overlay reuses patternEditor.label[] instead.
     hControl label[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     hControl bgLabel = -1;
     // Kit Editor shell controls
@@ -97,10 +94,6 @@ class cKitMode : public ModuleBase
     // Display text buffers live in external RAM (see gKitMode.cpp): DTC has < 1 KB of headroom.
     struct UiText
     {
-        char bodyTitle[8][8];
-        char bodyDetail[8][14];
-        char labelTitle[8][8];
-        char labelDetail[8][8];
         char titleText[32];
         char rightText[24];
         // Kit Editor shell: per-cell colours {text, background, border, text2} and cell texts
@@ -110,7 +103,6 @@ class cKitMode : public ModuleBase
         char detailName[5][12];
         char detailValue[5][12];
     };
-    Layer shownLayer = layerBank1;
 };
 
 extern cKitMode kitMode;
