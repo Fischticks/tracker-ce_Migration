@@ -223,7 +223,7 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
   persistence remain unverified on device.
 - Kit Editor parameter input is now wired in source: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note, Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder cycles FX type while editing FX1/FX2. Physical pads set Note from the configured pad-note map, Velocity from strike velocity, Instrument from the corresponding instrument bank, or FX value from strike velocity.
 - Pad Select / Kit Select exits parameter-edit focus and returns to the corresponding grid navigation. The accepted five field controls remain visually unchanged.
-- Held-key popup selectors, field-specific delete/clear shortcuts, and Kit sidecar persistence are not yet wired; current edits are runtime data only and should be tested before leaving/powering off.
+- Held-key Note, Instrument, and FX-type selectors now use the shared Pattern step-popup UI. FX values use each effect's `getFxMin()` / `getFxMax()` limits for encoder and pad-strike editing; the selected field receives a visible focus border, and Pad / Kit selection borders are thicker. Edits remain runtime-only until Kit sidecar persistence is connected.
 - The latest safe-mutation API, input wiring, and last-selected-Pad regression fix have not yet had a host-test run or a firmware build.
 - Audition limits in section 5; kit events are monophonic on the cursor track.
 - Realtime path adds a few comparisons only when the flag is compiled in; timing not measured.
