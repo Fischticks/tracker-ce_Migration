@@ -246,8 +246,9 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 - The contextual description line above the five fixed parameter cells is right-aligned. The five parameter cells' appearance
   and size remain unchanged.
 - Pad Select separates grid focus from the armed parameter: the Pad grid receives red focus and arrow navigation, while the
-  last edited parameter remains armed with a green border and continues to accept rubber-pad edits. The Pad/Kit function
-  selector context remains available during arrow navigation. Kit Select exits parameter editing.
+  last edited parameter remains armed with a green border and continues to accept rubber-pad edits. Arrow navigation exits the
+  temporary function-button selector mapping but keeps Pad grid focus, so arrows continue to select Pads and the normal function
+  buttons are restored. Kit Select exits parameter editing.
 - Copy copies a complete Pad or complete Kit, or the active parameter value when parameter-edit focus is active. Shift+Copy
   pastes the matching clipboard item. Kit paste replaces the destination Kit including its type. The clipboard lives in
   external RAM, survives Kit switching, and is cleared when leaving the editor.

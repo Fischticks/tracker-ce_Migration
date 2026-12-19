@@ -669,6 +669,8 @@ void cKitMode::onArrow(uint8_t arrowButton)
         cancelKitDeleteConfirmation();
     }
     status = statusNone;
+    // Restore normal function-button actions, but keep the Pad/Kit grid as arrow focus.
+    functionSelectMode = false;
     if (fieldHasFocus)
     {
         if (arrowButton == interfaceButtonLeft)
