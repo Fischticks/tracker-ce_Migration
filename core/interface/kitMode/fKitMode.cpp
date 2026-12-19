@@ -1027,6 +1027,11 @@ static void restoreEditorInputHandlers()
     mtInterface.ip->setButtonObj(interfaceButtonInstr, functEditorShortcut);
     mtInterface.ip->setButtonObj(interfaceButtonFx1, functEditorShortcut);
     mtInterface.ip->setButtonObj(interfaceButtonFx2, functEditorShortcut);
+    mtInterface.ip->setButtonObj(interfaceButtonShift, functShiftButton);
+    for (uint8_t column = 0; column < kits::kBankSize; ++column)
+    {
+        mtInterface.ip->setButtonObj(interfaceButton0 + column, functEightButtons);
+    }
     mtInterface.ip->setButtonObj(interfaceButtonLeft, buttonPress, functArrow);
     mtInterface.ip->setButtonObj(interfaceButtonRight, buttonPress, functArrow);
     mtInterface.ip->setButtonObj(interfaceButtonUp, buttonPress, functArrow);
