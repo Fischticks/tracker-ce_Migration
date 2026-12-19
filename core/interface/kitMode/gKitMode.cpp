@@ -380,8 +380,19 @@ void cKitMode::refreshEditor()
     // ---- eight function buttons, exact physical order (IK-D41) ----
     for (uint8_t column = 0; column < 8; ++column)
     {
+        // Step popups hide the shared display controls. Restore the complete Kit Editor
+        // presentation here; refreshing text alone leaves these labels hidden (and can
+        // expose the cleared black background) after the Shift+Note popup closes.
+        display.setControlStyle(label[column],
+                                controlStyleCenterX | controlStyleCenterY | controlStyleFont3 |
+                                  controlStyleShow);
+        display.setControlStyle2(label[column],
+                                 controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
+        display.setControlValue(label[column], 1);
+        display.setControlColors(label[column], display.getTheme().activeLabelsColors);
         display.setControlText(label[column], kits::kEditorLabels[column]);
         display.setControlText2(label[column], "");
+        display.setControlShow(label[column]);
         display.refreshControl(label[column]);
     }
 }
