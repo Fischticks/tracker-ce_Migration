@@ -482,8 +482,14 @@ void cKitMode::onEditorButton(uint8_t button)
     switch (kits::editorActionFor(button))
     {
         case kits::kActAudition: auditionSelectedPad(); break;
-        case kits::kActPadSelect: nav.setFocus(kits::kFocusPad); break;
-        case kits::kActKitSelect: nav.setFocus(kits::kFocusKit); break;
+        case kits::kActPadSelect:
+            fieldEditActive = false;
+            nav.setFocus(kits::kFocusPad);
+            break;
+        case kits::kActKitSelect:
+            fieldEditActive = false;
+            nav.setFocus(kits::kFocusKit);
+            break;
         case kits::kActBack: backToPerformance(); break;
         case kits::kActReserved: status = statusReserved; break; // Pad/Kit Name, Import, Export
         default: break;
@@ -659,7 +665,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
 
 void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
 {
-    if (patternModeActive || state != padPress || pad >= mtInterfacePadsDef::interfacePadsCount)
+    if (patternModeActive || state != padPress || pad >= interfacePadsCount)
     {
         return;
     }
