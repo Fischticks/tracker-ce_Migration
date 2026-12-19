@@ -1,188 +1,224 @@
-# Instrument Kit Mode — base framework
+# Instrument Kit Mode — framework reconciled with the accepted design
 
-Branch: `V003` · Flag: `MOD_INSTRUMENT_KITS` (**off by default**) · Targets: Tracker+ (and Mini compiles)
+Branch **V003**, flag `MOD_INSTRUMENT_KITS` (**off by default**, not in `CUSTOM_DEFINES`). Companion specifications live in
+`Fischticks/ChatGPT_Prototyping` under `Instrument_Kits/` (Design_Decisions, Feature_Concept, Kit_Trigger_Architecture, Kit_Editor_UI,
+Design_History); they are authoritative for intended behaviour and are not copied here. Status labels: **Implemented** = in this
+branch and compiled; **Host-tested** = covered by `tests/host/test_instrumentKits.cpp`; **Not verified** = no automated or hardware
+evidence. **Nothing in this document has been run on hardware or an emulator.**
 
-Status labels follow the project convention. **Implemented** = code is in the branch and compiles. **Verified** = host test or
-build result recorded in section 7. **Nothing in this document has been run on hardware.**
+Task 01 (this revision) reconciled the first-pass framework (commit `888b1db`) with the accepted design. What changed is listed in
+section 12.
 
 ## 1. What this is
 
-A Kit is a bank of 16 *members*. Eight kits exist per project. Kit Mode is a performance view reached from Pattern with
-**Shift + Instrument**. The eight buttons under the screen trigger members, so a member can be auditioned, step-recorded or
-realtime-recorded with its own note, instrument, velocity and two FX.
+A Kit Mode that turns the eight function buttons into 16 pads (Bank 1 / Bank 2 via Shift) across 8 kits (Instrument held). Each pad
+("member") stores optional Note, Velocity, Instrument, FX1, FX2. A press is resolved **once** and the same resolved data goes to
+whichever of three consumers is active: Audition, Step Recording, Realtime Recording. A Kit Editor screen shell shows the data.
+There are no editing popups yet, so on a device members can only be created from a hand-built `kitsData` file.
 
-Out of scope (not implemented): the Kit Editor. There is no member editing, no selectors, no copy/paste/delete/rename, no type
-selection, no import/export and no matrices. Because there is no editor yet, **kits can only hold data that a future editor (or
-a hand-written sidecar file) puts there; on a fresh project every member is empty.** The only screen beyond the performance view
-is a placeholder Kit Edit screen with a Back control.
+## 2. Data model — Implemented, Host-tested (`core/source/kitData.{h,cpp}`)
 
-## 2. Data model — Implemented (`core/source/kitData.{h,cpp}`)
+- 8 kits × 16 members. `Member` is 8 bytes: flags (`kHasNote/Instrument/Velocity/Fx1/Fx2`), note, instrument, velocity, fxType[2],
+  fxValue[2]. Every field is optional and carries its own presence flag.
+- `Kit` = type + flags + kit-level synth instrument + 16 members. Storage: `store[8]` = 1,056 B in `EXTERNAL_RAM` (`__NOINIT`).
+- **Unused kits have no type (IK-D29).** `KitType` is `None / Sample / Midi / Synth`; there is no implicit Sample type and no
+  "initialised" flag. A kit is *unused* when its type is `None` and it holds no data. `kits::reset()` and `resetKit()` return to that
+  state.
+- **The first valid instrument assignment sets the type** (`assignInstrument`). A later assignment of a different type is rejected
+  (`kAssignTypeMismatch`). Sample assignment creates a default Note if none exists (IK-D30); MIDI creates none; Synth sets the kit-level
+  shared Synth and creates no member data. Delete/reset of a kit returns it to untyped.
+- **Selecting a kit never types a kit and never dirties the project.** There is no longer any "select/initialise" operation.
+- **Event identity:** `eventId = 1000 + kit*16 + member` (1000..1127), independent of instrument and note, disjoint from pad sources
+  (0..47) and MIDI-note sources (100..227). Two members sharing instrument and note stay distinct.
 
-- 8 kits × 16 members. `Kit` = `type` (Sample 0 / MIDI 1 / Synth 2), `flags` (initialised, has-synth), `synthInstrument`, 16 × `Member`.
-- `Member` (8 bytes) = `flags`, `note`, `instrument`, `velocity`, `fxType[2]`, `fxValue[2]`.
-  Every field has its own presence flag, so members can be empty or partially configured. Nothing is ever defaulted.
-- FX index 0 is **displayed FX1** (written to `step->fx[1]`), index 1 is **displayed FX2** (`step->fx[0]`).
-- Synth kits own one shared synth instrument; each member supplies note, velocity and FX. The member's own instrument is ignored.
-- `kits::resolve()` turns a member into a `Trigger` and returns `Empty` (no note) or `NoInstrument` (needs an instrument that is not
-  assigned). It never invents an instrument.
-- **Event identity:** `eventId = 1000 + kit*16 + member` (1000..1127). It does not depend on the instrument index and cannot
-  collide with pad sources (0..47) or MIDI-note sources (100..227). Two members sharing an instrument therefore stay distinct.
-- Storage: `store[8]` = 1,056 bytes in `EXTERNAL_RAM` (`__NOINIT`). Not in DTC (see section 9).
+## 3. Persistence — Implemented, Host-tested (`core/FileManager/KitsStorage.{h,cpp}`)
 
-## 3. Persistence — Implemented (`core/FileManager/KitsStorage.{h,cpp}`)
-
-A **sidecar file**, not a project-file change. `PROJECT_FILE_VERSION` is untouched and the project file keeps its size, so old
-projects and old firmware are unaffected.
+A **sidecar file**; the project file and `PROJECT_FILE_VERSION` are **not** changed, so old projects and old firmware are unaffected.
 
 | Location | Path |
 |---|---|
 | Workspace | `Workspace/patterns/kitsData` |
 | Project folder | `<path>/<name>/patterns/kitsData` |
 
-- Header `KITS` + version 1 + kit count + size + checksum, followed by the 8 kits (1,076 bytes). A wrong id, version, size or
-  checksum rejects the whole file (kits stay empty) and out-of-range field values are cleared by `sanitize()`.
-- Hooks: save (`ProjectSave::saveProjectFinish` → project folder), open (`ProjectOpen::openProjectFinish` → RAM + workspace),
-  workspace load (`WorkspaceProjectLoad`), new project (`createNewProjectInWorkspace` → `kits::reset()`).
-- A project without the file loads with all kits empty. When every kit is empty and never initialised, no file is written and a stale
-  one is removed, so a project that never used kits stays byte-identical to before.
-- **Selecting a kit initialises it** (sets the initialised flag, type stays Sample, **no members are created**) and writes the
-  workspace file / marks the project unsaved. Entering Kit Mode does not select anything and does not dirty the project.
-- Not persisted: the currently active kit (runtime only, defaults to kit 1).
+- Header `KITS` + **version 2** + counts + size + checksum, then 8 kits. **The sidecar version was raised from 1 to 2** because in
+  v1 type value 0 meant Sample; in v2 it means untyped. A v1 file is rejected (kits load empty) rather than misread. v1 was only ever
+  produced by the first-pass build behind the off-by-default flag, never by a release. Wrong id/version/size/checksum rejects the whole
+  file; out-of-range values are cleared by `sanitize()` (which also clears a stray synth flag on a non-Synth kit).
+- Hooks (unchanged): save → project folder, open → RAM + workspace, workspace load, new project → `kits::reset()`.
+- No data in any kit → no file is written and a stale one is removed, so a project that never used kits is unchanged.
+- Because selection no longer persists, only an actual data change (not yet reachable from the UI) would write the file.
+  Not persisted: the currently selected kit and the last-played pad per kit (runtime only).
 
-## 4. Input state machine — Implemented (`core/interface/kitMode/`)
+## 4. Trigger architecture — Implemented, Host-tested
 
-The eight buttons are `interfaceButton0..7`. The layer is a pure function of which modifiers are held, evaluated on every event
-(`kits::layerFor`, host-tested):
+`kits::trigger(kit, member, currentTrackerInstrument, mode, sink, &resolved)` is the **single entry point** for Audition, Step
+Recording and Realtime Recording. It runs `kits::resolve()` once, then calls exactly one `ModeSink` method (`audition`,
+`stepRecord`, `realtimeRecord`) and only when the result is `kResolveOk`. Resolution and mode-specific execution are separate; the
+sink is implemented by the module (`KitModeSink` in `fKitMode.cpp`). The host tests prove all three modes receive an identical
+`Trigger` and that members that cannot sound reach no mode.
+
+Resolution rules (IK-D31 and related), `resolve()`:
+
+| Case | Result | Behaviour |
+|---|---|---|
+| 1. Member without a Note | `kResolveNoNote` | valid, **silent**, nothing written; stored data kept |
+| 2. Note without explicit instrument | `kResolveOk` | uses the currently selected Tracker instrument (`lastUsedInstrument`) |
+| 3. Synth kit with no shared Synth | `kResolveSynthUnassigned` | not played; nothing invented; recorded as a case (section 9) |
+| 4. FX-only member | `kResolveNoNote` | valid, preserved, silent (see deferred D) |
+| 5. Entirely empty member | `kResolveEmptyMember` | nothing happens |
+
+Sample is **never** redirected to MIDI. In a Synth kit a member instrument is ignored and the kit's shared Synth is used.
+
+### Held events and kit switching (IK-D43) — Host-tested logic, Not verified on device
+
+`HeldTable` keeps, per physical button, the `Trigger` captured at press. Release uses that stored identity, never recomputes it.
+Switching kits calls `cutOffAll()`: every held event is closed immediately with its own stored identity and the table is cleared, so
+a late physical release finds nothing and cannot stop a newer event on the same instrument/note (the new kit's event has a different
+`eventId`). Recording is not stopped or interrupted by a kit switch; held realtime events are closed with a normal recorded note-off
+(my choice, section 9).
+
+## 5. Audition = Pattern Preview — Implemented, **Not verified on device**
+
+The existing Preview path is reused. `Sequencer::kitAudition()` injects a synthetic step (built by the same function Step
+Recording uses) at the single pattern-step read in `play_microStep`, and starts ordinary selection playback (`playSelection()`) on a
+one-step selection; the sequencer `selection` is saved and restored around the call. It never writes Pattern data, undo history, the
+recording position or Pattern selection (code inspection only; **not** host-testable).
+
+Obstacles found in the existing Preview path, with the narrowest adaptation used:
+
+- `playSelection()` returns early while the pattern is playing normally. Adaptation: when playing and not recording, Audition falls back
+  to a direct note-on/off (`Direct`), with a held-button note-off. While recording during playback Audition returns
+  `UnavailableWhileRecording` (the direct path would record, as `handleNoteOn` records whenever `isRec()`).
+- Preview plays one step and stops; there is no hold-until-release. Kit audition therefore sounds one step, as Preview does.
+- A Sample member on a non-Sample track is refused, never redirected.
+- No Note → no sound (resolution stage).
+
+## 6. Step and Realtime Recording — Implemented, **Not verified on device**
+
+**Confirmed policy — Kit Step Recording replaces the entire destination note event** (Note, Instrument, Velocity, FX1, FX2): no
+merge, no fill-empty. The destination step is cleared (`clearStep`) and rebuilt from the member only; an absent optional field stays
+absent, so no stale destination value survives. This is specific to Kit Step Recording. (The host test models this exactly through
+`toStepEvent`, including stale-field clearing; the real `kitStepEntry` is not host-testable.) Step entry still applies the ordinary
+Step Quantize target, stores a Pattern undo revision, and a Step Quantize micromove is applied after the replacement. Whether
+whole-event replacement should reset a pre-existing micromove is my judgment: it is reset, then the Step Quantize value is applied.
+An entirely empty member in Step Recording is a no-op (does not erase the destination) — unspecified by the design (section 9).
+
+Realtime Recording keeps its ordinary Live Record Quantize and remains non-destructive: it writes only to empty steps, as before.
+
+Step and Realtime Quantize behaviour is unchanged by the kit code but **not** verified on device. Kit events are monophonic on the
+cursor track in all three modes (concurrent pad presses share it).
+
+## 7. Input and Kit Editor — Implemented, **Not verified on device**
+
+Layers (`kits::layerFor`, Host-tested):
 
 | Shift | Instrument | Layer | Buttons 1–8 |
 |---|---|---|---|
 | – | – | Bank 1 | members 1–8 |
-| held | – | Bank 2 | members 9–16 (momentary) |
-| – | held | Kit select | kits 1–8 (hold layer, not a toggle) |
+| held | – | Bank 2 | members 9–16 |
+| – | held | Kit select | kits 1–8 |
 | held | held | Chord | **inert** |
 
-**Precedence (decision made, flagged in section 9):** with both modifiers held the eight buttons do nothing. The combination is
-reserved for the Kit Edit gesture, so no member can sound and no kit can change by accident while the chord is down.
+Entry: Shift+Instrument in Pattern raises `eventActivateKitMode` (unchanged hook). In Kit Mode, Shift+Instrument opens the **Kit
+Editor** (per Kit_Editor_UI). The entry gesture's own press is latched and swallowed until both modifiers have been released
+since entry, so it is not mistaken for the editor-entry chord; the chord opens the editor only from the performance screen. Held
+members are cut off first. Pattern button exits (as Shift+Pattern); `stop()` releases held members and stops the preview.
 
-**Entry:** Shift + Instrument in Pattern (`functInstrument`) raises `eventActivateKitMode`. The hook runs first in the handler and
-returns, so Pattern position, recording state, editing state and the Instrument-popup logic are untouched.
+**Editor shell** (`gKitMode.cpp`; three regions visible at once, no paging):
 
-**Kit Edit chord:** Shift + Instrument pressed while already in Kit Mode opens the placeholder screen. A latch set on entry
-swallows the entering press; it clears once both modifiers have been released. In Kit Edit the button 1 label reads **Back**;
-pressing it returns to the performance view. The other buttons do nothing there. Members held when the chord fires are released first.
+- Member overview: 2 rows × 8 cells (16 pads). Colour by state: bright white = has a Note (with or without FX); light gray = FX but
+  no Note; dark gray = neither.
+- Kit overview: 8 kit slots (bright when in use, dark when unused; unused shows `--` for type).
+- Selected-member detail: five fields in order **Note, Velocity, Instrument, FX1, FX2**.
+- Focus is **Pad Select** or **Kit Select**, mutually exclusive and persistent. The selected pad and kit stay highlighted independently
+  of focus: **green border** when selected but unfocused, **red border** when focused.
+- Bottom labels, exact order: **Audition, Pad Select, Kit Select, Pad Name, Kit Name, Kit Import, Kit Export, Back**.
 
-**Exit:** Pattern button → `eventSwitchToPreviousModule` (same mechanism as Shift+Pattern). `stop()` releases every held member
-(its own note-off), then `stopManualNotes()`. Pattern's `start()` re-registers its own handlers, so no Kit handlers remain; the
-modifier state is queried live from the hardware and is not cached.
+| Button | Action |
+|---|---|
+| Audition | invokes the shared Audition path (section 5) for the selected pad |
+| Pad Select / Kit Select | set focus |
+| Pad Name, Kit Name, Kit Import, Kit Export | visible, **inert placeholders** (Host-tested as inactive) |
+| Back | returns to the Performance screen |
 
-**Held members:** each press stores a copy of the resolved `Trigger` per physical button. Release uses that copy, so changing
-Shift/Instrument between press and release cannot change which note is released.
+Kit change updates the grid. Performance-screen kit changes apply Pad 1; re-entering the editor restores the last-played pad of the
+kit (IK-D44). A kit change made **inside** the editor also selects Pad 1 (not specified by the design; section 9).
 
-Other buttons: module-switch buttons behave as in Shift+Pattern; **Play** starts/stops the pattern (no Rec combination — Kit Mode
-never toggles recording); the menu popup is available.
+Out of scope and not implemented: editing popups, text entry, import/export workflows, clipboard operations, Undo/Redo.
+Geometry and colours are provisional and **the display has never been viewed**.
 
-## 5. Sequencer integration — Implemented (`mtSequencer.{h,cpp}`, `mtSequencer_patternEdit.cpp`)
+## 8. Tests and builds
 
-Mode is read from existing state, in the same precedence the pad handler uses: **realtime if `isRec()`, else step if
-`PTE->editMode == 1`, else audition.** Kit Mode never changes any of these.
-
-- **Audition (inactive):** `kitNoteOn/kitNoteOff` → `handleNoteOn/Off(GRID_INSIDE_PATTERN, …)` with a *kit override* active. This
-  is the existing play-mode branch; it never writes the pattern (a guard also disables its edit-mode chord-entry block for kit
-  events). The member's instrument is used instead of `lastUsedInstrument`.
-- **Realtime recording:** the same call with `GRID_OUTSIDE_PATTERN`, i.e. the existing realtime branch: ordinary Live Record Quantize,
-  microtiming, armed-track selection, held-note tracking and the note-off marker. It still only writes into a step that is empty and
-  has no FX, so it never overwrites. Additions for kit events: instrument from the member (no redirect), velocity from the member,
-  FX written to the empty step.
-- **Step recording:** `Sequencer::kitStepEntry` mirrors `setSelectionNote` (undo revision, Step Quantize target and micromove,
-  change flag, `playSelection()` preview when stopped) and also writes instrument, velocity and FX. Kit Mode then calls
-  `moveCursorByStep()`, which applies Step Jump and the remembered Step Quantize advance.
-- **Velocity:** a member's velocity is used regardless of the global Record Velocity setting, scaled by `getInstrumentVelo()` as
-  before, and written to `step->volume` only when the member has a velocity. Without one the sound is full velocity and no volume
-  is written.
-- **Identity:** the source passed to the sequencer is the unique `eventId`. Single-armed realtime matches held notes by source; the
-  multi-armed note-off matches by a new `player.track[].kitEventId` (set on kit note-on, cleared on release) instead of by note,
-  which would be ambiguous when two members share a note. `GRID_INSIDE_PATTERN_INSTRUMENT` is not used.
-- **Track compatibility:** `isSampleTrack` is `track < 8`. A Sample instrument is never redirected to MIDI. Audition skips
-  non-Sample tracks (existing loop behaviour), realtime skips the track, step entry is refused with the status text
-  "Incompatible track" and nothing is written. MIDI and Synth members work on any track.
-- **Selection:** before every action Kit Mode sets the sequencer selection to the single cursor step (`actualStep`/`actualTrack`).
-  A multi-selection in the editor is not modified in the editor, but the sequencer's copy is replaced.
-
-## 6. UI — Implemented, visually unverified
-
-Reuses `cLabel`/`cBgLabel` and the Shift+Pattern label geometry (8 columns, bottom labels at y=424). Eight body panels show the
-member number and a one-line summary (`C-4 i12`, `Empty`, `C-4 no instr`); the bottom labels show `M1`…`M16`. The kit-select layer
-shows `Kit 1`…`Kit 8` with the type and marks the active kit. The title bar shows kit, type and bank; its right label shows
-`AUDITION` / `STEP` / `REC`, or a transient status (`Empty member`, `No instrument`, `Incompatible track`, `No step`). Display text
-buffers are in external RAM. Pattern popups are not reused. **Layout, text fit and highlight colours have not been seen on a device.**
-
-## 7. Build and test record
-
-Toolchain: xPack arm-none-eabi-gcc 10.3.1 (the project toolchain), `make plus`, default feature list.
+Toolchain: xPack arm-none-eabi-gcc 10.3.1, default feature list.
 
 | Check | Result |
 |---|---|
-| `tests/host/test_instrumentKits.cpp` (data model, layers, resolve, identity, serialisation, damaged files, sanitising) | 622 checks, 0 failures |
-| Tracker+ , default features + `MOD_INSTRUMENT_KITS` | compiles and links |
-| Tracker+ , default features (flag off) | compiles and links; RAM regions byte-identical to the pre-feature V003 build (section 8) |
-| Tracker Mini, default features + `MOD_INSTRUMENT_KITS` | compiles and links (DTC 360,204 B, external 67,105,380 B); no Mini flag-off comparison was made |
+| Host test (`tests/host/test_instrumentKits.cpp`) | **824 checks, 0 failures** |
+| Tracker+ default + `MOD_INSTRUMENT_KITS` | compiles and links |
+| Tracker+ default (flag off) | compiles and links; RAM regions identical to baseline |
+| Tracker Mini default + `MOD_INSTRUMENT_KITS` | compiles and links |
 
-Not performed: hardware testing of anything, emulator testing, a project save/open round trip on a device, realtime/step recording
-with Kit members, and the non-Plus targets other than the Mini build above. The pad-handler paths were changed only behind
-`#ifdef MOD_INSTRUMENT_KITS`, but "flag off is identical" is shown only by the build and the size comparison in section 8, not by a
-binary diff.
+The host test covers (kitData only): unused kit untyped; first assignment sets the type, mismatch rejected; selection cannot type or
+dirty (no such operation); reset/delete returns to untyped; no-Note member resolves without rejection and produces no note-on; Note
+with no instrument uses the current Tracker instrument; FX-only and partial members retain data; identical resolved data reaches all
+three modes and only the active one runs; whole-event replacement model including stale-field clearing; event identity uniqueness;
+held-release identity and kit-switch cut-off; both-modifier chord inert; editor labels/order, focus exclusivity, navigation,
+last-played restore, inert operations; serialisation round trip, v1/damaged files, sanitising.
 
-## 8. Memory (Tracker+)
+**Not covered by any automated test and not performed:** Audition not mutating Pattern/undo/selection/recording position; Realtime
+non-destructiveness; Step and Realtime Quantize behaviour; recording continuity across a kit switch; editor rendering and highlight;
+save/open round trip on a device; any hardware or emulator run. These live in sequencer/display code that cannot be built on the host.
+
+## 9. Deferred and unresolved (no policy invented)
+
+**C — track compatibility (deferred).** Current behaviour, isolated in `kitAudition`/`kitStepEntry`/realtime override: a Sample member
+on a non-Sample track (`track >= 8`) is refused (Step, Audition) or skipped (Realtime); MIDI and Synth members work on any track;
+never redirected. Differences between modes: Step refuses with a status message, Realtime skips silently, Audition returns
+`RefusedIncompatibleTrack`. Options: (a) keep refuse/skip; (b) make all three show the same message; (c) restrict kit playback to
+compatible tracks up front. Recommendation: (b) as an interim, then decide (c) with the editor.
+
+**D — FX-only member with no Note (deferred).** Stored FX are preserved and never discarded; the member does nothing in all three modes.
+Options: (a) stay silent/inert (current); (b) Step Recording writes the FX to the destination without a note; (c) Realtime/Audition
+trigger the FX alone. Recommendation: (a) until the editor exists, then (b) as an explicit opt-in.
+
+Also unspecified, implemented as recommendations and easy to change: Synth kit with no shared Synth is inert; an entirely empty member
+in Step Recording is a no-op; in-editor kit change selects Pad 1; kit-switch cut-off records a normal note-off; micromove is reset by
+whole-event replacement.
+
+**Spec ambiguity needing direction:** `Kit_Editor_UI.md` describes the eight physical buttons both as direct pad/kit selection and as
+function buttons. I implemented them as the eight function buttons and use the arrow buttons for pad/kit navigation.
+
+## 10. Memory (Tracker+)
 
 Baseline V003 default build: DTC 359,652 B (796 B free), external RAM 67,103,972 B (4,892 B free).
 
-| Build | DTC used (free) | External used (free) |
-|---|---|---|
-| flag **on** | 359,812 B (**636 B**) | 67,105,380 B (**3,484 B**) |
-| flag off | 359,652 B (796 B) — identical to baseline | 67,103,972 B (4,892 B) — identical to baseline |
+| Build | DTC used (free) | External used (free) | ITC | OC |
+|---|---|---|---|---|
+| baseline / flag **off** | 359,652 B (796 B) — identical | 67,103,972 B (4,892 B) — identical | 91,736 B | 23,596 B |
+| flag **on** | 359,884 B (**564 B**) | 67,106,468 B (**2,396 B**) | 91,760 B | 23,596 B |
+| Mini, flag on | 360,276 B | 67,106,468 B | 91,744 B | 23,596 B |
 
-Flag on costs **+160 B DTC** and **+1,408 B external RAM** (store 1,056 B + display text buffers). My first draft cost +568 B DTC;
-moving the text buffers to external RAM brought it down. External RAM is the balancing pool (sample memory shrinks by the same
-amount at link time because `SAMPLE_MEMORY_SIZE` is computed from the budget — see the memory audit), so the real cost of the
-feature is about 1.4 KB less sample memory, not new headroom risk. DTC is the tight region.
+Flag on costs **+232 B DTC** and **+2,496 B external RAM** (+72 B DTC and +1,088 B external over the first-pass build, from the editor
+shell's text and colour buffers and the preview/event state). External RAM is the balancing pool (sample memory shrinks by the same
+amount), DTC is the tight region. Flag-off identity is shown by the region sizes, not by a binary diff. No Mini flag-off comparison.
 
-## 9. Decisions
+## 11. Known limitations
 
-These were left open by the specification. Each is **implemented as a recommendation and isolated so it is cheap to change**; none
-is settled until you confirm it.
+- No way to create member data on device yet; verification would need a hand-built `kitsData`.
+- Nothing hardware- or emulator-tested; layout, buttons, recording and persistence are all unverified on a device.
+- Audition limits in section 5; kit events are monophonic on the cursor track.
+- Realtime path adds a few comparisons only when the flag is compiled in; timing not measured.
+- Not recorded in the CI host-test list; the default CI build does not compile the feature.
 
-| | Question | What the code does now | Why / alternatives |
-|---|---|---|---|
-| A | Existing FX at a step-entry destination | Step entry **replaces** the FX slot for each FX the member *has*; slots the member leaves unassigned are untouched. Constant `kits::kStepEntryReplacesAssignedFx`. | Step entry is an explicit edit, like typing over a note, and undo is stored. Alternative: fill only empty FX slots. Realtime never overwrites regardless. |
-| B | Existing note/instrument at a step-entry destination | Step entry **replaces** note and instrument. Constant `kStepEntryReplacesNoteInstrument`. | Same as existing `setSelectionNote` replacing the note. Realtime stays non-destructive. |
-| C | Track compatibility | Never redirect. Sample member on a non-Sample track: refused in step entry (message), skipped in realtime/audition. MIDI/Synth anywhere. | Redirecting to MIDI would sound a different instrument without telling you. Alternative: restrict Kit Mode to Sample tracks for Sample kits. |
-| D | Empty / partial members | No note → inert ("Empty member"). Note but no instrument (Sample/MIDI kit) or no kit synth (Synth kit) → inert ("No instrument"). Missing velocity → full velocity, no `volume` written. Missing FX → nothing written. | Never plays or records anything you did not assign. |
-| E | Initialisation and persistence | New kits are type Sample with no members. First *selection* initialises and persists. Sidecar file, no project-format change. | A project-file change needs a version bump and translation and would break old-firmware compatibility; the Pattern metadata file is the existing precedent. |
-| F | Shift+Instrument precedence | Both held = buttons inert; chord latched on entry. | Alternative: Instrument wins, or Shift wins. Inert is the only option with no accidental sound/kit change. |
-| G | Default enablement | **Off.** Not in `CUSTOM_DEFINES`. | Per project rules a new optional feature stays off until you approve. Free DTC is already small. |
+## 12. What Task 01 changed relative to `888b1db`
 
-## 10. Known limitations and risks
+Removed the implicit Sample type and the select-initialises-and-persists rule; sidecar v1 → v2; added `trigger()`/`ModeSink` shared
+resolution; Preview-based Audition; whole-event Step replacement (replaces the earlier A/B policy constants); `HeldTable` identity
+and kit-switch cut-off; Kit Editor shell (replaces the placeholder screen); rewritten host test.
 
-- **No editor:** there is no way yet to create member data from the device, so Kit Mode is not usable end-to-end until the editor exists.
-  Verification so far can only use a hand-built `kitsData` file.
-- **Never run on a device.** Layout, held-button behaviour, step/realtime recording with kit members, the Pattern return, and project
-  save/open persistence are all untested on hardware.
-- **Memory:** DTC headroom is 636 B with the flag on. The debug build (`plus-usb-debug`) is already over budget and is unaffected by this
-  feature except for the same +160 B.
-- **Timing:** the kit paths add a few comparisons to the realtime note-on/off path only when `MOD_INSTRUMENT_KITS` is compiled in. No
-  allocations. Not measured.
-- **`kitEventId`** can in theory go stale if a non-kit note reuses a track whose kit release never arrives; `stop()` releases all held
-  members, which bounds this.
-- Step entry while the sequencer is playing writes the step but does not preview it (same as the existing step-entry path).
-- The editor's multi-selection is not preserved in the sequencer's selection while Kit Mode is used.
-- The pattern-edit step-entry path uses Step Quantize; realtime uses the ordinary Live Record Quantize, not Step Quantize.
-- The CI host-test list is branch-gated and has not been extended for the new test; the default CI build does not compile the feature.
+## 13. Files
 
-## 11. Files
-
-New: `core/source/kitData.{h,cpp}`, `core/FileManager/KitsStorage.{h,cpp}`, `core/interface/kitMode/{kitMode.h,fKitMode.cpp,gKitMode.cpp}`,
-`tests/host/test_instrumentKits.cpp`, this document.
-Modified (all guarded by `MOD_INSTRUMENT_KITS`): `core/source/mtSequencer.{h,cpp}`, `core/source/mtSequencer_patternEdit.cpp`,
-`core/interface/core/{interfaceDefs.h,interface.cpp}`, `core/interface/patternEditor/fPatternEdit.cpp`,
-`core/FileManager/{fileManager.h,fileManagerDefs.h,fileManagerWorkspace.cpp,ProjectOpen.cpp,ProjectSave.cpp,WorkspaceProjectLoad.cpp}`,
-`custom-firmware.mk` (comment only).
+`core/source/kitData.{h,cpp}`, `core/FileManager/KitsStorage.{h,cpp}` (unchanged this task), `core/interface/kitMode/{kitMode.h,fKitMode.cpp,gKitMode.cpp}`,
+`core/source/mtSequencer.{h,cpp}`, `core/source/mtSequencer_patternEdit.cpp`, `tests/host/test_instrumentKits.cpp`, this document.
+Hooks unchanged from the first pass: `core/interface/core/{interfaceDefs.h,interface.cpp}`, `core/interface/patternEditor/fPatternEdit.cpp`,
+`core/FileManager/*`, `custom-firmware.mk` (comment only). All kit code is guarded by `MOD_INSTRUMENT_KITS`.
