@@ -77,6 +77,8 @@ class cKitMode : public ModuleBase
     void selectEditorField(EditorField field);
     void changeEditorValue(int16_t delta, bool changeFxType = false);
     void onEditorPad(uint8_t pad, uint8_t state, int16_t velocity);
+    void openEditorPopup(EditorField field);
+    void finishEditorPopup();
     void auditionSelectedPad();
 
     // ---- display ----
@@ -98,6 +100,13 @@ class cKitMode : public ModuleBase
     Status status = statusNone;
     EditorField selectedField = fieldNote;
     bool fieldEditActive = false;
+    static constexpr uint16_t kEditorNotePopupShowDelay = 500;
+    static constexpr uint16_t kEditorPopupShowDelay = 180;
+    elapsedMillis editorButtonTimers[4];
+    bool editorButtonPressed[4] = {};
+    bool editorPopupOpen = false;
+    EditorField editorPopupField = fieldNote;
+    uint8_t editorPopupButton = 0xFF;
 
     kits::HeldTable held; // identity captured at press time, closed exactly once
 
