@@ -138,13 +138,13 @@ void cKitMode::initDisplayControls()
     strControlProperties cell;
     for (uint8_t i = 0; i < 16; ++i)
     {
-        cell.value = 0;
+        cell.value = 1; // draw both the primary label and secondary text line
         cell.data = nullptr;
         cell.text = const_cast<char*>("");
         cell.colors = display.getTheme().blankSpaceCoverLabelColors;
         cell.style = kCellStyle;
-        cell.x = (800 / 8) * (i % 8) + 3;
         cell.w = 800 / 8 - 6;
+        cell.x = (800 / 8) * (i % 8) + (800 / 16);
         cell.y = 34 + (i / 8) * 70;
         cell.h = 64;
         memberCell[i] = display.createControl<cLabel>(&cell);
@@ -152,8 +152,8 @@ void cKitMode::initDisplayControls()
     for (uint8_t i = 0; i < 8; ++i)
     {
         cell.colors = display.getTheme().blankSpaceCoverLabelColors;
-        cell.x = (800 / 8) * i + 3;
         cell.w = 800 / 8 - 6;
+        cell.x = (800 / 8) * i + (800 / 16);
         cell.y = 184;
         cell.h = 56;
         kitCell[i] = display.createControl<cLabel>(&cell);
@@ -164,10 +164,10 @@ void cKitMode::initDisplayControls()
     {
         cell.colors = display.getTheme().blankSpaceCoverLabelColors;
         cell.style = detailStyle;
-        cell.x = 3 + i * 158;
         cell.w = 152;
-        cell.y = 256;
-        cell.h = 150;
+        cell.x = 3 + i * 158 + (cell.w / 2); // CenterX controls take their center coordinate
+        cell.y = 350; // compact parameter row, bottom-aligned above the function labels
+        cell.h = 56;
         detailCell[i] = display.createControl<cLabel>(&cell);
     }
 
@@ -224,7 +224,8 @@ void cKitMode::showScreen()
     }
     for (uint8_t i = 0; i < 5; ++i)
     {
-        display.setControlStyle2(detailCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
+        display.setControlValue(detailCell[i], 1);
+        display.setControlStyle2(detailCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
     }
     showEditorControls(true);
     refresh(true);
