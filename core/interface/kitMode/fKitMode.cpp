@@ -118,6 +118,10 @@ void cKitMode::start(uint32_t options)
 
 void cKitMode::stop()
 {
+    if (editorPopupOpen)
+    {
+        finishEditorPopup();
+    }
     // Every sounding member gets its own note-off before the Pattern handlers come back.
     releaseAllMembers();
     sequencer.kitStopPreview();
