@@ -54,6 +54,7 @@ class cKitMode : public ModuleBase
     void leavePatternMode();
     bool isPatternModeActive() const { return patternModeActive; }
     void refreshPatternButtons();
+    char* getPatternLabelBuffer(uint8_t column); // persistent external-RAM text storage
     void releaseAllMembers();
     void pressMember(uint8_t button, uint8_t member);
     void releaseMember(uint8_t button);
@@ -78,6 +79,8 @@ class cKitMode : public ModuleBase
     Screen screen = screenEdit;
     bool chordLatch = false; // suppresses the entry chord until both modifiers have been released
     bool patternModeActive = false;
+    bool patternShiftHeld = false; // event-tracked only while the Pattern overlay is active
+    bool patternInstrHeld = false;
     bool dirty = true;
     Status status = statusNone;
 
@@ -100,6 +103,7 @@ class cKitMode : public ModuleBase
         uint32_t cellColors[29][4];
         char cellTitle[24][6];
         char cellDetail[24][14];
+        char patternLabelText[8][6];
         char detailName[5][12];
         char detailValue[5][12];
     };
