@@ -25,6 +25,9 @@
 #ifdef MOD_PATTERN_SETTINGS
 #include "shiftPattern/shiftPattern.h"
 #endif
+#ifdef MOD_INSTRUMENT_KITS
+#include "kitMode/kitMode.h"
+#endif
 #include "songEditor/songEditor.h"
 
 #include "fileManager.h"
@@ -716,6 +719,14 @@ void interfaceEnvents(uint8_t event, void* param1, void* param2, void* param3)
         {
             mtInterface.deactivateModule((hModule)param1);
             mtInterface.activateModule(&shiftPattern, 0);
+            break;
+        }
+#endif
+#ifdef MOD_INSTRUMENT_KITS
+        case eventActivateKitMode:
+        {
+            mtInterface.deactivateModule((hModule)param1);
+            mtInterface.activateModule(&kitMode, 0);
             break;
         }
 #endif

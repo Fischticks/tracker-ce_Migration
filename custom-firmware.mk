@@ -27,6 +27,12 @@ CUSTOM_DEFINES ?= \
     -DMOD_RETRIGGER_FX \
     -DMOD_EFFECT_BUS
 
+# Instrument Kit Mode (MOD_INSTRUMENT_KITS) - NOT in the default list above: new optional feature, disabled
+# until explicitly approved for the default build. Tracker+ memory is tight, so this is a deliberate decision.
+# To build it:
+#   make clean && make plus CUSTOM_DEFINES="$(CUSTOM_DEFINES) -DMOD_INSTRUMENT_KITS"
+# Details: docs/migration/instrument-kits.md
+
 # Effect Bus (Bus FX 1-3, Send 1-3, Master FX, input routing, and their screens).
 # Tracker+ only; ignored on Original Tracker and Tracker Mini.
 # Details: docs/migration/effect-bus.md

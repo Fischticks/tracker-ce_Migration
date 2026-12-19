@@ -2851,6 +2851,15 @@ static void functNote(uint8_t state)
 //-----------------------------------------------------------------------------------
 static void functInstrument(uint8_t state)
 {
+#ifdef MOD_INSTRUMENT_KITS
+    // Shift + Instrument opens Kit Mode. Nothing else (cursor, recording, editing state) is touched.
+    if (state == buttonPress && PTE->buttons->isButtonPressed(interfaceButtonShift) &&
+        PTE->fillState == 0)
+    {
+        PTE->eventFunct(eventActivateKitMode, PTE, nullptr, nullptr);
+        return;
+    }
+#endif
     if (mtPopups.isNoteKeyboardPopupActive())
     {
         mtPopups.toggleNoteKeyboardPopup();

@@ -275,6 +275,9 @@ enum interfaceEvents
 #ifdef MOD_PATTERN_SETTINGS
     eventActivateShiftPattern,
 #endif
+#ifdef MOD_INSTRUMENT_KITS
+    eventActivateKitMode,
+#endif
 
     interfaceEventsCount
 };
