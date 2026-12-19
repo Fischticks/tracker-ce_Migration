@@ -80,7 +80,7 @@ class cKitMode : public ModuleBase
     void onEditorPad(uint8_t pad, uint8_t state, int16_t velocity);
     void openEditorPopup(EditorField field);
     void finishEditorPopup();
-    void auditionSelectedPad();
+    void auditionSelectedPad(uint8_t sourcePad = 0xFF, uint8_t sourceButton = 0xFF);
 
     // ---- display ----
     void showScreen();
@@ -109,6 +109,11 @@ class cKitMode : public ModuleBase
     elapsedMillis editorButtonTimers[4];
     bool editorButtonPressed[4] = {};
     bool editorPopupOpen = false;
+    // Direct auditions while Pattern playback is active need the matching source release.
+    kits::Trigger editorAuditionTrigger = {};
+    bool editorAuditionNeedsOff = false;
+    uint8_t editorAuditionPad = 0xFF;
+    uint8_t editorAuditionButton = 0xFF;
     EditorField editorPopupField = fieldNote;
     uint8_t editorPopupButton = 0xFF;
 

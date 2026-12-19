@@ -174,6 +174,13 @@ void cKitMode::stop()
     }
     // Every sounding member gets its own note-off before the Pattern handlers come back.
     releaseAllMembers();
+    if (editorAuditionNeedsOff)
+    {
+        sequencer.kitNoteOff(editorAuditionTrigger);
+        editorAuditionNeedsOff = false;
+        editorAuditionPad = 0xFF;
+        editorAuditionButton = 0xFF;
+    }
     sequencer.kitStopPreview();
     sequencer.stopManualNotes();
     moduleRefresh = 0;
@@ -350,6 +357,14 @@ void cKitMode::onButton(uint8_t button, uint8_t state)
 
     if (state == buttonRelease)
     {
+        // A direct audition while the Pattern is playing is held only for the source gesture.
+        if (editorAuditionNeedsOff && editorAuditionButton == button)
+        {
+            sequencer.kitNoteOff(editorAuditionTrigger);
+            editorAuditionNeedsOff = false;
+            editorAuditionButton = 0xFF;
+            editorAuditionPad = 0xFF;
+        }
         // Release always uses the identity captured at press time, whatever the layer is now.
         releaseMember(button);
         return;
@@ -546,13 +561,30 @@ void cKitMode::backToPerformance()
 // Kit Editor shell input
 // ---------------------------------------------------------------------------------------------
 
-void cKitMode::auditionSelectedPad()
+void cKitMode::auditionSelectedPad(uint8_t sourcePad, uint8_t sourceButton)
 {
-    // Explicit Audition of the selected member through the shared trigger entry point. It never
-    // changes the recording state, so it always uses the audition mode.
+    // Close an earlier direct audition before starting another one. This matters when the Pattern
+    // is playing: that path is a held note-on/off pair rather than the one-step Preview.
+    if (editorAuditionNeedsOff)
+    {
+        sequencer.kitNoteOff(editorAuditionTrigger);
+        editorAuditionNeedsOff = false;
+    }
+    editorAuditionPad = 0xFF;
+    editorAuditionButton = 0xFF;
+
+    // Audition the selected member through the shared trigger entry point; never changes recording.
     KitModeSink sink;
+    kits::Trigger trigger;
     const kits::ResolveResult result = kits::trigger(
-      nav.kit, nav.pad, mtProject.values.lastUsedInstrument, kits::kModeAudition, sink);
+      nav.kit, nav.pad, mtProject.values.lastUsedInstrument, kits::kModeAudition, sink, &trigger);
+    if (sink.needsOff)
+    {
+        editorAuditionTrigger = trigger;
+        editorAuditionNeedsOff = true;
+        editorAuditionPad = sourcePad;
+        editorAuditionButton = sourceButton;
+    }
     status = sink.status;
     if (result == kits::kResolveEmptyMember)
     {
@@ -594,7 +626,7 @@ void cKitMode::onEditorButton(uint8_t button)
     }
     switch (kits::editorActionFor(button))
     {
-        case kits::kActAudition: auditionSelectedPad(); break;
+        case kits::kActAudition: auditionSelectedPad(0xFF, button); break;
         case kits::kActPadSelect:
             // Keep the current parameter active while the temporary selector changes Pads.
             nav.setFocus(kits::kFocusPad);
@@ -796,7 +828,22 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
 void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
 {
     (void)velocity; // Pad entry is position-based, matching the Pattern Editor's rubber-pad mapping.
-    if (patternModeActive || state != padPress || pad >= interfacePadsCount)
+    if (patternModeActive || pad >= interfacePadsCount)
+    {
+        return;
+    }
+    if (state == padRelease)
+    {
+        if (editorAuditionNeedsOff && editorAuditionPad == pad)
+        {
+            sequencer.kitNoteOff(editorAuditionTrigger);
+            editorAuditionNeedsOff = false;
+            editorAuditionPad = 0xFF;
+            editorAuditionButton = 0xFF;
+        }
+        return;
+    }
+    if (state != padPress)
     {
         return;
     }
@@ -882,7 +929,7 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
     status = statusNone;
     dirty = true;
     // Audition the updated member immediately; empty or note-less members remain silent.
-    auditionSelectedPad();
+    auditionSelectedPad(pad, 0xFF);
 }
 
 static void cancelKitDeleteConfirmation()
