@@ -813,7 +813,7 @@ static void functEditorShortcut(uint8_t button, uint8_t state)
 
 static void functEditorEncoder(int16_t value)
 {
-    KM->changeEditorValue(value, buttons->isButtonPressed(interfaceButtonShift));
+    KM->changeEditorValue(value, isHeld(interfaceButtonShift));
 }
 
 static void functEditorPads(uint8_t pad, uint8_t state, int16_t velocity)
