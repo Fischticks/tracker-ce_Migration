@@ -513,6 +513,7 @@ class cInstrumentEditor : public ModuleBase
     void showSynthReverbSend(uint8_t syntPartIdx);
 #ifdef EFFECT_BUS
     void resetSynthParamsLayer();
+    void hideSynthBusList();
     void changeSynthBusSelect(int bus);
     void changeSynthSend1(int16_t value);
     void showSynthBusSelect(uint8_t synthPart);

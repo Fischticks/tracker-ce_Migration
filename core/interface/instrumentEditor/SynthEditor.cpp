@@ -517,6 +517,9 @@ static void functSynthLoad()
 
 static void functSynthEditPatch()
 {
+#ifdef EFFECT_BUS
+    IE->hideSynthBusList();
+#endif
     IE->commitPendingSynthModel();
     sequencer.stopManualNotes();
     IE->mode = mtInstEditModeSynthPatchEdit;
@@ -546,6 +549,15 @@ void cInstrumentEditor::resetSynthParamsLayer()
     synthMoreLayer = false;
 }
 
+// The Bus Select list is shared with the sample editor (column 1 there). Put it back when it is not
+// used by Synth Parameters.
+void cInstrumentEditor::hideSynthBusList()
+{
+    display.setControlHide(busSelectList);
+    display.setControlPosition(busSelectList, 1, -1);
+    display.refreshControl(busSelectList);
+}
+
 void cInstrumentEditor::changeSynthBusSelect(int bus)
 {
     const int part = mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX;
@@ -564,8 +576,11 @@ void cInstrumentEditor::showSynthBusSelect(uint8_t synthPart)
 {
     if (synthMoreLayer)
         return;
-    display.setControlText2(label[kSynthBusPlace], effectBus::destinationName(effectBus::synthBus(synthPart)));
+    const uint8_t bus = effectBus::synthBus(synthPart);
+    display.setControlText2(label[kSynthBusPlace], effectBus::destinationName(bus));
     display.refreshControl(label[kSynthBusPlace]);
+    display.setControlValue(busSelectList, bus);
+    display.refreshControl(busSelectList);
 }
 
 void cInstrumentEditor::showSynthSend1(uint8_t synthPart)
@@ -604,6 +619,7 @@ void cInstrumentEditor::showSynthParamsLayer(uint8_t synthPart)
         display.setControlText(label[7], "Back");
         display.setControlText2(label[7], "");
         frameData.placesCount = 6;
+        hideSynthBusList();
         showSynthSend1(synthPart);
         showSynthReverbSend(synthPart);
         showSynthDelaySend(synthPart);
@@ -623,6 +639,8 @@ void cInstrumentEditor::showSynthParamsLayer(uint8_t synthPart)
         display.setControlText(label[7], "More");
         display.setControlText2(label[7], "");
         frameData.placesCount = 5;
+        display.setControlPosition(busSelectList, (800 / 8) * kSynthBusPlace + 1, -1);
+        display.setControlShow(busSelectList);
         if (selectedPlace[mtInstEditModeSynth] > 4)
             selectedPlace[mtInstEditModeSynth] = 4;
         showSynthPanning(synthPart);
@@ -1246,8 +1264,8 @@ void cInstrumentEditor::showSynthParamsScreen()
 #endif
 
 #ifdef EFFECT_BUS
-    // Layer 1 has no bar in columns 5 (Bus Select) and 6 (empty), so the cover starts at column 5.
-    const uint8_t firstCoveredColumn = synthMoreLayer ? 6 : 4;
+    // Layer 1: column 5 shows the Bus Select list, column 6 has no bar, so the cover starts at column 6.
+    const uint8_t firstCoveredColumn = synthMoreLayer ? 6 : 5;
 #else
     const uint8_t firstCoveredColumn = 6;
 #endif

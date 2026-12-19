@@ -248,6 +248,9 @@ void cInstrumentEditor::start(uint32_t options)
     }
 #endif
 
+#ifdef EFFECT_BUS
+    hideSynthBusList(); // Synth Parameters shows it again when needed
+#endif
     switch (mode)
     {
         case mtInstEditModeEnv:

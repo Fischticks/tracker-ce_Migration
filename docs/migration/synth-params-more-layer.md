@@ -20,6 +20,7 @@ Built only when `MOD_EFFECT_BUS` is on (`EFFECT_BUS`); without it the screen is 
 - **Bus Select** (layer 1, column 5) uses the stored per-part synth bus (`effectBus::synthBus/setSynthBus`), Master → Bus 1..3. Encoder/Up/Down
   change it, pressing the already-selected column steps through it (as the sample editor does), Delete resets to Master.
 - **Send 1** (layer 2, column 4) uses the stored `effectBus::synthSend1/setSynthSend1`, 0–100, Delete resets to 0, dB label as the other sends.
+- Layer 1 column 5 shows the same Bus Select list the sample editor uses (the shared `busSelectList` control, moved to column 5 and hidden/restored to column 1 when Synth Parameters is left), with the current bus also in the label.
 - Both values were already stored and already applied by the Effect Bus routing (`applySynths`); this change only adds the controls.
   No stored data, serialisation or audio-engine code was changed.
 - Column 6 on layer 1 is inert (no select, no frame). The existing blank-space cover is widened on layer 1 to start at column 5, so the bar areas above Bus Select and the empty column are covered (a first version left them as black rectangles). Switching layers clamps the selected column to the layer's range.
