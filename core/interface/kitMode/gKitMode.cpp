@@ -129,23 +129,6 @@ void cKitMode::initDisplayControls()
         label[column] = display.createControl<cLabel>(&labelProperties);
     }
 
-    strControlProperties bodyProperties;
-    for (uint8_t column = 0; column < 8; ++column)
-    {
-        bodyProperties.value = 0;
-        bodyProperties.data = nullptr;
-        bodyProperties.text = const_cast<char*>("");
-        bodyProperties.colors = display.getTheme().blankSpaceCoverLabelColors;
-        bodyProperties.style = controlStyleBackground | controlStyleCenterX | controlStyleCenterY |
-                               controlStyleFont3 |
-                               (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
-        bodyProperties.x = (800 / 8) * column + 2;
-        bodyProperties.w = 800 / 8 - 3;
-        bodyProperties.y = 29;
-        bodyProperties.h = 394;
-        body[column] = display.createControl<cLabel>(&bodyProperties);
-    }
-
     // ---- Kit Editor shell: member overview (2 x 8), kit overview (8), selected-member detail (5) ----
     strControlProperties cell;
     for (uint8_t i = 0; i < 16; ++i)
@@ -204,7 +187,6 @@ void cKitMode::showEditorControls(bool show)
     for (uint8_t i = 0; i < 8; ++i)
     {
         show ? display.setControlShow(kitCell[i]) : display.setControlHide(kitCell[i]);
-        show ? display.setControlHide(body[i]) : display.setControlShow(body[i]);
     }
     for (uint8_t i = 0; i < 5; ++i)
     {
@@ -224,8 +206,6 @@ void cKitMode::showScreen()
                                 controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
         display.setControlStyle2(label[column],
                                  controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
-        display.setControlStyle2(body[column],
-                                 controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
         display.setControlValue(label[column], 1);
         display.setControlShow(label[column]);
     }
@@ -241,7 +221,7 @@ void cKitMode::showScreen()
     {
         display.setControlStyle2(detailCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
     }
-    showEditorControls(screen == screenEdit);
+    showEditorControls(true);
     refresh(true);
 }
 
@@ -249,8 +229,6 @@ void cKitMode::refresh(bool force)
 {
     (void)force;
     dirty = false;
-    const Layer layer = currentLayer();
-    shownLayer = layer;
 
     const char* statusText = nullptr;
     switch (status)
@@ -265,82 +243,13 @@ void cKitMode::refresh(bool force)
         default: break;
     }
 
-    if (screen == screenEdit)
-    {
-        snprintf(ui.titleText, sizeof(ui.titleText), "Kit Editor  Kit %d  Pad %d", nav.kit + 1, nav.pad + 1);
-        snprintf(ui.rightText, sizeof(ui.rightText), "%s",
-                 statusText != nullptr ? statusText : (nav.focus == kits::kFocusKit ? "Kit Select" : "Pad Select"));
-        titleBar->setTitle(ui.titleText);
-        titleBar->setRightLabel(ui.rightText);
-        refreshEditor();
-    }
-    else
-    {
-        const char* mode = sequencer.isRec() ? "REC" : (isEditMode() ? "STEP" : "AUDITION");
-        if (layer == layerKitSelect)
-        {
-            snprintf(ui.titleText, sizeof(ui.titleText), "Select Kit");
-        }
-        else
-        {
-            snprintf(ui.titleText, sizeof(ui.titleText), "Kit %d  %s  %s", nav.kit + 1,
-                     typeName(kits::kitConst(nav.kit).type), layer == layerBank2 ? "9-16" : "1-8");
-        }
-        snprintf(ui.rightText, sizeof(ui.rightText), "%s", statusText != nullptr ? statusText : mode);
-        titleBar->setTitle(ui.titleText);
-        titleBar->setRightLabel(ui.rightText);
-        refreshPerformance(layer);
-    }
+    snprintf(ui.titleText, sizeof(ui.titleText), "Kit Editor  Kit %d  Pad %d", nav.kit + 1, nav.pad + 1);
+    snprintf(ui.rightText, sizeof(ui.rightText), "%s",
+             statusText != nullptr ? statusText : (nav.focus == kits::kFocusKit ? "Kit Select" : "Pad Select"));
+    titleBar->setTitle(ui.titleText);
+    titleBar->setRightLabel(ui.rightText);
+    refreshEditor();
     display.synchronizeRefresh();
-}
-
-void cKitMode::refreshPerformance(Layer layer)
-{
-    for (uint8_t column = 0; column < 8; ++column)
-    {
-        bool highlight = false;
-
-        char bodyTitleText[8] = "";
-        char bodyDetailText[14] = "";
-        char labelTitleText[8] = "";
-        char labelDetailText[8] = "";
-
-        if (layer == layerKitSelect)
-        {
-            snprintf(bodyTitleText, sizeof(bodyTitleText), "Kit %d", column + 1);
-            snprintf(bodyDetailText, sizeof(bodyDetailText), "%s", typeName(kits::kitConst(column).type));
-            snprintf(labelTitleText, sizeof(labelTitleText), "Kit %d", column + 1);
-            highlight = column == nav.kit;
-            if (highlight)
-            {
-                snprintf(labelDetailText, sizeof(labelDetailText), "Active");
-            }
-        }
-        else
-        {
-            const uint8_t member = memberFor(layer == layerChord ? layerBank1 : layer, column);
-            snprintf(bodyTitleText, sizeof(bodyTitleText), "%d", member + 1);
-            memberSummary(bodyDetailText, sizeof(bodyDetailText), nav.kit, member);
-            snprintf(labelTitleText, sizeof(labelTitleText), "M%d", member + 1);
-            highlight = held.isActive(column);
-        }
-
-        // Texts are copied into the external-RAM buffers because the display keeps the pointers.
-        snprintf(ui.cellTitle[column], sizeof(ui.cellTitle[column]), "%s", bodyTitleText);
-        snprintf(ui.cellDetail[column], sizeof(ui.cellDetail[column]), "%s", bodyDetailText);
-        display.setControlText(body[column], ui.cellTitle[column]);
-        display.setControlText2(body[column], ui.cellDetail[column]);
-        display.setControlColors(body[column],
-                                 highlight ? display.getTheme().activeLabelsColors
-                                           : display.getTheme().blankSpaceCoverLabelColors);
-        display.refreshControl(body[column]);
-
-        snprintf(ui.cellTitle[16 + column], sizeof(ui.cellTitle[16 + column]), "%s", labelTitleText);
-        snprintf(ui.cellDetail[16 + column], sizeof(ui.cellDetail[16 + column]), "%s", labelDetailText);
-        display.setControlText(label[column], ui.cellTitle[16 + column]);
-        display.setControlText2(label[column], ui.cellDetail[16 + column]);
-        display.refreshControl(label[column]);
-    }
 }
 
 void cKitMode::refreshEditor()
