@@ -329,6 +329,7 @@ const Kit& kitConst(uint8_t index); // index is clamped
 bool isUnused(const Kit& k);        // no type, no synth, no member data
 bool anyData();                     // any kit in use
 void resetKit(uint8_t index);       // delete: returns the slot to unused / untyped
+void clearMember(uint8_t kitIndex, uint8_t member); // clear one complete Pad/member
 MemberState memberState(uint8_t kitIndex, uint8_t member);
 
 // Instrument assignment (data layer for the future editor; not wired to any UI yet).
