@@ -68,6 +68,12 @@ void cKitMode::start(uint32_t options)
     patternModeActive = false;
     patternShiftHeld = false;
     patternInstrHeld = false;
+    editorPopupOpen = false;
+    editorPopupButton = 0xFF;
+    for (uint8_t i = 0; i < 4; ++i)
+    {
+        editorButtonPressed[i] = false;
+    }
     status = statusNone;
     dirty = true;
     kits::Trigger discard[kits::kBankSize];
@@ -121,6 +127,10 @@ void cKitMode::stop()
     if (editorPopupOpen)
     {
         finishEditorPopup();
+    }
+    for (uint8_t i = 0; i < 4; ++i)
+    {
+        editorButtonPressed[i] = false;
     }
     // Every sounding member gets its own note-off before the Pattern handlers come back.
     releaseAllMembers();
