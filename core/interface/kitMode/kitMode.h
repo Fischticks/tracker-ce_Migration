@@ -98,6 +98,7 @@ class cKitMode : public ModuleBase
     bool patternInstrHeld = false;
     bool editorShiftHeld = false; // Shift selects the second Pad bank in temporary Pad Select context
     bool functionSelectMode = false; // function buttons temporarily select the focused grid
+    bool kitDeleteConfirmationPending = false;
     bool dirty = true;
     Status status = statusNone;
     EditorField selectedField = fieldNote;
