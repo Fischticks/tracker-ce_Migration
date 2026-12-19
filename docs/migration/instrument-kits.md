@@ -15,8 +15,7 @@ Kit Mode is an **overlay on the existing Pattern Editor**, not a separate perfor
 function buttons and their labels: normal context selects Pads 1-8, holding Shift selects Pads 9-16, and holding Instrument selects
 Kits 1-8. The Pattern view and its other controls remain visible and active. A second Shift+Instrument chord opens the separate Kit
 Editor module. Each pad ("member") stores optional Note, Velocity, Instrument, FX1, FX2. A press is resolved **once** and the same
-resolved data goes to whichever of three consumers is active: Audition, Step Recording, Realtime Recording. There are no editing
-popups yet, so on a device members can only be created from a hand-built `kitsData` file.
+resolved data goes to whichever of three consumers is active: Audition, Step Recording, Realtime Recording. The editor's editing controls are still not wired, so members cannot yet be edited on-device; the safe data mutation API is now in place as the foundation for those controls.
 
 ## 2. Data model — Implemented, Host-tested (`core/source/kitData.{h,cpp}`)
 
@@ -152,10 +151,12 @@ Layers (`kits::layerFor`, Host-tested):
 | Pad Name, Kit Name, Kit Import, Kit Export | visible, **inert placeholders** (Host-tested as inactive) |
 | Back | returns to the Pattern Editor |
 
-On Kit Editor entry, the current Kit and its remembered Pad are restored; if no Pad was previously played for that Kit, Pad 1 is
-selected. The Pad grid receives focus by default. The Pattern button also returns to the previous module.
+On Kit Editor entry, the current Kit and its most recently selected Pad are restored; this per-Kit history is updated both by Pad
+presses in Kit Mode and by Pad selection in the editor. If no Pad has been selected for that Kit, Pad 1 is selected. Performance
+Mode's own re-entry rule remains separate: it still uses `lastPlayed[]`. The Pad grid receives focus by default. The Pattern button also returns to the previous module.
 
-Out of scope and not implemented: editing popups, text entry, import/export workflows, clipboard operations, Undo/Redo.
+Out of scope and not implemented: physical parameter editing controls, adapted selectors, text entry, import/export workflows,
+clipboard operations, Undo/Redo.
 The Kit Editor's detailed geometry and colours are provisional and **the display has never been viewed**.
 
 ## 8. Tests and builds
@@ -164,13 +165,14 @@ Toolchain: xPack arm-none-eabi-gcc 10.3.1, default feature list.
 
 | Check | Result |
 |---|---|
-| Host test (`tests/host/test_instrumentKits.cpp`) | **824 checks, 0 failures** |
+| Host test (`tests/host/test_instrumentKits.cpp`) | Previous recorded result: **824 checks, 0 failures**; latest mutation/navigation additions have **not yet been run** |
 | Tracker+ default + `MOD_INSTRUMENT_KITS` | compiles and links |
 | Tracker+ default (flag off) | compiles and links; RAM regions identical to baseline |
 | Tracker Mini default + `MOD_INSTRUMENT_KITS` | compiles and links |
 
 The host test covers (kitData only): unused kit untyped; first assignment sets the type, mismatch rejected; selection cannot type or
-dirty (no such operation); reset/delete returns to untyped; no-Note member resolves without rejection and produces no note-on; Note
+dirty (no such operation); reset/delete returns to untyped; safe mutation API boundary/clear semantics (new tests not yet run);
+no-Note member resolves without rejection and produces no note-on; Note
 with no instrument uses the current Tracker instrument; FX-only and partial members retain data; identical resolved data reaches all
 three modes and only the active one runs; whole-event replacement model including stale-field clearing; event identity uniqueness;
 held-release identity and kit-switch cut-off; both-modifier chord inert; editor labels/order, focus exclusivity, navigation,
@@ -215,8 +217,11 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 
 ## 11. Known limitations
 
-- No way to create member data on device yet; verification would need a hand-built `kitsData`.
-- Nothing hardware- or emulator-tested; layout, buttons, recording and persistence are all unverified on a device.
+- No physical editing controls call the mutation API yet, so there is still no on-device way to create or edit member data.
+- The Pattern overlay's contextual labels and the Shift+Instrument gesture opening the Kit Editor mockup have been confirmed on
+  Tracker hardware. The accepted five-field mockup appearance is also hardware-validated; parameter editing, recording and Kit
+  persistence remain unverified on device.
+- The latest safe-mutation API and last-selected-Pad regression fix have not yet had a host-test run or a firmware build.
 - Audition limits in section 5; kit events are monophonic on the cursor track.
 - Realtime path adds a few comparisons only when the flag is compiled in; timing not measured.
 - Not recorded in the CI host-test list; the default CI build does not compile the feature.
