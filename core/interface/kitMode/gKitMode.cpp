@@ -101,7 +101,7 @@ void cellColors(uint32_t* c, kits::MemberState state)
             break;
         default:
             c[0] = th.songPlayerColors[4];
-            c[1] = th.songPlayerColors[8];
+            c[1] = th.patternTrackerColors[1]; // Match the disabled parameter-field background
             c[3] = th.songPlayerColors[4];
             break;
     }
@@ -165,7 +165,7 @@ void cKitMode::initDisplayControls()
         cell.colors = display.getTheme().blankSpaceCoverLabelColors;
         cell.style = detailStyle;
         cell.w = 152;
-        cell.x = 3 + i * 158 + (cell.w / 2); // CenterX controls take their center coordinate
+        cell.x = 5 + i * 158 + (cell.w / 2); // Shift the unchanged field layout 2px right to center it
         cell.y = 350; // compact parameter row, bottom-aligned above the function labels
         cell.h = 56;
         detailCell[i] = display.createControl<cLabel>(&cell);
@@ -270,7 +270,7 @@ void cKitMode::refreshEditor()
         const kits::MemberState state = kits::memberState(nav.kit, i);
         uint32_t* c = ui.cellColors[i];
         cellColors(c, state);
-        uint32_t style = kCellStyle;
+        uint32_t style = kCellStyle | controlStyleShow;
         if (i == nav.pad)
         {
             c[2] = nav.focus == kits::kFocusPad ? focusedBorder : unfocusedBorder;
