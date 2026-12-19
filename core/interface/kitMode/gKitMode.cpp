@@ -47,7 +47,10 @@ void fxText(char* out, size_t size, const kits::Member& m, uint8_t f)
     }
     const uint8_t nameIdx = interfaceGlobals.fxIdToName(m.fxType[f]);
     const char letter = (nameIdx > 0 && nameIdx < FX_COUNT) ? interfaceGlobals.fxNames[nameIdx][0] : '?';
-    snprintf(out, size, "%c%02X", letter, m.fxValue[f]);
+    char value[10];
+    sequencer.makeFxValLabelWithAlgin(value, sizeof(value), m.fxType[f], m.fxValue[f],
+                                      Sequencer::fxValLabelAlign_center);
+    snprintf(out, size, "%c%s", letter, value);
 }
 
 // Member summary used in the performance view and in the member overview.
@@ -216,11 +219,11 @@ void cKitMode::showScreen()
     }
     for (uint8_t i = 0; i < 16; ++i)
     {
-        display.setControlStyle2(memberCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
+        display.setControlStyle2(memberCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
     }
     for (uint8_t i = 0; i < 8; ++i)
     {
-        display.setControlStyle2(kitCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
+        display.setControlStyle2(kitCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
     }
     for (uint8_t i = 0; i < 5; ++i)
     {
@@ -277,7 +280,7 @@ void cKitMode::refreshEditor()
         if (i == nav.pad)
         {
             c[2] = nav.focus == kits::kFocusPad ? focusedBorder : unfocusedBorder;
-            style |= controlStyleBorder;
+            style |= controlStyleBorder | controlStyleThickBorder;
         }
         snprintf(ui.cellTitle[i], sizeof(ui.cellTitle[i]), "%d", i + 1);
         if (state == kits::kMemberNote)
@@ -355,6 +358,13 @@ void cKitMode::refreshEditor()
         c[1] = th.patternTrackerColors[1];
         c[2] = c[1];
         c[3] = fieldColor;
+        uint32_t fieldStyle = detailStyle | controlStyleShow;
+        if (fieldEditActive && f == selectedField)
+        {
+            c[2] = focusedBorder;
+            fieldStyle |= controlStyleBorder | controlStyleThickBorder;
+        }
+        display.setControlStyle(detailCell[f], fieldStyle);
         display.setControlColors(detailCell[f], c);
         display.setControlText(detailCell[f], ui.detailName[f]);
         display.setControlText2(detailCell[f], ui.detailValue[f]);
