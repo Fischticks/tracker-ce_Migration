@@ -14,6 +14,7 @@
 
 cKitMode kitMode;
 static cKitMode* KM = &kitMode;
+static constexpr uint32_t kKitEditorStartOption = 1;
 
 static void functSwitchModule(uint8_t button);
 static void functReturnToCaller(uint8_t button);
@@ -48,9 +49,16 @@ cKitMode::Layer cKitMode::currentLayer() const
 
 void cKitMode::start(uint32_t options)
 {
-    (void)options;
     moduleRefresh = 1;
     screen = screenEdit;
+    if (options == kKitEditorStartOption)
+    {
+        nav.enterEditor();
+    }
+    else
+    {
+        nav.enter(lastPlayed[nav.kit]); // Performance Mode keeps its separate last-played Pad rule.
+    }
     patternModeActive = false;
     patternShiftHeld = false;
     patternInstrHeld = false;
@@ -412,7 +420,7 @@ void cKitMode::openEdit()
     patternShiftHeld = false;
     patternInstrHeld = false;
     chordLatch = false;
-    uint8_t options = 1; // open the Kit Editor, not a separate Kit performance screen
+    uint8_t options = kKitEditorStartOption; // open the Kit Editor, not a separate Kit performance screen
     eventFunct(eventActivateKitMode, &patternEditor, &options, nullptr);
 }
 

@@ -85,6 +85,12 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Icore/source tests/host/test_performancePatternTimeline.cpp -o /tmp/test_performancePatternTimeline
           /tmp/test_performancePatternTimeline
 
+      - name: Run Instrument Kits data and navigation host test
+        if: github.ref_name == 'V003' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'V003')
+        run: |
+          g++ -std=c++17 -Wall -Wextra -DMOD_INSTRUMENT_KITS -DKIT_DATA_HOST_TEST -Icore/source tests/host/test_instrumentKits.cpp core/source/kitData.cpp -o /tmp/test_instrumentKits
+          /tmp/test_instrumentKits
+
       - name: Build Original Tracker, Tracker+, and Tracker Mini firmware
         env:
           ENABLE_INSTRUMENT_KITS: ${{ inputs.enable_instrument_kits }}
