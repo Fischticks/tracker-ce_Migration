@@ -654,7 +654,8 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
             uint8_t fxType = (member.flags & flag) ? member.fxType[slot]
                                                    : interfaceGlobals.fxNameToId(2); // Volume/Velocity
-            uint8_t fxValue = (member.flags & flag) ? member.fxValue[slot] : 0;
+            uint8_t fxValue = (member.flags & flag) ? member.fxValue[slot]
+                                                       : static_cast<uint8_t>(sequencer.getFxDefault(fxType));
             if (changeFxType)
             {
                 const uint8_t count = FX_COUNT - FX_COUNT_HIDDEN_FXes;
@@ -903,7 +904,7 @@ void cKitMode::finishEditorPopup()
             const int minValue = sequencer.getFxMin(fxType);
             const int maxValue = sequencer.getFxMax(fxType);
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
-            int value = (member.flags & flag) ? member.fxValue[slot] : minValue;
+            int value = (member.flags & flag) ? member.fxValue[slot] : sequencer.getFxDefault(fxType);
             if (value < minValue) value = minValue;
             if (value > maxValue) value = maxValue;
             result = kits::setFx(nav.kit, nav.pad, slot, fxType, static_cast<uint8_t>(value));
