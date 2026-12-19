@@ -67,7 +67,6 @@ void cKitMode::start(uint32_t options)
     kits::Trigger discard[kits::kBankSize];
     held.cutOffAll(discard);
     chordLatch = false;
-    nav.enter(lastPlayed[nav.kit]);
 
     ip->setButtonObj(interfaceButtonPerformance, buttonPress, functSwitchModule);
     ip->setButtonObj(interfaceButtonParams, buttonPress, functSwitchModule);
