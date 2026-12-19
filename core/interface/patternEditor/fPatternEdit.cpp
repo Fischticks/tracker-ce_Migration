@@ -2277,7 +2277,7 @@ static void functShift(uint8_t state)
             return;
         }
         kitMode.refreshPatternButtons();
-        return; // Shift is reserved for the momentary second Pad bank while Kit Mode is active.
+        return; // Shift selects the momentary second Pad bank while Kit Mode is active.
     }
 #endif
     if (PTE->fillState)
@@ -2310,7 +2310,7 @@ static void functShift(uint8_t state)
     }
     else if (state == buttonRelease)
     {
-        //		if(PTE->isSelectingNow == 1) // konczenie zaznaczania po puszczeniu shifta
+        //		if(PTE->isSelectingNow == 1) // konczenie i dezaktywacja zaznaczania po puszczeniu shifta
         //		{
         //			PTE->isSelectingNow = 0;
         //			PTE->trackerPattern.selectColumn = 0;
@@ -2325,9 +2325,6 @@ static void functShift(uint8_t state)
             mtPopups.toggleNoteKeyboardPopup(InterfacePopups::noteKeyboardOption::kForceShow);
         }
     }
-#ifdef MOD_INSTRUMENT_KITS
-    kitMode.refreshPatternButtons();
-#endif
 }
 
 static void functLeft()
