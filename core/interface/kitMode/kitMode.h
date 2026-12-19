@@ -31,6 +31,16 @@ class cKitMode : public ModuleBase
     static constexpr Layer layerKitSelect = kits::kLayerKitSelect;
     static constexpr Layer layerChord = kits::kLayerChord;
 
+    enum EditorField : uint8_t
+    {
+        fieldNote = 0,
+        fieldVelocity,
+        fieldInstrument,
+        fieldFx1,
+        fieldFx2,
+        fieldCount
+    };
+
     enum Status : uint8_t
     {
         statusNone = 0,
@@ -64,6 +74,9 @@ class cKitMode : public ModuleBase
     void cutOffHeld();               // kit switch: every sounding member and Preview is cut off
     void onEditorButton(uint8_t button);
     void onArrow(uint8_t arrowButton);
+    void selectEditorField(EditorField field);
+    void changeEditorValue(int16_t delta, bool changeFxType = false);
+    void onEditorPad(uint8_t pad, uint8_t state, int16_t velocity);
     void auditionSelectedPad();
 
     // ---- display ----
@@ -83,6 +96,8 @@ class cKitMode : public ModuleBase
     bool patternInstrHeld = false;
     bool dirty = true;
     Status status = statusNone;
+    EditorField selectedField = fieldNote;
+    bool fieldEditActive = false;
 
     kits::HeldTable held; // identity captured at press time, closed exactly once
 
