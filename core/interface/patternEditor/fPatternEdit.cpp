@@ -12,6 +12,9 @@
 #include "mtSequencer.h"
 
 #include "core/interfaceDefs.h"
+#ifdef MOD_INSTRUMENT_KITS
+#include "kitMode/kitMode.h"
+#endif
 #include "core/interfaceMenuPopup.h"
 #include "core/interfacePopups.h"
 #include "core/songTimer.h"
@@ -359,6 +362,9 @@ void cPatternEditor::start(uint32_t options)
 
 void cPatternEditor::stop()
 {
+#ifdef MOD_INSTRUMENT_KITS
+    kitMode.leavePatternMode();
+#endif
     if (mtPopups.isNoteKeyboardPopupActive())
     {
         mtPopups.toggleNoteKeyboardPopup();
@@ -2263,6 +2269,12 @@ void functEncoder(int16_t value)
 
 static void functShift(uint8_t state)
 {
+#ifdef MOD_INSTRUMENT_KITS
+    if (kitMode.isPatternModeActive() && kitMode.onModifier(interfaceButtonShift, state))
+    {
+        return;
+    }
+#endif
     if (PTE->fillState)
     {
         return;
@@ -2308,6 +2320,9 @@ static void functShift(uint8_t state)
             mtPopups.toggleNoteKeyboardPopup(InterfacePopups::noteKeyboardOption::kForceShow);
         }
     }
+#ifdef MOD_INSTRUMENT_KITS
+    kitMode.refreshPatternButtons();
+#endif
 }
 
 static void functLeft()
@@ -2852,11 +2867,21 @@ static void functNote(uint8_t state)
 static void functInstrument(uint8_t state)
 {
 #ifdef MOD_INSTRUMENT_KITS
-    // Shift + Instrument opens Kit Mode. Nothing else (cursor, recording, editing state) is touched.
+    if (kitMode.isPatternModeActive())
+    {
+        if (kitMode.onModifier(interfaceButtonInstr, state))
+        {
+            return;
+        }
+        kitMode.refreshPatternButtons();
+        return;
+    }
+
+    // First Shift+Instrument enters the button-context overlay without leaving Pattern view.
     if (state == buttonPress && PTE->buttons->isButtonPressed(interfaceButtonShift) &&
         PTE->fillState == 0)
     {
-        PTE->eventFunct(eventActivateKitMode, PTE, nullptr, nullptr);
+        kitMode.enterPatternMode();
         return;
     }
 #endif
