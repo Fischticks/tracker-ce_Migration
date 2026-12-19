@@ -23,6 +23,7 @@
 #include "WorkspaceProjectSave.h"
 
 #include "PatternsMetadata.h"
+#include "KitsStorage.h"
 
 #ifdef FEATURE_SYNTH
 #define FILEMANAGER_HANDLE_SYNTH 1

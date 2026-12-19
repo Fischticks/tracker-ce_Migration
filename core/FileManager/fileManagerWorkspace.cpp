@@ -22,6 +22,9 @@ bool cFileManager::createNewProjectInWorkspace()
     currentProjectPatch[0] = 0;
 
     getDefaultProject(&mtProject);
+#ifdef MOD_INSTRUMENT_KITS
+    kitsStorage::resetForNewProject();
+#endif
     mtProject.values.projectNotSavedFlag = 2; // nie zapiany do folderu Projects
     mtProject.values.actualPattern = 1;
 

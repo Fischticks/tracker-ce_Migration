@@ -530,6 +530,14 @@ void ProjectSave::saveProjectFinish()
 
     newFileManager.getPatternsMetadata()->copyPatternsMetadata(cWorkspacePatternsMetadataFilePath,
                                                                destFilePath);
+#ifdef MOD_INSTRUMENT_KITS
+    snprintf(destFilePath,
+             pathSize,
+             cProjectsKitsFileFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    kitsStorage::exportToProject(destFilePath);
+#endif
     //------------ synth patches
 
 #if FILEMANAGER_HANDLE_SYNTH == 1

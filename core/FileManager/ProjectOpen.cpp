@@ -348,6 +348,14 @@ void ProjectOpen::openProjectFinish()
 
     newFileManager.getPatternsMetadata()->copyPatternsMetadata(srcFilePath,
                                                                cWorkspacePatternsMetadataFilePath);
+#ifdef MOD_INSTRUMENT_KITS
+    snprintf(srcFilePath,
+             pathSize,
+             cProjectsKitsFileFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    kitsStorage::importFromProject(srcFilePath);
+#endif
     //------------ synth patches
 
 #if FILEMANAGER_HANDLE_SYNTH == 1

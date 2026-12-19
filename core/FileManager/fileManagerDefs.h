@@ -70,6 +70,10 @@ const char cProjectFileInProjectsFormat[] = "%s/%s/project.mt";
 const char cProjectsPatternsPathFormat[] = "%s/%s/patterns";
 const char cProjectsPatternFileFormat[] = "%s/%s/patterns/pattern_%02d.mtp";
 const char cProjectsPatternsMetadataFileFormat[] = "%s/%s/patterns/patternsMetadata";
+#ifdef MOD_INSTRUMENT_KITS
+const char cWorkspaceKitsFilePath[] = "Workspace/patterns/kitsData";
+const char cProjectsKitsFileFormat[] = "%s/%s/patterns/kitsData";
+#endif
 const char cProjectsInstrumentsPathFormat[] = "%s/%s/instruments";
 const char cProjectsInstrumentFileFormatOld[] = "%s/%s/instruments/instrument_%02d.mti";
 const char cProjectsInstrumentFileFormatNew[] = "%s/%s/instruments/%d %s.pti";
