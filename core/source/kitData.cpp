@@ -82,14 +82,95 @@ MemberState memberState(uint8_t kitIndex, uint8_t member)
     return kMemberEmpty;
 }
 
+MutationResult setNote(uint8_t kitIndex, uint8_t member, uint8_t note)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount || note > 127)
+    {
+        return kMutationBadArgument;
+    }
+    Member& m = store[kitIndex].members[member];
+    m.note = note;
+    m.flags |= kHasNote;
+    return kMutationOk;
+}
+
+MutationResult clearNote(uint8_t kitIndex, uint8_t member)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount)
+    {
+        return kMutationBadArgument;
+    }
+    Member& m = store[kitIndex].members[member];
+    m.flags &= ~kHasNote;
+    m.note = 0;
+    return kMutationOk;
+}
+
+MutationResult setVelocity(uint8_t kitIndex, uint8_t member, uint8_t velocity)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount || velocity > 127)
+    {
+        return kMutationBadArgument;
+    }
+    Member& m = store[kitIndex].members[member];
+    if (!(m.flags & kHasNote))
+    {
+        return kMutationNoNote;
+    }
+    m.velocity = velocity;
+    m.flags |= kHasVelocity;
+    return kMutationOk;
+}
+
+MutationResult clearVelocity(uint8_t kitIndex, uint8_t member)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount)
+    {
+        return kMutationBadArgument;
+    }
+    Member& m = store[kitIndex].members[member];
+    m.flags &= ~kHasVelocity;
+    m.velocity = 0;
+    return kMutationOk;
+}
+
+MutationResult setFx(uint8_t kitIndex, uint8_t member, uint8_t displayedSlot, uint8_t fxType, uint8_t fxValue)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount || displayedSlot >= 2 || fxType == 0)
+    {
+        return kMutationBadArgument;
+    }
+    Member& m = store[kitIndex].members[member];
+    const uint8_t flag = displayedSlot == 0 ? kHasFx1 : kHasFx2;
+    m.fxType[displayedSlot] = fxType;
+    m.fxValue[displayedSlot] = fxValue;
+    m.flags |= flag;
+    return kMutationOk;
+}
+
+MutationResult clearFx(uint8_t kitIndex, uint8_t member, uint8_t displayedSlot)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount || displayedSlot >= 2)
+    {
+        return kMutationBadArgument;
+    }
+    Member& m = store[kitIndex].members[member];
+    const uint8_t flag = displayedSlot == 0 ? kHasFx1 : kHasFx2;
+    m.flags &= ~flag;
+    m.fxType[displayedSlot] = 0;
+    m.fxValue[displayedSlot] = 0;
+    return kMutationOk;
+}
+
 AssignResult assignInstrument(uint8_t kitIndex,
                               uint8_t member,
                               uint8_t instrument,
                               KitType instrumentType,
-                              uint8_t defaultNote)
+                              uint8_t defaultNote,
+                              uint8_t instrumentLimit)
 {
-    if (kitIndex >= kKitCount || member >= kMemberCount || instrumentType == kTypeNone ||
-        instrumentType >= kTypeCount)
+    if (kitIndex >= kKitCount || member >= kMemberCount || instrument >= instrumentLimit ||
+        instrumentType == kTypeNone || instrumentType >= kTypeCount)
     {
         return kAssignBadArgument;
     }
