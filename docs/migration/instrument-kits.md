@@ -147,7 +147,7 @@ Layers (`kits::layerFor`, Host-tested):
 | Button | Action |
 |---|---|
 | Audition | invokes the shared Audition path (section 5) for the selected pad |
-| Pad Select / Kit Select | set focus |
+| Pad Select / Kit Select | set focus and temporarily map the function buttons to the corresponding Pad / Kit grid |
 | Pad Name, Kit Name, Kit Import, Kit Export | visible, **inert placeholders** (Host-tested as inactive) |
 | Back | returns to the Pattern Editor |
 
