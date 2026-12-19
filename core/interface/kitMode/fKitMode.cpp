@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <cr_section_macros.h>
+
 #include "core/interface.h"
 #include "core/interfaceMenuPopup.h"
 #include "core/interfacePopups.h"
@@ -29,12 +31,41 @@ static void functArrow(uint8_t button);
 static void functEditorShortcut(uint8_t button, uint8_t state);
 static void functEditorEncoder(int16_t value);
 static void functEditorPads(uint8_t pad, uint8_t state, int16_t velocity);
+static void functCopyPaste(uint8_t state);
+static void functDelete(uint8_t state);
+static void cancelKitDeleteConfirmation();
 static void restoreEditorInputHandlers();
 
 static bool isHeld(uint8_t button)
 {
     return mtInterface.getPlatform()->getButtons()->isButtonPressed(button);
 }
+
+namespace
+{
+enum EditorClipboardKind : uint8_t
+{
+    kClipboardEmpty = 0,
+    kClipboardPad,
+    kClipboardKit,
+    kClipboardParameter
+};
+
+struct EditorClipboard
+{
+    uint8_t kind;
+    uint8_t field;
+    uint8_t present;
+    uint8_t kitType;
+    uint8_t value;
+    uint8_t fxType;
+    kits::Member member;
+    kits::Kit kit;
+};
+
+// Keep the full-Kit clipboard out of the already tight DTC RAM region.
+__NOINIT(EXTERNAL_RAM) EditorClipboard editorClipboard;
+} // namespace
 
 // ---------------------------------------------------------------------------------------------
 // State machine
@@ -70,6 +101,8 @@ void cKitMode::start(uint32_t options)
     patternInstrHeld = false;
     editorShiftHeld = isHeld(interfaceButtonShift);
     functionSelectMode = false;
+    kitDeleteConfirmationPending = false;
+    memset(&editorClipboard, 0, sizeof(editorClipboard));
     editorPopupOpen = false;
     editorPopupButton = 0xFF;
     for (uint8_t i = 0; i < 4; ++i)
@@ -102,6 +135,8 @@ void cKitMode::start(uint32_t options)
         ip->setButtonObj(interfaceButtonInstr, functEditorShortcut);
         ip->setButtonObj(interfaceButtonFx1, functEditorShortcut);
         ip->setButtonObj(interfaceButtonFx2, functEditorShortcut);
+        ip->setButtonObj(interfaceButtonCopy, functCopyPaste);
+        ip->setButtonObj(interfaceButtonDelete, functDelete);
         ip->setPotObj(interfacePot0, functEditorEncoder, false);
         ip->setPadsGlobal(functEditorPads);
         selectedField = fieldNote;
@@ -126,6 +161,8 @@ void cKitMode::start(uint32_t options)
 
 void cKitMode::stop()
 {
+    cancelKitDeleteConfirmation();
+    memset(&editorClipboard, 0, sizeof(editorClipboard));
     if (editorPopupOpen)
     {
         finishEditorPopup();
@@ -533,6 +570,10 @@ void cKitMode::auditionSelectedPad()
 
 void cKitMode::onEditorButton(uint8_t button)
 {
+    if (kitDeleteConfirmationPending)
+    {
+        cancelKitDeleteConfirmation();
+    }
     status = statusNone;
     if (functionSelectMode)
     {
@@ -576,6 +617,10 @@ void cKitMode::onArrow(uint8_t arrowButton)
     {
         return;
     }
+    if (kitDeleteConfirmationPending)
+    {
+        cancelKitDeleteConfirmation();
+    }
     status = statusNone;
     // Arrow navigation exits the temporary function-button selector context.
     functionSelectMode = false;
@@ -613,6 +658,10 @@ void cKitMode::selectEditorField(EditorField field)
     if (field >= fieldCount)
     {
         return;
+    }
+    if (kitDeleteConfirmationPending)
+    {
+        cancelKitDeleteConfirmation();
     }
     selectedField = field;
     fieldEditActive = true;
@@ -823,6 +872,275 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
     }
     status = statusNone;
     dirty = true;
+}
+
+static void cancelKitDeleteConfirmation()
+{
+    if (KM->kitDeleteConfirmationPending)
+    {
+        mtPopups.hideInfoPopup();
+        KM->kitDeleteConfirmationPending = false;
+        KM->dirty = true;
+    }
+}
+
+static void copyEditorSelection()
+{
+    if (KM->fieldEditActive)
+    {
+        const kits::Kit& kit = kits::kitConst(KM->nav.kit);
+        const kits::Member& member = kit.members[KM->nav.pad];
+        editorClipboard.kind = kClipboardParameter;
+        editorClipboard.field = KM->selectedField;
+        editorClipboard.present = 0;
+        editorClipboard.kitType = kit.type;
+        editorClipboard.value = 0;
+        editorClipboard.fxType = 0;
+
+        switch (KM->selectedField)
+        {
+            case cKitMode::fieldNote:
+                editorClipboard.present = (member.flags & kits::kHasNote) != 0;
+                editorClipboard.value = member.note;
+                break;
+            case cKitMode::fieldVelocity:
+                editorClipboard.present = (member.flags & kits::kHasVelocity) != 0;
+                editorClipboard.value = member.velocity;
+                break;
+            case cKitMode::fieldInstrument:
+                if (kit.type == kits::kTypeSynth)
+                {
+                    editorClipboard.present = (kit.flags & kits::kKitHasSynth) != 0;
+                    editorClipboard.value = kit.synthInstrument;
+                }
+                else
+                {
+                    editorClipboard.present = (member.flags & kits::kHasInstrument) != 0;
+                    editorClipboard.value = member.instrument;
+                }
+                break;
+            case cKitMode::fieldFx1:
+            case cKitMode::fieldFx2:
+            {
+                const uint8_t slot = KM->selectedField == cKitMode::fieldFx1 ? 0 : 1;
+                const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+                editorClipboard.present = (member.flags & flag) != 0;
+                editorClipboard.fxType = member.fxType[slot];
+                editorClipboard.value = member.fxValue[slot];
+                break;
+            }
+            default:
+                editorClipboard.kind = kClipboardEmpty;
+                return;
+        }
+        mtPopups.show(0, "Copied parameter");
+    }
+    else if (KM->nav.focus == kits::kFocusKit)
+    {
+        editorClipboard.kind = kClipboardKit;
+        editorClipboard.kit = kits::kitConst(KM->nav.kit);
+        mtPopups.show(0, "Copied Kit");
+    }
+    else
+    {
+        editorClipboard.kind = kClipboardPad;
+        editorClipboard.member = kits::kitConst(KM->nav.kit).members[KM->nav.pad];
+        mtPopups.show(0, "Copied Pad");
+    }
+}
+
+static bool pasteEditorParameter()
+{
+    if (editorClipboard.kind != kClipboardParameter ||
+        editorClipboard.field != KM->selectedField)
+    {
+        return false;
+    }
+
+    kits::Kit& kit = kits::kit(KM->nav.kit);
+    kits::Member& member = kit.members[KM->nav.pad];
+    kits::MutationResult result = kits::kMutationOk;
+
+    switch (KM->selectedField)
+    {
+        case cKitMode::fieldNote:
+            result = editorClipboard.present
+                       ? kits::setNote(KM->nav.kit, KM->nav.pad, editorClipboard.value)
+                       : kits::clearNote(KM->nav.kit, KM->nav.pad);
+            break;
+        case cKitMode::fieldVelocity:
+            result = editorClipboard.present
+                       ? kits::setVelocity(KM->nav.kit, KM->nav.pad, editorClipboard.value)
+                       : kits::clearVelocity(KM->nav.kit, KM->nav.pad);
+            break;
+        case cKitMode::fieldInstrument:
+            if (editorClipboard.present)
+            {
+                if (editorClipboard.kitType == kits::kTypeNone ||
+                    editorClipboard.kitType >= kits::kTypeCount ||
+                    (kit.type != kits::kTypeNone && kit.type != editorClipboard.kitType))
+                {
+                    return false;
+                }
+                kit.type = editorClipboard.kitType;
+                if (kit.type == kits::kTypeSynth)
+                {
+                    kit.flags |= kits::kKitHasSynth;
+                    kit.synthInstrument = editorClipboard.value;
+                }
+                else
+                {
+                    member.instrument = editorClipboard.value;
+                    member.flags |= kits::kHasInstrument;
+                }
+            }
+            else if (editorClipboard.kitType == kits::kTypeSynth)
+            {
+                if (kit.type == kits::kTypeSynth)
+                {
+                    kit.flags &= ~kits::kKitHasSynth;
+                    kit.synthInstrument = 0;
+                }
+            }
+            else
+            {
+                member.flags &= ~kits::kHasInstrument;
+                member.instrument = 0;
+            }
+            break;
+        case cKitMode::fieldFx1:
+        case cKitMode::fieldFx2:
+        {
+            const uint8_t slot = KM->selectedField == cKitMode::fieldFx1 ? 0 : 1;
+            result = editorClipboard.present
+                       ? kits::setFx(KM->nav.kit, KM->nav.pad, slot,
+                                     editorClipboard.fxType, editorClipboard.value)
+                       : kits::clearFx(KM->nav.kit, KM->nav.pad, slot);
+            break;
+        }
+        default:
+            return false;
+    }
+
+    return result == kits::kMutationOk;
+}
+
+static void pasteEditorSelection()
+{
+    bool pasted = false;
+    if (KM->fieldEditActive)
+    {
+        pasted = pasteEditorParameter();
+    }
+    else if (KM->nav.focus == kits::kFocusKit && editorClipboard.kind == kClipboardKit)
+    {
+        kits::kit(KM->nav.kit) = editorClipboard.kit;
+        pasted = true;
+    }
+    else if (KM->nav.focus == kits::kFocusPad && editorClipboard.kind == kClipboardPad)
+    {
+        kits::kit(KM->nav.kit).members[KM->nav.pad] = editorClipboard.member;
+        pasted = true;
+    }
+
+    if (pasted)
+    {
+        KM->status = cKitMode::statusNone;
+        mtPopups.show(0, "Pasted");
+    }
+    else
+    {
+        KM->status = cKitMode::statusReserved;
+    }
+    KM->dirty = true;
+}
+
+static void deleteEditorParameter()
+{
+    kits::Kit& kit = kits::kit(KM->nav.kit);
+    kits::Member& member = kit.members[KM->nav.pad];
+    switch (KM->selectedField)
+    {
+        case cKitMode::fieldNote: kits::clearNote(KM->nav.kit, KM->nav.pad); break;
+        case cKitMode::fieldVelocity: kits::clearVelocity(KM->nav.kit, KM->nav.pad); break;
+        case cKitMode::fieldInstrument:
+            if (kit.type == kits::kTypeSynth)
+            {
+                kit.flags &= ~kits::kKitHasSynth;
+                kit.synthInstrument = 0;
+            }
+            else
+            {
+                member.flags &= ~kits::kHasInstrument;
+                member.instrument = 0;
+            }
+            break;
+        case cKitMode::fieldFx1: kits::clearFx(KM->nav.kit, KM->nav.pad, 0); break;
+        case cKitMode::fieldFx2: kits::clearFx(KM->nav.kit, KM->nav.pad, 1); break;
+        default: break;
+    }
+    KM->status = cKitMode::statusNone;
+    KM->dirty = true;
+}
+
+static void functCopyPaste(uint8_t state)
+{
+    if (state != buttonPress)
+    {
+        return;
+    }
+    if (KM->kitDeleteConfirmationPending)
+    {
+        cancelKitDeleteConfirmation();
+        return;
+    }
+    if (isHeld(interfaceButtonShift))
+    {
+        pasteEditorSelection();
+    }
+    else
+    {
+        copyEditorSelection();
+    }
+    KM->dirty = true;
+}
+
+static void functDelete(uint8_t state)
+{
+    if (state != buttonPress)
+    {
+        return;
+    }
+    if (KM->kitDeleteConfirmationPending)
+    {
+        cancelKitDeleteConfirmation();
+        kits::resetKit(KM->nav.kit);
+        KM->nav.lastSelectedPadPlus1[KM->nav.kit] = 0;
+        KM->nav.pad = 0;
+        KM->fieldEditActive = false;
+        KM->functionSelectMode = false;
+        KM->status = cKitMode::statusNone;
+        KM->dirty = true;
+        mtPopups.show(0, "Kit cleared");
+        return;
+    }
+
+    if (KM->fieldEditActive)
+    {
+        deleteEditorParameter();
+    }
+    else if (KM->nav.focus == kits::kFocusKit)
+    {
+        KM->kitDeleteConfirmationPending = true;
+        mtPopups.showInfoPopup("Delete this Kit?", "Press Delete again to confirm");
+    }
+    else
+    {
+        kits::clearMember(KM->nav.kit, KM->nav.pad);
+        KM->status = cKitMode::statusNone;
+        KM->dirty = true;
+        mtPopups.show(0, "Pad cleared");
+    }
 }
 
 void cKitMode::openEditorPopup(EditorField field)
