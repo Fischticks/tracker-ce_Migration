@@ -185,7 +185,7 @@ void cLabel::update()
     {
         API_COLOR(colors[2]);
 
-        API_LINE_WIDTH(8);
+        API_LINE_WIDTH((style & controlStyleThickBorder) ? 32 : 8);
 
         API_BEGIN(LINE_STRIP);
         API_VERTEX2F(border_x, border_y);
