@@ -184,11 +184,12 @@ void cKitMode::initDisplayControls()
     descriptionProperties.value = 1;
     descriptionProperties.colors = display.getTheme().activeLabelsColors;
     descriptionProperties.text = const_cast<char*>("");
-    descriptionProperties.style = controlStyleCenterY | controlStyleFont3;
+    // Align the larger description with the left edge of the unchanged parameter row.
+    descriptionProperties.style = controlStyleCenterY | controlStyleFont4;
     descriptionProperties.x = 400;
-    descriptionProperties.y = 320;
+    descriptionProperties.y = 302;
     descriptionProperties.w = 780;
-    descriptionProperties.h = 24;
+    descriptionProperties.h = 28;
     descriptionLabel = display.createControl<cLabel>(&descriptionProperties);
 
     strControlProperties backgroundProperties;
@@ -381,7 +382,7 @@ void cKitMode::refreshEditor()
         }
     }
     display.setControlStyle(descriptionLabel,
-                            controlStyleCenterY | controlStyleFont3 | controlStyleShow);
+                            controlStyleCenterY | controlStyleFont4 | controlStyleShow);
     display.setControlColors(descriptionLabel, th.activeLabelsColors);
     display.setControlText(descriptionLabel, ui.descriptionText);
     display.setControlShow(descriptionLabel);

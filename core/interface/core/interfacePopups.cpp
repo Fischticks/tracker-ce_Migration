@@ -693,9 +693,8 @@ void InterfacePopups::setStepPopupValue(int16_t value)
             else
             {
                 mtProject.values.lastUsedInstrument =
-                  SYNTH_INSTRUMENTS_START_IDX -
-                  (kSampleInstrumentsCount + kMidiInstrumentsCount) +
-                  value;
+                  SYNTH_INSTRUMENTS_START_IDX +
+                  (value - kSampleInstrumentsCount - kMidiInstrumentsCount);
             }
 #else
             mtProject.values.lastUsedInstrument = value;
@@ -830,9 +829,8 @@ void InterfacePopups::changeStepPopupValue(int16_t value, InterfacePopups::Popup
             else
             {
                 mtProject.values.lastUsedInstrument =
-                  SYNTH_INSTRUMENTS_START_IDX -
-                  (kSampleInstrumentsCount + kMidiInstrumentsCount) +
-                  selectedActualItem;
+                  SYNTH_INSTRUMENTS_START_IDX +
+                  (selectedActualItem - kSampleInstrumentsCount - kMidiInstrumentsCount);
             }
 #else
             mtProject.values.lastUsedInstrument = selectedActualItem;
