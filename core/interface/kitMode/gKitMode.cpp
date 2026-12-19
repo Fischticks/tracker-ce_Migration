@@ -297,7 +297,7 @@ void cKitMode::refreshEditor()
     {
         uint32_t* c = ui.cellColors[16 + k];
         cellColors(c, kits::isUnused(kits::kitConst(k)) ? kits::kMemberEmpty : kits::kMemberNote);
-        uint32_t style = kCellStyle;
+        uint32_t style = kCellStyle | controlStyleShow;
         if (k == nav.kit)
         {
             c[2] = nav.focus == kits::kFocusKit ? focusedBorder : unfocusedBorder;
