@@ -144,7 +144,8 @@ int main()
     CHECK(assignInstrument(0, 0, 128, kTypeSample, 60, 128) == kAssignBadArgument);
     CHECK(assignInstrument(0, 0, 66, kTypeSample, 60, 67) == kAssignOk);
 
-    // ---- delete / reset returns to unused and untyped ----
+    // ---- delete / reset returns to unused and untyped; other Kits remain untouched ----
+    CHECK(assignInstrument(1, 0, 3, kTypeMidi, 60) == kAssignOk);
     resetKit(0);
     CHECK(isUnused(kitConst(0)) && kitConst(0).type == kTypeNone);
     CHECK(!isUnused(kitConst(1)));
