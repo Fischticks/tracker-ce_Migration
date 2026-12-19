@@ -726,7 +726,7 @@ void interfaceEnvents(uint8_t event, void* param1, void* param2, void* param3)
         case eventActivateKitMode:
         {
             mtInterface.deactivateModule((hModule)param1);
-            mtInterface.activateModule(&kitMode, 0);
+            mtInterface.activateModule(&kitMode, param2 == nullptr ? 0 : *((uint8_t*)param2));
             break;
         }
 #endif
