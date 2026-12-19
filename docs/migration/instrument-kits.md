@@ -160,8 +160,8 @@ Copy/Paste, and Pad/Kit/parameter Delete. Text entry, import/export workflows, a
 and Kit Name remain inert placeholders pending the user's decision on whether to remove them.
 
 The Kit Editor mockup geometry, colours, five-field layout, overlay entry behavior, physical parameter editing, and held-key
-selectors have been validated on Tracker hardware. The new temporary function-button selector context, description line,
-clipboard, Delete behavior, and revised held-modifier entry gesture are source-only until a new manual firmware build and
+selectors have been validated on Tracker hardware. The popup-label restoration fix, temporary function-button selector context, description line, clipboard,
+Delete behavior, and revised held-modifier entry gesture are source-only until a new manual firmware build and
 hardware test.
 
 ## 8. Tests and builds
@@ -224,8 +224,8 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 ## 11. Current implementation status and limitations
 
 - The Pattern overlay, Shift+Instrument entry gesture, Kit Editor mockup appearance, physical parameter editing, and held-key
-  selectors have been confirmed on Tracker hardware by the user. The later contextual selector, description, clipboard, and
-  Delete changes are committed in source but have not yet been built or hardware-tested.
+  selectors have been confirmed on Tracker hardware by the user. The popup-label restoration, contextual selector, description, clipboard, and Delete changes are committed in source
+  but have not yet been built or hardware-tested.
 - Parameter editing: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note,
   Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder cycles FX type while editing
   FX1/FX2. Physical pads set Note from the configured pad-note map, Velocity from strike velocity, Instrument from the
