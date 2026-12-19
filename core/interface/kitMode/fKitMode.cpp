@@ -174,11 +174,22 @@ void cKitMode::refreshPatternButtons()
             snprintf(labelText, sizeof(labelText), "P%02d", member + 1);
         }
 
+        // Pattern Editor action labels may still carry the More-page dot indicator or
+        // hidden/disabled styling. Replace the complete presentation, not just the text.
         ip->setButtonObj(interfaceButton0 + column, functEightButtons);
+        display.setControlData(patternEditor.label[column], nullptr);
+        display.setControlValue(patternEditor.label[column], 1);
+        display.setControlColors(patternEditor.label[column], display.getTheme().activeLabelsColors);
+        display.setControlStyle(patternEditor.label[column],
+                                controlStyleCenterX | controlStyleCenterY | controlStyleFont3 |
+                                  controlStyleShow);
+        display.setControlStyle2(patternEditor.label[column],
+                                 controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
         display.setControlText(patternEditor.label[column], labelText);
         display.setControlText2(patternEditor.label[column], "");
         display.refreshControl(patternEditor.label[column]);
     }
+    display.synchronizeRefresh();
 }
 
 void cKitMode::onButton(uint8_t button, uint8_t state)
