@@ -109,6 +109,38 @@ int main()
     CHECK(assignInstrument(0, 0, 7, kTypeSample, 60) == kAssignOk);
     CHECK(kitConst(0).members[0].note == 40 && kitConst(0).members[0].instrument == 7);
 
+    // ---- safe Kit Editor member mutation API ----
+    reset();
+    CHECK(setNote(0, 0, 60) == kMutationOk);
+    CHECK(kitConst(0).members[0].flags == kHasNote && kitConst(0).members[0].note == 60);
+    CHECK(setNote(0, 0, 127) == kMutationOk && kitConst(0).members[0].note == 127);
+    CHECK(setNote(0, 0, 128) == kMutationBadArgument);
+    CHECK(setNote(8, 0, 60) == kMutationBadArgument);
+    CHECK(setVelocity(0, 0, 0) == kMutationOk);
+    CHECK(kitConst(0).members[0].flags & kHasVelocity);
+    CHECK(setVelocity(0, 0, 127) == kMutationOk && kitConst(0).members[0].velocity == 127);
+    CHECK(setVelocity(0, 0, 128) == kMutationBadArgument);
+    CHECK(setVelocity(0, 1, 90) == kMutationNoNote);
+    CHECK(clearVelocity(0, 0) == kMutationOk);
+    CHECK(!(kitConst(0).members[0].flags & kHasVelocity) && kitConst(0).members[0].velocity == 0);
+    CHECK(setFx(0, 0, 0, 7, 0) == kMutationOk);
+    CHECK(setFx(0, 0, 1, 9, 255) == kMutationOk);
+    CHECK((kitConst(0).members[0].flags & (kHasFx1 | kHasFx2)) == (kHasFx1 | kHasFx2));
+    CHECK(kitConst(0).members[0].fxType[0] == 7 && kitConst(0).members[0].fxValue[0] == 0);
+    CHECK(kitConst(0).members[0].fxType[1] == 9 && kitConst(0).members[0].fxValue[1] == 255);
+    CHECK(setFx(0, 0, 2, 7, 1) == kMutationBadArgument);
+    CHECK(setFx(0, 0, 0, 0, 1) == kMutationBadArgument);
+    CHECK(clearFx(0, 0, 0) == kMutationOk);
+    CHECK(!(kitConst(0).members[0].flags & kHasFx1) && (kitConst(0).members[0].flags & kHasFx2));
+    CHECK(clearNote(0, 0) == kMutationOk);
+    CHECK(!(kitConst(0).members[0].flags & kHasNote) && kitConst(0).members[0].note == 0);
+    CHECK(memberState(0, 0) == kMemberFxOnly); // FX2 remains after Note clear
+    CHECK(clearFx(0, 0, 1) == kMutationOk && memberState(0, 0) == kMemberEmpty);
+    CHECK(clearNote(0, 16) == kMutationBadArgument);
+    CHECK(clearFx(0, 0, 2) == kMutationBadArgument);
+    CHECK(assignInstrument(0, 0, 128, kTypeSample, 60, 128) == kAssignBadArgument);
+    CHECK(assignInstrument(0, 0, 66, kTypeSample, 60, 67) == kAssignOk);
+
     // ---- delete / reset returns to unused and untyped ----
     resetKit(0);
     CHECK(isUnused(kitConst(0)) && kitConst(0).type == kTypeNone);
@@ -320,6 +352,9 @@ int main()
         CHECK(nav.kit == 1 && nav.pad == 3); // restore Kit 2's Pad
         nav.enterEditor();
         CHECK(nav.kit == 1 && nav.pad == 3 && nav.focus == kFocusPad); // re-entry restores Pad and focus
+        nav.selectPad(11); // Kit Mode's most recently pressed Pad uses the shared per-Kit history
+        nav.enterEditor();
+        CHECK(nav.pad == 11 && nav.focus == kFocusPad); // editor opens on the last pressed Kit Mode Pad
 
         nav.selectKit(4); // Performance Mode has deliberately different semantics
         CHECK(nav.kit == 4 && nav.pad == 0);
