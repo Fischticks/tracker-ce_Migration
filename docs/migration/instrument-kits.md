@@ -11,10 +11,12 @@ section 12.
 
 ## 1. What this is
 
-A Kit Mode that turns the eight function buttons into 16 pads (Bank 1 / Bank 2 via Shift) across 8 kits (Instrument held). Each pad
-("member") stores optional Note, Velocity, Instrument, FX1, FX2. A press is resolved **once** and the same resolved data goes to
-whichever of three consumers is active: Audition, Step Recording, Realtime Recording. A Kit Editor screen shell shows the data.
-There are no editing popups yet, so on a device members can only be created from a hand-built `kitsData` file.
+Kit Mode is an **overlay on the existing Pattern Editor**, not a separate performance screen. It remaps only the eight physical
+function buttons and their labels: normal context selects Pads 1-8, holding Shift selects Pads 9-16, and holding Instrument selects
+Kits 1-8. The Pattern view and its other controls remain visible and active. A second Shift+Instrument chord opens the separate Kit
+Editor module. Each pad ("member") stores optional Note, Velocity, Instrument, FX1, FX2. A press is resolved **once** and the same
+resolved data goes to whichever of three consumers is active: Audition, Step Recording, Realtime Recording. There are no editing
+popups yet, so on a device members can only be created from a hand-built `kitsData` file.
 
 ## 2. Data model — Implemented, Host-tested (`core/source/kitData.{h,cpp}`)
 
@@ -110,22 +112,31 @@ cursor track in all three modes (concurrent pad presses share it).
 
 ## 7. Input and Kit Editor — Implemented, **Not verified on device**
 
+**Pattern-view Kit Mode overlay** (`fPatternEdit.cpp` + `fKitMode.cpp`):
+
+- The first Shift+Instrument chord enters Kit Mode without deactivating Pattern Editor or changing its screen.
+- Only the eight physical function-button assignments and their bottom-screen labels are remapped.
+- No performance columns, replacement screen, or full-screen Audition view are created.
+- With neither modifier held, buttons 1-8 trigger Pads P01-P08.
+- While Shift is held, buttons 1-8 trigger Pads P09-P16. Releasing Shift returns to P01-P08.
+- While Instrument is held, buttons 1-8 select Kits K1-K8. Releasing Instrument returns to the current Pad bank.
+- The labels show the same context as the button assignments: P01-P08, P09-P16, or K1-K8.
+- The Pattern view, cursor, playback, recording state, and non-function-button Pattern controls remain in place.
+- The initial entry chord is latched until both modifiers have been released. A subsequent Shift+Instrument chord opens the Kit Editor.
+- Leaving Pattern Editor releases held Kit members and clears the overlay state.
+
 Layers (`kits::layerFor`, Host-tested):
 
 | Shift | Instrument | Layer | Buttons 1–8 |
 |---|---|---|---|
-| – | – | Bank 1 | members 1–8 |
-| held | – | Bank 2 | members 9–16 |
-| – | held | Kit select | kits 1–8 |
-| held | held | Chord | **inert** |
+| – | – | Bank 1 | Pads 1–8 |
+| held | – | Bank 2 | Pads 9–16 |
+| – | held | Kit select | Kits 1–8 |
+| held | held | Editor chord | no button action; opens Kit Editor |
 
-Entry: Shift+Instrument in Pattern raises `eventActivateKitMode` (unchanged hook). In Kit Mode, Shift+Instrument opens the **Kit
-Editor** (per Kit_Editor_UI). The entry gesture's own press is latched and swallowed until both modifiers have been released
-since entry, so it is not mistaken for the editor-entry chord; the chord opens the editor only from the performance screen. Held
-members are cut off first. Pattern button exits (as Shift+Pattern); `stop()` releases held members and stops the preview.
+**Kit Editor module** (`gKitMode.cpp`; three regions visible at once, no paging):
 
-**Editor shell** (`gKitMode.cpp`; three regions visible at once, no paging):
-
+- Entered by a second Shift+Instrument chord from the Pattern overlay.
 - Member overview: 2 rows × 8 cells (16 pads). Colour by state: bright white = has a Note (with or without FX); light gray = FX but
   no Note; dark gray = neither.
 - Kit overview: 8 kit slots (bright when in use, dark when unused; unused shows `--` for type).
@@ -139,13 +150,13 @@ members are cut off first. Pattern button exits (as Shift+Pattern); `stop()` rel
 | Audition | invokes the shared Audition path (section 5) for the selected pad |
 | Pad Select / Kit Select | set focus |
 | Pad Name, Kit Name, Kit Import, Kit Export | visible, **inert placeholders** (Host-tested as inactive) |
-| Back | returns to the Performance screen |
+| Back | returns to the Pattern Editor |
 
-Kit change updates the grid. Performance-screen kit changes apply Pad 1; re-entering the editor restores the last-played pad of the
-kit (IK-D44). A kit change made **inside** the editor also selects Pad 1 (not specified by the design; section 9).
+On Kit Editor entry, the current Kit and its remembered Pad are restored; if no Pad was previously played for that Kit, Pad 1 is
+selected. The Pad grid receives focus by default. The Pattern button also returns to the previous module.
 
 Out of scope and not implemented: editing popups, text entry, import/export workflows, clipboard operations, Undo/Redo.
-Geometry and colours are provisional and **the display has never been viewed**.
+The Kit Editor's detailed geometry and colours are provisional and **the display has never been viewed**.
 
 ## 8. Tests and builds
 
