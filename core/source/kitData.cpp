@@ -101,8 +101,9 @@ MutationResult clearNote(uint8_t kitIndex, uint8_t member)
         return kMutationBadArgument;
     }
     Member& m = store[kitIndex].members[member];
-    m.flags &= ~kHasNote;
+    m.flags &= ~(kHasNote | kHasVelocity);
     m.note = 0;
+    m.velocity = 0;
     return kMutationOk;
 }
 
