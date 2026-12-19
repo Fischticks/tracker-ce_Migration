@@ -428,7 +428,8 @@ int main()
     kit(0).synthInstrument = 250;
     sanitize(kInstrumentLimit);
     CHECK(kitConst(0).type == kTypeNone);
-    CHECK(kitConst(0).members[0].flags == 0);
+    CHECK(kitConst(0).members[0].flags == kHasVelocity); // invalid Note/Instrument/FX clear; Velocity remains and clamps
+    CHECK(kitConst(0).members[0].velocity == 100);
     CHECK((kitConst(0).flags & ~kKitFlagsMask) == 0 && !(kitConst(0).flags & kKitHasSynth));
     CHECK(kitConst(0).synthInstrument == 0);
     CHECK(kitConst(1).members[0].velocity == 100); // legacy velocity clamps to Pattern's range
