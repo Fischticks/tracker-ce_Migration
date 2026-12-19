@@ -69,6 +69,9 @@ static void functFx2(uint8_t state);
 
 // modules
 static void functPattern(uint8_t state);
+#ifdef MOD_INSTRUMENT_KITS
+static bool kitModePatternButtonReleaseSuppressed = false;
+#endif
 
 static void functSwitchModule(uint8_t button);
 
@@ -3072,6 +3075,27 @@ static void functFx2(uint8_t state)
 
 static void functPattern(uint8_t state)
 {
+#ifdef MOD_INSTRUMENT_KITS
+    // In the Pattern overlay, Pattern exits Kit Mode instead of changing Pattern view.
+    if (kitModePatternButtonReleaseSuppressed)
+    {
+        if (state == buttonRelease)
+        {
+            kitModePatternButtonReleaseSuppressed = false;
+        }
+        return;
+    }
+    if (kitMode.isPatternModeActive())
+    {
+        if (state == buttonPress)
+        {
+            kitMode.leavePatternMode();
+            PTE->refreshActualActionButtonPage();
+            kitModePatternButtonReleaseSuppressed = true;
+        }
+        return;
+    }
+#endif
     if (state == buttonPress)
     {
         if (PTE->fillState == 1)
@@ -5460,6 +5484,13 @@ void cPatternEditor::refreshActualActionButtonPage()
         }
         default: break;
     }
+#ifdef MOD_INSTRUMENT_KITS
+    // Pattern refreshes can restore their own action labels/handlers; Kit Mode owns these while active.
+    if (kitMode.isPatternModeActive())
+    {
+        kitMode.refreshPatternButtons();
+    }
+#endif
 }
 
 void cPatternEditor::setPreviousUsedFx(uint8_t newValue)
