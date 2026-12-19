@@ -1421,6 +1421,7 @@ static void restoreEditorInputHandlers()
     mtInterface.ip->setButtonObj(interfaceButtonCopy, functCopyPaste);
     mtInterface.ip->setButtonObj(interfaceButtonDelete, functDelete);
     mtInterface.ip->setButtonObj(interfaceButtonShift, functShiftButton);
+    KM->editorShiftHeld = isHeld(interfaceButtonShift); // popup input temporarily clears the Shift handler
     for (uint8_t column = 0; column < kits::kBankSize; ++column)
     {
         mtInterface.ip->setButtonObj(interfaceButton0 + column, functEightButtons);
