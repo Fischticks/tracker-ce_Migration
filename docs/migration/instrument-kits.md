@@ -240,6 +240,8 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 - A rubber-pad parameter edit auditions the updated selected Kit Pad through the shared Preview path. Empty or note-less
   members remain silent. When normal Pattern playback requires the direct audition fallback, the audition is held until the
   originating rubber-pad or Audition-button release. Jog-wheel audition has a short automatic note-off.
+- While a parameter is armed, the rubber-pad backlight highlights the current value using the same pad mapping as Pattern
+  editing: matching note pads, the current instrument slot, or the mapped Velocity/FX value.
 - The full Instrument selector is ordered Sample instruments, MIDI channels, then Synth instruments. Its displayed positions
   map directly to the global instrument indices used by Kit data; Synth detail labels display Synth 1-3 rather than the
   global instrument number.
