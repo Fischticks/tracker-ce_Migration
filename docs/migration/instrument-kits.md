@@ -221,7 +221,10 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 - The Pattern overlay's contextual labels and the Shift+Instrument gesture opening the Kit Editor mockup have been confirmed on
   Tracker hardware. The accepted five-field mockup appearance is also hardware-validated; parameter editing, recording and Kit
   persistence remain unverified on device.
-- The latest safe-mutation API and last-selected-Pad regression fix have not yet had a host-test run or a firmware build.
+- Kit Editor parameter input is now wired in source: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note, Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder cycles FX type while editing FX1/FX2. Physical pads set Note from the configured pad-note map, Velocity from strike velocity, Instrument from the corresponding instrument bank, or FX value from strike velocity.
+- Pad Select / Kit Select exits parameter-edit focus and returns to the corresponding grid navigation. The accepted five field controls remain visually unchanged.
+- Held-key popup selectors, field-specific delete/clear shortcuts, and Kit sidecar persistence are not yet wired; current edits are runtime data only and should be tested before leaving/powering off.
+- The latest safe-mutation API, input wiring, and last-selected-Pad regression fix have not yet had a host-test run or a firmware build.
 - Audition limits in section 5; kit events are monophonic on the cursor track.
 - Realtime path adds a few comparisons only when the flag is compiled in; timing not measured.
 - Not recorded in the CI host-test list; the default CI build does not compile the feature.
