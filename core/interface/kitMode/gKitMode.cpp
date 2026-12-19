@@ -339,6 +339,9 @@ void cKitMode::refreshEditor()
         display.refreshControl(kitCell[k]);
     }
 
+    const kits::Kit& kit = kits::kitConst(nav.kit);
+    const kits::Member& m = kit.members[nav.pad];
+
     // ---- contextual description above the parameter row ----
     ui.descriptionText[0] = 0;
     if (fieldEditActive && selectedField == fieldInstrument)
@@ -378,8 +381,6 @@ void cKitMode::refreshEditor()
     display.refreshControl(descriptionLabel);
 
     // ---- selected-member detail: Note, Velocity, Instrument, FX1, FX2 (Pattern field colours) ----
-    const kits::Kit& kit = kits::kitConst(nav.kit);
-    const kits::Member& m = kit.members[nav.pad];
     static const char* const names[5] = { "Note", "Velocity", "Instrument", "FX1", "FX2" };
     for (uint8_t f = 0; f < 5; ++f)
     {
