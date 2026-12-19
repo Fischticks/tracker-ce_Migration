@@ -307,7 +307,7 @@ void cKitMode::refreshEditor()
         if (k == nav.kit)
         {
             c[2] = nav.focus == kits::kFocusKit ? focusedBorder : unfocusedBorder;
-            style |= controlStyleBorder;
+            style |= controlStyleBorder | controlStyleThickBorder;
         }
         snprintf(ui.cellTitle[16 + k], sizeof(ui.cellTitle[16 + k]), "Kit %d", k + 1);
         snprintf(ui.cellDetail[16 + k], sizeof(ui.cellDetail[16 + k]), "%s",
@@ -358,7 +358,8 @@ void cKitMode::refreshEditor()
         c[1] = th.patternTrackerColors[1];
         c[2] = c[1];
         c[3] = fieldColor;
-        uint32_t fieldStyle = detailStyle | controlStyleShow;
+        uint32_t fieldStyle = controlStyleBackground | controlStyleCenterX | controlStyleCenterY |
+                              controlStyleFont3 | controlStyleShow;
         if (fieldEditActive && f == selectedField)
         {
             c[2] = focusedBorder;
