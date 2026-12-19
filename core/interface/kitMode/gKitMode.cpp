@@ -384,6 +384,7 @@ void cKitMode::refreshEditor()
                             controlStyleCenterY | controlStyleFont3 | controlStyleShow);
     display.setControlColors(descriptionLabel, th.activeLabelsColors);
     display.setControlText(descriptionLabel, ui.descriptionText);
+    display.setControlShow(descriptionLabel);
     display.refreshControl(descriptionLabel);
 
     // ---- selected-member detail: Note, Velocity, Instrument, FX1, FX2 (Pattern field colours) ----
