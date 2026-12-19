@@ -179,6 +179,18 @@ void cKitMode::initDisplayControls()
         detailCell[i] = display.createControl<cLabel>(&cell);
     }
 
+    // One contextual description line, left-aligned above the five fixed parameter fields.
+    strControlProperties descriptionProperties;
+    descriptionProperties.value = 1;
+    descriptionProperties.colors = display.getTheme().activeLabelsColors;
+    descriptionProperties.text = const_cast<char*>("");
+    descriptionProperties.style = controlStyleCenterY | controlStyleFont3;
+    descriptionProperties.x = 400;
+    descriptionProperties.y = 320;
+    descriptionProperties.w = 780;
+    descriptionProperties.h = 24;
+    descriptionLabel = display.createControl<cLabel>(&descriptionProperties);
+
     strControlProperties backgroundProperties;
     backgroundProperties.text = nullptr;
     backgroundProperties.colors = nullptr;
@@ -205,6 +217,7 @@ void cKitMode::showEditorControls(bool show)
     {
         show ? display.setControlShow(detailCell[i]) : display.setControlHide(detailCell[i]);
     }
+    show ? display.setControlShow(descriptionLabel) : display.setControlHide(descriptionLabel);
 }
 
 void cKitMode::showScreen()
@@ -230,6 +243,8 @@ void cKitMode::showScreen()
     {
         display.setControlStyle2(kitCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
     }
+    display.setControlValue(descriptionLabel, 1);
+    display.setControlShow(descriptionLabel);
     for (uint8_t i = 0; i < 5; ++i)
     {
         display.setControlValue(detailCell[i], 1);
@@ -323,6 +338,44 @@ void cKitMode::refreshEditor()
         display.setControlText2(kitCell[k], ui.cellDetail[16 + k]);
         display.refreshControl(kitCell[k]);
     }
+
+    // ---- contextual description above the parameter row ----
+    ui.descriptionText[0] = 0;
+    if (fieldEditActive && selectedField == fieldInstrument)
+    {
+        patternEditor.fillInstrumentNames();
+        uint8_t instrument = mtProject.values.lastUsedInstrument;
+        if (kit.type == kits::kTypeSynth && (kit.flags & kits::kKitHasSynth))
+        {
+            instrument = kit.synthInstrument;
+        }
+        else if (m.flags & kits::kHasInstrument)
+        {
+            instrument = m.instrument;
+        }
+        if (instrument < kTotalInstrumentsCount)
+        {
+            snprintf(ui.descriptionText, sizeof(ui.descriptionText), "%s",
+                     interfaceGlobals.intrumentsNames[instrument]);
+        }
+    }
+    else if (fieldEditActive && (selectedField == fieldFx1 || selectedField == fieldFx2))
+    {
+        const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
+        const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+        const uint8_t fxType = (m.flags & flag) ? m.fxType[slot] : interfaceGlobals.fxNameToId(2);
+        const uint8_t nameIndex = interfaceGlobals.fxIdToName(fxType);
+        if (nameIndex < FX_COUNT)
+        {
+            snprintf(ui.descriptionText, sizeof(ui.descriptionText), "%s",
+                     interfaceGlobals.fxNames[nameIndex]);
+        }
+    }
+    display.setControlStyle(descriptionLabel,
+                            controlStyleCenterY | controlStyleFont3 | controlStyleShow);
+    display.setControlColors(descriptionLabel, th.activeLabelsColors);
+    display.setControlText(descriptionLabel, ui.descriptionText);
+    display.refreshControl(descriptionLabel);
 
     // ---- selected-member detail: Note, Velocity, Instrument, FX1, FX2 (Pattern field colours) ----
     const kits::Kit& kit = kits::kitConst(nav.kit);
