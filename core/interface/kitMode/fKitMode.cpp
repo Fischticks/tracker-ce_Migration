@@ -1133,6 +1133,7 @@ static void functDelete(uint8_t state)
         cancelKitDeleteConfirmation();
         kits::resetKit(KM->nav.kit);
         KM->nav.lastSelectedPadPlus1[KM->nav.kit] = 0;
+        KM->lastPlayed[KM->nav.kit] = 0;
         KM->nav.pad = 0;
         KM->fieldEditActive = false;
         KM->functionSelectMode = false;
