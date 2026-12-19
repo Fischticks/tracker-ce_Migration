@@ -120,7 +120,7 @@ int main()
     CHECK(kitConst(0).members[0].flags & kHasVelocity);
     CHECK(setVelocity(0, 0, 127) == kMutationOk && kitConst(0).members[0].velocity == 100);
     CHECK(setVelocity(0, 0, 101) == kMutationOk && kitConst(0).members[0].velocity == 100);
-    CHECK(setVelocity(0, 0, 128) == kMutationOk && kitConst(0).members[0].velocity == 100);
+    CHECK(setVelocity(0, 0, 128) == kMutationBadArgument);
     CHECK(setVelocity(0, 1, 90) == kMutationNoNote);
     CHECK(clearVelocity(0, 0) == kMutationOk);
     CHECK(!(kitConst(0).members[0].flags & kHasVelocity) && kitConst(0).members[0].velocity == 0);

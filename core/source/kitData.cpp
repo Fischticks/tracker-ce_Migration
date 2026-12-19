@@ -117,7 +117,7 @@ MutationResult clearNote(uint8_t kitIndex, uint8_t member)
 
 MutationResult setVelocity(uint8_t kitIndex, uint8_t member, uint8_t velocity)
 {
-    if (kitIndex >= kKitCount || member >= kMemberCount)
+    if (kitIndex >= kKitCount || member >= kMemberCount || velocity > 127)
     {
         return kMutationBadArgument;
     }
