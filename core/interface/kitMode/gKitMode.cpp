@@ -223,7 +223,7 @@ void cKitMode::showScreen()
     }
     for (uint8_t i = 0; i < 8; ++i)
     {
-        display.setControlStyle2(kitCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
+        display.setControlStyle2(kitCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
     }
     for (uint8_t i = 0; i < 5; ++i)
     {
