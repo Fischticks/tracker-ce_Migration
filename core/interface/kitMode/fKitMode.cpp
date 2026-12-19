@@ -596,7 +596,7 @@ void cKitMode::onEditorButton(uint8_t button)
     {
         case kits::kActAudition: auditionSelectedPad(); break;
         case kits::kActPadSelect:
-            fieldEditActive = false;
+            // Keep the current parameter active while the temporary selector changes Pads.
             nav.setFocus(kits::kFocusPad);
             functionSelectMode = true;
             break;
@@ -689,7 +689,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
         case fieldNote:
         {
             int value = (member.flags & kits::kHasNote) ? member.note : 60;
-            value += delta;
+            value += changeFxType ? delta * 12 : delta;
             if (value < 0) value = 0;
             if (value > 127) value = 127;
             result = kits::setNote(nav.kit, nav.pad, static_cast<uint8_t>(value));
@@ -795,6 +795,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
 
 void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
 {
+    (void)velocity; // Pad entry is position-based, matching the Pattern Editor's rubber-pad mapping.
     if (patternModeActive || state != padPress || pad >= interfacePadsCount)
     {
         return;
@@ -822,7 +823,9 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
                 dirty = true;
                 return;
             }
-            const int value = velocity < 0 ? 0 : (velocity > 127 ? 127 : velocity);
+            // The 48 rubber pads span the full 0-127 velocity range. Hardware strike
+            // velocity is not the editor value (and may be zero on this pad interface).
+            const int value = (static_cast<int>(pad) * 127 + 23) / 47;
             kits::setVelocity(nav.kit, nav.pad, static_cast<uint8_t>(value));
             break;
         }
@@ -864,8 +867,13 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
             const uint8_t type = (m.flags & flag) ? m.fxType[slot] : interfaceGlobals.fxNameToId(2);
             const int minValue = sequencer.getFxMin(type);
             const int maxValue = sequencer.getFxMax(type);
-            const int strike = velocity < 0 ? 0 : (velocity > 127 ? 127 : velocity);
-            const int value = minValue + ((maxValue - minValue) * strike + 63) / 127;
+            const int padRange = maxValue - minValue;
+            const int lastHandledPad = padRange < 47 ? padRange : 47;
+            const int selectedPad = pad < lastHandledPad ? pad : lastHandledPad;
+            const int value = lastHandledPad > 0
+                                ? minValue + (padRange * selectedPad + lastHandledPad / 2) /
+                                               lastHandledPad
+                                : minValue;
             kits::setFx(nav.kit, nav.pad, slot, type, static_cast<uint8_t>(value));
             break;
         }
@@ -873,6 +881,8 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
     }
     status = statusNone;
     dirty = true;
+    // Audition the updated member immediately; empty or note-less members remain silent.
+    auditionSelectedPad();
 }
 
 static void cancelKitDeleteConfirmation()

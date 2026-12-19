@@ -405,7 +405,11 @@ void cKitMode::refreshEditor()
             case 2:
                 if (kit.type == kits::kTypeSynth)
                 {
-                    if (kit.flags & kits::kKitHasSynth) snprintf(v, n, "Synth %d", kit.synthInstrument + 1);
+                    if (kit.flags & kits::kKitHasSynth)
+                    {
+                        snprintf(v, n, "Synth %d",
+                                 kit.synthInstrument - SYNTH_INSTRUMENTS_START_IDX + 1);
+                    }
                     else snprintf(v, n, "---");
                 }
                 else if (m.flags & kits::kHasInstrument) snprintf(v, n, "%d", m.instrument + 1);

@@ -426,12 +426,9 @@ int InterfacePopups::convertInstrumentIdxToPopupListPos(enumStepPopups stepPopup
 
     if (stepPopupType == stepPopupInstr)
     {
-#if GUI_HANDLE_SYNTH
-        listPos = instrIdx < SYNTH_INSTRUMENTS_START_IDX ? instrIdx + kSynthInstrumentsCount
-                                                         : instrIdx - SYNTH_INSTRUMENTS_START_IDX;
-#else
+        // Full instrument list is displayed in global index order:
+        // Samples, MIDI channels, then Synths.
         listPos = instrIdx;
-#endif
     }
 #if GUI_HANDLE_SYNTH
     else if (stepPopupType == stepPopupOnlyMidiInstr)
@@ -684,13 +681,21 @@ void InterfacePopups::setStepPopupValue(int16_t value)
             value = clamp<int8_t>(value, 0, kTotalInstrumentsCount - 1);
             selectedActualItem = value;
 #if GUI_HANDLE_SYNTH
-            if (value < kSynthInstrumentsCount)
+            if (value < kSampleInstrumentsCount)
             {
-                mtProject.values.lastUsedInstrument = SYNTH_INSTRUMENTS_START_IDX + value;
+                mtProject.values.lastUsedInstrument = value;
+            }
+            else if (value < kSampleInstrumentsCount + kMidiInstrumentsCount)
+            {
+                mtProject.values.lastUsedInstrument =
+                  MIDI_INSTRUMENTS_START_IDX + (value - kSampleInstrumentsCount);
             }
             else
             {
-                mtProject.values.lastUsedInstrument = value - kSynthInstrumentsCount;
+                mtProject.values.lastUsedInstrument =
+                  SYNTH_INSTRUMENTS_START_IDX -
+                  (kSampleInstrumentsCount + kMidiInstrumentsCount) +
+                  value;
             }
 #else
             mtProject.values.lastUsedInstrument = value;
@@ -813,14 +818,21 @@ void InterfacePopups::changeStepPopupValue(int16_t value, InterfacePopups::Popup
               clamp<int8_t>(selectedActualItem + value, 0, kTotalInstrumentsCount - 1);
 
 #if GUI_HANDLE_SYNTH
-            if (selectedActualItem < kSynthInstrumentsCount)
+            if (selectedActualItem < kSampleInstrumentsCount)
+            {
+                mtProject.values.lastUsedInstrument = selectedActualItem;
+            }
+            else if (selectedActualItem < kSampleInstrumentsCount + kMidiInstrumentsCount)
             {
                 mtProject.values.lastUsedInstrument =
-                  SYNTH_INSTRUMENTS_START_IDX + selectedActualItem;
+                  MIDI_INSTRUMENTS_START_IDX + (selectedActualItem - kSampleInstrumentsCount);
             }
             else
             {
-                mtProject.values.lastUsedInstrument = selectedActualItem - kSynthInstrumentsCount;
+                mtProject.values.lastUsedInstrument =
+                  SYNTH_INSTRUMENTS_START_IDX -
+                  (kSampleInstrumentsCount + kMidiInstrumentsCount) +
+                  selectedActualItem;
             }
 #else
             mtProject.values.lastUsedInstrument = selectedActualItem;
@@ -964,6 +976,51 @@ int InterfacePopups::listInstruments(enumStepPopups mode)
 {
     int instrIdx = 0;
 
+    // The full selector follows the global instrument index order used by Kit data:
+    // Sample instruments, MIDI channels, then Synth instruments.
+    if (mode == stepPopupInstr)
+    {
+        for (uint8_t i = 0; i < kSampleInstrumentsCount; i++)
+        {
+            sprintf(&interfaceGlobals.intrumentsNames[instrIdx][0], "%d. ", i + 1);
+            if (mtProject.instrument[i].isActive)
+            {
+                strncat(&interfaceGlobals.intrumentsNames[instrIdx][0],
+                        mtProject.instrument[i].sample.file_name,
+                        SAMPLE_NAME_SIZE);
+                interfaceGlobals.intrumentsNames[instrIdx][SAMPLE_NAME_SIZE + 5] = 0;
+            }
+            interfaceGlobals.ptrIntrumentsNames[instrIdx] =
+              &interfaceGlobals.intrumentsNames[instrIdx][0];
+            instrIdx++;
+        }
+
+        for (uint8_t i = 0; i < kMidiInstrumentsCount; i++)
+        {
+            sprintf(&interfaceGlobals.intrumentsNames[instrIdx][0],
+                    "%d. MIDI Channel %d",
+                    kSampleInstrumentsCount + i + 1,
+                    i + 1);
+            interfaceGlobals.ptrIntrumentsNames[instrIdx] =
+              &interfaceGlobals.intrumentsNames[instrIdx][0];
+            instrIdx++;
+        }
+
+#if GUI_HANDLE_SYNTH
+        for (uint8_t i = 0; i < kSynthInstrumentsCount; i++)
+        {
+            strncpy(&interfaceGlobals.intrumentsNames[instrIdx][0],
+                    mtInterface.synth->getSynthName(i).c_str(),
+                    SAMPLE_NAME_SIZE);
+            interfaceGlobals.intrumentsNames[instrIdx][SAMPLE_NAME_SIZE] = 0;
+            interfaceGlobals.ptrIntrumentsNames[instrIdx] =
+              &interfaceGlobals.intrumentsNames[instrIdx][0];
+            instrIdx++;
+        }
+#endif
+        return instrIdx;
+    }
+
 #if GUI_HANDLE_SYNTH
     if (mode != stepPopupOnlyMidiInstr)
     {
@@ -1004,7 +1061,7 @@ int InterfacePopups::listInstruments(enumStepPopups mode)
     {
         sprintf(&interfaceGlobals.intrumentsNames[instrIdx][0],
                 "%d. MIDI Channel %d",
-                kSampleInstrumentsCount + i + 3,
+                kSampleInstrumentsCount + i + 1,
                 i + 1);
         interfaceGlobals.ptrIntrumentsNames[instrIdx] =
           &interfaceGlobals.intrumentsNames[instrIdx][0];
