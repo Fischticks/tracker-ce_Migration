@@ -7,6 +7,7 @@
 
 #include "core/interface.h"
 #include "core/interfaceMenuPopup.h"
+#include "core/interfacePopups.h"
 #include "fileManager.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
@@ -28,6 +29,7 @@ static void functArrow(uint8_t button);
 static void functEditorShortcut(uint8_t button, uint8_t state);
 static void functEditorEncoder(int16_t value);
 static void functEditorPads(uint8_t pad, uint8_t state, int16_t velocity);
+static void restoreEditorInputHandlers();
 
 static bool isHeld(uint8_t button)
 {
@@ -130,6 +132,27 @@ void cKitMode::stop()
 
 void cKitMode::update()
 {
+    if (screen == screenEdit && !patternModeActive && !editorPopupOpen &&
+        mtPopups.getStepPopupState() == stepPopupNone)
+    {
+        for (uint8_t i = 0; i < 4; ++i)
+        {
+            const uint16_t delay = i == 0 ? kEditorNotePopupShowDelay : kEditorPopupShowDelay;
+            if (editorButtonPressed[i] && editorButtonTimers[i] > delay)
+            {
+                openEditorPopup(i == 0 ? fieldNote
+                                  : i == 1 ? fieldInstrument
+                                  : i == 2 ? fieldFx1
+                                           : fieldFx2);
+                break;
+            }
+        }
+    }
+    else if (editorPopupOpen && mtPopups.getStepPopupState() == stepPopupNone)
+    {
+        finishEditorPopup();
+    }
+
     if (dirty)
     {
         refresh(false);
@@ -516,11 +539,11 @@ void cKitMode::onArrow(uint8_t arrowButton)
         }
         else if (arrowButton == interfaceButtonUp)
         {
-            changeEditorValue(1, buttons->isButtonPressed(interfaceButtonShift));
+            changeEditorValue(1, isHeld(interfaceButtonShift));
         }
         else if (arrowButton == interfaceButtonDown)
         {
-            changeEditorValue(-1, buttons->isButtonPressed(interfaceButtonShift));
+            changeEditorValue(-1, isHeld(interfaceButtonShift));
         }
     }
     else
@@ -638,13 +661,13 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
                 if (nameIndex >= count) nameIndex = 1;
                 fxType = static_cast<uint8_t>(interfaceGlobals.fxNameToId(nameIndex));
             }
-            else
-            {
-                int value = fxValue + delta;
-                if (value < 0) value = 0;
-                if (value > 255) value = 255;
-                fxValue = static_cast<uint8_t>(value);
-            }
+
+            const int minValue = sequencer.getFxMin(fxType);
+            const int maxValue = sequencer.getFxMax(fxType);
+            int value = changeFxType ? fxValue : fxValue + delta;
+            if (value < minValue) value = minValue;
+            if (value > maxValue) value = maxValue;
+            fxValue = static_cast<uint8_t>(value);
             result = kits::setFx(nav.kit, nav.pad, slot, fxType, fxValue);
             break;
         }
@@ -731,13 +754,158 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
             const kits::Member& m = kits::kitConst(nav.kit).members[nav.pad];
             const uint8_t type = (m.flags & flag) ? m.fxType[slot] : interfaceGlobals.fxNameToId(2);
-            const int value = velocity < 0 ? 0 : (velocity > 255 ? 255 : velocity);
+            const int minValue = sequencer.getFxMin(type);
+            const int maxValue = sequencer.getFxMax(type);
+            const int strike = velocity < 0 ? 0 : (velocity > 127 ? 127 : velocity);
+            const int value = minValue + ((maxValue - minValue) * strike + 63) / 127;
             kits::setFx(nav.kit, nav.pad, slot, type, static_cast<uint8_t>(value));
             break;
         }
         default: break;
     }
     status = statusNone;
+    dirty = true;
+}
+
+void cKitMode::openEditorPopup(EditorField field)
+{
+    if (patternModeActive || screen != screenEdit || editorPopupOpen ||
+        mtPopups.getStepPopupState() != stepPopupNone)
+    {
+        return;
+    }
+
+    selectEditorField(field);
+    editorPopupField = field;
+    editorPopupOpen = true;
+    editorPopupButton = field == fieldNote ? 0
+                        : field == fieldInstrument ? 1
+                        : field == fieldFx1 ? 2
+                                            : 3;
+
+    switch (field)
+    {
+        case fieldNote:
+        {
+            int8_t initialPad = -1;
+            const kits::Member& member = kits::kitConst(nav.kit).members[nav.pad];
+            if (member.flags & kits::kHasNote)
+            {
+                uint8_t matchingPads[interfacePadsCount] = {};
+                if (mtPadBoard.countPadsWithNote(member.note, matchingPads))
+                {
+                    for (uint8_t i = 0; i < interfacePadsCount; ++i)
+                    {
+                        if (matchingPads[i]) initialPad = i;
+                    }
+                }
+            }
+            mtPopups.showStepPopup(stepPopupNote, initialPad);
+            break;
+        }
+        case fieldInstrument:
+        {
+            const kits::KitType type = static_cast<kits::KitType>(kits::kitConst(nav.kit).type);
+            const enumStepPopups popup = type == kits::kTypeMidi ? stepPopupOnlyMidiInstr
+                                                                 : stepPopupInstr;
+            mtPopups.showStepPopup(popup, mtProject.values.lastUsedInstrument);
+            break;
+        }
+        case fieldFx1:
+        case fieldFx2:
+        {
+            const uint8_t slot = field == fieldFx1 ? 0 : 1;
+            const kits::Member& member = kits::kitConst(nav.kit).members[nav.pad];
+            const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+            if (member.flags & flag)
+            {
+                const int nameIndex = interfaceGlobals.fxIdToName(member.fxType[slot]);
+                mtProject.values.lastUsedFx = nameIndex > 0 ? nameIndex - 1 : 0;
+            }
+            mtPopups.showStepPopup(stepPopupFx, mtProject.values.lastUsedFx);
+            break;
+        }
+        default:
+            editorPopupOpen = false;
+            editorPopupButton = 0xFF;
+            break;
+    }
+    dirty = true;
+}
+
+void cKitMode::finishEditorPopup()
+{
+    if (!editorPopupOpen)
+    {
+        return;
+    }
+
+    const EditorField field = editorPopupField;
+    kits::Kit& kit = kits::kit(nav.kit);
+    kits::Member& member = kit.members[nav.pad];
+    int result = kits::kMutationOk;
+
+    switch (field)
+    {
+        case fieldNote:
+            result = kits::setNote(nav.kit, nav.pad, mtProject.values.lastUsedNote);
+            break;
+        case fieldInstrument:
+        {
+            const uint8_t instrument = mtProject.values.lastUsedInstrument;
+            kits::KitType type = instrument < kSampleInstrumentsCount ? kits::kTypeSample
+                                : instrument < SYNTH_INSTRUMENTS_START_IDX ? kits::kTypeMidi
+                                                                            : kits::kTypeSynth;
+            uint8_t limit = kSampleInstrumentsCount;
+            if (type == kits::kTypeMidi)
+            {
+                limit = MIDI_INSTRUMENTS_START_IDX + kMidiInstrumentsCount;
+            }
+#if GUI_HANDLE_SYNTH
+            else if (type == kits::kTypeSynth)
+            {
+                limit = SYNTH_INSTRUMENTS_START_IDX + kSynthParts;
+            }
+#else
+            else if (type == kits::kTypeSynth)
+            {
+                status = statusReserved;
+                break;
+            }
+#endif
+            result = kits::assignInstrument(nav.kit, nav.pad, instrument, type,
+                                            (member.flags & kits::kHasNote) ? member.note : 60,
+                                            limit);
+            break;
+        }
+        case fieldFx1:
+        case fieldFx2:
+        {
+            const uint8_t slot = field == fieldFx1 ? 0 : 1;
+            const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
+            const uint8_t fxIndex = mtProject.values.lastUsedFx < fxCount
+                                      ? mtProject.values.lastUsedFx : 0;
+            const uint8_t fxType = interfaceGlobals.fxIDs[fxIndex];
+            const int minValue = sequencer.getFxMin(fxType);
+            const int maxValue = sequencer.getFxMax(fxType);
+            const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+            int value = (member.flags & flag) ? member.fxValue[slot] : minValue;
+            if (value < minValue) value = minValue;
+            if (value > maxValue) value = maxValue;
+            result = kits::setFx(nav.kit, nav.pad, slot, fxType, static_cast<uint8_t>(value));
+            break;
+        }
+        default: break;
+    }
+
+    editorPopupOpen = false;
+    editorPopupButton = 0xFF;
+    mtPopups.hideStepPopups();
+    restoreEditorInputHandlers();
+    if (result != kits::kMutationOk && status == statusNone)
+    {
+        status = statusReserved;
+    }
     dirty = true;
 }
 
@@ -797,17 +965,35 @@ static void functMenu(uint8_t state)
 
 static void functEditorShortcut(uint8_t button, uint8_t state)
 {
-    if (state != buttonPress)
-    {
-        return;
-    }
+    uint8_t index = 0xFF;
+    cKitMode::EditorField field = cKitMode::fieldNote;
     switch (button)
     {
-        case interfaceButtonNote: KM->selectEditorField(cKitMode::fieldNote); break;
-        case interfaceButtonInstr: KM->selectEditorField(cKitMode::fieldInstrument); break;
-        case interfaceButtonFx1: KM->selectEditorField(cKitMode::fieldFx1); break;
-        case interfaceButtonFx2: KM->selectEditorField(cKitMode::fieldFx2); break;
-        default: break;
+        case interfaceButtonNote: index = 0; field = cKitMode::fieldNote; break;
+        case interfaceButtonInstr: index = 1; field = cKitMode::fieldInstrument; break;
+        case interfaceButtonFx2: index = 2; field = cKitMode::fieldFx1; break;
+        case interfaceButtonFx1: index = 3; field = cKitMode::fieldFx2; break;
+        default: return;
+    }
+
+    if (state == buttonPress)
+    {
+        KM->selectEditorField(field);
+        KM->editorButtonPressed[index] = true;
+        KM->editorButtonTimers[index] = 0;
+    }
+    else if (state == buttonHold)
+    {
+        KM->selectEditorField(field);
+        KM->openEditorPopup(field);
+    }
+    else if (state == buttonRelease)
+    {
+        KM->editorButtonPressed[index] = false;
+        if (KM->editorPopupOpen && KM->editorPopupButton == index)
+        {
+            KM->finishEditorPopup();
+        }
     }
 }
 
@@ -819,6 +1005,20 @@ static void functEditorEncoder(int16_t value)
 static void functEditorPads(uint8_t pad, uint8_t state, int16_t velocity)
 {
     KM->onEditorPad(pad, state, velocity);
+}
+
+static void restoreEditorInputHandlers()
+{
+    mtInterface.ip->setButtonObj(interfaceButtonNote, functEditorShortcut);
+    mtInterface.ip->setButtonObj(interfaceButtonInstr, functEditorShortcut);
+    mtInterface.ip->setButtonObj(interfaceButtonFx1, functEditorShortcut);
+    mtInterface.ip->setButtonObj(interfaceButtonFx2, functEditorShortcut);
+    mtInterface.ip->setButtonObj(interfaceButtonLeft, buttonPress, functArrow);
+    mtInterface.ip->setButtonObj(interfaceButtonRight, buttonPress, functArrow);
+    mtInterface.ip->setButtonObj(interfaceButtonUp, buttonPress, functArrow);
+    mtInterface.ip->setButtonObj(interfaceButtonDown, buttonPress, functArrow);
+    mtInterface.ip->setPotObj(interfacePot0, functEditorEncoder, false);
+    mtInterface.ip->setPadsGlobal(functEditorPads);
 }
 
 static void functArrow(uint8_t button)
