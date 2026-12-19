@@ -51,6 +51,7 @@ class cKitMode : public ModuleBase
         statusNoSelection,
         statusRecording, // Audition unavailable while recording
         statusReserved,  // function not implemented yet
+        statusClipboardMismatch
     };
 
     // The layer/member mapping is kits::layerFor / kits::memberFor (host-tested).
