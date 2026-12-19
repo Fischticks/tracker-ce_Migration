@@ -511,6 +511,15 @@ class cInstrumentEditor : public ModuleBase
     void setDefaultSynthMacroValue(int macroIdx);
 
     void showSynthReverbSend(uint8_t syntPartIdx);
+#ifdef EFFECT_BUS
+    void resetSynthParamsLayer();
+    void hideSynthBusList();
+    void changeSynthBusSelect(int bus);
+    void changeSynthSend1(int16_t value);
+    void showSynthBusSelect(uint8_t synthPart);
+    void showSynthSend1(uint8_t synthPart);
+    void showSynthParamsLayer(uint8_t synthPart);
+#endif
     void showSynthDelaySend(uint8_t syntPartIdx);
     void showSynthMacroValue(uint8_t syntPartIdx, uint8_t macroIdx);
 

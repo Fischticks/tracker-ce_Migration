@@ -8,6 +8,7 @@
 #include "mtPadsBacklight.h"
 
 #include "PolySynth/Patch.h"
+#include "EffectBus/effectBusControl.h"
 #include "cr_section_macros.h"
 #include "fileManager.h"
 #include "mtAudioEngine.h"
@@ -31,6 +32,20 @@ static cInstrumentEditor* IE = &instrumentEditor;
 static void functSynthActionButtons(uint8_t button);
 static void functSynthLoad();
 static void functSynthEditPatch();
+#ifdef EFFECT_BUS
+static void functSynthButton6();
+static void functSynthButton7();
+
+// Synth Parameters has two layers when the Effect Bus is built in.
+//   layer 1: Model, Polyphony, Gain, Panning, Bus Select, (empty), Edit Patch, More
+//   layer 2: Model, Polyphony, Gain, Send 1, Send 2, Send 3, Load Patch, Back
+// Runtime only, never saved; entering the screen always starts on layer 1.
+static bool synthMoreLayer = false;
+static constexpr uint8_t kSynthBusPlace = 4;   // layer 1
+static constexpr uint8_t kSynthSend1Place = 3; // layer 2
+static constexpr uint8_t kSynthSend2Place = 4; // layer 2
+static constexpr uint8_t kSynthSend3Place = 5; // layer 2
+#endif
 
 static void functSynthEncoder(int16_t value);
 static void functSynthUp();
@@ -77,8 +92,13 @@ void cInstrumentEditor::setSynthParamsScreenFunct()
         ip->setButtonObj(i, buttonPress, functSynthActionButtons);
     }
 
+#ifdef EFFECT_BUS
+    ip->setButtonObj(interfaceButton6, buttonPress, functSynthButton6);
+    ip->setButtonObj(interfaceButton7, buttonPress, functSynthButton7);
+#else
     ip->setButtonObj(interfaceButton6, buttonPress, functSynthLoad);
     ip->setButtonObj(interfaceButton7, buttonPress, functSynthEditPatch);
+#endif
 
     ip->setPotObj(interfacePot0, functSynthEncoder);
 
@@ -109,9 +129,30 @@ void cInstrumentEditor::changeSynthParamValue(int value, ValueChangeSource sourc
         case 0: changeSynthModel(invert ? -value : value, source == kEncoder); break;
         case 1: changeSynthPolyphony(value); break;
         case 2: changeSynthGain(value); break;
+#ifdef EFFECT_BUS
+        case 3:
+            if (synthMoreLayer)
+                changeSynthSend1(value);
+            else
+                changeSynthPanning(value);
+            break;
+        case 4:
+            if (synthMoreLayer)
+                changeSynthReverbSend(value);
+            else
+                changeSynthBusSelect(
+                  effectBus::synthBus(mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX) +
+                  value);
+            break;
+        case 5:
+            if (synthMoreLayer)
+                changeSynthDelaySend(value);
+            break;
+#else
         case 3: changeSynthPanning(value); break;
         case 4: changeSynthReverbSend(value); break;
         case 5: changeSynthDelaySend(value); break;
+#endif
     }
 }
 
@@ -165,11 +206,27 @@ static void functSynthEncoder(int16_t value)
 
 static void functSynthUp()
 {
+#ifdef EFFECT_BUS
+    // Bus Select follows the sample editor's list direction: Up moves toward Master.
+    if (!synthMoreLayer && IE->selectedPlace[mtInstEditModeSynth] == kSynthBusPlace)
+    {
+        IE->changeSynthParamValue(-1);
+        return;
+    }
+#endif
     IE->changeSynthParamValue(1);
 }
 
 static void functSynthDown()
 {
+#ifdef EFFECT_BUS
+    // Bus Select: Down moves toward the next bus.
+    if (!synthMoreLayer && IE->selectedPlace[mtInstEditModeSynth] == kSynthBusPlace)
+    {
+        IE->changeSynthParamValue(1);
+        return;
+    }
+#endif
     IE->changeSynthParamValue(-1);
 }
 
@@ -180,9 +237,28 @@ static void functSynthDelete()
         // case 0: IE->setDefaultSynthModel(); break;
         // case 1: IE->setDefaultSynthPolyphony(); break;
         case 2: IE->setDefaultSynthGain(); break;
+#ifdef EFFECT_BUS
+        case 3:
+            if (synthMoreLayer)
+                IE->changeSynthSend1(-SEND_MAX);
+            else
+                IE->setDefaultSynthPanning();
+            break;
+        case 4:
+            if (synthMoreLayer)
+                IE->setDefaultSynthReverb();
+            else
+                IE->changeSynthBusSelect(0);
+            break;
+        case 5:
+            if (synthMoreLayer)
+                IE->setDefaultSynthDelay();
+            break;
+#else
         case 3: IE->setDefaultSynthPanning(); break;
         case 4: IE->setDefaultSynthReverb(); break;
         case 5: IE->setDefaultSynthDelay(); break;
+#endif
         default: break;
     }
 }
@@ -232,6 +308,21 @@ static void functSynthActionButtons(uint8_t button)
         return;
     }
 
+#ifdef EFFECT_BUS
+    if (!synthMoreLayer && button == 5)
+    {
+        return; // empty column on layer 1
+    }
+    if (!synthMoreLayer && button == kSynthBusPlace && IE->selectedPlace[IE->mode] == kSynthBusPlace)
+    {
+        // Pressing the selected Bus Select again steps through Master, Bus 1..3, like the sample editor.
+        IE->changeSynthBusSelect((effectBus::synthBus(mtProject.values.lastUsedInstrument -
+                                                      SYNTH_INSTRUMENTS_START_IDX) +
+                                  1) %
+                                 4);
+        return;
+    }
+#endif
     if (button == 0 && IE->selectedPlace[IE->mode] == 0)
     {
         IE->rollListOver = true;
@@ -442,6 +533,9 @@ static void functSynthLoad()
 
 static void functSynthEditPatch()
 {
+#ifdef EFFECT_BUS
+    IE->hideSynthBusList();
+#endif
     IE->commitPendingSynthModel();
     sequencer.stopManualNotes();
     IE->mode = mtInstEditModeSynthPatchEdit;
@@ -449,6 +543,132 @@ static void functSynthEditPatch()
     IE->showSynthPatchEditorScreen();
     IE->setSynthPatchEditorScreenFunct();
 }
+
+#ifdef EFFECT_BUS
+static void functSynthButton6()
+{
+    if (synthMoreLayer)
+        functSynthLoad();
+    else
+        functSynthEditPatch();
+}
+
+static void functSynthButton7()
+{
+    IE->commitPendingSynthModel();
+    synthMoreLayer = !synthMoreLayer;
+    IE->showSynthParamsScreen();
+}
+
+void cInstrumentEditor::resetSynthParamsLayer()
+{
+    synthMoreLayer = false;
+}
+
+// The Bus Select list is shared with the sample editor (column 1 there). Put it back when it is not
+// used by Synth Parameters.
+void cInstrumentEditor::hideSynthBusList()
+{
+    display.setControlHide(busSelectList);
+    display.setControlPosition(busSelectList, 1, -1);
+    display.refreshControl(busSelectList);
+}
+
+void cInstrumentEditor::changeSynthBusSelect(int bus)
+{
+    const int part = mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX;
+    effectBus::setSynthBus(part, clamp<int>(bus, 0, 3));
+    showSynthBusSelect(part);
+}
+
+void cInstrumentEditor::changeSynthSend1(int16_t value)
+{
+    const int part = mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX;
+    effectBus::setSynthSend1(part, clamp<int>(effectBus::synthSend1(part) + value, 0, SEND_MAX));
+    showSynthSend1(part);
+}
+
+void cInstrumentEditor::showSynthBusSelect(uint8_t synthPart)
+{
+    if (synthMoreLayer)
+        return;
+    const uint8_t bus = effectBus::synthBus(synthPart);
+    display.setControlText2(label[kSynthBusPlace], effectBus::destinationName(bus));
+    display.refreshControl(label[kSynthBusPlace]);
+    display.setControlValue(busSelectList, bus);
+    display.refreshControl(busSelectList);
+}
+
+void cInstrumentEditor::showSynthSend1(uint8_t synthPart)
+{
+    if (!synthMoreLayer)
+        return;
+    const uint8_t send = effectBus::synthSend1(synthPart);
+    snprintf(labelText[kSynthSend1Place],
+             sizeof(labelText[kSynthSend1Place]),
+             "%0.02f dB",
+             calcInstrumentSendsDecybelValue(send));
+    display.setControlText2(label[kSynthSend1Place], labelText[kSynthSend1Place]);
+    display.refreshControl(label[kSynthSend1Place]);
+    display.setControlValue(barControl[kSynthSend1Place], send);
+    display.refreshControl(barControl[kSynthSend1Place]);
+}
+
+// Applies the current layer to labels, bars and buttons. Called at the end of showSynthParamsScreen().
+void cInstrumentEditor::showSynthParamsLayer(uint8_t synthPart)
+{
+    const uint32_t shadow = (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+    const uint32_t gradient = (display.getTheme().barShadow > 0 ? controlStyleGradient : 0);
+    const uint32_t barStyle = controlStyleShow | controlStyleBackground | shadow | gradient;
+
+    if (synthMoreLayer)
+    {
+        display.setControlStyle(barControl[3], barStyle | controlStyleValue_0_100);
+        display.setControlText(label[3], "Send 1");
+        display.setControlText(label[4], "Send 2");
+        display.setControlText(label[5], "Send 3");
+        display.setControlShow(barControl[4]);
+        display.setControlShow(barControl[5]);
+        display.setControlShow(label[5]);
+        display.setControlText(label[6], "Load");
+        display.setControlText2(label[6], "Patch");
+        display.setControlText(label[7], "Back");
+        display.setControlText2(label[7], "");
+        frameData.placesCount = 6;
+        hideSynthBusList();
+        showSynthSend1(synthPart);
+        showSynthReverbSend(synthPart);
+        showSynthDelaySend(synthPart);
+    }
+    else
+    {
+        display.setControlStyle(barControl[3], barStyle | controlStyleValueLeftRight_100_100);
+        display.setControlText(label[3], "Panning");
+        display.setControlText(label[4], "Bus Select");
+        display.setControlText(label[5], "");
+        display.setControlText2(label[5], "");
+        display.setControlHide(barControl[4]);
+        display.setControlHide(barControl[5]);
+        display.setControlHide(label[5]);
+        display.setControlText(label[6], "Edit");
+        display.setControlText2(label[6], "Patch");
+        display.setControlText(label[7], "More");
+        display.setControlText2(label[7], "");
+        frameData.placesCount = 5;
+        display.setControlPosition(busSelectList, (800 / 8) * kSynthBusPlace + 1, -1);
+        display.setControlShow(busSelectList);
+        if (selectedPlace[mtInstEditModeSynth] > 4)
+            selectedPlace[mtInstEditModeSynth] = 4;
+        showSynthPanning(synthPart);
+        showSynthBusSelect(synthPart);
+    }
+
+    display.refreshControl(barControl[3]);
+    for (uint8_t i = 3; i < 8; i++)
+        display.refreshControl(label[i]);
+    activateLabelsBorder();
+}
+#endif
 
 void cInstrumentEditor::changeSynthModel(int16_t value, bool deferCommit)
 {
@@ -1055,8 +1275,18 @@ void cInstrumentEditor::showSynthParamsScreen()
     display.refreshControl(bgLabel);
     display.setControlShow(bgLabel);
 
-    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 6 + 1, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 2 - 3, 394);
+#ifdef EFFECT_BUS
+    showSynthParamsLayer(syntPartIdx);
+#endif
+
+#ifdef EFFECT_BUS
+    // Layer 1: column 5 shows the Bus Select list, column 6 has no bar, so the cover starts at column 6.
+    const uint8_t firstCoveredColumn = synthMoreLayer ? 6 : 5;
+#else
+    const uint8_t firstCoveredColumn = 6;
+#endif
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * firstCoveredColumn + 1, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * (8 - firstCoveredColumn) - 3, 394);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
@@ -1106,6 +1336,10 @@ void cInstrumentEditor::showSynthGain(uint8_t synthPart)
 
 void cInstrumentEditor::showSynthPanning(uint8_t synthPart)
 {
+#ifdef EFFECT_BUS
+    if (synthMoreLayer)
+        return;
+#endif
     float value = mtProject.values.synthPart[synthPart].panning;
 
     snprintf(labelText[3], sizeof(labelText[3]), "%0.0f ", value);
@@ -1120,6 +1354,10 @@ void cInstrumentEditor::showSynthPanning(uint8_t synthPart)
 
 void cInstrumentEditor::showSynthReverbSend(uint8_t syntPartIdx)
 {
+#ifdef EFFECT_BUS
+    if (!synthMoreLayer)
+        return;
+#endif
     float sendInDecybels =
       calcInstrumentSendsDecybelValue(mtProject.values.synthPart[syntPartIdx].reverbSend);
 
@@ -1134,6 +1372,10 @@ void cInstrumentEditor::showSynthReverbSend(uint8_t syntPartIdx)
 
 void cInstrumentEditor::showSynthDelaySend(uint8_t syntPartIdx)
 {
+#ifdef EFFECT_BUS
+    if (!synthMoreLayer)
+        return;
+#endif
     float sendInDecybels =
       calcInstrumentSendsDecybelValue(mtProject.values.synthPart[syntPartIdx].delaySend);
 
