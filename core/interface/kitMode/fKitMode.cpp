@@ -994,13 +994,10 @@ static bool pasteEditorParameter()
                     member.flags |= kits::kHasInstrument;
                 }
             }
-            else if (editorClipboard.kitType == kits::kTypeSynth)
+            else if (kit.type == kits::kTypeSynth)
             {
-                if (kit.type == kits::kTypeSynth)
-                {
-                    kit.flags &= ~kits::kKitHasSynth;
-                    kit.synthInstrument = 0;
-                }
+                kit.flags &= ~kits::kKitHasSynth;
+                kit.synthInstrument = 0;
             }
             else
             {
