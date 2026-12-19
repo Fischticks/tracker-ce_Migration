@@ -66,6 +66,19 @@ struct EditorClipboard
 // Keep the full-Kit clipboard out of the already tight DTC RAM region.
 __NOINIT(EXTERNAL_RAM)
 EditorClipboard editorClipboard;
+
+// The module that was "previous" before the Pattern overlay opened the Kit Editor. Opening the
+// editor deactivates Pattern Editor (which destroys its controls); Back re-activates it and
+// restores this so the editor round trip leaves the module history as it found it.
+struct EditorReturnState
+{
+    hModule previousModule;
+    uint32_t previousOptions;
+    bool valid;
+};
+
+__NOINIT(EXTERNAL_RAM)
+EditorReturnState editorReturn;
 } // namespace
 
 // ---------------------------------------------------------------------------------------------
@@ -292,16 +305,17 @@ bool cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
     return false;
 }
 
-void cKitMode::enterPatternMode()
+void cKitMode::enterPatternMode(bool fromChord)
 {
     // Restore the Pattern action-button labels without changing cursor or selection state.
     patternEditor.refreshActualActionButtonPage();
     patternModeActive = true;
-    // Entry is itself a Shift+Instrument chord. Seed both states so its releases are consumed
-    // here and the next complete chord, not the entry gesture, opens the editor.
-    patternShiftHeld = true;
-    patternInstrHeld = true;
-    chordLatch = true;
+    // Entry by chord is itself a Shift+Instrument press. Seed both states so its releases are
+    // consumed here and the next complete chord, not the entry gesture, opens the editor.
+    // Returning from the Kit Editor is not a chord: no modifier is considered held.
+    patternShiftHeld = fromChord;
+    patternInstrHeld = fromChord;
+    chordLatch = fromChord;
     status = statusNone;
     refreshPatternButtons();
 }
@@ -559,6 +573,9 @@ void cKitMode::openEdit()
     patternShiftHeld = false;
     patternInstrHeld = false;
     chordLatch = false;
+    editorReturn.previousModule = mtInterface.getPreviousModule();
+    editorReturn.previousOptions = mtInterface.getPreviousModuleOptions();
+    editorReturn.valid = true;
     uint8_t options = kKitEditorStartOption; // open the Kit Editor, not a separate Kit performance screen
     eventFunct(eventActivateKitMode, &patternEditor, &options, nullptr);
 }
@@ -580,37 +597,24 @@ void cKitMode::backToPerformance()
     sequencer.kitStopPreview();
     memset(&editorClipboard, 0, sizeof(editorClipboard));
 
-    // Kit Mode is an overlay on Pattern Editor, not a second module instance. Rebuild the
-    // Pattern input map in place; activating Kit Mode again while it is already active is a no-op.
-    patternEditor.setDefaultScreenFunct();
+    // The Kit Editor is a separate module: entering it deactivated Pattern Editor, which destroyed
+    // every Pattern control (Interface::deactivateModule -> display.destroyModulesControls()).
+    // Pattern's control handles are therefore stale here and must not be touched. Return the way
+    // any module switch does - deactivate this module, re-activate Pattern Editor so it rebuilds
+    // its controls and input map - then re-enter the button overlay on the fresh Pattern view.
+    const bool restorePrevious = editorReturn.valid;
+    const hModule previousModule = editorReturn.previousModule;
+    const uint32_t previousOptions = editorReturn.previousOptions;
+    editorReturn.valid = false;
 
-    // Keep Kit Mode's module-switch and mini-menu callbacks while restoring the Pattern controls.
-    ip->setButtonObj(interfaceButtonPerformance, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonParams, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonFile, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonConfig, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonMaster, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonSamplePlay, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonSampleEdit, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonSampleRec, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonSampleLoad, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonSong, buttonPress, functSwitchModule);
-    ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
-    for (uint8_t column = 0; column < kits::kBankSize; ++column)
+    mtInterface.deactivateModule(this);
+    mtInterface.activateModule(&patternEditor, 0);
+    if (restorePrevious)
     {
-        ip->setButtonObj(interfaceButton0 + column, functEightButtons);
+        mtInterface.setPreviousModule(previousModule, previousOptions);
     }
-
-    showEditorControls(false);
-    patternModeActive = true;
-    patternShiftHeld = false;
-    patternInstrHeld = false;
-    chordLatch = false;
-    editorShiftHeld = false;
-    functionSelectMode = false;
-    fieldHasFocus = false;
-    fieldEditActive = false;
-    refreshPatternButtons();
+    enterPatternMode(false);
+    // Nothing of this module is on screen any more; callers must not touch Kit Editor state.
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -696,7 +700,9 @@ void cKitMode::onEditorButton(uint8_t button)
             nav.setFocus(kits::kFocusKit);
             functionSelectMode = true;
             break;
-        case kits::kActBack: backToPerformance(); break;
+        case kits::kActBack:
+            backToPerformance();
+            return; // this module is no longer active; do not schedule an editor refresh
         case kits::kActReserved: status = statusReserved; break; // Pad/Kit Name, Import, Export
         default: break;
     }

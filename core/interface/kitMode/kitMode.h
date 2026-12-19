@@ -61,7 +61,7 @@ class cKitMode : public ModuleBase
     // ---- input ----
     void onButton(uint8_t button, uint8_t state);
     bool onModifier(uint8_t modifierButton, uint8_t state);
-    void enterPatternMode();
+    void enterPatternMode(bool fromChord = true);
     void leavePatternMode();
     bool isPatternModeActive() const { return patternModeActive; }
     void refreshPatternButtons();
