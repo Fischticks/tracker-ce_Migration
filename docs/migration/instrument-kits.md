@@ -155,9 +155,13 @@ On Kit Editor entry, the current Kit and its most recently selected Pad are rest
 presses in Kit Mode and by Pad selection in the editor. If no Pad has been selected for that Kit, Pad 1 is selected. Performance
 Mode's own re-entry rule remains separate: it still uses `lastPlayed[]`. The Pad grid receives focus by default. The Pattern button also returns to the previous module.
 
-Out of scope and not implemented: physical parameter editing controls, adapted selectors, text entry, import/export workflows,
-clipboard operations, Undo/Redo.
-The Kit Editor's detailed geometry and colours are provisional and **the display has never been viewed**.
+Implemented in source: physical parameter editing, adapted selectors, contextual parameter descriptions, Pad/Kit/parameter
+Copy/Paste, and Pad/Kit/parameter Delete. Text entry, import/export workflows, and Undo/Redo remain out of scope. Pad Name
+and Kit Name remain inert placeholders pending the user's decision on whether to remove them.
+
+The Kit Editor mockup geometry, colours, five-field layout, and overlay entry behavior have been validated on Tracker hardware.
+The later parameter editing, contextual selector, description, clipboard, and Delete changes are source-only until a new
+manual firmware build and hardware test.
 
 ## 8. Tests and builds
 
@@ -198,8 +202,9 @@ Also unspecified, implemented as recommendations and easy to change: Synth kit w
 in Step Recording is a no-op; in-editor kit change selects Pad 1; kit-switch cut-off records a normal note-off; micromove is reset by
 whole-event replacement.
 
-**Spec ambiguity needing direction:** `Kit_Editor_UI.md` describes the eight physical buttons both as direct pad/kit selection and as
-function buttons. I implemented them as the eight function buttons and use the arrow buttons for pad/kit navigation.
+The eight physical buttons remain the normal function buttons by default. After Pad Select or Kit Select is activated, they
+temporarily become grid selectors until a function-button selection, arrow navigation, or parameter-field selection occurs.
+Shift selects Pads 9-16 while the temporary Pad selector context is active.
 
 ## 10. Memory (Tracker+)
 
@@ -215,20 +220,35 @@ Flag on costs **+232 B DTC** and **+2,496 B external RAM** (+72 B DTC and +1,088
 shell's text and colour buffers and the preview/event state). External RAM is the balancing pool (sample memory shrinks by the same
 amount), DTC is the tight region. Flag-off identity is shown by the region sizes, not by a binary diff. No Mini flag-off comparison.
 
-## 11. Known limitations
+## 11. Current implementation status and limitations
 
-- No physical editing controls call the mutation API yet, so there is still no on-device way to create or edit member data.
-- The Pattern overlay's contextual labels and the Shift+Instrument gesture opening the Kit Editor mockup have been confirmed on
-  Tracker hardware. The accepted five-field mockup appearance is also hardware-validated; parameter editing, recording and Kit
-  persistence remain unverified on device.
-- Kit Editor parameter input is now wired in source: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note, Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder cycles FX type while editing FX1/FX2. Physical pads set Note from the configured pad-note map, Velocity from strike velocity, Instrument from the corresponding instrument bank, or FX value from strike velocity.
-- Pad Select / Kit Select exits parameter-edit focus and returns to the corresponding grid navigation. The accepted five field controls remain visually unchanged.
-- Held-key Note, Instrument, and FX-type selectors now use the shared Pattern step-popup UI. FX values use each effect's `getFxMin()` / `getFxMax()` limits for encoder and pad-strike editing; the selected field receives a visible focus border, and Pad / Kit selection borders are thicker. Edits remain runtime-only until Kit sidecar persistence is connected.
-- The latest safe-mutation API, input wiring, and last-selected-Pad regression fix have not yet had a host-test run or a firmware build.
-- Audition limits in section 5; kit events are monophonic on the cursor track.
-- Realtime path adds a few comparisons only when the flag is compiled in; timing not measured.
-- Not recorded in the CI host-test list; the default CI build does not compile the feature.
-
+- The Pattern overlay, Shift+Instrument entry gesture, Kit Editor mockup appearance, physical parameter editing, and held-key
+  selectors have been confirmed on Tracker hardware by the user. The later contextual selector, description, clipboard, and
+  Delete changes are committed in source but have not yet been built or hardware-tested.
+- Parameter editing: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note,
+  Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder cycles FX type while editing
+  FX1/FX2. Physical pads set Note from the configured pad-note map, Velocity from strike velocity, Instrument from the
+  corresponding instrument bank, or FX value from strike velocity.
+- Held-key Note, Instrument, and FX-type selectors use the shared Pattern step-popup UI. FX values use each effect's
+  `getFxMin()` / `getFxMax()` limits for encoder and pad-strike editing.
+- The contextual description line above the five fixed parameter cells displays the full instrument name while Instrument
+  is active, and the full FX label (including its abbreviation) while FX1 or FX2 is active. The five parameter cells'
+  appearance and size remain unchanged.
+- Temporary function-button selector context: Pad Select maps the buttons to Pads 1-8, or Pads 9-16 while Shift is held;
+  Kit Select maps them to Kits 1-8. A selection, arrow navigation, or parameter-field selection restores normal function
+  button actions.
+- Copy copies a complete Pad or complete Kit, or the active parameter value when parameter-edit focus is active. Shift+Copy
+  pastes the matching clipboard item. Kit paste replaces the destination Kit including its type. The clipboard lives in
+  external RAM, survives Kit switching, and is cleared when leaving the editor.
+- Delete clears the selected Pad, or only the active parameter while parameter-edit focus is active. With Kit Select focus,
+  the first Delete opens the confirmation popup and a second Delete confirms. Kit deletion clears all Kit data and its type,
+  returning it to unused / untyped so a subsequent instrument assignment can establish a new type.
+- Kit member edits, clipboard operations, and Delete currently change runtime data. The editor actions are not yet connected
+  to the Kit sidecar save/dirty workflow, so these changes are not yet persistent across project reloads.
+- The safe-mutation API, new complete-Pad clearing helper, and latest UI/input changes have not yet had a host-test run or a
+  firmware build. The latest source must be manually built with `MOD_INSTRUMENT_KITS` enabled before device testing.
+- Audition limits in section 5; Kit events are monophonic on the cursor track. Realtime path overhead has not been measured.
+- The default CI build does not compile the feature flag; feature-specific firmware validation remains a manual build.
 ## 12. What Task 01 changed relative to `888b1db`
 
 Removed the implicit Sample type and the select-initialises-and-persists rule; sidecar v1 → v2; added `trigger()`/`ModeSink` shared
