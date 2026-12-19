@@ -4,7 +4,7 @@ Branch **V003**, flag `MOD_INSTRUMENT_KITS` (**off by default**, not in `CUSTOM_
 `Fischticks/ChatGPT_Prototyping` under `Instrument_Kits/` (Design_Decisions, Feature_Concept, Kit_Trigger_Architecture, Kit_Editor_UI,
 Design_History); they are authoritative for intended behaviour and are not copied here. Status labels: **Implemented** = in this
 branch and compiled; **Host-tested** = covered by `tests/host/test_instrumentKits.cpp`; **Not verified** = no automated or hardware
-evidence. **Nothing in this document has been run on hardware or an emulator.**
+evidence. Hardware validation is called out explicitly below; code-level verification and device validation are tracked separately.
 
 Task 01 (this revision) reconciled the first-pass framework (commit `888b1db`) with the accepted design. What changed is listed in
 section 12.
@@ -109,7 +109,7 @@ Realtime Recording keeps its ordinary Live Record Quantize and remains non-destr
 Step and Realtime Quantize behaviour is unchanged by the kit code but **not** verified on device. Kit events are monophonic on the
 cursor track in all three modes (concurrent pad presses share it).
 
-## 7. Input and Kit Editor — Implemented, **Not verified on device**
+## 7. Input and Kit Editor — Framework implemented; overlay and mockup hardware-validated; editing controls not implemented
 
 **Pattern-view Kit Mode overlay** (`fPatternEdit.cpp` + `fKitMode.cpp`):
 
