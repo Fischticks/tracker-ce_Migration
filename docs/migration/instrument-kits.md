@@ -159,9 +159,10 @@ Implemented in source: physical parameter editing, adapted selectors, contextual
 Copy/Paste, and Pad/Kit/parameter Delete. Text entry, import/export workflows, and Undo/Redo remain out of scope. Pad Name
 and Kit Name remain inert placeholders pending the user's decision on whether to remove them.
 
-The Kit Editor mockup geometry, colours, five-field layout, and overlay entry behavior have been validated on Tracker hardware.
-The later parameter editing, contextual selector, description, clipboard, and Delete changes are source-only until a new
-manual firmware build and hardware test.
+The Kit Editor mockup geometry, colours, five-field layout, overlay entry behavior, physical parameter editing, and held-key
+selectors have been validated on Tracker hardware. The new temporary function-button selector context, description line,
+clipboard, Delete behavior, and revised held-modifier entry gesture are source-only until a new manual firmware build and
+hardware test.
 
 ## 8. Tests and builds
 
