@@ -10,6 +10,7 @@
 #include "fileManager.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
+#include "mtPadBoard.h"
 #include "patternEditor/patternEditor.h"
 
 cKitMode kitMode;
@@ -24,6 +25,9 @@ static void functInstrumentButton(uint8_t state);
 static void functPlayAction();
 static void functMenu(uint8_t state);
 static void functArrow(uint8_t button);
+static void functEditorShortcut(uint8_t button, uint8_t state);
+static void functEditorEncoder(int16_t value);
+static void functEditorPads(uint8_t pad, uint8_t state, int16_t velocity);
 
 static bool isHeld(uint8_t button)
 {
@@ -82,7 +86,21 @@ void cKitMode::start(uint32_t options)
     ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlayAction);
     ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
     ip->setButtonObj(interfaceButtonShift, functShiftButton);
-    ip->setButtonObj(interfaceButtonInstr, functInstrumentButton);
+    if (options == kKitEditorStartOption)
+    {
+        ip->setButtonObj(interfaceButtonNote, functEditorShortcut);
+        ip->setButtonObj(interfaceButtonInstr, functEditorShortcut);
+        ip->setButtonObj(interfaceButtonFx1, functEditorShortcut);
+        ip->setButtonObj(interfaceButtonFx2, functEditorShortcut);
+        ip->setPotObj(interfacePot0, functEditorEncoder, false);
+        ip->setPadsGlobal(functEditorPads);
+        selectedField = fieldNote;
+        fieldEditActive = false;
+    }
+    else
+    {
+        ip->setButtonObj(interfaceButtonInstr, functInstrumentButton);
+    }
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functArrow);
     ip->setButtonObj(interfaceButtonRight, buttonPress, functArrow);
     ip->setButtonObj(interfaceButtonUp, buttonPress, functArrow);
@@ -480,10 +498,240 @@ void cKitMode::onArrow(uint8_t arrowButton)
         return;
     }
     status = statusNone;
-    if (arrowButton == interfaceButtonLeft) nav.move(kits::kArrowLeft);
-    else if (arrowButton == interfaceButtonRight) nav.move(kits::kArrowRight);
-    else if (arrowButton == interfaceButtonUp) nav.move(kits::kArrowUp);
-    else if (arrowButton == interfaceButtonDown) nav.move(kits::kArrowDown);
+    if (fieldEditActive)
+    {
+        if (arrowButton == interfaceButtonLeft)
+        {
+            selectEditorField(static_cast<EditorField>((selectedField + fieldCount - 1) % fieldCount));
+        }
+        else if (arrowButton == interfaceButtonRight)
+        {
+            selectEditorField(static_cast<EditorField>((selectedField + 1) % fieldCount));
+        }
+        else if (arrowButton == interfaceButtonUp)
+        {
+            changeEditorValue(1, buttons->isButtonPressed(interfaceButtonShift));
+        }
+        else if (arrowButton == interfaceButtonDown)
+        {
+            changeEditorValue(-1, buttons->isButtonPressed(interfaceButtonShift));
+        }
+    }
+    else
+    {
+        if (arrowButton == interfaceButtonLeft) nav.move(kits::kArrowLeft);
+        else if (arrowButton == interfaceButtonRight) nav.move(kits::kArrowRight);
+        else if (arrowButton == interfaceButtonUp) nav.move(kits::kArrowUp);
+        else if (arrowButton == interfaceButtonDown) nav.move(kits::kArrowDown);
+    }
+    dirty = true;
+}
+
+void cKitMode::selectEditorField(EditorField field)
+{
+    if (field >= fieldCount)
+    {
+        return;
+    }
+    selectedField = field;
+    fieldEditActive = true;
+    nav.setFocus(kits::kFocusPad);
+    status = statusNone;
+    dirty = true;
+}
+
+void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
+{
+    if (!fieldEditActive || delta == 0)
+    {
+        return;
+    }
+
+    kits::Kit& selectedKit = kits::kit(nav.kit);
+    kits::Member& member = selectedKit.members[nav.pad];
+    kits::MutationResult result = kits::kMutationOk;
+
+    switch (selectedField)
+    {
+        case fieldNote:
+        {
+            int value = (member.flags & kits::kHasNote) ? member.note : 60;
+            value += delta;
+            if (value < 0) value = 0;
+            if (value > 127) value = 127;
+            result = kits::setNote(nav.kit, nav.pad, static_cast<uint8_t>(value));
+            break;
+        }
+        case fieldVelocity:
+        {
+            if (!(member.flags & kits::kHasNote))
+            {
+                status = statusNoNote;
+                dirty = true;
+                return;
+            }
+            int value = (member.flags & kits::kHasVelocity) ? member.velocity : 100;
+            value += delta;
+            if (value < 0) value = 0;
+            if (value > 127) value = 127;
+            result = kits::setVelocity(nav.kit, nav.pad, static_cast<uint8_t>(value));
+            break;
+        }
+        case fieldInstrument:
+        {
+            kits::KitType type = static_cast<kits::KitType>(selectedKit.type);
+            if (type == kits::kTypeNone)
+            {
+                type = kits::kTypeSample;
+            }
+
+            int first = 0;
+            int last = kSampleInstrumentsCount - 1;
+            if (type == kits::kTypeMidi)
+            {
+                first = MIDI_INSTRUMENTS_START_IDX;
+                last = MIDI_INSTRUMENTS_START_IDX + kMidiInstrumentsCount - 1;
+            }
+#if GUI_HANDLE_SYNTH
+            else if (type == kits::kTypeSynth)
+            {
+                first = SYNTH_INSTRUMENTS_START_IDX;
+                last = SYNTH_INSTRUMENTS_START_IDX + kSynthParts - 1;
+            }
+#endif
+            int value = (type == kits::kTypeSynth && (selectedKit.flags & kits::kKitHasSynth))
+                          ? selectedKit.synthInstrument
+                          : ((member.flags & kits::kHasInstrument) ? member.instrument
+                                                                  : mtProject.values.lastUsedInstrument);
+            value += delta;
+            if (value < first) value = first;
+            if (value > last) value = last;
+            result = kits::assignInstrument(nav.kit,
+                                            nav.pad,
+                                            static_cast<uint8_t>(value),
+                                            type,
+                                            (member.flags & kits::kHasNote) ? member.note : 60,
+                                            static_cast<uint8_t>(last + 1));
+            break;
+        }
+        case fieldFx1:
+        case fieldFx2:
+        {
+            const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
+            const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+            uint8_t fxType = (member.flags & flag) ? member.fxType[slot]
+                                                   : interfaceGlobals.fxNameToId(2); // Volume/Velocity
+            uint8_t fxValue = (member.flags & flag) ? member.fxValue[slot] : 0;
+            if (changeFxType)
+            {
+                const uint8_t count = FX_COUNT - FX_COUNT_HIDDEN_FXes;
+                int nameIndex = interfaceGlobals.fxIdToName(fxType);
+                if (nameIndex < 1 || nameIndex >= count) nameIndex = 2;
+                nameIndex += delta;
+                if (nameIndex < 1) nameIndex = count - 1;
+                if (nameIndex >= count) nameIndex = 1;
+                fxType = static_cast<uint8_t>(interfaceGlobals.fxNameToId(nameIndex));
+            }
+            else
+            {
+                int value = fxValue + delta;
+                if (value < 0) value = 0;
+                if (value > 255) value = 255;
+                fxValue = static_cast<uint8_t>(value);
+            }
+            result = kits::setFx(nav.kit, nav.pad, slot, fxType, fxValue);
+            break;
+        }
+        default: return;
+    }
+
+    if (result == kits::kMutationOk)
+    {
+        status = statusNone;
+        dirty = true;
+    }
+    else
+    {
+        status = statusReserved;
+        dirty = true;
+    }
+}
+
+void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
+{
+    if (patternModeActive || state != padPress || pad >= mtInterfacePadsDef::interfacePadsCount)
+    {
+        return;
+    }
+
+    if (!fieldEditActive)
+    {
+        return;
+    }
+
+    switch (selectedField)
+    {
+        case fieldNote:
+        {
+            const uint8_t note = mtPadBoard.getNoteFromPad(pad, false);
+            kits::setNote(nav.kit, nav.pad, note);
+            break;
+        }
+        case fieldVelocity:
+        {
+            if (!(kits::kitConst(nav.kit).members[nav.pad].flags & kits::kHasNote))
+            {
+                status = statusNoNote;
+                dirty = true;
+                return;
+            }
+            const int value = velocity < 0 ? 0 : (velocity > 127 ? 127 : velocity);
+            kits::setVelocity(nav.kit, nav.pad, static_cast<uint8_t>(value));
+            break;
+        }
+        case fieldInstrument:
+        {
+            const kits::KitType type = static_cast<kits::KitType>(kits::kitConst(nav.kit).type);
+            if (type == kits::kTypeNone || type == kits::kTypeSample)
+            {
+                if (pad < kSampleInstrumentsCount)
+                {
+                    kits::assignInstrument(nav.kit, nav.pad, pad, kits::kTypeSample, 60,
+                                           kSampleInstrumentsCount);
+                }
+            }
+            else if (type == kits::kTypeMidi && pad < kMidiInstrumentsCount)
+            {
+                kits::assignInstrument(nav.kit, nav.pad, MIDI_INSTRUMENTS_START_IDX + pad,
+                                       kits::kTypeMidi,
+                                       (kits::kitConst(nav.kit).members[nav.pad].flags & kits::kHasNote)
+                                         ? kits::kitConst(nav.kit).members[nav.pad].note : 60,
+                                       MIDI_INSTRUMENTS_START_IDX + kMidiInstrumentsCount);
+            }
+#if GUI_HANDLE_SYNTH
+            else if (type == kits::kTypeSynth && pad < kSynthParts)
+            {
+                kits::assignInstrument(nav.kit, nav.pad, SYNTH_INSTRUMENTS_START_IDX + pad,
+                                       kits::kTypeSynth, 60,
+                                       SYNTH_INSTRUMENTS_START_IDX + kSynthParts);
+            }
+#endif
+            break;
+        }
+        case fieldFx1:
+        case fieldFx2:
+        {
+            const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
+            const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+            const kits::Member& m = kits::kitConst(nav.kit).members[nav.pad];
+            const uint8_t type = (m.flags & flag) ? m.fxType[slot] : interfaceGlobals.fxNameToId(2);
+            const int value = velocity < 0 ? 0 : (velocity > 255 ? 255 : velocity);
+            kits::setFx(nav.kit, nav.pad, slot, type, static_cast<uint8_t>(value));
+            break;
+        }
+        default: break;
+    }
+    status = statusNone;
     dirty = true;
 }
 
@@ -539,6 +787,32 @@ static void functMenu(uint8_t state)
     {
         mtMenuPopup.hideModulePopup(KM);
     }
+}
+
+static void functEditorShortcut(uint8_t button, uint8_t state)
+{
+    if (state != buttonPress)
+    {
+        return;
+    }
+    switch (button)
+    {
+        case interfaceButtonNote: KM->selectEditorField(cKitMode::fieldNote); break;
+        case interfaceButtonInstr: KM->selectEditorField(cKitMode::fieldInstrument); break;
+        case interfaceButtonFx1: KM->selectEditorField(cKitMode::fieldFx1); break;
+        case interfaceButtonFx2: KM->selectEditorField(cKitMode::fieldFx2); break;
+        default: break;
+    }
+}
+
+static void functEditorEncoder(int16_t value)
+{
+    KM->changeEditorValue(value, buttons->isButtonPressed(interfaceButtonShift));
+}
+
+static void functEditorPads(uint8_t pad, uint8_t state, int16_t velocity)
+{
+    KM->onEditorPad(pad, state, velocity);
 }
 
 static void functArrow(uint8_t button)
