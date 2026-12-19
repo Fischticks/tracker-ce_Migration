@@ -269,6 +269,7 @@ void cKitMode::refresh(bool force)
         case statusNoSelection: statusText = "No step"; break;
         case statusRecording: statusText = "Rec active"; break;
         case statusReserved: statusText = "Not available yet"; break;
+        case statusClipboardMismatch: statusText = "Clipboard mismatch"; break;
         default: break;
     }
 
