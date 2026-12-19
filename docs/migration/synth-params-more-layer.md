@@ -18,7 +18,7 @@ Built only when `MOD_EFFECT_BUS` is on (`EFFECT_BUS`); without it the screen is 
 
 - Button 8 toggles the layer. Entering the screen always starts on layer 1. The layer is runtime-only.
 - **Bus Select** (layer 1, column 5) uses the stored per-part synth bus (`effectBus::synthBus/setSynthBus`), Master → Bus 1..3. Encoder/Up/Down
-  change it, pressing the already-selected column steps through it (as the sample editor does), Delete resets to Master.
+  change it (Up moves toward Master; Down moves toward the next bus), pressing the already-selected column steps through it (as the sample editor does), Delete resets to Master.
 - **Send 1** (layer 2, column 4) uses the stored `effectBus::synthSend1/setSynthSend1`, 0–100, Delete resets to 0, dB label as the other sends.
 - Layer 1 column 5 shows the same Bus Select list the sample editor uses (the shared `busSelectList` control, moved to column 5 and hidden/restored to column 1 when Synth Parameters is left), with the current bus also in the label.
 - Both values were already stored and already applied by the Effect Bus routing (`applySynths`); this change only adds the controls.

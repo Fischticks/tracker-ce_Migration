@@ -206,11 +206,27 @@ static void functSynthEncoder(int16_t value)
 
 static void functSynthUp()
 {
+#ifdef EFFECT_BUS
+    // Bus Select follows the sample editor's list direction: Up moves toward Master.
+    if (!synthMoreLayer && IE->selectedPlace[mtInstEditModeSynth] == kSynthBusPlace)
+    {
+        IE->changeSynthParamValue(-1);
+        return;
+    }
+#endif
     IE->changeSynthParamValue(1);
 }
 
 static void functSynthDown()
 {
+#ifdef EFFECT_BUS
+    // Bus Select: Down moves toward the next bus.
+    if (!synthMoreLayer && IE->selectedPlace[mtInstEditModeSynth] == kSynthBusPlace)
+    {
+        IE->changeSynthParamValue(1);
+        return;
+    }
+#endif
     IE->changeSynthParamValue(-1);
 }
 
