@@ -28,9 +28,9 @@ const Kit& kitConst(uint8_t index)
     return store[index < kKitCount ? index : kKitCount - 1];
 }
 
-bool isEmpty(const Kit& k)
+bool isUnused(const Kit& k)
 {
-    if (k.flags != 0 || k.type != kTypeSample || k.synthInstrument != 0)
+    if (k.type != kTypeNone || k.flags != 0 || k.synthInstrument != 0)
     {
         return false;
     }
@@ -48,7 +48,7 @@ bool anyData()
 {
     for (uint8_t i = 0; i < kKitCount; i++)
     {
-        if (!isEmpty(store[i]))
+        if (!isUnused(store[i]))
         {
             return true;
         }
@@ -56,42 +56,89 @@ bool anyData()
     return false;
 }
 
-ResolveResult resolve(uint8_t kitIndex, uint8_t member, Trigger& out)
+void resetKit(uint8_t index)
 {
-    memset(&out, 0, sizeof(out));
+    if (index < kKitCount)
+    {
+        memset(&store[index], 0, sizeof(Kit));
+    }
+}
+
+MemberState memberState(uint8_t kitIndex, uint8_t member)
+{
     if (kitIndex >= kKitCount || member >= kMemberCount)
     {
-        return kResolveEmpty;
+        return kMemberEmpty;
+    }
+    const Member& m = store[kitIndex].members[member];
+    if (m.flags & kHasNote)
+    {
+        return kMemberNote;
+    }
+    if (m.flags & (kHasFx1 | kHasFx2))
+    {
+        return kMemberFxOnly;
+    }
+    return kMemberEmpty;
+}
+
+AssignResult assignInstrument(uint8_t kitIndex,
+                              uint8_t member,
+                              uint8_t instrument,
+                              KitType instrumentType,
+                              uint8_t defaultNote)
+{
+    if (kitIndex >= kKitCount || member >= kMemberCount || instrumentType == kTypeNone ||
+        instrumentType >= kTypeCount)
+    {
+        return kAssignBadArgument;
+    }
+    Kit& k = store[kitIndex];
+    if (k.type != kTypeNone && k.type != instrumentType)
+    {
+        return kAssignTypeMismatch;
+    }
+    k.type = instrumentType; // first assignment establishes the type
+
+    Member& m = k.members[member];
+    switch (instrumentType)
+    {
+        case kTypeSample:
+            m.flags |= kHasInstrument;
+            m.instrument = instrument;
+            if (!(m.flags & kHasNote))
+            {
+                m.flags |= kHasNote;
+                m.note = defaultNote > 127 ? 127 : defaultNote;
+            }
+            break;
+        case kTypeMidi:
+            m.flags |= kHasInstrument; // no Note is created
+            m.instrument = instrument;
+            break;
+        default: // Synth: shared at kit level, no Note is created
+            k.flags |= kKitHasSynth;
+            k.synthInstrument = instrument;
+            break;
+    }
+    return kAssignOk;
+}
+
+ResolveResult resolve(uint8_t kitIndex, uint8_t member, uint8_t currentTrackerInstrument, Trigger& out)
+{
+    memset(&out, 0, sizeof(out));
+    out.kit = kitIndex;
+    out.member = member;
+    if (kitIndex >= kKitCount || member >= kMemberCount)
+    {
+        return kResolveEmptyMember;
     }
     const Kit& k = store[kitIndex];
     const Member& m = k.members[member];
 
     out.eventId = eventId(kitIndex, member);
+    out.hasAnyData = m.flags != 0;
 
-    if (!(m.flags & kHasNote))
-    {
-        return kResolveEmpty;
-    }
-
-    if (k.type == kTypeSynth)
-    {
-        if (!(k.flags & kKitHasSynth))
-        {
-            return kResolveNoInstrument;
-        }
-        out.instrument = k.synthInstrument;
-    }
-    else
-    {
-        if (!(m.flags & kHasInstrument))
-        {
-            return kResolveNoInstrument;
-        }
-        out.instrument = m.instrument;
-    }
-
-    out.valid = true;
-    out.note = m.note;
     out.hasVelocity = (m.flags & kHasVelocity) != 0;
     out.velocity = m.velocity;
     out.hasFx[0] = (m.flags & kHasFx1) != 0;
@@ -100,18 +147,119 @@ ResolveResult resolve(uint8_t kitIndex, uint8_t member, Trigger& out)
     out.fxType[1] = m.fxType[1];
     out.fxValue[0] = m.fxValue[0];
     out.fxValue[1] = m.fxValue[1];
+
+    if (!(m.flags & kHasNote))
+    {
+        return out.hasAnyData ? kResolveNoNote : kResolveEmptyMember;
+    }
+    out.hasNote = true;
+    out.note = m.note;
+
+    if (k.type == kTypeSynth)
+    {
+        if (!(k.flags & kKitHasSynth))
+        {
+            return kResolveSynthUnassigned; // instrumentResolved stays false: no instrument is invented
+        }
+        out.instrumentResolved = true;
+        out.instrument = k.synthInstrument;
+        return kResolveOk;
+    }
+
+    out.instrumentResolved = true;
+    if (m.flags & kHasInstrument)
+    {
+        out.instrument = m.instrument;
+    }
+    else
+    {
+        out.instrument = currentTrackerInstrument; // IK-D31
+        out.instrumentFromTracker = true;
+    }
     return kResolveOk;
 }
 
-bool selectKit(uint8_t kitIndex)
+StepEvent toStepEvent(const Trigger& t)
 {
-    Kit& k = kit(kitIndex);
-    if (k.flags & kKitInitialized)
+    StepEvent e;
+    memset(&e, 0, sizeof(e));
+    e.note = t.note;
+    e.instrument = t.instrument;
+    e.hasVelocity = t.hasVelocity;
+    e.velocity = t.velocity;
+    for (uint8_t f = 0; f < 2; f++)
+    {
+        if (t.hasFx[f])
+        {
+            const uint8_t slot = f == 0 ? 1 : 0; // displayed FX1 -> step->fx[1], FX2 -> step->fx[0]
+            e.fxSet[slot] = true;
+            e.fxType[slot] = t.fxType[f];
+            e.fxValue[slot] = t.fxValue[f];
+        }
+    }
+    return e;
+}
+
+bool HeldTable::press(uint8_t button, const Trigger& t)
+{
+    if (button >= kBankSize)
     {
         return false;
     }
-    k.flags |= kKitInitialized; // type stays Sample, no members are created
+    active[button] = true;
+    trigger[button] = t;
     return true;
+}
+
+bool HeldTable::release(uint8_t button, Trigger& out)
+{
+    if (button >= kBankSize || !active[button])
+    {
+        return false;
+    }
+    out = trigger[button];
+    active[button] = false;
+    return true;
+}
+
+uint8_t HeldTable::cutOffAll(Trigger* out)
+{
+    uint8_t n = 0;
+    for (uint8_t b = 0; b < kBankSize; b++)
+    {
+        if (active[b])
+        {
+            out[n++] = trigger[b];
+            active[b] = false;
+        }
+    }
+    return n;
+}
+
+ResolveResult trigger(uint8_t kitIndex,
+                      uint8_t member,
+                      uint8_t currentTrackerInstrument,
+                      Mode mode,
+                      ModeSink& sink,
+                      Trigger* resolved)
+{
+    Trigger t;
+    const ResolveResult result = resolve(kitIndex, member, currentTrackerInstrument, t);
+    if (resolved != nullptr)
+    {
+        *resolved = t;
+    }
+    if (result != kResolveOk)
+    {
+        return result;
+    }
+    switch (mode)
+    {
+        case kModeAudition: sink.audition(t); break;
+        case kModeStepRecording: sink.stepRecord(t); break;
+        default: sink.realtimeRecord(t); break;
+    }
+    return result;
 }
 
 void sanitize(uint8_t instrumentLimit)
@@ -121,13 +269,17 @@ void sanitize(uint8_t instrumentLimit)
         Kit& k = store[i];
         if (k.type >= kTypeCount)
         {
-            k.type = kTypeSample;
+            k.type = kTypeNone;
         }
         k.flags &= kKitFlagsMask;
         k.reserved = 0;
-        if ((k.flags & kKitHasSynth) && k.synthInstrument >= instrumentLimit)
+        if ((k.flags & kKitHasSynth) && (k.synthInstrument >= instrumentLimit || k.type != kTypeSynth))
         {
             k.flags &= ~kKitHasSynth;
+            k.synthInstrument = 0;
+        }
+        if (!(k.flags & kKitHasSynth))
+        {
             k.synthInstrument = 0;
         }
         for (uint8_t m = 0; m < kMemberCount; m++)
