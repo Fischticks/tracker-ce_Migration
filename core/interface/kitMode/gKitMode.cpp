@@ -46,7 +46,7 @@ void fxText(char* out, size_t size, const kits::Member& m, uint8_t f)
         return;
     }
     const uint8_t nameIdx = interfaceGlobals.fxIdToName(m.fxType[f]);
-    if (nameIdx == 0 || nameIdx >= FX_COUNT)
+    if (nameIdx <= 1 || nameIdx >= FX_COUNT)
     {
         snprintf(out, size, "OFF");
         return;
