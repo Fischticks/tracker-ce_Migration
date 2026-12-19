@@ -2270,9 +2270,14 @@ void functEncoder(int16_t value)
 static void functShift(uint8_t state)
 {
 #ifdef MOD_INSTRUMENT_KITS
-    if (kitMode.isPatternModeActive() && kitMode.onModifier(interfaceButtonShift, state))
+    if (kitMode.isPatternModeActive())
     {
-        return;
+        if (kitMode.onModifier(interfaceButtonShift, state))
+        {
+            return;
+        }
+        kitMode.refreshPatternButtons();
+        return; // Shift is reserved for the momentary second Pad bank while Kit Mode is active.
     }
 #endif
     if (PTE->fillState)
