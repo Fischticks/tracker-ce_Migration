@@ -35,7 +35,11 @@ static bool isHeld(uint8_t button)
 
 cKitMode::Layer cKitMode::currentLayer() const
 {
-    return layerFor(isHeld(interfaceButtonShift), isHeld(interfaceButtonInstr));
+    // The Pattern overlay tracks modifier events itself. The platform's pressed-state query can
+    // lag the callback currently being dispatched, so do not use it for overlay layer decisions.
+    const bool shiftHeld = patternModeActive ? patternShiftHeld : isHeld(interfaceButtonShift);
+    const bool instrHeld = patternModeActive ? patternInstrHeld : isHeld(interfaceButtonInstr);
+    return layerFor(shiftHeld, instrHeld);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -48,6 +52,8 @@ void cKitMode::start(uint32_t options)
     moduleRefresh = 1;
     screen = screenEdit;
     patternModeActive = false;
+    patternShiftHeld = false;
+    patternInstrHeld = false;
     status = statusNone;
     dirty = true;
     kits::Trigger discard[kits::kBankSize];
@@ -91,6 +97,8 @@ void cKitMode::stop()
     sequencer.stopManualNotes();
     moduleRefresh = 0;
     patternModeActive = false;
+    patternShiftHeld = false;
+    patternInstrHeld = false;
     chordLatch = false;
     status = statusNone;
 }
@@ -109,20 +117,35 @@ void cKitMode::update()
 
 bool cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
 {
-    (void)modifierButton;
     if (!patternModeActive)
     {
         return false;
     }
 
-    const bool shiftHeld = isHeld(interfaceButtonShift);
-    const bool instrHeld = isHeld(interfaceButtonInstr);
-    if (!shiftHeld && !instrHeld)
+    // Track callback events rather than querying the platform mid-dispatch. This makes the
+    // contextual Pattern overlay independent of when the button driver updates its held-state map.
+    const bool pressed = state == buttonPress;
+    if (modifierButton == interfaceButtonShift)
+    {
+        if (state == buttonPress || state == buttonRelease)
+        {
+            patternShiftHeld = pressed;
+        }
+    }
+    else if (modifierButton == interfaceButtonInstr)
+    {
+        if (state == buttonPress || state == buttonRelease)
+        {
+            patternInstrHeld = pressed;
+        }
+    }
+
+    if (!patternShiftHeld && !patternInstrHeld)
     {
         chordLatch = false;
     }
 
-    if (state == buttonPress && shiftHeld && instrHeld && !chordLatch)
+    if (state == buttonPress && patternShiftHeld && patternInstrHeld && !chordLatch)
     {
         openEdit();
         return true;
@@ -137,7 +160,11 @@ void cKitMode::enterPatternMode()
     // Restore the Pattern action-button labels without changing cursor or selection state.
     patternEditor.refreshActualActionButtonPage();
     patternModeActive = true;
-    chordLatch = true; // the chord that entered the overlay must not immediately open the editor
+    // Entry is itself a Shift+Instrument chord. Seed both states so its releases are consumed
+    // here and the next complete chord, not the entry gesture, opens the editor.
+    patternShiftHeld = true;
+    patternInstrHeld = true;
+    chordLatch = true;
     status = statusNone;
     refreshPatternButtons();
 }
@@ -150,6 +177,8 @@ void cKitMode::leavePatternMode()
     }
     cutOffHeld();
     patternModeActive = false;
+    patternShiftHeld = false;
+    patternInstrHeld = false;
     chordLatch = false;
 }
 
@@ -163,15 +192,17 @@ void cKitMode::refreshPatternButtons()
     const Layer layer = currentLayer();
     for (uint8_t column = 0; column < kits::kBankSize; ++column)
     {
-        char labelText[6];
+        // cLabel retains the supplied text pointer; use a persistent external-RAM buffer rather
+        // than a loop-local stack array, which becomes invalid as soon as this function returns.
+        char* labelText = getPatternLabelBuffer(column);
         if (layer == layerKitSelect)
         {
-            snprintf(labelText, sizeof(labelText), "K%d", column + 1);
+            snprintf(labelText, 6, "K%d", column + 1);
         }
         else
         {
             const uint8_t member = memberFor(layer == layerChord ? layerBank1 : layer, column);
-            snprintf(labelText, sizeof(labelText), "P%02d", member + 1);
+            snprintf(labelText, 6, "P%02d", member + 1);
         }
 
         // Pattern Editor action labels may still carry the More-page dot indicator or
@@ -378,6 +409,8 @@ void cKitMode::openEdit()
 
     cutOffHeld();
     patternModeActive = false;
+    patternShiftHeld = false;
+    patternInstrHeld = false;
     chordLatch = false;
     uint8_t options = 1; // open the Kit Editor, not a separate Kit performance screen
     eventFunct(eventActivateKitMode, &patternEditor, &options, nullptr);
