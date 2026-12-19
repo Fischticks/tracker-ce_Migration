@@ -41,9 +41,12 @@ class cKitMode : public ModuleBase
     {
         statusNone = 0,
         statusEmptyMember,
-        statusNoInstrument,
+        statusNoNote,
+        statusNoSynth,
         statusIncompatibleTrack,
         statusNoSelection,
+        statusRecording, // Audition unavailable while recording
+        statusReserved,  // function not implemented yet
     };
 
     // The layer/member mapping is kits::layerFor / kits::memberFor (host-tested).
@@ -59,30 +62,37 @@ class cKitMode : public ModuleBase
     void selectKit(uint8_t kit);
     void openEdit();
     void backToPerformance();
+    void cutOffHeld();               // kit switch: every sounding member and Preview is cut off
+    void onEditorButton(uint8_t button);
+    void onArrow(uint8_t arrowButton);
+    void auditionSelectedPad();
 
     // ---- display ----
     void showScreen();
     void refresh(bool force);
+    void refreshPerformance(Layer layer);
+    void refreshEditor();
+    void showEditorControls(bool show);
 
     Layer currentLayer() const;
 
-    uint8_t activeKit = 0;
+    kits::EditorNav nav;            // selected kit / pad / focus (pure, host-tested)
+    uint8_t lastPlayed[8] = {};     // per kit: last pressed member + 1, 0 = none (runtime only)
     Screen screen = screenPerformance;
     bool chordLatch = false; // set on entry: the entering Shift+Instrument press must not open Kit Edit
     bool dirty = true;
     Status status = statusNone;
 
-    struct Held
-    {
-        bool active = false;
-        bool needsOff = false; // a note-off must be delivered on release (audition / realtime)
-        kits::Trigger trigger{};
-    } held[8];
+    kits::HeldTable held; // identity captured at press time, closed exactly once
 
     // controls
     hControl body[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     hControl label[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     hControl bgLabel = -1;
+    // Kit Editor shell controls
+    hControl memberCell[16];
+    hControl kitCell[8];
+    hControl detailCell[5];
 
     // Display text buffers live in external RAM (see gKitMode.cpp): DTC has < 1 KB of headroom.
     struct UiText
@@ -93,6 +103,12 @@ class cKitMode : public ModuleBase
         char labelDetail[8][8];
         char titleText[32];
         char rightText[24];
+        // Kit Editor shell: per-cell colours {text, background, border, text2} and cell texts
+        uint32_t cellColors[29][4];
+        char cellTitle[24][6];
+        char cellDetail[24][14];
+        char detailName[5][12];
+        char detailValue[5][12];
     };
     Layer shownLayer = layerBank1;
 };

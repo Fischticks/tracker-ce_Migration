@@ -22,6 +22,7 @@ static void functShiftButton(uint8_t state);
 static void functInstrumentButton(uint8_t state);
 static void functPlayAction();
 static void functMenu(uint8_t state);
+static void functArrow(uint8_t button);
 
 static bool isHeld(uint8_t button)
 {
@@ -48,11 +49,9 @@ void cKitMode::start(uint32_t options)
     screen = screenPerformance;
     status = statusNone;
     dirty = true;
-    for (auto& h : held)
-    {
-        h = Held();
-    }
-    // The press that brought us here is still down; it must not count as the Kit Edit chord.
+    kits::Trigger discard[kits::kBankSize];
+    held.cutOffAll(discard);
+    // The press that brought us here is still down; it must not count as the Kit Editor chord.
     chordLatch = isHeld(interfaceButtonShift) || isHeld(interfaceButtonInstr);
 
     ip->setButtonObj(interfaceButtonPerformance, buttonPress, functSwitchModule);
@@ -70,6 +69,10 @@ void cKitMode::start(uint32_t options)
     ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
     ip->setButtonObj(interfaceButtonShift, functShiftButton);
     ip->setButtonObj(interfaceButtonInstr, functInstrumentButton);
+    ip->setButtonObj(interfaceButtonLeft, buttonPress, functArrow);
+    ip->setButtonObj(interfaceButtonRight, buttonPress, functArrow);
+    ip->setButtonObj(interfaceButtonUp, buttonPress, functArrow);
+    ip->setButtonObj(interfaceButtonDown, buttonPress, functArrow);
 
     for (uint8_t column = 0; column < kits::kBankSize; ++column)
     {
@@ -83,6 +86,7 @@ void cKitMode::stop()
 {
     // Every sounding member gets its own note-off before the Pattern handlers come back.
     releaseAllMembers();
+    sequencer.kitStopPreview();
     sequencer.stopManualNotes();
     moduleRefresh = 0;
     screen = screenPerformance;
@@ -117,8 +121,7 @@ void cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
         chordLatch = false; // both modifiers released: the chord can fire again
     }
 
-    if (state == buttonPress && shiftHeld && instrHeld && !chordLatch &&
-        screen == screenPerformance)
+    if (state == buttonPress && shiftHeld && instrHeld && !chordLatch && screen == screenPerformance)
     {
         openEdit();
     }
@@ -145,10 +148,7 @@ void cKitMode::onButton(uint8_t button, uint8_t state)
 
     if (screen == screenEdit)
     {
-        if (button == 0)
-        {
-            backToPerformance();
-        }
+        onEditorButton(button);
         return;
     }
 
@@ -167,99 +167,149 @@ void cKitMode::onButton(uint8_t button, uint8_t state)
 
 static void syncSelectionToCursor()
 {
-    // Kit actions always address the single cursor step, even if the editor has a multi-selection.
+    // Recording actions address the single cursor step, even if the editor has a multi-selection.
     const uint8_t step = patternEditor.trackerPattern.actualStep;
     const uint8_t track = patternEditor.trackerPattern.actualTrack;
     sequencer.setSelection(step, track, step, track);
 }
 
-void cKitMode::pressMember(uint8_t button, uint8_t member)
+namespace
 {
-    kits::Trigger trigger;
-    const kits::ResolveResult result = kits::resolve(activeKit, member, trigger);
-    if (result != kits::kResolveOk)
-    {
-        status = result == kits::kResolveEmpty ? statusEmptyMember : statusNoInstrument;
-        return;
-    }
-    status = statusNone;
-    held[button].active = true;
-    held[button].needsOff = false;
-    held[button].trigger = trigger;
+// Downstream, mode-specific behaviour behind the single shared trigger entry point (kits::trigger).
+struct KitModeSink : kits::ModeSink
+{
+    cKitMode::Status status = cKitMode::statusNone;
+    bool needsOff = false; // the press must be balanced by a note-off on release
 
-    syncSelectionToCursor();
-
-    if (sequencer.isRec())
+    void audition(const kits::Trigger& t) override
     {
-        // Realtime recording: existing non-destructive realtime path.
-        held[button].needsOff = true;
-        sequencer.kitNoteOn(trigger);
-    }
-    else if (isEditMode())
-    {
-        // Step recording: write the member at the edit position, then advance (Step Jump / Step Quantize).
-        const Sequencer::KitStepResult result2 = sequencer.kitStepEntry(trigger);
-        if (result2 == Sequencer::kKitStepWritten)
+        const uint8_t step = patternEditor.trackerPattern.actualStep;
+        const uint8_t track = patternEditor.trackerPattern.actualTrack;
+        switch (sequencer.kitAudition(t, track, step))
         {
-            patternEditor.moveCursorByStep();
+            case Sequencer::kKitAuditionDirect: needsOff = true; break;
+            case Sequencer::kKitAuditionRefusedIncompatibleTrack:
+                status = cKitMode::statusIncompatibleTrack;
+                break;
+            case Sequencer::kKitAuditionRefusedNoSelection: status = cKitMode::statusNoSelection; break;
+            case Sequencer::kKitAuditionUnavailableWhileRecording:
+                status = cKitMode::statusRecording;
+                break;
+            default: break; // Preview played, or no sound
+        }
+    }
+
+    void stepRecord(const kits::Trigger& t) override
+    {
+        syncSelectionToCursor();
+        const Sequencer::KitStepResult r = sequencer.kitStepEntry(t);
+        if (r == Sequencer::kKitStepWritten)
+        {
+            patternEditor.moveCursorByStep(); // Step Jump + Step Quantize advance
         }
         else
         {
-            status = result2 == Sequencer::kKitStepRefusedIncompatibleTrack
-                       ? statusIncompatibleTrack
-                       : statusNoSelection;
-            held[button].active = false;
+            status = r == Sequencer::kKitStepRefusedIncompatibleTrack ? cKitMode::statusIncompatibleTrack
+                                                                      : cKitMode::statusNoSelection;
         }
     }
-    else
+
+    void realtimeRecord(const kits::Trigger& t) override
     {
-        // Inactive: audition only.
-        held[button].needsOff = true;
-        sequencer.kitNoteOn(trigger);
+        syncSelectionToCursor();
+        needsOff = true;
+        sequencer.kitNoteOn(t);
+    }
+};
+
+kits::Mode currentMode()
+{
+    // Same precedence as the Pattern pad handler: realtime, then step, then audition.
+    if (sequencer.isRec())
+    {
+        return kits::kModeRealtimeRecording;
+    }
+    return isEditMode() ? kits::kModeStepRecording : kits::kModeAudition;
+}
+} // namespace
+
+void cKitMode::pressMember(uint8_t button, uint8_t member)
+{
+    lastPlayed[nav.kit] = member + 1;
+    nav.pad = member;
+
+    KitModeSink sink;
+    kits::Trigger trigger;
+    const kits::ResolveResult result = kits::trigger(
+      nav.kit, member, mtProject.values.lastUsedInstrument, currentMode(), sink, &trigger);
+
+    status = sink.status;
+    if (result == kits::kResolveEmptyMember)
+    {
+        status = statusEmptyMember;
+    }
+    else if (result == kits::kResolveNoNote)
+    {
+        status = statusNoNote; // stored data is kept; nothing sounds (IK-D49)
+    }
+    else if (result == kits::kResolveSynthUnassigned)
+    {
+        status = statusNoSynth;
+    }
+
+    if (sink.needsOff)
+    {
+        held.press(button, trigger); // identity captured at press time
     }
 }
 
 void cKitMode::releaseMember(uint8_t button)
 {
-    if (button >= kits::kBankSize || !held[button].active)
+    kits::Trigger t;
+    if (held.release(button, t))
     {
-        return;
+        sequencer.kitNoteOff(t);
+        dirty = true;
     }
-    if (held[button].needsOff)
-    {
-        sequencer.kitNoteOff(held[button].trigger);
-    }
-    held[button] = Held();
-    dirty = true;
 }
 
 void cKitMode::releaseAllMembers()
 {
-    for (uint8_t b = 0; b < kits::kBankSize; ++b)
+    kits::Trigger t[kits::kBankSize];
+    const uint8_t n = held.cutOffAll(t);
+    for (uint8_t i = 0; i < n; ++i)
     {
-        releaseMember(b);
+        sequencer.kitNoteOff(t[i]);
     }
+    dirty = true;
+}
+
+void cKitMode::cutOffHeld()
+{
+    // IK-D43: voices of the previous kit stop at once. Recording itself is untouched: the realtime
+    // note-off is recorded like any release. Every held event is closed with the identity it was
+    // started with and removed, so a late physical release finds nothing left to stop.
+    releaseAllMembers();
+    sequencer.kitStopPreview();
 }
 
 void cKitMode::selectKit(uint8_t kit)
 {
-    if (kit >= kits::kKitCount)
+    if (kit >= kits::kKitCount || kit == nav.kit)
     {
-        return;
+        return; // selecting a kit never touches stored data or the project
     }
-    activeKit = kit;
-    if (kits::selectKit(kit))
-    {
-        // First selection initialises the kit (type default, no members) and persists it.
-        kitsStorage::writeWorkspace();
-    }
+    cutOffHeld();
+    nav.selectKit(kit); // Performance kit change begins on Pad 1 (IK-D44)
+    status = statusNone;
 }
 
 void cKitMode::openEdit()
 {
-    releaseAllMembers();
+    cutOffHeld();
     screen = screenEdit;
     status = statusNone;
+    nav.enter(lastPlayed[nav.kit]); // IK-D44 re-entry rule
     showScreen();
 }
 
@@ -268,6 +318,62 @@ void cKitMode::backToPerformance()
     screen = screenPerformance;
     status = statusNone;
     showScreen();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kit Editor shell input
+// ---------------------------------------------------------------------------------------------
+
+void cKitMode::auditionSelectedPad()
+{
+    // Explicit Audition of the selected member through the shared trigger entry point. It never
+    // changes the recording state, so it always uses the audition mode.
+    KitModeSink sink;
+    const kits::ResolveResult result = kits::trigger(
+      nav.kit, nav.pad, mtProject.values.lastUsedInstrument, kits::kModeAudition, sink);
+    status = sink.status;
+    if (result == kits::kResolveEmptyMember)
+    {
+        status = statusEmptyMember;
+    }
+    else if (result == kits::kResolveNoNote)
+    {
+        status = statusNoNote;
+    }
+    else if (result == kits::kResolveSynthUnassigned)
+    {
+        status = statusNoSynth;
+    }
+    dirty = true;
+}
+
+void cKitMode::onEditorButton(uint8_t button)
+{
+    status = statusNone;
+    switch (kits::editorActionFor(button))
+    {
+        case kits::kActAudition: auditionSelectedPad(); break;
+        case kits::kActPadSelect: nav.setFocus(kits::kFocusPad); break;
+        case kits::kActKitSelect: nav.setFocus(kits::kFocusKit); break;
+        case kits::kActBack: backToPerformance(); break;
+        case kits::kActReserved: status = statusReserved; break; // Pad/Kit Name, Import, Export
+        default: break;
+    }
+    dirty = true;
+}
+
+void cKitMode::onArrow(uint8_t arrowButton)
+{
+    if (screen != screenEdit)
+    {
+        return;
+    }
+    status = statusNone;
+    if (arrowButton == interfaceButtonLeft) nav.move(kits::kArrowLeft);
+    else if (arrowButton == interfaceButtonRight) nav.move(kits::kArrowRight);
+    else if (arrowButton == interfaceButtonUp) nav.move(kits::kArrowUp);
+    else if (arrowButton == interfaceButtonDown) nav.move(kits::kArrowDown);
+    dirty = true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -322,6 +428,11 @@ static void functMenu(uint8_t state)
     {
         mtMenuPopup.hideModulePopup(KM);
     }
+}
+
+static void functArrow(uint8_t button)
+{
+    KM->onArrow(button);
 }
 
 #endif // MOD_INSTRUMENT_KITS
