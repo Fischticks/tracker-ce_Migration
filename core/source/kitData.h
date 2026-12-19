@@ -342,7 +342,23 @@ AssignResult assignInstrument(uint8_t kitIndex,
                               uint8_t member,
                               uint8_t instrument,
                               KitType instrumentType,
-                              uint8_t defaultNote);
+                              uint8_t defaultNote,
+                              uint8_t instrumentLimit = 128);
+
+// Safe member mutation API used by Kit Editor controls. Displayed FX slot 0 is FX1,
+// slot 1 is FX2. Note and Velocity use Tracker's 0..127 range; FX type 0 means unset.
+enum MutationResult : uint8_t
+{
+    kMutationOk = 0,
+    kMutationBadArgument,
+    kMutationNoNote
+};
+MutationResult setNote(uint8_t kitIndex, uint8_t member, uint8_t note);
+MutationResult clearNote(uint8_t kitIndex, uint8_t member);
+MutationResult setVelocity(uint8_t kitIndex, uint8_t member, uint8_t velocity);
+MutationResult clearVelocity(uint8_t kitIndex, uint8_t member);
+MutationResult setFx(uint8_t kitIndex, uint8_t member, uint8_t displayedSlot, uint8_t fxType, uint8_t fxValue);
+MutationResult clearFx(uint8_t kitIndex, uint8_t member, uint8_t displayedSlot);
 
 // ---- The single trigger-resolution entry point (IK-D51) -----------------------------------------
 // Resolves kit/member into a Trigger. `out` is always fully written.
