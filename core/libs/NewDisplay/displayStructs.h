@@ -102,6 +102,7 @@ enum controlsStyle
     controlStyleCompareTwoValues = (1 << 20),
 
     controlStyleBottomShadow = (1 << 21),
+    controlStyleThickBorder = (1 << 24),
 
     controlStyleTransformImg = (1 << 22),
 
