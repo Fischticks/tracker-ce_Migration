@@ -68,6 +68,8 @@ void cKitMode::start(uint32_t options)
     patternModeActive = false;
     patternShiftHeld = false;
     patternInstrHeld = false;
+    editorShiftHeld = isHeld(interfaceButtonShift);
+    functionSelectMode = false;
     editorPopupOpen = false;
     editorPopupButton = 0xFF;
     for (uint8_t i = 0; i < 4; ++i)
@@ -140,6 +142,8 @@ void cKitMode::stop()
     patternModeActive = false;
     patternShiftHeld = false;
     patternInstrHeld = false;
+    editorShiftHeld = false;
+    functionSelectMode = false;
     chordLatch = false;
     status = statusNone;
 }
@@ -181,6 +185,18 @@ bool cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
 {
     if (!patternModeActive)
     {
+        // The editor uses Shift only to address Pads 9-16 while its temporary Pad
+        // selector context is active. Track events here rather than querying the
+        // platform during callback dispatch.
+        if (modifierButton == interfaceButtonShift &&
+            (state == buttonPress || state == buttonRelease))
+        {
+            editorShiftHeld = state == buttonPress;
+            if (functionSelectMode && nav.focus == kits::kFocusPad)
+            {
+                dirty = true;
+            }
+        }
         return false;
     }
 
@@ -202,7 +218,9 @@ bool cKitMode::onModifier(uint8_t modifierButton, uint8_t state)
         }
     }
 
-    if (!patternShiftHeld && !patternInstrHeld)
+    // The first entry chord is latched only until either modifier is released.
+    // This permits Shift to remain held while Instrument is pressed again (or vice versa).
+    if (state == buttonRelease)
     {
         chordLatch = false;
     }
@@ -516,16 +534,34 @@ void cKitMode::auditionSelectedPad()
 void cKitMode::onEditorButton(uint8_t button)
 {
     status = statusNone;
+    if (functionSelectMode)
+    {
+        // In the temporary selector context all eight function buttons are grid
+        // selectors. Shift addresses the second Pad bank; Kit selection is 1-8.
+        if (nav.focus == kits::kFocusKit)
+        {
+            nav.selectKitEditor(button);
+        }
+        else
+        {
+            nav.selectPad(static_cast<uint8_t>(button + (editorShiftHeld ? kits::kBankSize : 0)));
+        }
+        functionSelectMode = false;
+        dirty = true;
+        return;
+    }
     switch (kits::editorActionFor(button))
     {
         case kits::kActAudition: auditionSelectedPad(); break;
         case kits::kActPadSelect:
             fieldEditActive = false;
             nav.setFocus(kits::kFocusPad);
+            functionSelectMode = true;
             break;
         case kits::kActKitSelect:
             fieldEditActive = false;
             nav.setFocus(kits::kFocusKit);
+            functionSelectMode = true;
             break;
         case kits::kActBack: backToPerformance(); break;
         case kits::kActReserved: status = statusReserved; break; // Pad/Kit Name, Import, Export
@@ -541,6 +577,8 @@ void cKitMode::onArrow(uint8_t arrowButton)
         return;
     }
     status = statusNone;
+    // Arrow navigation exits the temporary function-button selector context.
+    functionSelectMode = false;
     if (fieldEditActive)
     {
         if (arrowButton == interfaceButtonLeft)
@@ -578,6 +616,7 @@ void cKitMode::selectEditorField(EditorField field)
     }
     selectedField = field;
     fieldEditActive = true;
+    functionSelectMode = false;
     nav.setFocus(kits::kFocusPad);
     status = statusNone;
     dirty = true;
@@ -589,6 +628,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
     {
         return;
     }
+    functionSelectMode = false;
 
     kits::Kit& selectedKit = kits::kit(nav.kit);
     kits::Member& member = selectedKit.members[nav.pad];
@@ -714,6 +754,7 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
     {
         return;
     }
+    functionSelectMode = false;
 
     switch (selectedField)
     {
