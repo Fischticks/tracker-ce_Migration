@@ -112,6 +112,11 @@ constexpr uint32_t kCellStyle =
   controlStyleBackground | controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
 } // namespace
 
+char* cKitMode::getPatternLabelBuffer(uint8_t column)
+{
+    return column < kits::kBankSize ? ui.patternLabelText[column] : nullptr;
+}
+
 void cKitMode::initDisplayControls()
 {
     // ---- Kit Performance view ----
