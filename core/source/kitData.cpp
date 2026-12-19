@@ -117,10 +117,13 @@ MutationResult clearNote(uint8_t kitIndex, uint8_t member)
 
 MutationResult setVelocity(uint8_t kitIndex, uint8_t member, uint8_t velocity)
 {
-    if (kitIndex >= kKitCount || member >= kMemberCount || velocity > 127)
+    if (kitIndex >= kKitCount || member >= kMemberCount)
     {
         return kMutationBadArgument;
     }
+    // Kit Editor follows Pattern volume/velocity's 0-100 range, even though the
+    // underlying note event can represent higher MIDI velocities.
+    if (velocity > 100) velocity = 100;
     Member& m = store[kitIndex].members[member];
     if (!(m.flags & kHasNote))
     {
@@ -384,9 +387,9 @@ void sanitize(uint8_t instrumentLimit)
             {
                 mem.flags &= ~kHasInstrument;
             }
-            if ((mem.flags & kHasVelocity) && mem.velocity > 127)
+            if ((mem.flags & kHasVelocity) && mem.velocity > 100)
             {
-                mem.flags &= ~kHasVelocity;
+                mem.velocity = 100;
             }
             for (uint8_t f = 0; f < 2; f++)
             {

@@ -234,8 +234,9 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
   Velocity, Instrument, FX1, FX2; up/down and the encoder edit the focused field. Shift+encoder (and Shift+up/down) changes
   Note in octave steps and auditions the updated Kit member; Shift+encoder cycles FX type while FX1/FX2 has focus.
 - Physical pads set Note from the configured pad-note map. Velocity uses pad position across the 48-pad range (0-47 mapped
-  to 0-100), matching the Pattern Editor's 0-100 volume/velocity convention. Instrument uses the corresponding instrument
-  bank. FX values use pad position across each effect's `getFxMin()` / `getFxMax()` range.
+  to 0-100), matching the Pattern Editor's 0-100 volume/velocity convention. The data mutation API and sidecar sanitiser
+  clamp legacy or pasted values above 100. Instrument uses the corresponding instrument bank. FX values use pad position
+  across each effect's `getFxMin()` / `getFxMax()` range.
 - A rubber-pad parameter edit auditions the updated selected Kit Pad through the shared Preview path. Empty or note-less
   members remain silent. When normal Pattern playback requires the direct audition fallback, the audition is held until the
   originating rubber-pad or Audition-button release. Jog-wheel audition has a short automatic note-off.

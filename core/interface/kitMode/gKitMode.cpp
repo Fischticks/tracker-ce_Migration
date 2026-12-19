@@ -463,7 +463,8 @@ void cKitMode::refreshEditor()
         }
         else if (selectedField == fieldVelocity && (m.flags & kits::kHasVelocity))
         {
-            selectedPad = (static_cast<int>(m.velocity) * 47 + 50) / 100;
+            const int velocity = m.velocity > 100 ? 100 : m.velocity;
+            selectedPad = (velocity * 47 + 50) / 100;
         }
         else if (selectedField == fieldInstrument)
         {

@@ -118,8 +118,9 @@ int main()
     CHECK(setNote(8, 0, 60) == kMutationBadArgument);
     CHECK(setVelocity(0, 0, 0) == kMutationOk);
     CHECK(kitConst(0).members[0].flags & kHasVelocity);
-    CHECK(setVelocity(0, 0, 127) == kMutationOk && kitConst(0).members[0].velocity == 127);
-    CHECK(setVelocity(0, 0, 128) == kMutationBadArgument);
+    CHECK(setVelocity(0, 0, 127) == kMutationOk && kitConst(0).members[0].velocity == 100);
+    CHECK(setVelocity(0, 0, 101) == kMutationOk && kitConst(0).members[0].velocity == 100);
+    CHECK(setVelocity(0, 0, 128) == kMutationOk && kitConst(0).members[0].velocity == 100);
     CHECK(setVelocity(0, 1, 90) == kMutationNoNote);
     CHECK(clearVelocity(0, 0) == kMutationOk);
     CHECK(!(kitConst(0).members[0].flags & kHasVelocity) && kitConst(0).members[0].velocity == 0);
@@ -420,6 +421,9 @@ int main()
     kit(0).members[0].note = 200;
     kit(0).members[0].instrument = 200;
     kit(0).members[0].velocity = 200;
+    kit(1).members[0].flags = kHasNote | kHasVelocity;
+    kit(1).members[0].note = 60;
+    kit(1).members[0].velocity = 127;
     kit(0).flags = 0xFF;
     kit(0).synthInstrument = 250;
     sanitize(kInstrumentLimit);
@@ -427,6 +431,7 @@ int main()
     CHECK(kitConst(0).members[0].flags == 0);
     CHECK((kitConst(0).flags & ~kKitFlagsMask) == 0 && !(kitConst(0).flags & kKitHasSynth));
     CHECK(kitConst(0).synthInstrument == 0);
+    CHECK(kitConst(1).members[0].velocity == 100); // legacy velocity clamps to Pattern's range
     CHECK(&kit(200) == &kit(kKitCount - 1));
 
     std::printf("%d checks, %d failures\n", checks, failures);

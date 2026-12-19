@@ -749,6 +749,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
                 return;
             }
             int value = (member.flags & kits::kHasVelocity) ? member.velocity : 100;
+            if (value > 100) value = 100; // clamp legacy values to the Pattern Editor range
             value += delta;
             if (value < 0) value = 0;
             if (value > 100) value = 100;
