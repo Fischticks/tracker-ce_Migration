@@ -46,7 +46,12 @@ void fxText(char* out, size_t size, const kits::Member& m, uint8_t f)
         return;
     }
     const uint8_t nameIdx = interfaceGlobals.fxIdToName(m.fxType[f]);
-    const char letter = (nameIdx > 0 && nameIdx < FX_COUNT) ? interfaceGlobals.fxNames[nameIdx][0] : '?';
+    if (nameIdx == 0 || nameIdx >= FX_COUNT)
+    {
+        snprintf(out, size, "OFF");
+        return;
+    }
+    const char letter = interfaceGlobals.fxNames[nameIdx][0];
     char value[10];
     sequencer.makeFxValLabelWithAlgin(value, sizeof(value), m.fxType[f], m.fxValue[f],
                                       Sequencer::fxValLabelAlign_center);
@@ -219,7 +224,7 @@ void cKitMode::showScreen()
     }
     for (uint8_t i = 0; i < 16; ++i)
     {
-        display.setControlStyle2(memberCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
+        display.setControlStyle2(memberCell[i], controlStyleCenterX | controlStyleCenterY | controlStyleFont4);
     }
     for (uint8_t i = 0; i < 8; ++i)
     {
