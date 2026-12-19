@@ -64,6 +64,14 @@ void resetKit(uint8_t index)
     }
 }
 
+void clearMember(uint8_t kitIndex, uint8_t member)
+{
+    if (kitIndex < kKitCount && member < kMemberCount)
+    {
+        memset(&store[kitIndex].members[member], 0, sizeof(Member));
+    }
+}
+
 MemberState memberState(uint8_t kitIndex, uint8_t member)
 {
     if (kitIndex >= kKitCount || member >= kMemberCount)
