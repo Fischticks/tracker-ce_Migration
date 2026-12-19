@@ -10,6 +10,9 @@
 #include "core/interfaceDefs.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
+#include "mtPadBoard.h"
+#include "mtPadsBacklight.h"
+#include "mtConfig.h"
 #include "patternEditor/patternEditor.h"
 
 namespace
@@ -185,7 +188,7 @@ void cKitMode::initDisplayControls()
     descriptionProperties.colors = display.getTheme().activeLabelsColors;
     descriptionProperties.text = const_cast<char*>("");
     // Align the larger description with the left edge of the unchanged parameter row.
-    descriptionProperties.style = controlStyleCenterY | controlStyleFont4;
+    descriptionProperties.style = controlStyleRightX | controlStyleCenterY | controlStyleFont4;
     descriptionProperties.x = 400;
     descriptionProperties.y = 302;
     descriptionProperties.w = 780;
@@ -277,7 +280,7 @@ void cKitMode::refresh(bool force)
     snprintf(ui.titleText, sizeof(ui.titleText), "Kit Editor  Kit %d  Pad %d", nav.kit + 1, nav.pad + 1);
     static const char* const fieldNames[cKitMode::fieldCount] =
       { "Note Edit", "Velocity Edit", "Instrument Edit", "FX1 Edit", "FX2 Edit" };
-    const char* contextText = fieldEditActive ? fieldNames[selectedField]
+    const char* contextText = fieldHasFocus ? fieldNames[selectedField]
                               : (nav.focus == kits::kFocusKit ? "Kit Select" : "Pad Select");
     snprintf(ui.rightText, sizeof(ui.rightText), "%s", statusText != nullptr ? statusText : contextText);
     titleBar->setTitle(ui.titleText);
@@ -301,7 +304,8 @@ void cKitMode::refreshEditor()
         uint32_t style = kCellStyle | controlStyleShow;
         if (i == nav.pad)
         {
-            c[2] = nav.focus == kits::kFocusPad ? focusedBorder : unfocusedBorder;
+            c[2] = nav.focus == kits::kFocusPad && !fieldHasFocus ? focusedBorder
+                                                                  : unfocusedBorder;
             style |= controlStyleBorder | controlStyleThickBorder;
         }
         snprintf(ui.cellTitle[i], sizeof(ui.cellTitle[i]), "%d", i + 1);
@@ -382,7 +386,8 @@ void cKitMode::refreshEditor()
         }
     }
     display.setControlStyle(descriptionLabel,
-                            controlStyleCenterY | controlStyleFont4 | controlStyleShow);
+                            controlStyleRightX | controlStyleCenterY | controlStyleFont4 |
+                              controlStyleShow);
     display.setControlColors(descriptionLabel, th.activeLabelsColors);
     display.setControlText(descriptionLabel, ui.descriptionText);
     display.setControlShow(descriptionLabel);
@@ -433,7 +438,7 @@ void cKitMode::refreshEditor()
                               controlStyleFont3 | controlStyleShow;
         if (fieldEditActive && f == selectedField)
         {
-            c[2] = focusedBorder;
+            c[2] = fieldHasFocus ? focusedBorder : unfocusedBorder;
             fieldStyle |= controlStyleBorder | controlStyleThickBorder;
         }
         display.setControlStyle(detailCell[f], fieldStyle);
@@ -441,6 +446,54 @@ void cKitMode::refreshEditor()
         display.setControlText(detailCell[f], ui.detailName[f]);
         display.setControlText2(detailCell[f], ui.detailValue[f]);
         display.refreshControl(detailCell[f]);
+    }
+
+    // Mirror Pattern Editor value-to-pad feedback while a parameter is armed.
+    padsBacklight.clearGlobalPads(1, 1, 0);
+    if (fieldEditActive)
+    {
+        int selectedPad = -1;
+        if (selectedField == fieldNote && (m.flags & kits::kHasNote))
+        {
+            for (uint8_t p = 0; p < interfacePadsCount; ++p)
+            {
+                if (mtPadBoard.getNoteFromPad(p, false) == m.note)
+                    padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, p);
+            }
+        }
+        else if (selectedField == fieldVelocity && (m.flags & kits::kHasVelocity))
+        {
+            selectedPad = (static_cast<int>(m.velocity) * 47 + 50) / 100;
+        }
+        else if (selectedField == fieldInstrument)
+        {
+            int instrument = -1;
+            if (kit.type == kits::kTypeSynth && (kit.flags & kits::kKitHasSynth))
+                instrument = kit.synthInstrument - SYNTH_INSTRUMENTS_START_IDX;
+            else if (kit.type == kits::kTypeMidi && (m.flags & kits::kHasInstrument))
+                instrument = m.instrument - MIDI_INSTRUMENTS_START_IDX;
+            else if ((kit.type == kits::kTypeSample || kit.type == kits::kTypeNone) &&
+                     (m.flags & kits::kHasInstrument))
+                instrument = m.instrument;
+            if (instrument >= 0 && instrument < interfacePadsCount)
+                selectedPad = instrument;
+        }
+        else if (selectedField == fieldFx1 || selectedField == fieldFx2)
+        {
+            const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
+            const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
+            if (m.flags & flag)
+            {
+                const int minValue = sequencer.getFxMin(m.fxType[slot]);
+                const int maxValue = sequencer.getFxMax(m.fxType[slot]);
+                const int lastPad = (maxValue - minValue) < 47 ? (maxValue - minValue) : 47;
+                if (lastPad > 0 && maxValue > minValue)
+                    selectedPad = ((static_cast<int>(m.fxValue[slot]) - minValue) * lastPad +
+                                   (maxValue - minValue) / 2) / (maxValue - minValue);
+            }
+        }
+        if (selectedPad >= 0 && selectedPad < interfacePadsCount)
+            padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, selectedPad);
     }
 
     // ---- eight function buttons, exact physical order (IK-D41) ----

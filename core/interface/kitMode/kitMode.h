@@ -103,7 +103,8 @@ class cKitMode : public ModuleBase
     bool dirty = true;
     Status status = statusNone;
     EditorField selectedField = fieldNote;
-    bool fieldEditActive = false;
+    bool fieldEditActive = false; // last selected parameter remains armed for rubber-pad entry
+    bool fieldHasFocus = false;   // true only while arrows/jog are editing parameter fields
     static constexpr uint16_t kEditorNotePopupShowDelay = 500;
     static constexpr uint16_t kEditorPopupShowDelay = 180;
     elapsedMillis editorButtonTimers[4];
@@ -112,6 +113,7 @@ class cKitMode : public ModuleBase
     // Direct auditions while Pattern playback is active need the matching source release.
     kits::Trigger editorAuditionTrigger = {};
     bool editorAuditionNeedsOff = false;
+    elapsedMillis editorAuditionTimer;
     uint8_t editorAuditionPad = 0xFF;
     uint8_t editorAuditionButton = 0xFF;
     EditorField editorPopupField = fieldNote;

@@ -231,24 +231,22 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
   selector contexts, and Copy/Paste/Delete actions. The latest refinements listed below are committed in source but await a new
   manual firmware build and hardware test.
 - Parameter editing: Note / Instrument / FX1 / FX2 physical keys select those fields; left/right arrows move through Note,
-  Velocity, Instrument, FX1, FX2; up/down and the encoder edit the active field. Shift+encoder (and Shift+up/down) changes
-  Note in octave steps; Shift+encoder cycles FX type while editing FX1/FX2.
+  Velocity, Instrument, FX1, FX2; up/down and the encoder edit the focused field. Shift+encoder (and Shift+up/down) changes
+  Note in octave steps and auditions the updated Kit member; Shift+encoder cycles FX type while FX1/FX2 has focus.
 - Physical pads set Note from the configured pad-note map. Velocity uses pad position across the 48-pad range (0-47 mapped
-  to 0-127), not strike velocity. Instrument uses the corresponding instrument bank. FX values use pad position across each
-  effect's `getFxMin()` / `getFxMax()` range, matching the Pattern Editor's pad-value convention.
+  to 0-100), matching the Pattern Editor's 0-100 volume/velocity convention. Instrument uses the corresponding instrument
+  bank. FX values use pad position across each effect's `getFxMin()` / `getFxMax()` range.
 - A rubber-pad parameter edit auditions the updated selected Kit Pad through the shared Preview path. Empty or note-less
   members remain silent. When normal Pattern playback requires the direct audition fallback, the audition is held until the
-  originating rubber-pad or Audition-button release. The existing Preview limitations in section 5 still apply.
+  originating rubber-pad or Audition-button release. Jog-wheel audition has a short automatic note-off.
 - The full Instrument selector is ordered Sample instruments, MIDI channels, then Synth instruments. Its displayed positions
-  now map directly to the global instrument indices used by Kit data; Synth detail labels display Synth 1-3 rather than the
+  map directly to the global instrument indices used by Kit data; Synth detail labels display Synth 1-3 rather than the
   global instrument number.
-- The contextual description line above the five fixed parameter cells is larger and left-aligned. It displays the full
-  instrument name while Instrument is active, and the full FX label (including its abbreviation) while FX1 or FX2 is active.
-  The five parameter cells' appearance and size remain unchanged.
-- Temporary function-button selector context: Pad Select maps the buttons to Pads 1-8, or Pads 9-16 while Shift is held;
-  Kit Select maps them to Kits 1-8. Pad Select preserves the currently active parameter field while changing Pads, so
-  rubber-pad presses continue editing that field. Kit Select exits parameter editing. A selection, arrow navigation, or
-  parameter-field selection restores normal function button actions.
+- The contextual description line above the five fixed parameter cells is right-aligned. The five parameter cells' appearance
+  and size remain unchanged.
+- Pad Select separates grid focus from the armed parameter: the Pad grid receives red focus and arrow navigation, while the
+  last edited parameter remains armed with a green border and continues to accept rubber-pad edits. The Pad/Kit function
+  selector context remains available during arrow navigation. Kit Select exits parameter editing.
 - Copy copies a complete Pad or complete Kit, or the active parameter value when parameter-edit focus is active. Shift+Copy
   pastes the matching clipboard item. Kit paste replaces the destination Kit including its type. The clipboard lives in
   external RAM, survives Kit switching, and is cleared when leaving the editor.

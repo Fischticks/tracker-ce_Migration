@@ -142,6 +142,8 @@ void cKitMode::start(uint32_t options)
         ip->setPadsGlobal(functEditorPads);
         selectedField = fieldNote;
         fieldEditActive = false;
+        fieldHasFocus = false;
+        editorAuditionTimer = 0;
     }
     else
     {
@@ -181,6 +183,7 @@ void cKitMode::stop()
         editorAuditionPad = 0xFF;
         editorAuditionButton = 0xFF;
     }
+    fieldHasFocus = false;
     sequencer.kitStopPreview();
     sequencer.stopManualNotes();
     moduleRefresh = 0;
@@ -214,6 +217,14 @@ void cKitMode::update()
     else if (editorPopupOpen && mtPopups.getStepPopupState() == stepPopupNone)
     {
         finishEditorPopup();
+    }
+
+    if (editorAuditionNeedsOff && editorAuditionPad == 0xFF &&
+        editorAuditionButton == 0xFF && editorAuditionTimer > 120)
+    {
+        // Jog-wheel auditions have no physical release event; keep the direct note brief.
+        sequencer.kitNoteOff(editorAuditionTrigger);
+        editorAuditionNeedsOff = false;
     }
 
     if (dirty)
@@ -572,6 +583,7 @@ void cKitMode::auditionSelectedPad(uint8_t sourcePad, uint8_t sourceButton)
     }
     editorAuditionPad = 0xFF;
     editorAuditionButton = 0xFF;
+    editorAuditionTimer = 0;
 
     // Audition the selected member through the shared trigger entry point; never changes recording.
     KitModeSink sink;
@@ -628,12 +640,14 @@ void cKitMode::onEditorButton(uint8_t button)
     {
         case kits::kActAudition: auditionSelectedPad(0xFF, button); break;
         case kits::kActPadSelect:
-            // Keep the current parameter active while the temporary selector changes Pads.
+            // Pad grid takes focus; the last parameter remains armed for rubber-pad editing.
+            fieldHasFocus = false;
             nav.setFocus(kits::kFocusPad);
             functionSelectMode = true;
             break;
         case kits::kActKitSelect:
             fieldEditActive = false;
+            fieldHasFocus = false;
             nav.setFocus(kits::kFocusKit);
             functionSelectMode = true;
             break;
@@ -655,9 +669,7 @@ void cKitMode::onArrow(uint8_t arrowButton)
         cancelKitDeleteConfirmation();
     }
     status = statusNone;
-    // Arrow navigation exits the temporary function-button selector context.
-    functionSelectMode = false;
-    if (fieldEditActive)
+    if (fieldHasFocus)
     {
         if (arrowButton == interfaceButtonLeft)
         {
@@ -698,6 +710,7 @@ void cKitMode::selectEditorField(EditorField field)
     }
     selectedField = field;
     fieldEditActive = true;
+    fieldHasFocus = true;
     functionSelectMode = false;
     nav.setFocus(kits::kFocusPad);
     status = statusNone;
@@ -706,7 +719,7 @@ void cKitMode::selectEditorField(EditorField field)
 
 void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
 {
-    if (!fieldEditActive || delta == 0)
+    if (!fieldEditActive || !fieldHasFocus || delta == 0)
     {
         return;
     }
@@ -738,7 +751,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
             int value = (member.flags & kits::kHasVelocity) ? member.velocity : 100;
             value += delta;
             if (value < 0) value = 0;
-            if (value > 127) value = 127;
+            if (value > 100) value = 100;
             result = kits::setVelocity(nav.kit, nav.pad, static_cast<uint8_t>(value));
             break;
         }
@@ -817,6 +830,11 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
     {
         status = statusNone;
         dirty = true;
+        if (selectedField == fieldNote && changeFxType)
+        {
+            // Match Pattern Note octave-jog: audition the newly selected note.
+            auditionSelectedPad();
+        }
     }
     else
     {
@@ -870,9 +888,8 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
                 dirty = true;
                 return;
             }
-            // The 48 rubber pads span the full 0-127 velocity range. Hardware strike
-            // velocity is not the editor value (and may be zero on this pad interface).
-            const int value = (static_cast<int>(pad) * 127 + 23) / 47;
+            // Match Pattern volume/velocity editing: 48 pads span 0-100.
+            const int value = (static_cast<int>(pad) * 100 + 23) / 47;
             kits::setVelocity(nav.kit, nav.pad, static_cast<uint8_t>(value));
             break;
         }
