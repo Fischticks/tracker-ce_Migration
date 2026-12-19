@@ -129,6 +129,7 @@ void cKitMode::start(uint32_t options)
     ip->setButtonObj(interfaceButtonPattern, buttonPress, functReturnToCaller);
     ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlayAction);
     ip->setButtonObj(interfaceButtonMiniMenu, functMenu);
+    ip->setButtonObj(interfaceButtonPattern, buttonPress, functReturnToCaller);
     ip->setButtonObj(interfaceButtonShift, functShiftButton);
     if (options == kKitEditorStartOption)
     {
