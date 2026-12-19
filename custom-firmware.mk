@@ -30,7 +30,7 @@ CUSTOM_DEFINES ?= \
 # Instrument Kit Mode (MOD_INSTRUMENT_KITS) remains opt-in because Tracker+ memory is tight.
 # Enable for a one-off build with ENABLE_INSTRUMENT_KITS=1; the GitHub Actions manual
 # workflow exposes the same option as a checkbox. This does not change the default firmware.
-ifeq ($(filter 1 true TRUE,$(ENABLE_INSTRUMENT_KITS)),1)
+ifneq ($(filter 1 true TRUE,$(ENABLE_INSTRUMENT_KITS)),)
 CUSTOM_DEFINES += -DMOD_INSTRUMENT_KITS
 endif
 # Details: docs/migration/instrument-kits.md
