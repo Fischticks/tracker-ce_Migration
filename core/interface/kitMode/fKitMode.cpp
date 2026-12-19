@@ -805,10 +805,18 @@ void cKitMode::openEditorPopup(EditorField field)
         }
         case fieldInstrument:
         {
-            const kits::KitType type = static_cast<kits::KitType>(kits::kitConst(nav.kit).type);
+            const kits::Kit& kit = kits::kitConst(nav.kit);
+            const kits::Member& member = kit.members[nav.pad];
+            const kits::KitType type = static_cast<kits::KitType>(kit.type);
             const enumStepPopups popup = type == kits::kTypeMidi ? stepPopupOnlyMidiInstr
                                                                  : stepPopupInstr;
-            mtPopups.showStepPopup(popup, mtProject.values.lastUsedInstrument);
+            const uint8_t initialInstrument =
+              type == kits::kTypeSynth && (kit.flags & kits::kKitHasSynth)
+                ? kit.synthInstrument
+                : (member.flags & kits::kHasInstrument) ? member.instrument
+                                                        : mtProject.values.lastUsedInstrument;
+            mtProject.values.lastUsedInstrument = initialInstrument;
+            mtPopups.showStepPopup(popup, initialInstrument);
             break;
         }
         case fieldFx1:
