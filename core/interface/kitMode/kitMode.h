@@ -119,12 +119,14 @@ class cKitMode : public ModuleBase
     hControl memberCell[16];
     hControl kitCell[8];
     hControl detailCell[5];
+    hControl descriptionLabel = -1;
 
     // Display text buffers live in external RAM (see gKitMode.cpp): DTC has < 1 KB of headroom.
     struct UiText
     {
         char titleText[32];
         char rightText[24];
+        char descriptionText[64];
         // Kit Editor shell: per-cell colours {text, background, border, text2} and cell texts
         uint32_t cellColors[29][4];
         char cellTitle[24][6];
