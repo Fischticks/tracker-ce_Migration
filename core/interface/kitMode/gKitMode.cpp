@@ -250,7 +250,7 @@ void cKitMode::refresh(bool force)
     }
 
     snprintf(ui.titleText, sizeof(ui.titleText), "Kit Editor  Kit %d  Pad %d", nav.kit + 1, nav.pad + 1);
-    static const char* const fieldNames[5] =
+    static const char* const fieldNames[cKitMode::fieldCount] =
       { "Note Edit", "Velocity Edit", "Instrument Edit", "FX1 Edit", "FX2 Edit" };
     const char* contextText = fieldEditActive ? fieldNames[selectedField]
                               : (nav.focus == kits::kFocusKit ? "Kit Select" : "Pad Select");
