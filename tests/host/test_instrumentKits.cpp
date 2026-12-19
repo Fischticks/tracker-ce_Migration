@@ -141,6 +141,13 @@ int main()
     CHECK(clearFx(0, 0, 1) == kMutationOk && memberState(0, 0) == kMemberEmpty);
     CHECK(clearNote(0, 16) == kMutationBadArgument);
     CHECK(clearFx(0, 0, 2) == kMutationBadArgument);
+    clearMember(0, 0);
+    CHECK(kitConst(0).members[0].flags == 0);
+    CHECK(kitConst(0).members[0].note == 0 && kitConst(0).members[0].instrument == 0 &&
+          kitConst(0).members[0].velocity == 0 && kitConst(0).members[0].fxType[0] == 0 &&
+          kitConst(0).members[0].fxType[1] == 0 && kitConst(0).members[0].fxValue[0] == 0 &&
+          kitConst(0).members[0].fxValue[1] == 0);
+    clearMember(0, 16); // invalid indices are ignored safely
     CHECK(assignInstrument(0, 0, 128, kTypeSample, 60, 128) == kAssignBadArgument);
     CHECK(assignInstrument(0, 0, 66, kTypeSample, 60, 67) == kAssignOk);
 
