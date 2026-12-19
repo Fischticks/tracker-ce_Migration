@@ -96,6 +96,8 @@ class cKitMode : public ModuleBase
     bool patternModeActive = false;
     bool patternShiftHeld = false; // event-tracked only while the Pattern overlay is active
     bool patternInstrHeld = false;
+    bool editorShiftHeld = false; // Shift selects the second Pad bank in temporary Pad Select context
+    bool functionSelectMode = false; // function buttons temporarily select the focused grid
     bool dirty = true;
     Status status = statusNone;
     EditorField selectedField = fieldNote;
