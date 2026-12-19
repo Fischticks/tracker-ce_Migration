@@ -27,10 +27,12 @@ CUSTOM_DEFINES ?= \
     -DMOD_RETRIGGER_FX \
     -DMOD_EFFECT_BUS
 
-# Instrument Kit Mode (MOD_INSTRUMENT_KITS) - NOT in the default list above: new optional feature, disabled
-# until explicitly approved for the default build. Tracker+ memory is tight, so this is a deliberate decision.
-# To build it:
-#   make clean && make plus CUSTOM_DEFINES="$(CUSTOM_DEFINES) -DMOD_INSTRUMENT_KITS"
+# Instrument Kit Mode (MOD_INSTRUMENT_KITS) remains opt-in because Tracker+ memory is tight.
+# Enable for a one-off build with ENABLE_INSTRUMENT_KITS=1; the GitHub Actions manual
+# workflow exposes the same option as a checkbox. This does not change the default firmware.
+ifeq ($(filter 1 true TRUE,$(ENABLE_INSTRUMENT_KITS)),1)
+CUSTOM_DEFINES += -DMOD_INSTRUMENT_KITS
+endif
 # Details: docs/migration/instrument-kits.md
 
 # Effect Bus (Bus FX 1-3, Send 1-3, Master FX, input routing, and their screens).
