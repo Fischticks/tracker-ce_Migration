@@ -248,38 +248,66 @@ struct EditorNav
     uint8_t pad = 0;
     Focus focus = kFocusPad;
 
-    // IK-D44: re-entry restores the kit's last-played pad (lastPlayedPlus1, 0 = none), else Pad 1.
+    // Editor selection is independent of Performance Mode's last-played member.
+    // Zero means that this Kit has not yet had an editor Pad selected.
+    uint8_t editorPadPlus1[kKitCount] = {};
+
+    // Performance Mode: select the last-played member, or Pad 1 when none has played.
     void enter(uint8_t lastPlayedPlus1) { pad = lastPlayedPlus1 ? lastPlayedPlus1 - 1 : 0; }
-    // Focus is exclusive and persists until explicitly changed; selecting never moves it.
+
+    // Kit Editor: restore this Kit's remembered Pad and always enter with Pad Select focused.
+    void enterEditor()
+    {
+        focus = kFocusPad;
+        pad = editorPadPlus1[kit] ? editorPadPlus1[kit] - 1 : 0;
+    }
+
+    // Focus is exclusive; changing it never changes either grid's selection.
     void setFocus(Focus f) { focus = f; }
+
+    // Performance Mode kit changes always begin on Pad 1 (IK-D44).
     void selectKit(uint8_t k)
     {
         if (k < kKitCount && k != kit)
         {
             kit = k;
-            pad = 0; // in-editor kit change: not specified by the design, Pad 1 (flagged)
+            pad = 0;
         }
     }
+
+    // Kit Editor kit changes restore that Kit's own previous editor Pad selection.
+    void selectKitEditor(uint8_t k)
+    {
+        if (k < kKitCount && k != kit)
+        {
+            editorPadPlus1[kit] = pad + 1;
+            kit = k;
+            pad = editorPadPlus1[kit] ? editorPadPlus1[kit] - 1 : 0;
+        }
+    }
+
     void selectPad(uint8_t p)
     {
         if (p < kMemberCount)
         {
             pad = p;
+            editorPadPlus1[kit] = p + 1;
         }
     }
+
     void move(Arrow a)
     {
         if (focus == kFocusKit)
         {
-            if (a == kArrowLeft && kit > 0) selectKit(kit - 1);
-            else if (a == kArrowRight) selectKit(kit + 1);
+            if (a == kArrowLeft && kit > 0) selectKitEditor(kit - 1);
+            else if (a == kArrowRight) selectKitEditor(kit + 1);
         }
         else
         {
-            if (a == kArrowLeft && pad > 0) pad--;
-            else if (a == kArrowRight && pad + 1 < kMemberCount) pad++;
-            else if (a == kArrowUp && pad >= kBankSize) pad -= kBankSize;
-            else if (a == kArrowDown && pad < kBankSize) pad += kBankSize;
+            if (a == kArrowLeft && pad > 0) selectPad(pad - 1);
+            else if (a == kArrowRight && pad + 1 < kMemberCount) selectPad(pad + 1);
+            else if (a == kArrowUp && pad >= kBankSize) selectPad(pad - kBankSize);
+            else if (a == kArrowDown && pad < kBankSize) selectPad(pad + kBankSize);
         }
     }
 };

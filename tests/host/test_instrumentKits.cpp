@@ -285,27 +285,24 @@ int main()
         CHECK(!held.press(8, a) && !held.release(8, out));
     }
 
-    // ---- Kit Editor shell: labels, actions, focus, selection ----
+    // ---- Kit Editor shell: labels, actions, focus, per-Kit editor selection ----
     {
         const char* expected[8] = { "Audition", "Pad Select", "Kit Select", "Pad Name",
                                     "Kit Name", "Kit Import", "Kit Export", "Back" };
         for (int i = 0; i < 8; i++) CHECK(std::strcmp(kEditorLabels[i], expected[i]) == 0);
         CHECK(editorActionFor(0) == kActAudition && editorActionFor(1) == kActPadSelect);
         CHECK(editorActionFor(2) == kActKitSelect && editorActionFor(7) == kActBack);
-        for (int i = 3; i <= 6; i++) CHECK(editorActionFor(i) == kActReserved); // inactive
+        for (int i = 3; i <= 6; i++) CHECK(editorActionFor(i) == kActReserved);
         CHECK(editorActionFor(8) == kActNone);
 
         EditorNav nav;
         CHECK(nav.focus == kFocusPad && nav.kit == 0 && nav.pad == 0);
-        nav.setFocus(kFocusKit);
-        CHECK(nav.focus == kFocusKit); // exclusive: pad focus is gone
-        nav.move(kArrowRight);
-        nav.move(kArrowRight);
-        CHECK(nav.kit == 2 && nav.pad == 0 && nav.focus == kFocusKit); // selecting a kit keeps kit focus
+        nav.enterEditor();
+        CHECK(nav.focus == kFocusPad && nav.pad == 0); // first entry defaults to Pad 1
         nav.selectPad(5);
-        CHECK(nav.pad == 5 && nav.focus == kFocusKit); // selection does not move focus
-        nav.selectKit(4);
-        CHECK(nav.kit == 4 && nav.pad == 0);
+        nav.setFocus(kFocusKit);
+        nav.move(kArrowRight);
+        CHECK(nav.kit == 1 && nav.pad == 0 && nav.focus == kFocusKit); // Kit 2 has no remembered Pad
         nav.setFocus(kFocusPad);
         nav.move(kArrowDown);
         CHECK(nav.pad == 8);
@@ -314,19 +311,24 @@ int main()
         nav.move(kArrowUp);
         CHECK(nav.pad == 1);
         nav.move(kArrowLeft);
-        nav.move(kArrowLeft);
         CHECK(nav.pad == 0);
-        nav.selectPad(15);
-        nav.move(kArrowRight);
-        CHECK(nav.pad == 15);
-        nav.selectKit(7);
+        nav.selectPad(3); // Kit 2 remembers its own editor selection
         nav.setFocus(kFocusKit);
-        nav.move(kArrowRight);
-        CHECK(nav.kit == 7);
-        nav.enter(0);
-        CHECK(nav.pad == 0); // no last-played pad: Pad 1
+        nav.selectKitEditor(0);
+        CHECK(nav.kit == 0 && nav.pad == 5 && nav.focus == kFocusKit); // restore Kit 1's Pad
+        nav.selectKitEditor(1);
+        CHECK(nav.kit == 1 && nav.pad == 3); // restore Kit 2's Pad
+        nav.enterEditor();
+        CHECK(nav.kit == 1 && nav.pad == 3 && nav.focus == kFocusPad); // re-entry restores Pad and focus
+
+        nav.selectKit(4); // Performance Mode has deliberately different semantics
+        CHECK(nav.kit == 4 && nav.pad == 0);
         nav.enter(12);
-        CHECK(nav.pad == 11); // last-played pad restored
+        CHECK(nav.pad == 11); // Performance re-entry restores last-played Pad
+        nav.enter(0);
+        CHECK(nav.pad == 0); // no last-played Pad: Pad 1
+        nav.enterEditor();
+        CHECK(nav.kit == 4 && nav.pad == 0 && nav.focus == kFocusPad);
     }
 
     // ---- serialisation round trip, no-sidecar / damaged behaviour ----
