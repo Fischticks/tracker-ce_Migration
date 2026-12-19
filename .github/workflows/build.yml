@@ -2,11 +2,17 @@ name: Build Tracker CE Firmware
 
 on:
   push:
-    branches: [ main, V001 ]
+    branches: [ main, V001, V003 ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main, V001, 'migration/**' ]
+    branches: [ main, V001, V003, 'migration/**' ]
   workflow_dispatch:
+    inputs:
+      enable_instrument_kits:
+        description: 'Build with the experimental Instrument Kits feature (Tracker+ memory is tight)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -80,8 +86,14 @@ jobs:
           /tmp/test_performancePatternTimeline
 
       - name: Build Original Tracker, Tracker+, and Tracker Mini firmware
+        env:
+          ENABLE_INSTRUMENT_KITS: ${{ inputs.enable_instrument_kits }}
         run: |
           set -o pipefail
+          if [[ "${ENABLE_INSTRUMENT_KITS}" == "true" ]]; then
+            echo "Instrument Kits enabled for this workflow run. Cleaning first to prevent stale feature-flag objects."
+            make clean
+          fi
           POSTFIX_ARGS=""
           if [[ "${{ github.ref }}" != refs/tags/v* ]]; then
             SHORT_SHA=$(git rev-parse --short=7 HEAD)
