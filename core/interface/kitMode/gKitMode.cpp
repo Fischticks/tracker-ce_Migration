@@ -250,8 +250,11 @@ void cKitMode::refresh(bool force)
     }
 
     snprintf(ui.titleText, sizeof(ui.titleText), "Kit Editor  Kit %d  Pad %d", nav.kit + 1, nav.pad + 1);
-    snprintf(ui.rightText, sizeof(ui.rightText), "%s",
-             statusText != nullptr ? statusText : (nav.focus == kits::kFocusKit ? "Kit Select" : "Pad Select"));
+    const char* fieldNames[kits::kMemberCount > 0 ? 5 : 5] =
+      { "Note Edit", "Velocity Edit", "Instrument Edit", "FX1 Edit", "FX2 Edit" };
+    const char* contextText = fieldEditActive ? fieldNames[selectedField]
+                              : (nav.focus == kits::kFocusKit ? "Kit Select" : "Pad Select");
+    snprintf(ui.rightText, sizeof(ui.rightText), "%s", statusText != nullptr ? statusText : contextText);
     titleBar->setTitle(ui.titleText);
     titleBar->setRightLabel(ui.rightText);
     refreshEditor();
