@@ -473,10 +473,10 @@ void cKitMode::refreshEditor()
                 instrument = kit.synthInstrument - SYNTH_INSTRUMENTS_START_IDX;
             else if (kit.type == kits::kTypeMidi && (m.flags & kits::kHasInstrument))
                 instrument = m.instrument - MIDI_INSTRUMENTS_START_IDX;
-            else if ((kit.type == kits::kTypeSample || kit.type == kits::kTypeNone) &&
-                     (m.flags & kits::kHasInstrument))
-                instrument = m.instrument;
-            if (instrument >= 0 && instrument < interfacePadsCount)
+            else if (kit.type == kits::kTypeSample || kit.type == kits::kTypeNone)
+                instrument = (m.flags & kits::kHasInstrument) ? m.instrument
+                                                              : mtProject.values.lastUsedInstrument;
+            if (instrument >= 0 && instrument < kSampleInstrumentsCount)
                 selectedPad = instrument;
         }
         else if (selectedField == fieldFx1 || selectedField == fieldFx2)
