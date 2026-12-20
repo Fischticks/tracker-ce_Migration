@@ -2304,9 +2304,9 @@ void Sequencer::kitNoteOn(const kits::Trigger& trigger)
         kitOverride.fxValue[f] = trigger.fxValue[f];
     }
 
-    // Realtime recording: the existing realtime branch (non-destructive, ordinary quantize, held-note
-    // tracking, note-off marker). Not recording: the direct audition fallback (sequencer playing).
-    handleNoteOn(isRec() ? GRID_OUTSIDE_PATTERN : GRID_INSIDE_PATTERN,
+    // Realtime recording keeps its normal recording behavior. Outside recording, always use
+    // the independent live-note allocator so audition does not borrow the Pattern cursor/track.
+    handleNoteOn(GRID_OUTSIDE_PATTERN,
                  trigger.note,
                  trigger.hasVelocity ? static_cast<int8_t>(trigger.velocity) : -1,
                  trigger.eventId);
@@ -2318,7 +2318,7 @@ void Sequencer::kitNoteOff(const kits::Trigger& trigger)
 {
     kitOverride.active = true;
     kitOverride.instrument = trigger.instrument;
-    handleNoteOff(isRec() ? GRID_OUTSIDE_PATTERN : GRID_INSIDE_PATTERN, trigger.note, 0, trigger.eventId);
+    handleNoteOff(GRID_OUTSIDE_PATTERN, trigger.note, 0, trigger.eventId);
     kitOverride.active = false;
 
     for (int t = 0; t < kAllTracks; t++)
@@ -2338,62 +2338,46 @@ int8_t Sequencer::kitScaledVolume(const kits::Trigger& trigger)
     return velocityToVolume(scaled);
 }
 
-Sequencer::KitAuditionResult Sequencer::kitAudition(const kits::Trigger& trigger, uint8_t track, uint8_t step)
+Sequencer::KitAuditionResult Sequencer::kitAudition(const kits::Trigger& trigger,
+                                                               [[maybe_unused]] uint8_t track,
+                                                               [[maybe_unused]] uint8_t step)
 {
     if (!trigger.hasNote || !trigger.instrumentResolved)
     {
         return kKitAuditionNoSound; // IK-D49: no Note, no sound. Stored data is untouched.
     }
-    if (track >= kAllTracks || step > MAXSTEP)
+    if (isRec())
     {
-        return kKitAuditionRefusedNoSelection;
-    }
-    // Provisional track policy (decision C deferred): never redirect a Sample instrument.
-    if (isSampleInstrument(trigger.instrument) && !isSampleTrack(track))
-    {
-        return kKitAuditionRefusedIncompatibleTrack;
+        // The dedicated audition action must never turn into a recording operation.
+        return kKitAuditionUnavailableWhileRecording;
     }
 
-    if (player.isPlay && !player.selectionMode)
-    {
-        // Ordinary Preview (playSelection) is ignored while the pattern is playing, so the pattern
-        // player cannot be borrowed. Fall back to the direct note path and report it. While recording
-        // the direct path would write the pattern, so Audition is unavailable then.
-        if (isRec())
-        {
-            return kKitAuditionUnavailableWhileRecording;
-        }
-        kitNoteOn(trigger);
-        return kKitAuditionDirect;
-    }
-
-    // Preview of the equivalent step: the player consumes this synthetic step instead of the pattern
-    // step at the cursor. playSelection() needs a selection; the Pattern selection is restored
-    // immediately afterwards, so no Pattern state changes.
-    buildKitStep(*this, trigger, kitScaledVolume(trigger), kitPreview.step);
-    kitPreview.row = track;
-    kitPreview.pending = true;
-
-    const strSelection savedSelection = selection;
-    selection.firstStep = selection.lastStep = step;
-    selection.firstTrack = selection.lastTrack = track;
-    playSelection();
-    selection = savedSelection;
-
-    if (!(player.isPlay && player.selectionMode))
-    {
-        kitPreview.pending = false;
-        return kKitAuditionNoSound;
-    }
-    return kKitAuditionPreview;
+    // Audition uses the independent live-note path whether stopped or playing. It never
+    // changes Pattern selection, consumes a Pattern step, or inherits Pattern step FX.
+    kitNoteOn(trigger);
+    return kKitAuditionDirect;
 }
 
 void Sequencer::kitStopPreview()
 {
-    kitPreview.pending = false;
-    if (player.isPlay && player.selectionMode && !isRec())
+    // A Kit switch may happen while one or more audition pads are still held.
+    // Release only Kit-owned live voices; never interrupt realtime recording.
+    if (isRec())
     {
-        stop();
+        return;
+    }
+
+    for (uint8_t track = 0; track < kAllTracks; track++)
+    {
+        auto& playerTrack = player.track[track];
+        if (playerTrack.kitEventId >= 0 && playerTrack.noteOpen && playerTrack.recOpen)
+        {
+            sendNoteOff(track, &playerTrack.stepSent);
+            playerTrack.noteOpen = 0;
+            playerTrack.recOpen = 0;
+            playerTrack.noteSource = -1;
+            playerTrack.kitEventId = -1;
+        }
     }
 }
 
