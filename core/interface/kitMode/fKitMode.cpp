@@ -437,9 +437,7 @@ struct KitModeSink : kits::ModeSink
 
     void audition(const kits::Trigger& t) override
     {
-        const uint8_t step = patternEditor.trackerPattern.actualStep;
-        const uint8_t track = patternEditor.trackerPattern.actualTrack;
-        switch (sequencer.kitAudition(t, track, step))
+        switch (sequencer.kitAudition(t))
         {
             case Sequencer::kKitAuditionDirect: needsOff = true; break;
             case Sequencer::kKitAuditionRefusedIncompatibleTrack:
@@ -449,7 +447,7 @@ struct KitModeSink : kits::ModeSink
             case Sequencer::kKitAuditionUnavailableWhileRecording:
                 status = cKitMode::statusRecording;
                 break;
-            default: break; // Preview played, or no sound
+            default: break; // No sound
         }
     }
 
