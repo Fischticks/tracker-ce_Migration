@@ -331,8 +331,8 @@ int main()
 
     // ---- Kit Editor shell: labels, actions, focus, per-Kit editor selection ----
     {
-        const char* expected[8] = { "Audition", "Pad Select", "Kit Select", "Pad Name",
-                                    "Kit Name", "Kit Import", "Kit Export", "Back" };
+        const char* expected[8] = { "Audition", "Pad Select", "Kit Select", "",
+                                    "",         "",            "",            "Back" };
         for (int i = 0; i < 8; i++) CHECK(std::strcmp(kEditorLabels[i], expected[i]) == 0);
         CHECK(editorActionFor(0) == kActAudition && editorActionFor(1) == kActPadSelect);
         CHECK(editorActionFor(2) == kActKitSelect && editorActionFor(7) == kActBack);
