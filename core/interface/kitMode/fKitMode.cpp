@@ -703,7 +703,7 @@ void cKitMode::onEditorButton(uint8_t button)
         case kits::kActBack:
             backToPerformance();
             return; // this module is no longer active; do not schedule an editor refresh
-        case kits::kActReserved: status = statusReserved; break; // Pad/Kit Name, Import, Export
+        case kits::kActReserved: break; // Deferred controls are intentionally inert.
         default: break;
     }
     dirty = true;
