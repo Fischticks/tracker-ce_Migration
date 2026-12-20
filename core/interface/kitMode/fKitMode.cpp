@@ -897,6 +897,22 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
     }
 }
 
+bool cKitMode::selectedMemberIsBeatSlice() const
+{
+    const kits::Kit& kit = kits::kitConst(nav.kit);
+    if (kit.type != kits::kTypeNone && kit.type != kits::kTypeSample)
+    {
+        return false; // MIDI and Synth kits have no slices
+    }
+    const kits::Member& member = kit.members[nav.pad];
+    const uint8_t instrument = (member.flags & kits::kHasInstrument)
+                                 ? member.instrument
+                                 : mtProject.values.lastUsedInstrument;
+    // Same test as Pattern Editor's rubber-pad Note entry.
+    return instrument < kSampleInstrumentsCount &&
+           mtProject.instrument[instrument].playMode == playModeBeatSlice;
+}
+
 void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
 {
     (void)velocity; // Pad entry is position-based, matching the Pattern Editor's rubber-pad mapping.
@@ -930,7 +946,8 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
     {
         case fieldNote:
         {
-            const uint8_t note = mtPadBoard.getNoteFromPad(pad, false);
+            // Pattern Editor maps pads through the Beat Slice converter for a Beat Slice instrument.
+            const uint8_t note = mtPadBoard.getNoteFromPad(pad, selectedMemberIsBeatSlice());
             kits::setNote(nav.kit, nav.pad, note);
             break;
         }

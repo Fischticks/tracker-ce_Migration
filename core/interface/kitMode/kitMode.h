@@ -78,6 +78,9 @@ class cKitMode : public ModuleBase
     void selectEditorField(EditorField field);
     void changeEditorValue(int16_t delta, bool changeFxType = false);
     void onEditorPad(uint8_t pad, uint8_t state, int16_t velocity);
+    // True when the selected member's instrument is a Beat Slice sample instrument. The instrument is
+    // the member's own, or the current Tracker instrument when it has none (same rule as playback).
+    bool selectedMemberIsBeatSlice() const;
     void openEditorPopup(EditorField field);
     void finishEditorPopup();
     void auditionSelectedPad(uint8_t sourcePad = 0xFF, uint8_t sourceButton = 0xFF);

@@ -11,6 +11,7 @@
 #include "mtSequencer.h"
 #include "mtStructs.h"
 #include "mtPadBoard.h"
+#include "padToBeatNoteConverter.h"
 #include "mtPadsBacklight.h"
 #include "mtConfig.h"
 #include "patternEditor/patternEditor.h"
@@ -453,7 +454,26 @@ void cKitMode::refreshEditor()
     if (fieldEditActive)
     {
         int selectedPad = -1;
-        if (selectedField == fieldNote && (m.flags & kits::kHasNote))
+        if (selectedField == fieldNote && selectedMemberIsBeatSlice())
+        {
+            // Mirror Pattern Editor: one pad per slice, and the pad of the current note on the front layer.
+            const uint8_t instrument = (m.flags & kits::kHasInstrument)
+                                         ? m.instrument
+                                         : mtProject.values.lastUsedInstrument;
+            for (uint8_t p = 0; p < mtProject.instrument[instrument].sliceNumber && p < interfacePadsCount;
+                 ++p)
+            {
+                padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, p);
+            }
+            if ((m.flags & kits::kHasNote) && m.note >= FIRST_BEAT_SLICE_NOTE &&
+                m.note <= FIRST_BEAT_SLICE_NOTE + 47)
+            {
+                padsBacklight.setFrontLayer(1,
+                                            mtConfig.values.padsLightFront,
+                                            padToBeatNoteConverter.getPadForNote(m.note));
+            }
+        }
+        else if (selectedField == fieldNote && (m.flags & kits::kHasNote))
         {
             for (uint8_t p = 0; p < interfacePadsCount; ++p)
             {

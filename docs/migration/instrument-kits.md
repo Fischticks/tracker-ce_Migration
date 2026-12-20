@@ -47,8 +47,29 @@ A **sidecar file**; the project file and `PROJECT_FILE_VERSION` are **not** chan
   file; out-of-range values are cleared by `sanitize()` (which also clears a stray synth flag on a non-Synth kit).
 - Hooks (unchanged): save → project folder, open → RAM + workspace, workspace load, new project → `kits::reset()`.
 - No data in any kit → no file is written and a stale one is removed, so a project that never used kits is unchanged.
-- Because selection no longer persists, only an actual data change (not yet reachable from the UI) would write the file.
-  Not persisted: the currently selected kit and the last-played pad per kit (runtime only).
+- Not persisted: the currently selected kit and the last-played pad per kit (runtime only).
+
+### Save scheduling and error handling (source-reviewed, syntax-checked, host-tested tracking logic only)
+
+- **Change detection:** `kits::hasUnpersistedChanges()` compares the live store with an exact copy of what last reached storage
+  (1,056 B + a flag, external RAM). It sees every mutation path without instrumenting the editor, and is exact (the sidecar
+  checksum is a weak rotate-xor and is not used for this). Unchanged kits cause no write. `isProjectChanged()` includes it, so
+  unsaved-changes prompts and the autosave gate also see kit edits.
+- **Workspace autosave:** a new `saveKitsFile` step in the existing `WorkspaceProjectSave` state machine (after the project file,
+  before finish), run only when kits are pending. There is no separate timer; it rides the existing ~10 s autosave. The kit write is
+  one small synchronous SD write inside one `cFileManager::update()` step, exactly like the other autosave steps; the File Manager
+  already runs it only when no other operation is active and the sequencer is not rendering, and honours `workspaceSaveSuspended`.
+  The SD file system here is synchronous (SdFat), so the write can stall the main loop for the duration of the SD access (normally
+  milliseconds, occasionally longer during card housekeeping); audio is not produced by the main loop. No latency guarantee can be
+  given from source; this is **unverified on hardware**.
+- **Failure handling:** `writeImage()` writes a staging file (`kitsData.tmp`), checks the byte count, replaces the old file, and
+  returns success. A failed or interrupted write keeps the kits pending (`markPersistenceUnknown`), so the next autosave retries. If
+  the main file is missing but a complete staging file exists (interrupted between remove and rename), load recovers from it.
+- **Project Save / Save As:** the final copy step writes the live kits to `patterns/kitsData` of the current project name (the new
+  name for Save As), independent of the workspace state and of any UI flag. If that write fails the save ends with `fmSaveError`
+  and the project is not reported as saved. Projects without kits remove/skip the file as before.
+- **Open / New:** open reads the project sidecar (missing or invalid = empty kits), mirrors it into the workspace, and stays pending
+  if the mirror write fails; new project resets all kits and only trusts the cleared workspace if no kits file survived.
 
 ## 4. Trigger architecture — Implemented, Host-tested
 
@@ -257,8 +278,13 @@ amount), DTC is the tight region. Flag-off identity is shown by the region sizes
 - Delete clears the selected Pad, or only the active parameter while parameter-edit focus is active. With Kit Select focus,
   the first Delete opens the confirmation popup and a second Delete confirms. Kit deletion clears all Kit data and its type,
   returning it to unused / untyped so a subsequent instrument assignment can establish a new type.
-- Kit member edits, clipboard operations, and Delete currently change runtime data. The editor actions are not yet connected
-  to the Kit sidecar save/dirty workflow, so these changes are not yet persistent across project reloads.
+- Kit member edits, clipboard operations, and Delete change runtime data and are persisted by the Workspace autosave step and
+  Project Save described in section 3 (source-reviewed only; not hardware-verified).
+- **Beat Slice pads:** when the selected member's instrument (its own, or the current Tracker instrument if it has none) is a
+  Beat Slice sample instrument, the armed Note field maps pads through the same converter as Pattern Edit
+  (`mtPadBoard.getNoteFromPad(pad, true)`, note = pad + 24 for all 48 pads) and lights one back-layer pad per slice plus the
+  current note's pad on the front layer (only for notes 24-71; Pattern Edit clamps instead). Non-Beat-Slice, MIDI and Synth
+  behaviour is unchanged. Not hardware-verified.
 - The latest pad-value mapping, audition, instrument-order, octave-jog, and description-layout refinements have not yet had a
   host-test run or firmware build. The latest V004 source must be manually built; Kit Mode is enabled in the default V004 configuration.
 - Audition limits in section 5; Kit events are monophonic on the cursor track. Realtime path overhead has not been measured.
