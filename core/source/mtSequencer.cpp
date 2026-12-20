@@ -3885,6 +3885,25 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                         kitStep.fx[0].type = kitOverride.fxType[1];
                         kitStep.fx[0].value = kitOverride.fxValue[1];
                     }
+#ifdef FEATURE_SYNTH
+                    if (isSynthInstrument(instrument))
+                    {
+                        const int synthIdx = instrumentIdxToMidiChannel(instrument) - 1;
+                        assert(!isOutOfRange(synthIdx, 0, kSynthParts - 1));
+                        for (uint8_t slot = 0; slot < 2; slot++)
+                        {
+                            const auto& kitFx = kitStep.fx[slot];
+                            if (kitFx.type != fx.FX_TYPE_NONE)
+                            {
+                                killFxOnSlot(trackIdx, slot);
+                                if (engine.isSynthFx(kitFx.type))
+                                {
+                                    engine.seqSynthFx(kitFx.type, kitFx.value, slot, synthIdx);
+                                }
+                            }
+                        }
+                    }
+#endif
                     sendNoteOn(trackIdx, &kitStep);
                     if (isSampleInstrument(instrument) && isSampleTrack(trackIdx))
                     {
