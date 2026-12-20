@@ -297,17 +297,6 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         memcpy((uint8_t*)&stepToSend,
                (uint8_t*)&patternRow.step[playerRow.actual_pos],
                sizeof(strPattern::strTrack::strStep));
-#ifdef MOD_INSTRUMENT_KITS
-        if (kitPreview.pending && kitPreview.row == row)
-        {
-            // Kit Audition: Preview of a synthetic step instead of the pattern step (nothing is written).
-            memcpy((uint8_t*)&stepToSend,
-                   (uint8_t*)&kitPreview.step,
-                   sizeof(strPattern::strTrack::strStep));
-            kitPreview.pending = false;
-        }
-#endif
-
         if (isCustomPlayMode(row))
         {
             if (playerRow.custom_fx)
