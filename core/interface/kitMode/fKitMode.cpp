@@ -758,7 +758,7 @@ uint8_t cKitMode::inheritedFxType() const
         return lastEditedFxType;
     }
     const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
-    const uint8_t fxIndex = mtProject.values.lastUsedFx < fxCount
+    const uint8_t fxIndex = mtProject.values.lastUsedFx >= 2 && mtProject.values.lastUsedFx < fxCount
                               ? mtProject.values.lastUsedFx : 2;
     return interfaceGlobals.fxIDs[fxIndex];
 }
@@ -769,7 +769,7 @@ void cKitMode::rememberFxType(uint8_t fxType)
     lastEditedFxTypeValid = true;
     const int nameIndex = interfaceGlobals.fxIdToName(fxType);
     const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
-    if (nameIndex > 0 && nameIndex < fxCount)
+    if (nameIndex > 1 && nameIndex < fxCount)
     {
         mtProject.values.lastUsedFx = static_cast<uint8_t>(nameIndex);
     }
@@ -1400,7 +1400,7 @@ void cKitMode::openEditorPopup(EditorField field)
             const uint8_t fxType = (member.flags & flag) ? member.fxType[slot] : inheritedFxType();
             const int nameIndex = interfaceGlobals.fxIdToName(fxType);
             const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
-            if (nameIndex > 0 && nameIndex < fxCount)
+            if (nameIndex > 1 && nameIndex < fxCount)
             {
                 mtProject.values.lastUsedFx = static_cast<uint8_t>(nameIndex);
             }
@@ -1465,8 +1465,8 @@ void cKitMode::finishEditorPopup()
         {
             const uint8_t slot = field == fieldFx1 ? 0 : 1;
             const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
-            const uint8_t fxIndex = mtProject.values.lastUsedFx < fxCount
-                                      ? mtProject.values.lastUsedFx : 0;
+            const uint8_t fxIndex = mtProject.values.lastUsedFx >= 2 && mtProject.values.lastUsedFx < fxCount
+                                      ? mtProject.values.lastUsedFx : 2;
             const uint8_t fxType = interfaceGlobals.fxIDs[fxIndex];
             const int minValue = sequencer.getFxMin(fxType);
             const int maxValue = sequencer.getFxMax(fxType);
