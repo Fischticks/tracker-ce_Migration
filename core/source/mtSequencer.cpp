@@ -3982,8 +3982,13 @@ void Sequencer::handleNoteOff(byte channel, // pochodzenie grida np. GRID_OUTSID
                               int16_t source) // nr pada, jesli midi to source = nuta+100,
 {
     strSelection* sel = &selection;
+#ifdef MOD_INSTRUMENT_KITS
+    if (!isSelectionCorrect(sel) && !(kitOverride.active && !isRec()))
+        return;
+#else
     if (!isSelectionCorrect(sel))
         return;
+#endif
 
     bool wasChangeInPattern = false;
     bool padInstrumentEdit = false;
@@ -4201,20 +4206,35 @@ void Sequencer::handleNoteOff(byte channel, // pochodzenie grida np. GRID_OUTSID
             if (player.track[trackIdx].noteOpen && player.track[trackIdx].recOpen &&
                 player.track[trackIdx].noteSource == source)
             {
-                bool isMidi = isMidiInstrument(instrument);
-                bool isSynth = isSynthInstrument(instrument);
-
-                if (isMidi || isSynth)
+#ifdef MOD_INSTRUMENT_KITS
+                if (kitOverride.active)
                 {
-                    sendMidiNoteOff(note, 0, instrumentIdxToMidiChannel(instrument), isSynth);
+                    sendNoteOff(trackIdx, &player.track[trackIdx].stepSent);
                 }
-                else if (isSampleTrack(trackIdx))
+                else
+#endif
                 {
-                    instrumentPlayer[trackIdx].noteOff();
+                    bool isMidi = isMidiInstrument(instrument);
+                    bool isSynth = isSynthInstrument(instrument);
+
+                    if (isMidi || isSynth)
+                    {
+                        sendMidiNoteOff(note, 0, instrumentIdxToMidiChannel(instrument), isSynth);
+                    }
+                    else if (isSampleTrack(trackIdx))
+                    {
+                        instrumentPlayer[trackIdx].noteOff();
+                    }
                 }
                 player.track[trackIdx].noteOpen = 0;
                 player.track[trackIdx].recOpen = 0;
                 player.track[trackIdx].noteSource = -1;
+#ifdef MOD_INSTRUMENT_KITS
+                if (kitOverride.active)
+                {
+                    player.track[trackIdx].kitEventId = -1;
+                }
+#endif
                 break;
             }
         }
