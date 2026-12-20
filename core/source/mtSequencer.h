@@ -1055,7 +1055,7 @@ class Sequencer
     void kitNoteOn(const kits::Trigger& trigger);
     void kitNoteOff(const kits::Trigger& trigger);
     // Independent Kit audition; never reads or modifies Pattern selection/step state.
-    KitAuditionResult kitAudition(const kits::Trigger& trigger, uint8_t track, uint8_t step);
+    KitAuditionResult kitAudition(const kits::Trigger& trigger);
     // Step Recording: replaces the whole destination note event.
     KitStepResult kitStepEntry(const kits::Trigger& trigger);
     // Stops Kit-owned audition voices on a Kit switch. Recording is not affected.
