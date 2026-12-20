@@ -329,6 +329,12 @@ const Kit& kitConst(uint8_t index); // index is clamped
 bool isUnused(const Kit& k);        // no type, no synth, no member data
 bool anyData();                     // any kit in use
 void resetKit(uint8_t index);       // delete: returns the slot to unused / untyped
+
+// Persistence tracking. Compares the live store with an exact copy of what last reached storage,
+// so any mutation path is detected without instrumenting every editor operation.
+void markPersisted();                // the live store is now what storage holds
+void markPersistenceUnknown();       // storage may differ from the live store (forces a write)
+bool hasUnpersistedChanges();        // live store differs from the last persisted copy, or unknown
 void clearMember(uint8_t kitIndex, uint8_t member); // clear one complete Pad/member
 MemberState memberState(uint8_t kitIndex, uint8_t member);
 

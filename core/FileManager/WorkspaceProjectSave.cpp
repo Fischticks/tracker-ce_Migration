@@ -84,9 +84,27 @@ void WorkspaceProjectSave::update()
             {
                 newFileManager.saveProjectFileToWorkspace();
             }
+#ifdef MOD_INSTRUMENT_KITS
+            nextStep = WorkspaceProjectSaveStep::saveKitsFile;
+#else
+            nextStep = WorkspaceProjectSaveStep::finishStep;
+#endif
+            break;
+        }
+#ifdef MOD_INSTRUMENT_KITS
+        case WorkspaceProjectSaveStep::saveKitsFile:
+        {
+            // One small file, and only when the kits changed since they were last persisted. A
+            // failure leaves them pending: the next autosave (or Project Save) tries again, and the
+            // Project Save itself writes the live kits independently of this step.
+            if (kitsStorage::isWorkspaceDirty())
+            {
+                kitsStorage::writeWorkspace();
+            }
             nextStep = WorkspaceProjectSaveStep::finishStep;
             break;
         }
+#endif
         case WorkspaceProjectSaveStep::finishStep:
         {
             saveProjectToWorkspaceFinish();

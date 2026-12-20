@@ -21,6 +21,9 @@ class WorkspaceProjectSave : public FileManagerOperation
         saveInstrumentStruct,
         saveInstrumentSample,
         saveProjectFile,
+#ifdef MOD_INSTRUMENT_KITS
+        saveKitsFile,
+#endif
         finishStep,
     };
 

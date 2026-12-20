@@ -11,6 +11,16 @@ __NOINIT(EXTERNAL_RAM)
 #endif
 static kits::Kit store[kits::kKitCount];
 
+// Copy of the store as last written to (or read from) storage, for change detection.
+#ifndef KIT_DATA_HOST_TEST
+__NOINIT(EXTERNAL_RAM)
+#endif
+static kits::Kit persisted[kits::kKitCount];
+#ifndef KIT_DATA_HOST_TEST
+__NOINIT(EXTERNAL_RAM)
+#endif
+static uint8_t persistedKnown; // 1 = known; anything else = unknown
+
 namespace kits
 {
 void reset()
@@ -42,6 +52,22 @@ bool isUnused(const Kit& k)
         }
     }
     return true;
+}
+
+void markPersisted()
+{
+    memcpy(persisted, store, sizeof(store));
+    persistedKnown = 1;
+}
+
+void markPersistenceUnknown()
+{
+    persistedKnown = 0;
+}
+
+bool hasUnpersistedChanges()
+{
+    return persistedKnown != 1 || memcmp(persisted, store, sizeof(store)) != 0;
 }
 
 bool anyData()

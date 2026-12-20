@@ -536,7 +536,12 @@ void ProjectSave::saveProjectFinish()
              cProjectsKitsFileFormat,
              newFileManager.getCurrentProjectPath(),
              newFileManager.getCurrentProjectName());
-    kitsStorage::exportToProject(destFilePath);
+    if (!kitsStorage::exportToProject(destFilePath))
+    {
+        // Do not report the project as saved when its kits could not be written.
+        operationError();
+        return;
+    }
 #endif
     //------------ synth patches
 

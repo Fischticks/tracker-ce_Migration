@@ -435,6 +435,42 @@ int main()
     CHECK(kitConst(1).members[0].velocity == 100); // legacy velocity clamps to Pattern's range
     CHECK(&kit(200) == &kit(kKitCount - 1));
 
+    // ---- persistence tracking (kits::hasUnpersistedChanges) ----
+    reset();
+    markPersistenceUnknown();
+    CHECK(hasUnpersistedChanges());  // unknown storage state forces a write
+    markPersisted();
+    CHECK(!hasUnpersistedChanges()); // unchanged data causes no write
+    CHECK(!hasUnpersistedChanges());
+    assignInstrument(2, 5, 40, kTypeSample, 60);
+    CHECK(hasUnpersistedChanges());  // any mutation path is seen
+    markPersisted();
+    CHECK(!hasUnpersistedChanges());
+    kit(7).members[15].fxValue[1] ^= 1; // one bit anywhere in the store
+    CHECK(hasUnpersistedChanges());
+    markPersistenceUnknown();        // a failed write must not count as success
+    CHECK(hasUnpersistedChanges());
+    markPersisted();
+    kit(7).members[15].fxValue[1] ^= 1; // reverting to the old content is also a change vs the copy
+    CHECK(hasUnpersistedChanges());
+    // two mutations that a rotate-xor checksum could cancel are still detected
+    markPersisted();
+    kit(0).members[0].note ^= 0x10;
+    kit(4).members[0].note ^= 0x10; // same field, 4 members (32 bytes) apart... across kits here
+    CHECK(hasUnpersistedChanges());
+    kit(0).members[4].velocity ^= 0x08;
+    kit(0).members[0].velocity ^= 0x08;
+    CHECK(hasUnpersistedChanges());
+    resetKit(2);
+    markPersisted();
+    FileImage a;
+    buildImage(a);
+    reset();
+    CHECK(hasUnpersistedChanges()); // reset after persisting is a change (e.g. delete all)
+    CHECK(loadImage(a, kInstrumentLimit));
+    markPersisted();
+    CHECK(!hasUnpersistedChanges()); // load then mark = clean
+
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

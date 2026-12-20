@@ -493,6 +493,14 @@ bool cFileManager::isProjectChanged()
     {
         return true;
     }
+#ifdef MOD_INSTRUMENT_KITS
+    // Kit edits are not tracked by change flags; they are detected by comparison. This also keeps
+    // the unsaved-changes prompts and the workspace autosave aware of them.
+    if (kitsStorage::isWorkspaceDirty())
+    {
+        return true;
+    }
+#endif
     for (uint16_t i = 0; i < PATTERN_INDEX_MAX + 1; i++)
     {
         if (changesFlags.pattern[i])
