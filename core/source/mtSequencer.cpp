@@ -3886,6 +3886,10 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                         kitStep.fx[0].value = kitOverride.fxValue[1];
                     }
                     sendNoteOn(trackIdx, &kitStep);
+                    if (isSampleInstrument(instrument) && isSampleTrack(trackIdx))
+                    {
+                        engine.setLastUsedVoice(trackIdx);
+                    }
                 }
                 else
 #endif
