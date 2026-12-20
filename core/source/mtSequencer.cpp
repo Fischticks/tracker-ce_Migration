@@ -3515,8 +3515,13 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
     }
 
     strSelection* sel = &selection;
+#ifdef MOD_INSTRUMENT_KITS
+    if (!isSelectionCorrect(sel) && !(kitOverride.active && !isRec()))
+        return;
+#else
     if (!isSelectionCorrect(sel))
         return;
+#endif
 
     if (!isPlay() && !player.preRecMetronomeActive)
     {
@@ -3836,10 +3841,15 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
         }
 #endif
         const int maxTracks = getProjectMaxTracks();
+#ifdef MOD_INSTRUMENT_KITS
+        const int startTrack = kitOverride.active ? 0 : sel->firstTrack;
+#else
+        const int startTrack = sel->firstTrack;
+#endif
 
         for (int tryIdx = 0; tryIdx < maxTracks; tryIdx++)
         {
-            int trackIdx = (sel->firstTrack + tryIdx) % maxTracks;
+            int trackIdx = (startTrack + tryIdx) % maxTracks;
 
             if (isSampleInstrument(instrument) && !isSampleTrack(trackIdx))
             {
@@ -3854,30 +3864,63 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                 player.track[trackIdx].noteLength = -1;
                 player.track[trackIdx].recOpen = true;
                 player.track[trackIdx].noteSource = source;
+#ifdef MOD_INSTRUMENT_KITS
+                if (kitOverride.active)
+                {
+                    player.track[trackIdx].kitEventId = source;
+                }
+#endif
 
                 player.track[trackIdx].stepSent.note = note;
                 player.track[trackIdx].stepSent.instrument = instrument;
 
                 velocity = mapClamped<int>(velocity, 0, 127, 0, getInstrumentVelo(instrument));
-                bool isMidi = isMidiInstrument(instrument);
-                bool isSynth = isSynthInstrument(instrument);
-
-                if (isMidi || isSynth)
+#ifdef MOD_INSTRUMENT_KITS
+                if (kitOverride.active)
                 {
-                    sendMidiNoteOn(note, velocity, instrumentIdxToMidiChannel(instrument), isSynth);
+                    auto& kitStep = player.track[trackIdx].stepSent;
+                    kitStep.volume = kitOverride.hasVelocity ? velocityToVolume(velocity) : -1;
+                    for (uint8_t slot = 0; slot < 2; slot++)
+                    {
+                        kitStep.fx[slot].type = fx.FX_TYPE_NONE;
+                        kitStep.fx[slot].value = 0;
+                    }
+                    // Kit Editor's displayed FX1 is the second sequencer FX slot.
+                    if (kitOverride.hasFx[0])
+                    {
+                        kitStep.fx[1].type = kitOverride.fxType[0];
+                        kitStep.fx[1].value = kitOverride.fxValue[0];
+                    }
+                    if (kitOverride.hasFx[1])
+                    {
+                        kitStep.fx[0].type = kitOverride.fxType[1];
+                        kitStep.fx[0].value = kitOverride.fxValue[1];
+                    }
+                    sendNoteOn(trackIdx, &kitStep);
                 }
-                else if (isSampleTrack(trackIdx))
+                else
+#endif
                 {
-                    instrumentPlayer[trackIdx].noteOff();
-                    instrumentPlayer[trackIdx].noteOn(instrument,
-                                                      note,
-                                                      velocityToVolume(velocity),
-                                                      0,
-                                                      0,
-                                                      0,
-                                                      0);
+                    bool isMidi = isMidiInstrument(instrument);
+                    bool isSynth = isSynthInstrument(instrument);
 
-                    engine.setLastUsedVoice(trackIdx);
+                    if (isMidi || isSynth)
+                    {
+                        sendMidiNoteOn(note, velocity, instrumentIdxToMidiChannel(instrument), isSynth);
+                    }
+                    else if (isSampleTrack(trackIdx))
+                    {
+                        instrumentPlayer[trackIdx].noteOff();
+                        instrumentPlayer[trackIdx].noteOn(instrument,
+                                                          note,
+                                                          velocityToVolume(velocity),
+                                                          0,
+                                                          0,
+                                                          0,
+                                                          0);
+
+                        engine.setLastUsedVoice(trackIdx);
+                    }
                 }
 
                 if (
