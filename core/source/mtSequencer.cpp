@@ -3845,9 +3845,16 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                 continue;
             }
 
-            if (!isTrackEngineMuted(trackIdx) &&
-                ((isEditMode() && !player.track[trackIdx].recOpen) ||
-                 !player.track[trackIdx].noteOpen))
+            bool trackAvailable =
+              (isEditMode() && !player.track[trackIdx].recOpen) || !player.track[trackIdx].noteOpen;
+#ifdef MOD_INSTRUMENT_KITS
+            if (kitOverride.active)
+            {
+                // Kit voices never steal an occupied Pattern/live-note track.
+                trackAvailable = !player.track[trackIdx].noteOpen && !player.track[trackIdx].recOpen;
+            }
+#endif
+            if (!isTrackEngineMuted(trackIdx) && trackAvailable)
             {
                 player.track[trackIdx].noteOpen = 1;
                 player.track[trackIdx].noteLength = -1;
