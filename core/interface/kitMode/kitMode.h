@@ -84,6 +84,8 @@ class cKitMode : public ModuleBase
     void openEditorPopup(EditorField field);
     void finishEditorPopup();
     void auditionSelectedPad(uint8_t sourcePad = 0xFF, uint8_t sourceButton = 0xFF);
+    uint8_t inheritedFxType() const;
+    void rememberFxType(uint8_t fxType);
 
     // ---- display ----
     void showScreen();
@@ -106,6 +108,9 @@ class cKitMode : public ModuleBase
     bool dirty = true;
     Status status = statusNone;
     EditorField selectedField = fieldNote;
+    // Runtime-only Kit Editor FX inheritance; never serialized into Kit data.
+    uint8_t lastEditedFxType = 0;
+    bool lastEditedFxTypeValid = false;
     bool fieldEditActive = false; // last selected parameter remains armed for rubber-pad entry
     bool fieldHasFocus = false;   // true only while arrows/jog are editing parameter fields
     static constexpr uint16_t kEditorNotePopupShowDelay = 500;

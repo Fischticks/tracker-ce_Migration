@@ -210,14 +210,14 @@ enum EditorAction : uint8_t
     kActAudition = 0,
     kActPadSelect,
     kActKitSelect,
-    kActReserved, // Pad Name, Kit Name, Kit Import, Kit Export: visible but inactive
+    kActReserved, // Deferred: Pad Name, Kit Name, Kit Import, Kit Export
     kActBack,
     kActNone
 };
 
 // Physical function buttons, left to right (IK-D41).
-constexpr const char* kEditorLabels[8] = { "Audition", "Pad Select", "Kit Select", "Pad Name",
-                                           "Kit Name",  "Kit Import",  "Kit Export", "Back" };
+constexpr const char* kEditorLabels[8] = { "Audition", "Pad Select", "Kit Select", "",
+                                           "",         "",            "",            "Back" };
 inline EditorAction editorActionFor(uint8_t button)
 {
     switch (button)

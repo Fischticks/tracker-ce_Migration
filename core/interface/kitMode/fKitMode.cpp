@@ -751,6 +751,30 @@ void cKitMode::onArrow(uint8_t arrowButton)
     dirty = true;
 }
 
+uint8_t cKitMode::inheritedFxType() const
+{
+    if (lastEditedFxTypeValid)
+    {
+        return lastEditedFxType;
+    }
+    const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
+    const uint8_t fxIndex = mtProject.values.lastUsedFx < fxCount
+                              ? mtProject.values.lastUsedFx : 2;
+    return interfaceGlobals.fxIDs[fxIndex];
+}
+
+void cKitMode::rememberFxType(uint8_t fxType)
+{
+    lastEditedFxType = fxType;
+    lastEditedFxTypeValid = true;
+    const int nameIndex = interfaceGlobals.fxIdToName(fxType);
+    const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
+    if (nameIndex > 0 && nameIndex < fxCount)
+    {
+        mtProject.values.lastUsedFx = static_cast<uint8_t>(nameIndex);
+    }
+}
+
 void cKitMode::selectEditorField(EditorField field)
 {
     if (field >= fieldCount)
@@ -851,10 +875,10 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
         {
             const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
-            uint8_t fxType = (member.flags & flag) ? member.fxType[slot]
-                                                   : interfaceGlobals.fxNameToId(2); // Volume/Velocity
-            uint8_t fxValue = (member.flags & flag) ? member.fxValue[slot]
-                                                       : static_cast<uint8_t>(sequencer.getFxDefault(fxType));
+            const bool hasFx = (member.flags & flag) != 0;
+            uint8_t fxType = hasFx ? member.fxType[slot] : inheritedFxType();
+            uint8_t fxValue = hasFx ? member.fxValue[slot]
+                                    : static_cast<uint8_t>(sequencer.getFxDefault(fxType));
             if (changeFxType)
             {
                 const uint8_t count = FX_COUNT - FX_COUNT_HIDDEN_FXes;
@@ -869,7 +893,7 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
             const int minValue = sequencer.getFxMin(fxType);
             const int maxValue = sequencer.getFxMax(fxType);
             int value = changeFxType
-                           ? ((member.flags & flag) ? fxValue : sequencer.getFxDefault(fxType))
+                           ? (hasFx ? fxValue : sequencer.getFxDefault(fxType))
                            : fxValue + delta;
             if (value < minValue) value = minValue;
             if (value > maxValue) value = maxValue;
@@ -884,6 +908,11 @@ void cKitMode::changeEditorValue(int16_t delta, bool changeFxType)
     {
         status = statusNone;
         dirty = true;
+        if (selectedField == fieldFx1 || selectedField == fieldFx2)
+        {
+            const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
+            rememberFxType(member.fxType[slot]);
+        }
         if (selectedField == fieldNote && changeFxType)
         {
             // Match Pattern Note octave-jog: audition the newly selected note.
@@ -999,7 +1028,7 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
             const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
             const kits::Member& m = kits::kitConst(nav.kit).members[nav.pad];
-            const uint8_t type = (m.flags & flag) ? m.fxType[slot] : interfaceGlobals.fxNameToId(2);
+            const uint8_t type = (m.flags & flag) ? m.fxType[slot] : inheritedFxType();
             const int minValue = sequencer.getFxMin(type);
             const int maxValue = sequencer.getFxMax(type);
             const int padRange = maxValue - minValue;
@@ -1009,7 +1038,11 @@ void cKitMode::onEditorPad(uint8_t pad, uint8_t state, int16_t velocity)
                                 ? minValue + (padRange * selectedPad + lastHandledPad / 2) /
                                                lastHandledPad
                                 : minValue;
-            kits::setFx(nav.kit, nav.pad, slot, type, static_cast<uint8_t>(value));
+            const int result = kits::setFx(nav.kit, nav.pad, slot, type, static_cast<uint8_t>(value));
+            if (result == kits::kMutationOk)
+            {
+                rememberFxType(type);
+            }
             break;
         }
         default: break;
@@ -1364,12 +1397,12 @@ void cKitMode::openEditorPopup(EditorField field)
             const uint8_t slot = field == fieldFx1 ? 0 : 1;
             const kits::Member& member = kits::kitConst(nav.kit).members[nav.pad];
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
-            if (member.flags & flag)
+            const uint8_t fxType = (member.flags & flag) ? member.fxType[slot] : inheritedFxType();
+            const int nameIndex = interfaceGlobals.fxIdToName(fxType);
+            const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
+            if (nameIndex > 0 && nameIndex < fxCount)
             {
-                const int nameIndex = interfaceGlobals.fxIdToName(member.fxType[slot]);
-                const uint8_t fxCount = FX_COUNT - FX_COUNT_HIDDEN_FXes;
-                mtProject.values.lastUsedFx =
-                  nameIndex < fxCount ? static_cast<uint8_t>(nameIndex) : 0;
+                mtProject.values.lastUsedFx = static_cast<uint8_t>(nameIndex);
             }
             mtPopups.showStepPopup(stepPopupFx, mtProject.values.lastUsedFx);
             break;
@@ -1442,6 +1475,10 @@ void cKitMode::finishEditorPopup()
             if (value < minValue) value = minValue;
             if (value > maxValue) value = maxValue;
             result = kits::setFx(nav.kit, nav.pad, slot, fxType, static_cast<uint8_t>(value));
+            if (result == kits::kMutationOk)
+            {
+                rememberFxType(fxType);
+            }
             break;
         }
         default: break;

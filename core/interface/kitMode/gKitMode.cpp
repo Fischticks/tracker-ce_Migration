@@ -378,7 +378,7 @@ void cKitMode::refreshEditor()
     {
         const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
         const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
-        const uint8_t fxType = (m.flags & flag) ? m.fxType[slot] : interfaceGlobals.fxNameToId(2);
+        const uint8_t fxType = (m.flags & flag) ? m.fxType[slot] : kitMode.inheritedFxType();
         const uint8_t nameIndex = interfaceGlobals.fxIdToName(fxType);
         if (nameIndex < FX_COUNT)
         {
@@ -503,15 +503,15 @@ void cKitMode::refreshEditor()
         {
             const uint8_t slot = selectedField == fieldFx1 ? 0 : 1;
             const uint8_t flag = slot == 0 ? kits::kHasFx1 : kits::kHasFx2;
-            if (m.flags & flag)
-            {
-                const int minValue = sequencer.getFxMin(m.fxType[slot]);
-                const int maxValue = sequencer.getFxMax(m.fxType[slot]);
-                const int lastPad = (maxValue - minValue) < 47 ? (maxValue - minValue) : 47;
-                if (lastPad > 0 && maxValue > minValue)
-                    selectedPad = ((static_cast<int>(m.fxValue[slot]) - minValue) * lastPad +
-                                   (maxValue - minValue) / 2) / (maxValue - minValue);
-            }
+            const bool hasFx = (m.flags & flag) != 0;
+            const uint8_t fxType = hasFx ? m.fxType[slot] : kitMode.inheritedFxType();
+            const int minValue = sequencer.getFxMin(fxType);
+            const int maxValue = sequencer.getFxMax(fxType);
+            const int fxValue = hasFx ? m.fxValue[slot] : sequencer.getFxDefault(fxType);
+            const int lastPad = (maxValue - minValue) < 47 ? (maxValue - minValue) : 47;
+            if (lastPad > 0 && maxValue > minValue)
+                selectedPad = ((fxValue - minValue) * lastPad + (maxValue - minValue) / 2) /
+                              (maxValue - minValue);
         }
         if (selectedPad >= 0 && selectedPad < interfacePadsCount)
             padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, selectedPad);
