@@ -2338,9 +2338,7 @@ int8_t Sequencer::kitScaledVolume(const kits::Trigger& trigger)
     return velocityToVolume(scaled);
 }
 
-Sequencer::KitAuditionResult Sequencer::kitAudition(const kits::Trigger& trigger,
-                                                               [[maybe_unused]] uint8_t track,
-                                                               [[maybe_unused]] uint8_t step)
+Sequencer::KitAuditionResult Sequencer::kitAudition(const kits::Trigger& trigger)
 {
     if (!trigger.hasNote || !trigger.instrumentResolved)
     {
