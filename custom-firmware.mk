@@ -38,7 +38,6 @@ CUSTOM_DEFINES ?= \
 
 # Chord Pad Harmonic Mapping UI milestone (V005, Tracker Plus only): Pattern Shift+Note -> Note Edit ->
 # Harmony -> Config, with a Default/Harmony pad-context selector and placeholder demonstration data.
-# NOT in the default list: it is an unaccepted, experimental UI milestone and a new optional feature
-# stays disabled by default until the user approves enabling it. To build it:
-#   make clean && make plus CUSTOM_DEFINES="<default list above> -DMOD_CHORD_PAD_HARMONY"
+# Enabled by default for Tracker Plus in the V005 Makefile target; Original Tracker and Tracker Mini
+# continue to use the shared CUSTOM_DEFINES list without this Tracker Plus-only feature.
 # Details: Chord_Pad_Harmonic_Mapping in the ChatGPT_Prototyping documentation repository.
