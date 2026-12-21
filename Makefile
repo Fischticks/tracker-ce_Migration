@@ -6,6 +6,10 @@ ROOT_DIR      := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 # Export so every recursive firmware build receives the same definitions.
 -include $(ROOT_DIR)/custom-firmware.mk
 export CUSTOM_DEFINES
+
+# V005's defining Harmony feature is enabled for Tracker Plus builds only.
+# Keep Original Tracker and Tracker Mini on the shared CUSTOM_DEFINES baseline.
+PLUS_CUSTOM_DEFINES := $(strip $(filter-out -DMOD_CHORD_PAD_HARMONY,$(CUSTOM_DEFINES)) -DMOD_CHORD_PAD_HARMONY)
 ifneq ($(wildcard $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-gcc),)
   TOOLCHAIN   ?= $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-
 else
@@ -70,6 +74,7 @@ plus:
 		POLYDSP_DIR="$(SYNTH_DIR)"
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
+		CUSTOM_DEFINES="$(PLUS_CUSTOM_DEFINES)" \
 		PLATFORM=IMX PRODUCT=PLUS \
 		POLYUTIL_DIR="$(UTIL_DIR)" \
 		POLYSYNTH_DIR="$(SYNTH_DIR)"
@@ -79,6 +84,7 @@ plus:
 		POLYUTIL_DIR="$(UTIL_DIR)" \
 		POLYSYNTH_DIR="$(SYNTH_DIR)" \
 		PRODUCT=PLUS \
+		CUSTOM_DEFINES="$(PLUS_CUSTOM_DEFINES)" \
 		TARGET_POSTFIX="$(PLUS_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
 	@mkdir -p "$(OUT_DIR)"
@@ -153,6 +159,7 @@ plus-usb-debug:
 		POLYDSP_DIR="$(SYNTH_DIR)"
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
+		CUSTOM_DEFINES="$(PLUS_CUSTOM_DEFINES)" \
 		PLATFORM=IMX PRODUCT=PLUS \
 		POLYUTIL_DIR="$(UTIL_DIR)" \
 		POLYSYNTH_DIR="$(SYNTH_DIR)"
@@ -162,6 +169,7 @@ plus-usb-debug:
 		POLYUTIL_DIR="$(UTIL_DIR)" \
 		POLYSYNTH_DIR="$(SYNTH_DIR)" \
 		PRODUCT=PLUS \
+		CUSTOM_DEFINES="$(PLUS_CUSTOM_DEFINES)" \
 		BUILD_DIR=build-PLUS-usbdebug \
 		CUSTOM_DEFINES="$(CUSTOM_DEFINES) -DUSB_DEBUG_LOG" \
 		TARGET_POSTFIX="$(PLUS_POSTFIX)_usbdebug" \
