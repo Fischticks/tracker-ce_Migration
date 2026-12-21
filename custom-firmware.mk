@@ -35,3 +35,10 @@ CUSTOM_DEFINES ?= \
 # Effect Bus (Bus FX 1-3, Send 1-3, Master FX, input routing, and their screens).
 # Tracker+ only; ignored on Original Tracker and Tracker Mini.
 # Details: docs/migration/effect-bus.md
+
+# Chord Pad Harmonic Mapping UI milestone (V005, Tracker Plus only): Pattern Shift+Note -> Note Edit ->
+# Harmony -> Config, with a Default/Harmony pad-context selector and placeholder demonstration data.
+# NOT in the default list: it is an unaccepted, experimental UI milestone and a new optional feature
+# stays disabled by default until the user approves enabling it. To build it:
+#   make clean && make plus CUSTOM_DEFINES="<default list above> -DMOD_CHORD_PAD_HARMONY"
+# Details: Chord_Pad_Harmonic_Mapping in the ChatGPT_Prototyping documentation repository.

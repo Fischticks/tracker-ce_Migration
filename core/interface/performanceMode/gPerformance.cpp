@@ -1,6 +1,7 @@
 #include "mtSequencer.h"
 #include "performanceEngine.h"
 #include "performanceMode.h"
+#include "performUi.h"
 
 static char* getPerfTrackName(uint8_t track)
 {
@@ -29,61 +30,16 @@ static bool isPerfTrackMuted(uint8_t track)
     }
 }
 
-static const uint16_t framesPlaces[12][4] = {
-    { 11, 31, 62, 391 },          { 11 + 65 * 1, 31, 62, 391 },  { 11 + 65 * 2, 31, 62, 391 },
-    { 11 + 65 * 3, 31, 62, 391 }, { 11 + 65 * 4, 31, 62, 391 },  { 11 + 65 * 5, 31, 62, 391 },
-    { 11 + 65 * 6, 31, 62, 391 }, { 11 + 65 * 7, 31, 62, 391 },  { 11 + 65 * 8, 31, 62, 391 },
-    { 11 + 65 * 9, 31, 62, 391 }, { 11 + 65 * 10, 31, 62, 391 }, { 11 + 65 * 11, 31, 62, 391 },
-};
+static constexpr performUi::ColumnPlaces kFramesPlaces(performUi::kPerformFrameHeight);
 
 void cPerformanceMode::initDisplayControls()
 {
+    // Frame and function-key labels come from the shared Perform-style UI helper
+    // (creation order and values are unchanged from the original inline code).
+    performUi::initColumnFrame(frameData, frameControl, kFramesPlaces);
+    performUi::initFunctionLabels(label, bgLabel);
+
     strControlProperties prop;
-    frameData.placesCount = 12;
-    frameData.startPlace = 0;
-    frameData.places[0] = &framesPlaces[0][0];
-    frameData.places[1] = &framesPlaces[1][0];
-    frameData.places[2] = &framesPlaces[2][0];
-    frameData.places[3] = &framesPlaces[3][0];
-    frameData.places[4] = &framesPlaces[4][0];
-    frameData.places[5] = &framesPlaces[5][0];
-    frameData.places[6] = &framesPlaces[6][0];
-    frameData.places[7] = &framesPlaces[7][0];
-    frameData.places[8] = &framesPlaces[8][0];
-    frameData.places[9] = &framesPlaces[9][0];
-    frameData.places[10] = &framesPlaces[10][0];
-    frameData.places[11] = &framesPlaces[11][0];
-    prop.style = 0;
-    prop.value = 0;
-    prop.colors = nullptr;
-    prop.data = &frameData;
-    frameControl = display.createControl<cFrame>(&prop);
-
-    strControlProperties prop2;
-    for (uint8_t i = 0; i < 8; i++)
-    {
-        prop2.text = (char*)"";
-        prop2.colors = display.getTheme().activeLabelsColors;
-        prop2.style = (controlStyleCenterX | controlStyleCenterY | controlStyleFont3);
-        prop2.x = (800 / 8) * i + (800 / 16);
-        prop2.w = 800 / 8 - 6;
-        prop2.y = 424;
-        prop2.h = 55;
-        prop2.value = 1;
-
-        label[i] = display.createControl<cLabel>(&prop2);
-    }
-
-    prop2.text = nullptr;
-    prop2.colors = nullptr;
-    prop2.value = 255;
-    prop2.style = controlStyleNoTransparency;
-    prop2.x = 0;
-    prop2.w = 800;
-    prop2.y = 425;
-    prop2.h = 54;
-    bgLabel = display.createControl<cBgLabel>(&prop2);
-
     for (uint8_t i = 0; i < 12; i++)
     {
         prop.data = nullptr;
@@ -104,15 +60,11 @@ void cPerformanceMode::initDisplayControls()
         multiLabelData[i].text[3] = &fxValuesText[i][3][0];
         multiLabelData[i].text[4] = &fxValuesText[i][4][0];
 
-        prop.style = (controlStyleCenterX | controlStyleFont2 | controlStyleBackground |
-                      (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0));
-        prop.x = 42 + 65 * i;
-        prop.y = 34;
-        prop.colors = display.getTheme().perfValueNormalMLabelColors;
-        prop.w = 62;
+        value1Label[i] = performUi::createColumnLabel(i, 34, 174 + 210 + 5, &multiLabelData[i]);
+        // The original inline code left these on `prop`, and the next column's FX-name label was
+        // created with them; keep that exactly.
+        prop.w = performUi::kColumnWidth;
         prop.h = 174 + 210 + 5;
-        prop.data = &multiLabelData[i];
-        value1Label[i] = display.createControl<cMultiLabel>(&prop);
     }
 }
 

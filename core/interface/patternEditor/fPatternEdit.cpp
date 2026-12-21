@@ -15,6 +15,9 @@
 #ifdef MOD_INSTRUMENT_KITS
 #include "kitMode/kitMode.h"
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+#include "harmony/harmonyPadContext.h"
+#endif
 #include "core/interfaceMenuPopup.h"
 #include "core/interfacePopups.h"
 #include "core/songTimer.h"
@@ -2270,6 +2273,47 @@ void functEncoder(int16_t value)
     PTE->refreshPattern();
 }
 
+#ifdef MOD_CHORD_PAD_HARMONY
+// Shift + Note (either press order) opens the Harmony Note Edit screen on Tracker Plus. The chord is
+// only taken in the plain Pattern context: not while a fill popup, the keyboard popup, the
+// under-screen selection buttons, Kit Mode's Pattern overlay or the name keyboard owns the buttons.
+static bool openHarmonyShortcut()
+{
+#ifdef TRACKER_MINI
+    return false;
+#else
+    if (PTE->fillState != 0 || PTE->selectedPlace >= 0 || PTE->keyboardManager.getState() ||
+        mtPopups.isNoteKeyboardPopupActive())
+    {
+        return false;
+    }
+#ifdef MOD_INSTRUMENT_KITS
+    if (kitMode.isPatternModeActive())
+    {
+        return false;
+    }
+#endif
+    // Note was pressed first: its ordinary press already ran, so undo what it left behind that would
+    // otherwise outlive this screen: the mic/volume view toggle, the held step-button state (it would
+    // raise the Note popup later, because Note's release never reaches Pattern) and an open popup.
+    if (PTE->toggledMicVolOnPress)
+    {
+        PTE->isMicVolView = !PTE->isMicVolView;
+        PTE->toggledMicVolOnPress = false;
+    }
+    PTE->setStepButtonState(0, 0);
+    if (mtPopups.getStepPopupState() != stepPopupNone)
+    {
+        PTE->insertOnPopupHideDisabled = 1; // hiding must not write data into the pattern
+        PTE->cancelPopups();
+        PTE->insertOnPopupHideDisabled = 0;
+    }
+    PTE->eventFunct(eventActivateHarmony, PTE, nullptr, nullptr);
+    return true;
+#endif
+}
+#endif
+
 static void functShift(uint8_t state)
 {
 #ifdef MOD_INSTRUMENT_KITS
@@ -2290,6 +2334,12 @@ static void functShift(uint8_t state)
 
     if (state == buttonPress)
     {
+#ifdef MOD_CHORD_PAD_HARMONY
+        if (PTE->buttons->isButtonPressed(interfaceButtonNote) && openHarmonyShortcut())
+        {
+            return;
+        }
+#endif
         if (mtPopups.getStepPopupState() !=
             stepPopupNone) // ukrywa popup nuta...fx jesli jest wyswietlany
         {
@@ -2791,6 +2841,12 @@ static void functNote(uint8_t state)
 {
     if (state == buttonPress)
     {
+#ifdef MOD_CHORD_PAD_HARMONY
+        if (PTE->buttons->isButtonPressed(interfaceButtonShift) && openHarmonyShortcut())
+        {
+            return;
+        }
+#endif
         PTE->toggledMicVolOnPress = false;
         if (PTE->editParam == cPatternEditor::EditNote && PTE->fillState == 0 &&
             PTE->patternViewMode == 0 && !PTE->buttons->isButtonPressed(interfaceButtonPattern) &&
@@ -4862,6 +4918,18 @@ static void setSelectionFxTypeFromPad(uint8_t fxIndex, uint8_t pad)
     sequencer.setSelectionFxType(fxIndex, interfaceGlobals.fxIDs[pad]);
 }
 
+// Pad -> note for the two Pattern note contexts (playing, and note entry). Default mode returns the
+// unchanged stock mapping; the Harmony pad context is selected only here and in the Harmony module.
+static uint8_t padNoteForContext(uint8_t pad, bool isBeatSlice)
+{
+    const uint8_t stockNote = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
+#ifdef MOD_CHORD_PAD_HARMONY
+    return harmonyPad::resolveNote(harmonyPad::mode(), pad, isBeatSlice, stockNote);
+#else
+    return stockNote;
+#endif
+}
+
 static void functPads(uint8_t pad, uint8_t state, int16_t velo)
 {
     (void)velo;
@@ -4922,7 +4990,7 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
           mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
           mtProject.instrument[mtProject.values.lastUsedInstrument].playMode == playModeBeatSlice;
 
-        uint8_t noteToPlay = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
+        uint8_t noteToPlay = padNoteForContext(pad, isBeatSlice);
 
         if (PTE->editParam == cPatternEditor::EditInstr)
         {
@@ -4970,7 +5038,7 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
                   mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
                   mtProject.instrument[mtProject.values.lastUsedInstrument].playMode ==
                     playModeBeatSlice;
-                uint8_t noteFromPad = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
+                uint8_t noteFromPad = padNoteForContext(pad, isBeatSlice);
                 if (sequencer.isRec())
                 {
                     sendSelection();

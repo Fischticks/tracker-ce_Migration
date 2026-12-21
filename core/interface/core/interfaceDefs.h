@@ -278,6 +278,9 @@ enum interfaceEvents
 #ifdef MOD_INSTRUMENT_KITS
     eventActivateKitMode,
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+    eventActivateHarmony,
+#endif
 
     interfaceEventsCount
 };

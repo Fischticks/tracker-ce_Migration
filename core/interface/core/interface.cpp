@@ -28,6 +28,9 @@
 #ifdef MOD_INSTRUMENT_KITS
 #include "kitMode/kitMode.h"
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+#include "harmony/harmony.h"
+#endif
 #include "songEditor/songEditor.h"
 
 #include "fileManager.h"
@@ -727,6 +730,14 @@ void interfaceEnvents(uint8_t event, void* param1, void* param2, void* param3)
         {
             mtInterface.deactivateModule((hModule)param1);
             mtInterface.activateModule(&kitMode, param2 == nullptr ? 0 : *((uint8_t*)param2));
+            break;
+        }
+#endif
+#ifdef MOD_CHORD_PAD_HARMONY
+        case eventActivateHarmony:
+        {
+            mtInterface.deactivateModule((hModule)param1);
+            mtInterface.activateModule(&harmony, 0);
             break;
         }
 #endif
