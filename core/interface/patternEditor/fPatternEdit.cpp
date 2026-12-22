@@ -16,7 +16,7 @@
 #include "kitMode/kitMode.h"
 #endif
 #ifdef MOD_CHORD_PAD_HARMONY
-#include "harmony/harmonyPadContext.h"
+#include "harmony/harmonyModel.h"
 #endif
 #include "core/interfaceMenuPopup.h"
 #include "core/interfacePopups.h"
@@ -4924,7 +4924,8 @@ static uint8_t padNoteForContext(uint8_t pad, bool isBeatSlice)
 {
     const uint8_t stockNote = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
 #ifdef MOD_CHORD_PAD_HARMONY
-    return harmonyPad::resolveNote(harmonyPad::mode(), pad, isBeatSlice, stockNote);
+    return harmonyPad::resolveNote(harmonyPad::mode(), pad, isBeatSlice, stockNote,
+                                     harmonyModel::noteGrid());
 #else
     return stockNote;
 #endif
