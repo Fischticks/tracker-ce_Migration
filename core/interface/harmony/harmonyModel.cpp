@@ -1,147 +1,147 @@
 #ifdef MOD_CHORD_PAD_HARMONY
-
 #include "harmony/harmonyModel.h"
-
 #include <stdio.h>
-#include <string.h>
-
 #ifdef PLATFORM_IMX
 #include <cr_section_macros.h>
 #include <new>
 #endif
-
-namespace harmonyModel
-{
-namespace
-{
+namespace harmonyModel {
+namespace {
 #ifdef PLATFORM_IMX
-// The optimizer workspace is approximately 30 KB. Keep it in external SDRAM,
-// not the small DTC/stack region. It is placement-constructed on first use.
-__NOINIT(EXTERNAL_RAM) uint8_t workspaceRaw[sizeof(harmonyEngine::Workspace)]
-  __attribute__((aligned(8)));
+__NOINIT(EXTERNAL_RAM) uint8_t workspaceRaw[sizeof(harmonyEngine::Workspace)] __attribute__((aligned(8)));
 bool workspaceInitialized = false;
-
-harmonyEngine::Workspace& workspace()
-{
-    return *reinterpret_cast<harmonyEngine::Workspace*>(workspaceRaw);
-}
+harmonyEngine::Workspace& workspace() { return *reinterpret_cast<harmonyEngine::Workspace*>(workspaceRaw); }
 #else
-// Host-test storage. Firmware Tracker Plus builds use the external-SDRAM block above.
 harmonyEngine::Workspace hostWorkspace;
-harmonyEngine::Workspace& workspace()
-{
-    return hostWorkspace;
-}
+harmonyEngine::Workspace& workspace() { return hostWorkspace; }
 #endif
-
+Settings currentSettings;
+Settings generatedSettings;
 harmonyEngine::Result currentResult;
 harmonyPad::NoteGrid currentGrid;
 char currentLabels[harmonyEngine::kMaxPositions][24] = {};
+char seedText[12] = {};
+char spanText[12] = {};
 bool generated = false;
 bool attempted = false;
+bool settingsDirty = true;
 harmonyEngine::Status generationStatus = harmonyEngine::Status::InvalidParam;
 uint32_t nextSeed = 1;
 uint32_t usedSeed = 0;
-
-} // namespace
-
-void initialize()
-{
+bool sameSettings(const Settings& a, const Settings& b) {
+    return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
+           a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high;
+}
+const char* qualityName(harmonyEngine::Quality q) {
+    using harmonyEngine::Quality;
+    switch (q) {
+        case Quality::Major: return "Major";
+        case Quality::Minor: return "Minor";
+        case Quality::Diminished: return "Diminished";
+        case Quality::Augmented: return "Augmented";
+        case Quality::Sus4: return "Sus4";
+        case Quality::Maj7: return "Maj7";
+        case Quality::Dom7: return "Dom7";
+        case Quality::Min7: return "Min7";
+        case Quality::HalfDim7: return "Half-dim7";
+        case Quality::Dim7: return "Dim7";
+        case Quality::MinMaj7: return "MinMaj7";
+        default: return "?";
+    }
+}
+}
+void initialize() {
 #ifdef PLATFORM_IMX
-    if (!workspaceInitialized)
-    {
+    if (!workspaceInitialized) {
         new (workspaceRaw) harmonyEngine::Workspace();
         workspaceInitialized = true;
     }
 #endif
 }
-
-harmonyEngine::Status generate()
-{
+harmonyEngine::Status generate() {
     initialize();
-
     harmonyEngine::Request request;
-    request.generator.key = { 0, harmonyEngine::Scale::Major };
+    request.generator.key = {currentSettings.key, static_cast<harmonyEngine::Scale>(currentSettings.scale)};
     request.generator.length = harmonyEngine::kMaxPositions;
-    request.generator.adventurousness = 2;
+    request.generator.adventurousness = currentSettings.adventurousness;
     request.generator.seed = nextSeed++;
     request.voicing = harmonyEngine::VoicingParams();
-
-    // Generate into a temporary result. A failed attempt must never replace a
-    // previously valid progression with partial or empty output.
+    request.voicing.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
+    request.voicing.low = currentSettings.low;
+    request.voicing.high = currentSettings.high;
     harmonyEngine::Result candidate;
-    const harmonyEngine::Status status =
-      harmonyEngine::generate(request, workspace(), candidate);
-
+    const harmonyEngine::Status status = harmonyEngine::generate(request, workspace(), candidate);
     attempted = true;
     generationStatus = status;
     usedSeed = request.generator.seed;
-
-    if (status != harmonyEngine::Status::Ok)
-    {
-        return status;
-    }
-
+    if (status != harmonyEngine::Status::Ok) return status;
     currentResult = candidate;
     currentGrid.valid = true;
-    for (uint8_t column = 0; column < harmonyEngine::kMaxPositions; ++column)
-    {
-        for (uint8_t voice = 0; voice < harmonyEngine::kVoices; ++voice)
-        {
-            currentGrid.notes[column][voice] = currentResult.voicing[column].notes[voice];
-        }
-        harmonyEngine::romanName(currentResult.progression.chords[column],
-                                 currentResult.progression.key,
-                                 currentLabels[column],
-                                 sizeof(currentLabels[column]));
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v)
+            currentGrid.notes[c][v] = currentResult.voicing[c].notes[v];
+        harmonyEngine::romanName(currentResult.progression.chords[c], currentResult.progression.key,
+                                 currentLabels[c], sizeof(currentLabels[c]));
     }
-
+    generatedSettings = currentSettings;
+    settingsDirty = false;
     generated = true;
     return status;
 }
-
-bool hasGenerated()
-{
-    return generated;
+Settings getSettings() { return currentSettings; }
+bool setSettings(const Settings& s) {
+    if (s.key >= 12 || s.scale > 1 || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
+        s.low >= s.high || s.high > 127) return false;
+    currentSettings = s;
+    settingsDirty = !generated || !sameSettings(currentSettings, generatedSettings);
+    return true;
 }
-
-bool hasAttempted()
-{
-    return attempted;
+bool hasGenerated() { return generated; }
+bool hasAttempted() { return attempted; }
+harmonyEngine::Status lastStatus() { return generationStatus; }
+uint32_t lastSeed() { return usedSeed; }
+const char* statusLabel() {
+    if (!generated) return attempted ? harmonyEngine::statusName(generationStatus) : "Not generated";
+    if (generationStatus != harmonyEngine::Status::Ok) return "Failed; previous kept";
+    return settingsDirty ? "Needs Generate" : "Ready";
 }
-
-harmonyEngine::Status lastStatus()
-{
-    return generationStatus;
+const char* seedLabel() {
+    if (!attempted) return "--";
+    snprintf(seedText, sizeof(seedText), "%lu", static_cast<unsigned long>(usedSeed));
+    return seedText;
 }
-
-uint32_t lastSeed()
-{
-    return usedSeed;
+const harmonyPad::NoteGrid& noteGrid() { return currentGrid; }
+uint8_t noteAt(uint8_t c, uint8_t v) {
+    if (!generated || c >= harmonyEngine::kMaxPositions || v >= harmonyEngine::kVoices) return 0;
+    return currentGrid.notes[c][v];
 }
-
-const harmonyPad::NoteGrid& noteGrid()
-{
-    return currentGrid;
+const char* chordLabel(uint8_t c) {
+    return (!generated || c >= harmonyEngine::kMaxPositions) ? "--" : currentLabels[c];
 }
-
-uint8_t noteAt(uint8_t column, uint8_t voice)
-{
-    if (!generated || column >= harmonyEngine::kMaxPositions || voice >= harmonyEngine::kVoices)
-    {
-        return 0;
+const char* qualityLabel(uint8_t c) {
+    return (!generated || c >= harmonyEngine::kMaxPositions) ? "--" : qualityName(currentResult.progression.chords[c].quality);
+}
+const char* functionLabel(uint8_t c) {
+    return (!generated || c >= harmonyEngine::kMaxPositions) ? "--" :
+           harmonyEngine::functionName(currentResult.progression.chords[c].function);
+}
+const char* spanLabel(uint8_t c) {
+    if (!generated || c >= harmonyEngine::kMaxPositions) return "--";
+    const uint8_t* n = currentResult.voicing[c].notes;
+    snprintf(spanText, sizeof(spanText), "%u st", static_cast<unsigned>(n[3] - n[0]));
+    return spanText;
+}
+const char* noteRoleLabel(uint8_t c, uint8_t v) {
+    if (!generated || c >= harmonyEngine::kMaxPositions || v >= harmonyEngine::kVoices) return "--";
+    uint8_t roles[12];
+    harmonyEngine::chordRoles(currentResult.progression.chords[c], roles);
+    const uint8_t role = roles[currentResult.voicing[c].notes[v] % 12];
+    switch (role) {
+        case 3: return "Required";
+        case 2: return "Preferred";
+        case 1: return "Optional";
+        default: return "Excluded";
     }
-    return currentGrid.notes[column][voice];
 }
-
-const char* chordLabel(uint8_t column)
-{
-    if (!generated || column >= harmonyEngine::kMaxPositions)
-    {
-        return "--";
-    }
-    return currentLabels[column];
 }
-} // namespace harmonyModel
-
-#endif // MOD_CHORD_PAD_HARMONY
+#endif

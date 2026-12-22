@@ -199,6 +199,7 @@ void cHarmony::showFunctionLabels()
             text[1] = "Group +";
             text[2] = "Chord -";
             text[3] = "Chord +";
+            text[5] = "Generate";
             break;
     }
     text[7] = "Back";
@@ -227,7 +228,7 @@ void cHarmony::showNoteEdit()
                            harmonyMode ? "The 4 x 12 pads play the generated progression."
                                        : "The pads keep the standard Tracker note mapping.");
     display.setControlText(descLine[1],
-                           harmonyMode ? "Use Generate on the Harmony screen to create or reroll it."
+                           harmonyMode ? "Set generation options in Config, then press Generate."
                                        : "Select Harmony to change the project-wide pad context.");
     display.setControlText(hintLine, "Edit opens the Harmony screen without changing the pad context.");
 
@@ -292,7 +293,8 @@ void cHarmony::refreshInfoLine()
         {
             snprintf(infoText,
                      sizeof(infoText),
-                     "Pad context: %s    Column %d: %s",
+                     "%s  Pad: %s  Col %d: %s",
+                     harmonyModel::statusLabel(),
                      harmonyMode ? "Harmony" : "Default",
                      cfg.column + 1,
                      harmonyModel::chordLabel(cfg.column));
@@ -302,9 +304,8 @@ void cHarmony::refreshInfoLine()
     {
         snprintf(infoText,
                  sizeof(infoText),
-                 "%s    Column %d: %s",
-                 harmonyModel::hasGenerated() ? "Config controls are still placeholders"
-                                              : "Generate a progression to begin",
+                 "Status: %s  Col %d: %s",
+                 harmonyModel::statusLabel(),
                  cfg.column + 1,
                  harmonyModel::chordLabel(cfg.column));
     }
@@ -339,16 +340,17 @@ void cHarmony::refreshConfigFields()
                     break;
                 case harmonyConfig::Special::SelectedNotePitch:
                 {
-                    // Row field of the same group picks which voice (1 = lowest) is shown.
-                    const uint8_t rowIdx = cfg.value[g * harmonyConfig::kFieldsPerGroup + 0];
-                    valueText = harmonyModel::hasGenerated()
-                                  ? noteName(harmonyModel::noteAt(cfg.column, rowIdx))
-                                  : "--";
+                    const uint8_t rowIdx = cfg.value[18];
+                    valueText = harmonyModel::hasGenerated() ? noteName(harmonyModel::noteAt(cfg.column, rowIdx)) : "--";
                     break;
                 }
-                case harmonyConfig::Special::ReadOnly:
-                    valueText = field.values[0];
-                    break;
+                case harmonyConfig::Special::GenerationStatus: valueText = harmonyModel::statusLabel(); break;
+                case harmonyConfig::Special::GenerationSeed: valueText = harmonyModel::seedLabel(); break;
+                case harmonyConfig::Special::SelectedChordQuality: valueText = harmonyModel::qualityLabel(cfg.column); break;
+                case harmonyConfig::Special::SelectedChordFunction: valueText = harmonyModel::functionLabel(cfg.column); break;
+                case harmonyConfig::Special::SelectedSpan: valueText = harmonyModel::spanLabel(cfg.column); break;
+                case harmonyConfig::Special::SelectedNoteRole: valueText = harmonyModel::noteRoleLabel(cfg.column, cfg.value[18]); break;
+                case harmonyConfig::Special::ReadOnly: valueText = field.values[0]; break;
                 case harmonyConfig::Special::None:
                     valueText = field.values[cfg.value[g * harmonyConfig::kFieldsPerGroup + f]];
                     break;

@@ -13,11 +13,12 @@
 // One module owning three screens, entered from Pattern with Shift + Note:
 //   Note Edit  - the Default / Harmony pad-context selector and an Edit key.
 //   Harmony    - Perform-style 4 x 12 overview backed by an explicitly generated engine result.
-//   Config     - grouped placeholder controls; these do not yet configure the engine.
+//   Config     - functional key/scale, adventurousness, voice-leading and pitch-range controls,
+//                plus read-only progression/chord/note diagnostics.
 // Back returns Config -> Harmony -> Note Edit -> the originating Pattern screen. It reuses only the
 // presentation layer of the Perform screen (performUi); it shares no Performance state or behaviour.
-// Generated data and settings are runtime-only in this milestone. User source-progression editing,
-// project persistence, and full Config-to-engine wiring remain future integration work.
+// Generated data and settings are runtime-only. User source-progression editing, local harmonic/note
+// overrides, and project persistence remain future integration work.
 class cHarmony : public ModuleBase
 {
   public:
@@ -43,6 +44,7 @@ class cHarmony : public ModuleBase
     void onPad(uint8_t pad, uint8_t state);
     void releaseAllPads();
     void selectMode(harmonyPad::Mode mode);
+    void applyConfigSettings();
 
     // ---- display ----
     void showScreen();

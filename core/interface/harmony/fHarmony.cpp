@@ -35,6 +35,7 @@ void cHarmony::start(uint32_t options)
     (void)options;
     moduleRefresh = 1;
     harmonyModel::initialize();
+    applyConfigSettings();
     screen = screenNoteEdit; // always entered through Shift + Note, which lands on Note Edit
 
     for (uint8_t pad = 0; pad < harmonyPad::kPads; ++pad)
@@ -111,6 +112,18 @@ void cHarmony::selectMode(harmonyPad::Mode mode)
     showNoteEdit();
 }
 
+void cHarmony::applyConfigSettings()
+{
+    harmonyModel::Settings settings;
+    settings.key = cfg.value[3];
+    settings.scale = cfg.value[4];
+    settings.adventurousness = cfg.value[6];
+    settings.voiceLeadingFreedom = cfg.value[9];
+    settings.low = harmonyConfig::lowPitchValue(cfg.value[12]);
+    settings.high = harmonyConfig::highPitchValue(cfg.value[13]);
+    harmonyModel::setSettings(settings);
+}
+
 // ------------------------------------------------------------------------------------------------
 // Input. Buttons pressed on one screen are routed by `screen`; the 48 pads are performance controls
 // on every screen and never navigate.
@@ -163,6 +176,11 @@ void cHarmony::onFunction(uint8_t button)
                 refreshConfigFields();
                 refreshInfoLine();
             }
+            else if (button == 5)
+            {
+                harmonyModel::generate();
+                showScreen();
+            }
             break;
     }
 }
@@ -194,7 +212,9 @@ void cHarmony::onUpDown(int8_t direction)
         // Tracker convention (as in Shift + Pattern): Up raises the value, Down lowers it.
         if (harmonyConfig::changeValue(cfg, direction))
         {
+            applyConfigSettings();
             refreshConfigFields();
+            refreshInfoLine();
         }
     }
 }
@@ -213,7 +233,11 @@ void cHarmony::onEncoder(int16_t value)
             break;
         case screenConfig:
             if (harmonyConfig::changeValue(cfg, value))
+            {
+                applyConfigSettings();
                 refreshConfigFields();
+                refreshInfoLine();
+            }
             break;
     }
 }

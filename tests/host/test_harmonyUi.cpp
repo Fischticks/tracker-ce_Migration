@@ -81,27 +81,54 @@ int main()
 
     // --- integrated engine/model smoke test ---------------------------------------------------
     CHECK(!harmonyModel::hasGenerated());
+    CHECK(strcmp(harmonyModel::statusLabel(), "Not generated") == 0);
+    harmonyModel::Settings settings = harmonyModel::getSettings();
+    CHECK(settings.key == 0 && settings.scale == 0);
+    CHECK(settings.adventurousness == 2 && settings.voiceLeadingFreedom == 2);
+    CHECK(settings.low == 36 && settings.high == 84);
     CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
-    CHECK(harmonyModel::hasGenerated());
-    CHECK(harmonyModel::noteGrid().valid);
+    CHECK(harmonyModel::hasGenerated() && harmonyModel::noteGrid().valid);
+    CHECK(strcmp(harmonyModel::statusLabel(), "Ready") == 0);
+    const uint32_t firstSeed = harmonyModel::lastSeed();
     for (uint8_t c = 0; c < kColumns; ++c)
     {
-        CHECK(harmonyModel::chordLabel(c) != nullptr);
         CHECK(harmonyModel::chordLabel(c)[0] != 0);
+        CHECK(harmonyModel::qualityLabel(c)[0] != 0);
+        CHECK(harmonyModel::functionLabel(c)[0] != 0);
+        CHECK(harmonyModel::spanLabel(c)[0] != 0);
         uint8_t previous = 0;
         for (uint8_t v = 0; v < kRows; ++v)
         {
             const uint8_t note = harmonyModel::noteAt(c, v);
             CHECK(note > previous);
             previous = note;
+            CHECK(harmonyModel::noteRoleLabel(c, v)[0] != 0);
         }
     }
+    settings.key = 7; settings.scale = 1; settings.adventurousness = 4;
+    settings.voiceLeadingFreedom = 1; settings.low = 43; settings.high = 79;
+    CHECK(harmonyModel::setSettings(settings));
+    CHECK(strcmp(harmonyModel::statusLabel(), "Needs Generate") == 0);
+    CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+    CHECK(harmonyModel::lastSeed() == firstSeed + 1);
+    CHECK(strcmp(harmonyModel::statusLabel(), "Ready") == 0);
+    for (uint8_t c = 0; c < kColumns; ++c)
+    {
+        uint8_t previous = 0;
+        for (uint8_t v = 0; v < kRows; ++v)
+        {
+            const uint8_t note = harmonyModel::noteAt(c, v);
+            CHECK(note >= 43 && note <= 79 && note > previous);
+            previous = note;
+        }
+    }
+    settings.high = 42;
+    CHECK(!harmonyModel::setSettings(settings));
     for (uint8_t pad = 0; pad < kPads; ++pad)
     {
         uint8_t c = 0, v = 0;
         CHECK(padToCell(pad, c, v));
-        CHECK(resolveNote(Mode::Harmony, pad, false, 60, harmonyModel::noteGrid()) ==
-              harmonyModel::noteAt(c, v));
+        CHECK(resolveNote(Mode::Harmony, pad, false, 60, harmonyModel::noteGrid()) == harmonyModel::noteAt(c, v));
     }
 
     // --- Config navigation model ----------------------------------------------------------------
@@ -122,6 +149,7 @@ int main()
 
     State s;
     CHECK(s.focus == 0 && s.column == 0);
+    CHECK(s.value[6] == 2 && s.value[9] == 2 && s.value[13] == 2);
     moveFocus(s, -1);
     CHECK(s.focus == 0);
     for (int i = 0; i < 100; ++i)
@@ -145,15 +173,14 @@ int main()
     CHECK(s.column == kColumns - 1);
 
     s = State();
-    s.focus = 1;
-    CHECK(!isEditable(1));
-    CHECK(!changeValue(s, 1) && s.value[1] == 0);
     s.focus = 0;
-    CHECK(isEditable(0));
-    CHECK(changeValue(s, 1) && s.value[0] == 1);
-    CHECK(changeValue(s, 50) && s.value[0] == field(0).count - 1);
+    CHECK(!isEditable(0) && !changeValue(s, 1));
+    s.focus = 3;
+    CHECK(isEditable(3));
+    CHECK(changeValue(s, 1) && s.value[3] == 1);
+    CHECK(changeValue(s, 50) && s.value[3] == field(3).count - 1);
     CHECK(!changeValue(s, 1));
-    CHECK(changeValue(s, -100) && s.value[0] == 0);
+    CHECK(changeValue(s, -100) && s.value[3] == 0);
     CHECK(!changeValue(s, -1));
     for (uint8_t g = 0; g < kGroups; ++g)
         CHECK(group(g).title != nullptr);
