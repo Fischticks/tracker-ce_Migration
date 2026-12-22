@@ -44,6 +44,7 @@ constexpr uint16_t kCfgTop = kConfigInfoY + 24;
 constexpr uint16_t kCfgBottom = 410;
 constexpr uint16_t kCfgRowHeight = (kCfgBottom - kCfgTop) / 2;
 constexpr uint16_t kCfgGroupWidth = 3 * performUi::kColumnPitch - 3;
+constexpr uint16_t kCfgLabelWidth = (kCfgGroupWidth - 18) / 2;
 
 const char* noteName(uint8_t note)
 {
@@ -67,6 +68,8 @@ void cHarmony::initDisplayControls()
         strControlProperties chord;
         chord.style = controlStyleCenterX | controlStyleCenterY | controlStyleFont2 |
                       controlStyleVerticalText | controlStyleBackground;
+        chord.data = nullptr;
+        chord.value = 0;
         chord.x = 42 + performUi::kColumnPitch * i;
         chord.y = kChordY;
         chord.w = performUi::kColumnWidth;
@@ -118,7 +121,7 @@ void cHarmony::initDisplayControls()
 
         prop.colors = display.getTheme().perfValueNormalMLabelColors;
         prop.y = y0;
-        prop.w = kCfgGroupWidth;
+        prop.w = kCfgLabelWidth;
         prop.h = kCfgRowHeight;
         prop.text = nullptr;
 
@@ -128,7 +131,7 @@ void cHarmony::initDisplayControls()
         cfgName[g] = display.createControl<cMultiLabel>(&prop);
 
         prop.style = controlStyleFont2 | controlStyleRightX;
-        prop.x = x0 + kCfgGroupWidth - 6;
+        prop.x = x0 + kCfgGroupWidth - 6 - kCfgLabelWidth;
         prop.data = &v;
         cfgValue[g] = display.createControl<cMultiLabel>(&prop);
     }
@@ -395,7 +398,7 @@ void cHarmony::refreshConfigFields()
 
 void cHarmony::showConfig()
 {
-    // The same chord-label strip as Harmony, with the note rows left empty.
+    // Reuse the same chord-label controls, but keep the note-grid controls hidden.
     refreshColumns(false);
     showColumnFocus();
     refreshConfigFields();
