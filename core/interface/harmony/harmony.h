@@ -65,10 +65,14 @@ class cHarmony : public ModuleBase
     hControl bgLabel = -1;
     hControl frameControl = -1;
     strFrameData frameData;
-    hControl columnLabel[performUi::kColumns];
+    hControl chordLabel[performUi::kColumns];
+    hControl noteColumn[performUi::kColumns];
+    strFrameData configFrameData;
+    hControl configFrameControl = -1;
 
-    // Harmony / Config shared info line below the columns
+    // Harmony status line below the note grid; Config status line below the chord strip.
     hControl infoLabel = -1;
+    hControl configInfoLabel = -1;
     char infoText[64] = {};
 
     // Note Edit body
