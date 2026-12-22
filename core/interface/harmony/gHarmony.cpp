@@ -16,7 +16,7 @@ namespace
 // constructed in initDisplayControls(), so the NOINIT section never needs a static initializer.
 struct UiData
 {
-    strMultiLabelData column[performUi::kColumns];
+    strMultiLabelData notes[performUi::kColumns];
     strMultiLabelData cfgName[harmonyConfig::kGroups];
     strMultiLabelData cfgValue[harmonyConfig::kGroups];
 };
@@ -29,15 +29,20 @@ UiData& ui()
     return *reinterpret_cast<UiData*>(uiRaw);
 }
 
-// Same frame rectangles as Perform but shorter columns (chord strip + four note rows).
-constexpr uint16_t kColumnY = 34;
-constexpr uint16_t kColumnHeight = 300;
-constexpr uint16_t kStripHeight = kColumnHeight / 5; // the multi-line control's top "CC" row
-constexpr uint16_t kColumnYOffset = 40;              // centres the chord label inside the strip
-constexpr performUi::ColumnPlaces kHarmonyPlaces(kColumnHeight + 3);
+// The chord labels are independent, compact Perform-style vertical controls. Harmony's
+// four note rows begin immediately below them; Config keeps only the label strip visible.
+constexpr uint16_t kChordY = 34;
+constexpr uint16_t kChordHeight = 52;
+constexpr uint16_t kNoteY = kChordY + kChordHeight;
+constexpr uint16_t kNoteHeight = 244;
+constexpr uint16_t kHarmonyFrameHeight = kNoteY + kNoteHeight - performUi::kFrameY;
+constexpr performUi::ColumnPlaces kHarmonyPlaces(kHarmonyFrameHeight);
+constexpr performUi::ColumnPlaces kConfigPlaces(kChordHeight + 3);
 
-constexpr uint16_t kCfgTop = kColumnY + kStripHeight; // below the shared chord-label strip
-constexpr uint16_t kCfgRowHeight = (kColumnHeight - kStripHeight) / 2;
+constexpr uint16_t kConfigInfoY = kChordY + kChordHeight + 2;
+constexpr uint16_t kCfgTop = kConfigInfoY + 24;
+constexpr uint16_t kCfgBottom = 410;
+constexpr uint16_t kCfgRowHeight = (kCfgBottom - kCfgTop) / 2;
 constexpr uint16_t kCfgGroupWidth = 3 * performUi::kColumnPitch - 3;
 
 const char* noteName(uint8_t note)
@@ -50,32 +55,50 @@ void cHarmony::initDisplayControls()
 {
     new (uiRaw) UiData();
 
-    // Shared Perform-style frame and function-key row.
+    // Separate selection frames keep the Config highlight confined to the compact strip.
     performUi::initColumnFrame(frameData, frameControl, kHarmonyPlaces);
+    performUi::initColumnFrame(configFrameData, configFrameControl, kConfigPlaces);
     performUi::initFunctionLabels(label, bgLabel);
 
-    // Twelve Perform-style progression columns: top row = chord label, then four note rows.
+    // The chord-name strip is a separate set of compact vertical labels, matching Perform's
+    // column pitch, vertical-text convention, dark value background and selection treatment.
     for (uint8_t i = 0; i < performUi::kColumns; ++i)
     {
-        strMultiLabelData& d = ui().column[i];
-        d.textLinesCount = 5;
+        strControlProperties chord;
+        chord.style = controlStyleCenterX | controlStyleCenterY | controlStyleFont2 |
+                      controlStyleVerticalText | controlStyleBackground;
+        chord.x = 42 + performUi::kColumnPitch * i;
+        chord.y = kChordY;
+        chord.w = performUi::kColumnWidth;
+        chord.h = kChordHeight;
+        chord.colors = display.getTheme().perfValueNormalMLabelColors;
+        chord.text = const_cast<char*>(harmonyPad::demoColumn(i).label);
+        chordLabel[i] = display.createControl<cLabel>(&chord);
+
+        strMultiLabelData& d = ui().notes[i];
+        d.textLinesCount = harmonyPad::kRows;
         d.yForFxTextHole = 0;
         d.xOffset = 0;
-        d.yOffset = kColumnYOffset;
-        columnLabel[i] = performUi::createColumnLabel(i, kColumnY, kColumnHeight, &d);
+        d.yOffset = 0;
+        noteColumn[i] = performUi::createColumnLabel(i, kNoteY, kNoteHeight, &d);
     }
 
     strControlProperties prop;
 
-    // Info line under the columns (Harmony and Config).
+    // Harmony's status line sits below the complete note grid. Config has a compact status
+    // line immediately below the chord strip, leaving the remaining screen for parameters.
     prop.style = controlStyleCenterX | controlStyleCenterY | controlStyleFont2;
     prop.colors = display.getTheme().activeLabelsColors;
     prop.x = 400;
-    prop.y = kColumnY + kColumnHeight + 14;
+    prop.y = kNoteY + kNoteHeight + 8;
     prop.w = 780;
     prop.h = 60;
     prop.text = infoText;
     infoLabel = display.createControl<cLabel>(&prop);
+
+    prop.y = kConfigInfoY;
+    prop.h = 24;
+    configInfoLabel = display.createControl<cLabel>(&prop);
 
     // Config fields: seven groups in a 4 x 2 arrangement over the lower area, each three columns wide.
     for (uint8_t g = 0; g < harmonyConfig::kGroups; ++g)
@@ -144,9 +167,14 @@ void cHarmony::initDisplayControls()
 void cHarmony::hideAllScreenControls()
 {
     display.setControlHide(frameControl);
+    display.setControlHide(configFrameControl);
     for (uint8_t i = 0; i < performUi::kColumns; ++i)
-        display.setControlHide(columnLabel[i]);
+    {
+        display.setControlHide(chordLabel[i]);
+        display.setControlHide(noteColumn[i]);
+    }
     display.setControlHide(infoLabel);
+    display.setControlHide(configInfoLabel);
     for (uint8_t g = 0; g < harmonyConfig::kGroups; ++g)
     {
         display.setControlHide(cfgName[g]);
@@ -245,27 +273,43 @@ void cHarmony::refreshColumns(bool withNotes)
 {
     for (uint8_t i = 0; i < performUi::kColumns; ++i)
     {
-        strMultiLabelData& d = ui().column[i];
-        d.text[4] = const_cast<char*>(harmonyPad::demoColumn(i).label);
+        const bool selected = i == cfg.column;
+        display.setControlText(chordLabel[i], const_cast<char*>(harmonyPad::demoColumn(i).label));
+        display.setControlColors(chordLabel[i], selected
+                                                   ? display.getTheme().perfValueEditMLabelColors
+                                                   : display.getTheme().perfValueNormalMLabelColors);
+        display.setControlShow(chordLabel[i]);
+        display.refreshControl(chordLabel[i]);
+
+        strMultiLabelData& d = ui().notes[i];
         for (uint8_t row = 0; row < harmonyPad::kRows; ++row)
         {
-            // text[0] is the top note row = highest voice, matching the pad board orientation.
+            // The top note row is the highest voice, matching the physical pad-board orientation.
             d.text[row] = withNotes
                             ? const_cast<char*>(noteName(harmonyPad::demoNote(i, harmonyPad::kRows - 1 - row)))
                             : nullptr;
         }
-        d.selected = (i == cfg.column) ? 5 : 0; // the focused column's chord label uses the selected colour
-        display.setControlShow(columnLabel[i]);
-        display.refreshControl(columnLabel[i]);
+        if (withNotes)
+        {
+            display.setControlShow(noteColumn[i]);
+            display.refreshControl(noteColumn[i]);
+        }
+        else
+        {
+            display.setControlHide(noteColumn[i]);
+        }
     }
 }
 
 void cHarmony::showColumnFocus()
 {
-    display.setControlValue(frameControl, cfg.column);
-    display.setControlColors(frameControl, display.getTheme().frameColors);
-    display.setControlShow(frameControl);
-    display.refreshControl(frameControl);
+    hControl activeFrame = screen == screenConfig ? configFrameControl : frameControl;
+    hControl inactiveFrame = screen == screenConfig ? frameControl : configFrameControl;
+    display.setControlHide(inactiveFrame);
+    display.setControlValue(activeFrame, cfg.column);
+    display.setControlColors(activeFrame, display.getTheme().frameColors);
+    display.setControlShow(activeFrame);
+    display.refreshControl(activeFrame);
 }
 
 void cHarmony::refreshInfoLine()
@@ -288,9 +332,12 @@ void cHarmony::refreshInfoLine()
                  cfg.column + 1,
                  harmonyPad::demoColumn(cfg.column).label);
     }
-    display.setControlText(infoLabel, infoText);
-    display.setControlShow(infoLabel);
-    display.refreshControl(infoLabel);
+    hControl activeInfo = screen == screenConfig ? configInfoLabel : infoLabel;
+    hControl inactiveInfo = screen == screenConfig ? infoLabel : configInfoLabel;
+    display.setControlHide(inactiveInfo);
+    display.setControlText(activeInfo, infoText);
+    display.setControlShow(activeInfo);
+    display.refreshControl(activeInfo);
 }
 
 void cHarmony::showHarmony()
