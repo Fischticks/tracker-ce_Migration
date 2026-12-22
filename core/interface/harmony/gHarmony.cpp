@@ -44,7 +44,8 @@ constexpr uint16_t kCfgTop = kConfigInfoY + 24;
 constexpr uint16_t kCfgBottom = 410;
 constexpr uint16_t kCfgRowHeight = (kCfgBottom - kCfgTop) / 2;
 constexpr uint16_t kCfgGroupWidth = 3 * performUi::kColumnPitch - 3;
-constexpr uint16_t kCfgLabelWidth = (kCfgGroupWidth - 18) / 2;
+constexpr uint16_t kCfgNameWidth = 100;
+constexpr uint16_t kCfgValueWidth = kCfgGroupWidth - 18 - kCfgNameWidth;
 
 const char* noteName(uint8_t note)
 {
@@ -121,7 +122,7 @@ void cHarmony::initDisplayControls()
 
         prop.colors = display.getTheme().perfValueNormalMLabelColors;
         prop.y = y0;
-        prop.w = kCfgLabelWidth;
+        prop.w = kCfgNameWidth;
         prop.h = kCfgRowHeight;
         prop.text = nullptr;
 
@@ -131,7 +132,8 @@ void cHarmony::initDisplayControls()
         cfgName[g] = display.createControl<cMultiLabel>(&prop);
 
         prop.style = controlStyleFont2 | controlStyleRightX;
-        prop.x = x0 + kCfgGroupWidth - 6 - kCfgLabelWidth;
+        prop.w = kCfgValueWidth;
+        prop.x = x0 + kCfgGroupWidth - 6 - kCfgValueWidth;
         prop.data = &v;
         cfgValue[g] = display.createControl<cMultiLabel>(&prop);
     }
