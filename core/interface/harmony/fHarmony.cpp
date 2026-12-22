@@ -1,6 +1,7 @@
 #ifdef MOD_CHORD_PAD_HARMONY
 
 #include "harmony/harmony.h"
+#include "harmony/harmonyModel.h"
 
 #include "core/interface.h"
 #include "core/interfaceMenuPopup.h"
@@ -33,6 +34,7 @@ void cHarmony::start(uint32_t options)
 {
     (void)options;
     moduleRefresh = 1;
+    harmonyModel::initialize();
     screen = screenNoteEdit; // always entered through Shift + Note, which lands on Note Edit
 
     for (uint8_t pad = 0; pad < harmonyPad::kPads; ++pad)
@@ -140,6 +142,11 @@ void cHarmony::onFunction(uint8_t button)
         case screenHarmony:
             if (button == 0)
                 setScreen(screenConfig);
+            else if (button == 1)
+            {
+                harmonyModel::generate();
+                showScreen(); // redraw the complete result, or retain the previous result on failure
+            }
             break;
 
         case screenConfig:
@@ -224,8 +231,11 @@ void cHarmony::onPad(uint8_t pad, uint8_t state)
           mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
           mtProject.instrument[mtProject.values.lastUsedInstrument].playMode == playModeBeatSlice;
         // The dispatch seam: Default keeps the stock mapping, Harmony uses the placeholder grid.
-        const uint8_t note = harmonyPad::resolveNote(
-          harmonyPad::mode(), pad, isBeatSlice, mtPadBoard.getNoteFromPad(pad, isBeatSlice));
+        const uint8_t note = harmonyPad::resolveNote(harmonyPad::mode(),
+                                                     pad,
+                                                     isBeatSlice,
+                                                     mtPadBoard.getNoteFromPad(pad, isBeatSlice),
+                                                     harmonyModel::noteGrid());
 
         if (heldNote[pad] != kNoNote)
         {

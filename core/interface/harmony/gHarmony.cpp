@@ -1,6 +1,7 @@
 #ifdef MOD_CHORD_PAD_HARMONY
 
 #include "harmony/harmony.h"
+#include "harmony/harmonyModel.h"
 
 #include <cr_section_macros.h>
 #include <new>
@@ -189,7 +190,10 @@ void cHarmony::showFunctionLabels()
             emphasised[0] = harmonyPad::mode() == harmonyPad::Mode::Default;
             emphasised[1] = harmonyPad::mode() == harmonyPad::Mode::Harmony;
             break;
-        case screenHarmony: text[0] = "Config"; break;
+        case screenHarmony:
+            text[0] = "Config";
+            text[1] = "Generate";
+            break;
         case screenConfig:
             text[0] = "Group -";
             text[1] = "Group +";
@@ -220,10 +224,10 @@ void cHarmony::showNoteEdit()
     const bool harmonyMode = harmonyPad::mode() == harmonyPad::Mode::Harmony;
     display.setControlText(modeBox, harmonyMode ? "Harmony" : "Default");
     display.setControlText(descLine[0],
-                           harmonyMode ? "The 4 x 12 pads play the Harmony chord grid."
+                           harmonyMode ? "The 4 x 12 pads play the generated progression."
                                        : "The pads keep the standard Tracker note mapping.");
     display.setControlText(descLine[1],
-                           harmonyMode ? "Placeholder demonstration data, not a generated progression."
+                           harmonyMode ? "Use Generate on the Harmony screen to create or reroll it."
                                        : "Select Harmony to change the project-wide pad context.");
     display.setControlText(hintLine, "Edit opens the Harmony screen without changing the pad context.");
 
@@ -246,12 +250,12 @@ void cHarmony::refreshColumns(bool withNotes)
     for (uint8_t i = 0; i < performUi::kColumns; ++i)
     {
         strMultiLabelData& d = ui().column[i];
-        d.text[4] = const_cast<char*>(harmonyPad::demoColumn(i).label);
+        d.text[4] = const_cast<char*>(harmonyModel::chordLabel(i));
         for (uint8_t row = 0; row < harmonyPad::kRows; ++row)
         {
             // text[0] is the top note row = highest voice, matching the pad board orientation.
-            d.text[row] = withNotes
-                            ? const_cast<char*>(noteName(harmonyPad::demoNote(i, harmonyPad::kRows - 1 - row)))
+            d.text[row] = (withNotes && harmonyModel::hasGenerated())
+                            ? const_cast<char*>(noteName(harmonyModel::noteAt(i, harmonyPad::kRows - 1 - row)))
                             : nullptr;
         }
         d.selected = (i == cfg.column) ? 5 : 0; // the focused column's chord label uses the selected colour
@@ -273,20 +277,36 @@ void cHarmony::refreshInfoLine()
     const bool harmonyMode = harmonyPad::mode() == harmonyPad::Mode::Harmony;
     if (screen == screenHarmony)
     {
-        snprintf(infoText,
-                 sizeof(infoText),
-                 "Pad context: %s    Column %d: %s",
-                 harmonyMode ? "Harmony" : "Default",
-                 cfg.column + 1,
-                 harmonyPad::demoColumn(cfg.column).label);
+        if (!harmonyModel::hasGenerated())
+        {
+            snprintf(infoText, sizeof(infoText), "No progression - press Generate");
+        }
+        else if (harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
+        {
+            snprintf(infoText,
+                     sizeof(infoText),
+                     "Generate failed (%s) - previous result kept",
+                     harmonyEngine::statusName(harmonyModel::lastStatus()));
+        }
+        else
+        {
+            snprintf(infoText,
+                     sizeof(infoText),
+                     "Pad context: %s    Column %d: %s",
+                     harmonyMode ? "Harmony" : "Default",
+                     cfg.column + 1,
+                     harmonyModel::chordLabel(cfg.column));
+        }
     }
     else
     {
         snprintf(infoText,
                  sizeof(infoText),
-                 "Placeholder values - no effect on playback    Column %d: %s",
+                 "%s    Column %d: %s",
+                 harmonyModel::hasGenerated() ? "Config controls are still placeholders"
+                                              : "Generate a progression to begin",
                  cfg.column + 1,
-                 harmonyPad::demoColumn(cfg.column).label);
+                 harmonyModel::chordLabel(cfg.column));
     }
     display.setControlText(infoLabel, infoText);
     display.setControlShow(infoLabel);
@@ -315,13 +335,15 @@ void cHarmony::refreshConfigFields()
             switch (field.special)
             {
                 case harmonyConfig::Special::SelectedChordName:
-                    valueText = harmonyPad::demoColumn(cfg.column).label;
+                    valueText = harmonyModel::chordLabel(cfg.column);
                     break;
                 case harmonyConfig::Special::SelectedNotePitch:
                 {
                     // Row field of the same group picks which voice (1 = lowest) is shown.
                     const uint8_t rowIdx = cfg.value[g * harmonyConfig::kFieldsPerGroup + 0];
-                    valueText = noteName(harmonyPad::demoNote(cfg.column, rowIdx));
+                    valueText = harmonyModel::hasGenerated()
+                                  ? noteName(harmonyModel::noteAt(cfg.column, rowIdx))
+                                  : "--";
                     break;
                 }
                 case harmonyConfig::Special::ReadOnly:
