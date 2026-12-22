@@ -8,17 +8,15 @@
 #include "harmony/harmonyPadContext.h"
 #include "performanceMode/performUi.h"
 
-// Chord Pad Harmonic Mapping - V005 Harmony UI and first engine-integration milestone (Tracker Plus only).
+// Chord Pad Harmonic Mapping - V005 Harmony UI + engine integration (Tracker Plus only).
 //
 // One module owning three screens, entered from Pattern with Shift + Note:
 //   Note Edit  - the Default / Harmony pad-context selector and an Edit key.
-//   Harmony    - Perform-style 4 x 12 overview backed by an explicitly generated engine result.
-//   Config     - functional key/scale, adventurousness, voice-leading and pitch-range controls,
-//                plus read-only progression/chord/note diagnostics.
-// Back returns Config -> Harmony -> Note Edit -> the originating Pattern screen. It reuses only the
-// presentation layer of the Perform screen (performUi); it shares no Performance state or behaviour.
-// Generated data and settings are runtime-only. User source-progression editing, local harmonic/note
-// overrides, and project persistence remain future integration work.
+//   Harmony    - Perform-style 4 x 12 overview backed by the generated engine result.
+//   Config     - functional engine settings plus read-only progression/chord/note diagnostics.
+// Back returns Config -> Harmony -> Note Edit -> the originating Pattern screen. It reuses only
+// the presentation geometry and label conventions of Perform (performUi); it shares no
+// Performance state or behaviour. Generated data and settings are runtime-only.
 class cHarmony : public ModuleBase
 {
   public:
@@ -67,10 +65,14 @@ class cHarmony : public ModuleBase
     hControl bgLabel = -1;
     hControl frameControl = -1;
     strFrameData frameData;
-    hControl columnLabel[performUi::kColumns];
+    hControl chordLabel[performUi::kColumns];
+    hControl noteColumn[performUi::kColumns];
+    strFrameData configFrameData;
+    hControl configFrameControl = -1;
 
-    // Harmony / Config shared info line below the columns
+    // Harmony status line below the note grid; Config status line below the chord strip.
     hControl infoLabel = -1;
+    hControl configInfoLabel = -1;
     char infoText[64] = {};
 
     // Note Edit body
@@ -79,7 +81,7 @@ class cHarmony : public ModuleBase
     hControl descLine[2] = { -1, -1 };
     hControl hintLine = -1;
 
-    // Config field columns (names left-aligned, values right-aligned), one pair per group
+    // Config field columns (names left-aligned, values right-aligned), one pair per group.
     hControl cfgName[harmonyConfig::kGroups];
     hControl cfgValue[harmonyConfig::kGroups];
 
