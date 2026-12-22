@@ -13,9 +13,9 @@
 // One module owning three screens, entered from Pattern with Shift + Note:
 //   Note Edit  - the Default / Harmony pad-context selector and an Edit key.
 //   Harmony    - Perform-style 4 x 12 chord/note overview (placeholder demonstration data).
-//   Config     - the shared compact vertical chord-label strip above a full parameter layout.
+//   Config     - the shared compact horizontal chord-label strip above a full parameter layout.
 // Back returns Config -> Harmony -> Note Edit -> the originating Pattern screen. It reuses only the
-// presentation geometry and vertical-label conventions of Perform (performUi); it shares no
+// presentation geometry and label conventions of Perform (performUi); it shares no
 // Performance state or behaviour. The chord strip is one shared control set used by both screens.
 // No voicing engine, persistence or generation exists in this milestone.
 class cHarmony : public ModuleBase
