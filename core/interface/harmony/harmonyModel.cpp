@@ -8,30 +8,54 @@
 #endif
 namespace harmonyModel {
 namespace {
+// All model state is plain data with default initializers. On the device it lives in one block in
+// external RAM (DTC has almost no headroom) and is placement-constructed by initialize(); the
+// references below only bind addresses. On the host the same names are ordinary statics.
+struct State
+{
+    harmonyEngine::Workspace workspace;
+    Settings currentSettings;
+    Settings generatedSettings;
+    harmonyEngine::Result currentResult;
+    harmonyPad::NoteGrid currentGrid;
+    char currentLabels[harmonyEngine::kMaxPositions][24] = {};
+    char seedText[12] = {};
+    char spanText[12] = {};
+    bool generated = false;
+    bool attempted = false;
+    bool settingsDirty = true;
+    harmonyEngine::Status generationStatus = harmonyEngine::Status::InvalidParam;
+    uint32_t nextSeed = 1;
+    uint32_t usedSeed = 0;
+    char projectPath[256] = {};
+    char projectName[64] = {};
+    bool projectIdentitySet = false;
+};
 #ifdef PLATFORM_IMX
-__NOINIT(EXTERNAL_RAM) uint8_t workspaceRaw[sizeof(harmonyEngine::Workspace)] __attribute__((aligned(8)));
-bool workspaceInitialized = false;
-harmonyEngine::Workspace& workspace() { return *reinterpret_cast<harmonyEngine::Workspace*>(workspaceRaw); }
+__NOINIT(EXTERNAL_RAM) uint8_t stateRaw[sizeof(State)] __attribute__((aligned(8)));
+bool stateInitialized = false;
+State& S = *reinterpret_cast<State*>(stateRaw);
 #else
-harmonyEngine::Workspace hostWorkspace;
-harmonyEngine::Workspace& workspace() { return hostWorkspace; }
+State hostState;
+State& S = hostState;
 #endif
-Settings currentSettings;
-Settings generatedSettings;
-harmonyEngine::Result currentResult;
-harmonyPad::NoteGrid currentGrid;
-char currentLabels[harmonyEngine::kMaxPositions][24] = {};
-char seedText[12] = {};
-char spanText[12] = {};
-bool generated = false;
-bool attempted = false;
-bool settingsDirty = true;
-harmonyEngine::Status generationStatus = harmonyEngine::Status::InvalidParam;
-uint32_t nextSeed = 1;
-uint32_t usedSeed = 0;
-char projectPath[256] = {};
-char projectName[64] = {};
-bool projectIdentitySet = false;
+harmonyEngine::Workspace& workspace() { return S.workspace; }
+Settings& currentSettings = S.currentSettings;
+Settings& generatedSettings = S.generatedSettings;
+harmonyEngine::Result& currentResult = S.currentResult;
+harmonyPad::NoteGrid& currentGrid = S.currentGrid;
+char (&currentLabels)[harmonyEngine::kMaxPositions][24] = S.currentLabels;
+char (&seedText)[12] = S.seedText;
+char (&spanText)[12] = S.spanText;
+bool& generated = S.generated;
+bool& attempted = S.attempted;
+bool& settingsDirty = S.settingsDirty;
+harmonyEngine::Status& generationStatus = S.generationStatus;
+uint32_t& nextSeed = S.nextSeed;
+uint32_t& usedSeed = S.usedSeed;
+char (&projectPath)[256] = S.projectPath;
+char (&projectName)[64] = S.projectName;
+bool& projectIdentitySet = S.projectIdentitySet;
 bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high;
@@ -56,9 +80,9 @@ const char* qualityName(harmonyEngine::Quality q) {
 }
 void initialize() {
 #ifdef PLATFORM_IMX
-    if (!workspaceInitialized) {
-        new (workspaceRaw) harmonyEngine::Workspace();
-        workspaceInitialized = true;
+    if (!stateInitialized) {
+        new (stateRaw) State();
+        stateInitialized = true;
     }
 #endif
 }

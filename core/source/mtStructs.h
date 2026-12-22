@@ -80,8 +80,14 @@ const uint32_t EFFECT_BUS_POOL_SIZE = 364 * 1024;
 #else
 const uint32_t EFFECT_BUS_POOL_SIZE = 0;
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+// Harmony model state (engine workspace + result), placed in external RAM by harmonyModel.cpp.
+const uint32_t HARMONY_POOL_SIZE = 40 * 1024;
+#else
+const uint32_t HARMONY_POOL_SIZE = 0;
+#endif
 const uint32_t SAMPLE_MEMORY_SIZE =
-  ((60 * 1024 - 64 - 96 - 32) * 1024) - PSYN_RAM_POOL_SIZE - EFFECT_BUS_POOL_SIZE;
+  ((60 * 1024 - 64 - 96 - 32) * 1024) - PSYN_RAM_POOL_SIZE - EFFECT_BUS_POOL_SIZE - HARMONY_POOL_SIZE;
 #endif
 
 const uint32_t DELAY_MEMORY_SIZE = (3 * 512 * 1024);               // 1,5 MB
