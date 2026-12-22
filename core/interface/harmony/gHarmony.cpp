@@ -44,8 +44,6 @@ constexpr uint16_t kCfgTop = kConfigInfoY + 24;
 constexpr uint16_t kCfgBottom = 410;
 constexpr uint16_t kCfgRowHeight = (kCfgBottom - kCfgTop) / 2;
 constexpr uint16_t kCfgGroupWidth = 3 * performUi::kColumnPitch - 3;
-constexpr uint16_t kCfgNameWidth = 100;
-constexpr uint16_t kCfgValueWidth = kCfgGroupWidth - 18 - kCfgNameWidth;
 
 const char* noteName(uint8_t note)
 {
@@ -62,13 +60,13 @@ void cHarmony::initDisplayControls()
     performUi::initColumnFrame(configFrameData, configFrameControl, kConfigPlaces);
     performUi::initFunctionLabels(label, bgLabel);
 
-    // The chord-name strip is a separate set of compact vertical labels, matching Perform's
-    // column pitch, vertical-text convention, dark value background and selection treatment.
+    // The chord-name strip is a separate set of compact horizontal labels, aligned to Perform's
+    // twelve columns and using its dark value background and selection colours.
     for (uint8_t i = 0; i < performUi::kColumns; ++i)
     {
         strControlProperties chord;
         chord.style = controlStyleCenterX | controlStyleCenterY | controlStyleFont2 |
-                      controlStyleVerticalText | controlStyleBackground;
+                      controlStyleBackground;
         chord.data = nullptr;
         chord.value = 0;
         chord.x = 42 + performUi::kColumnPitch * i;
@@ -122,7 +120,8 @@ void cHarmony::initDisplayControls()
 
         prop.colors = display.getTheme().perfValueNormalMLabelColors;
         prop.y = y0;
-        prop.w = kCfgNameWidth;
+        // cMultiLabel positions text from its x coordinate; width does not clip or reserve a
+        // text column. Keep names left-anchored and values right-anchored at the group edge.
         prop.h = kCfgRowHeight;
         prop.text = nullptr;
 
@@ -133,7 +132,7 @@ void cHarmony::initDisplayControls()
 
         prop.style = controlStyleFont2 | controlStyleRightX;
         prop.w = kCfgValueWidth;
-        prop.x = x0 + kCfgGroupWidth - 6 - kCfgValueWidth;
+        prop.x = x0 + kCfgGroupWidth - 6;
         prop.data = &v;
         cfgValue[g] = display.createControl<cMultiLabel>(&prop);
     }
