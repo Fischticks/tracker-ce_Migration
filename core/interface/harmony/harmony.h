@@ -8,15 +8,16 @@
 #include "harmony/harmonyPadContext.h"
 #include "performanceMode/performUi.h"
 
-// Chord Pad Harmonic Mapping - V005 UI milestone (Tracker Plus only).
+// Chord Pad Harmonic Mapping - V005 Harmony UI and first engine-integration milestone (Tracker Plus only).
 //
 // One module owning three screens, entered from Pattern with Shift + Note:
 //   Note Edit  - the Default / Harmony pad-context selector and an Edit key.
-//   Harmony    - Perform-style 4 x 12 chord/note overview (placeholder demonstration data).
-//   Config     - the same chord-label strip with a grouped, navigable placeholder field layout.
+//   Harmony    - Perform-style 4 x 12 overview backed by an explicitly generated engine result.
+//   Config     - grouped placeholder controls; these do not yet configure the engine.
 // Back returns Config -> Harmony -> Note Edit -> the originating Pattern screen. It reuses only the
 // presentation layer of the Perform screen (performUi); it shares no Performance state or behaviour.
-// No voicing engine, persistence or generation exists in this milestone.
+// Generated data and settings are runtime-only in this milestone. User source-progression editing,
+// project persistence, and full Config-to-engine wiring remain future integration work.
 class cHarmony : public ModuleBase
 {
   public:
@@ -56,8 +57,7 @@ class cHarmony : public ModuleBase
     void refreshInfoLine();
 
     Screen screen = screenNoteEdit;
-    // Runtime state shared by the screens; it deliberately persists between entries within a power
-    // cycle so the focused column and demonstration values survive leaving and re-entering.
+    // Runtime UI state shared by the screens; it persists between entries within a power cycle.
     harmonyConfig::State cfg;
 
     // Perform-style shared structures (see performanceMode/performUi.h)

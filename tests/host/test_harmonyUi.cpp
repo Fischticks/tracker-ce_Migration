@@ -23,7 +23,7 @@ static int checks = 0;
         if (!(c))                                                                                \
         {                                                                                        \
             failures++;                                                                          \
-            printf("FAIL %s:%d  %s\\n", __FILE__, __LINE__, #c);                                \
+            printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c);                                \
         }                                                                                        \
     } while (0)
 
@@ -170,6 +170,6 @@ int main()
             CHECK(f.values != nullptr && f.values[0] != nullptr);
     }
 
-    printf("%d checks, %d failures\\n", checks, failures);
+    printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }
