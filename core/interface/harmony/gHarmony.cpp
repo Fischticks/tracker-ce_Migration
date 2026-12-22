@@ -122,6 +122,7 @@ void cHarmony::initDisplayControls()
         prop.y = y0;
         // cMultiLabel positions text from its x coordinate; width does not clip or reserve a
         // text column. Keep names left-anchored and values right-anchored at the group edge.
+        prop.w = kCfgGroupWidth;
         prop.h = kCfgRowHeight;
         prop.text = nullptr;
 
@@ -131,7 +132,7 @@ void cHarmony::initDisplayControls()
         cfgName[g] = display.createControl<cMultiLabel>(&prop);
 
         prop.style = controlStyleFont2 | controlStyleRightX;
-        prop.w = kCfgValueWidth;
+        prop.w = kCfgGroupWidth;
         prop.x = x0 + kCfgGroupWidth - 6;
         prop.data = &v;
         cfgValue[g] = display.createControl<cMultiLabel>(&prop);
