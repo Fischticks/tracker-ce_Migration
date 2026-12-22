@@ -10,6 +10,7 @@
 #include "mtPadsBacklight.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
+#include "fileManager.h"
 #include "patternEditor/patternEditor.h"
 
 cHarmony harmony;
@@ -35,6 +36,12 @@ void cHarmony::start(uint32_t options)
     (void)options;
     moduleRefresh = 1;
     harmonyModel::initialize();
+    if (harmonyModel::setProjectIdentity(newFileManager.getCurrentProjectPath(),
+                                         newFileManager.getCurrentProjectName()))
+    {
+        cfg = harmonyConfig::State();
+        harmonyPad::setMode(harmonyPad::Mode::Default);
+    }
     applyConfigSettings();
     screen = screenNoteEdit; // always entered through Shift + Note, which lands on Note Edit
 

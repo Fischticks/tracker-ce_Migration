@@ -26,7 +26,7 @@ const Group kGroupTable[kGroups] = {
     {"VOICE LEADING",{ED("Freedom",kFreedom),RO("Optimize",kOptimization),RO("Scoring",kScoring)}},
     {"PITCH RANGE",{ED("Low",kLow),ED("High",kHigh),{"Span",nullptr,0,Special::SelectedSpan}}},
     {"SELECTED CHORD",{{"Chord",nullptr,0,Special::SelectedChordName},{"Quality",nullptr,0,Special::SelectedChordQuality},{"Function",nullptr,0,Special::SelectedChordFunction}}},
-    {"SELECTED NOTE",{ED("Row",kRow),{"Pitch",nullptr,0,Special::SelectedNotePitch},{"Role",nullptr,0,Special::SelectedNoteRole}}}
+    {"SELECTED NOTE",{ED("Voice",kRow),{"Pitch",nullptr,0,Special::SelectedNotePitch},{"Role",nullptr,0,Special::SelectedNoteRole}}}
 };
 #undef ED
 #undef RO

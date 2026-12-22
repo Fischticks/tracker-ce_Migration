@@ -1,6 +1,7 @@
 #ifdef MOD_CHORD_PAD_HARMONY
 #include "harmony/harmonyModel.h"
 #include <stdio.h>
+#include <string.h>
 #ifdef PLATFORM_IMX
 #include <cr_section_macros.h>
 #include <new>
@@ -28,6 +29,9 @@ bool settingsDirty = true;
 harmonyEngine::Status generationStatus = harmonyEngine::Status::InvalidParam;
 uint32_t nextSeed = 1;
 uint32_t usedSeed = 0;
+char projectPath[256] = {};
+char projectName[64] = {};
+bool projectIdentitySet = false;
 bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high;
@@ -57,6 +61,28 @@ void initialize() {
         workspaceInitialized = true;
     }
 #endif
+}
+bool setProjectIdentity(const char* path, const char* name) {
+    const char* safePath = path ? path : "";
+    const char* safeName = name ? name : "";
+    if (projectIdentitySet && strcmp(projectPath, safePath) == 0 && strcmp(projectName, safeName) == 0)
+        return false;
+    snprintf(projectPath, sizeof(projectPath), "%s", safePath);
+    snprintf(projectName, sizeof(projectName), "%s", safeName);
+    projectIdentitySet = true;
+    currentSettings = Settings();
+    generatedSettings = Settings();
+    currentResult = harmonyEngine::Result();
+    currentGrid = harmonyPad::NoteGrid();
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
+        currentLabels[i][0] = 0;
+    generated = false;
+    attempted = false;
+    settingsDirty = true;
+    generationStatus = harmonyEngine::Status::InvalidParam;
+    nextSeed = 1;
+    usedSeed = 0;
+    return true;
 }
 harmonyEngine::Status generate() {
     initialize();

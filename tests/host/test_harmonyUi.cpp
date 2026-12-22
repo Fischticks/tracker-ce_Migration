@@ -124,6 +124,11 @@ int main()
     }
     settings.high = 42;
     CHECK(!harmonyModel::setSettings(settings));
+    CHECK(harmonyModel::setProjectIdentity("Projects", "Project A"));
+    CHECK(!harmonyModel::hasGenerated());
+    CHECK(strcmp(harmonyModel::statusLabel(), "Not generated") == 0);
+    CHECK(!harmonyModel::setProjectIdentity("Projects", "Project A"));
+    CHECK(harmonyModel::setProjectIdentity("Projects", "Project B"));
     for (uint8_t pad = 0; pad < kPads; ++pad)
     {
         uint8_t c = 0, v = 0;

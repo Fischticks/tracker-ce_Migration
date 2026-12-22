@@ -13,6 +13,7 @@ struct Settings {
     uint8_t high = 84;
 };
 void initialize();
+bool setProjectIdentity(const char* path, const char* name);
 harmonyEngine::Status generate();
 Settings getSettings();
 bool setSettings(const Settings& settings);
