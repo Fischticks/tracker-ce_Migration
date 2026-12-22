@@ -1,0 +1,174 @@
+// Harmony Engine core -- data model (Task 05, Milestones A and E).
+//
+// ISOLATED: this directory has no dependency on any firmware UI, pad, audio,
+// persistence or file-system code. It is not called from the Harmony screen,
+// the Config screen or pad dispatch. Pure C++17/20, no exceptions, no RTTI,
+// no dynamic allocation, no floating point, deterministic integer arithmetic.
+//
+// Concept separation (see Task 05 / architecture decisions):
+//   Progression  - positions, chord identity + function, key/scale context
+//   Voicing      - four rendered pitches per position (separate from identity)
+//   Scoring      - candidate costs and diagnostics
+//   Params       - configuration, kept apart from the algorithms
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace harmonyEngine {
+
+constexpr uint8_t kMaxPositions = 12;
+constexpr uint8_t kVoices = 4;
+constexpr uint8_t kNoDegree = 0xFF;
+
+enum class Scale : uint8_t { Major = 0, NaturalMinor = 1, kCount };
+
+enum class Quality : uint8_t {
+    Major = 0, Minor, Diminished, Augmented, Sus4,
+    Maj7, Dom7, Min7, HalfDim7, Dim7, MinMaj7,
+    kCount
+};
+
+// Extension / alteration flags (bit set in Chord::ext). Intervals above root:
+//   9=2, 11=5, 13=9 (natural);  b9=1, #9=3, #11=6, b13=8 (altered).
+enum ExtFlag : uint8_t {
+    kExt9 = 1, kExt11 = 2, kExt13 = 4,
+    kFlat9 = 8, kSharp9 = 16, kSharp11 = 32, kFlat13 = 64,
+    kExtAll = 127
+};
+
+// Harmonic function label (analysis/diagnostics; does not drive voicing).
+enum class Function : uint8_t {
+    Tonic = 0, Predominant, Dominant,
+    SecondaryDominant, SecondaryPredominant,
+    Borrowed, TritoneSub, Passing,
+    kCount
+};
+
+struct Key {
+    uint8_t tonic = 0;                 // pitch class 0..11 (0 = C)
+    Scale scale = Scale::Major;
+};
+
+// Harmonic identity of one position. No voicing information.
+struct Chord {
+    uint8_t rootPc = 0;                // absolute pitch class 0..11
+    Quality quality = Quality::Major;
+    uint8_t ext = 0;                   // ExtFlag bits
+    Function function = Function::Tonic;
+    uint8_t scaleDegree = kNoDegree;   // 0..6 if root lies in the key's scale
+    uint8_t relRoot = 0;               // semitones above the tonic
+};
+
+struct Progression {
+    Key key;
+    uint8_t length = 0;                // number of used positions
+    uint16_t usedMask = 0;             // bit p set => position p is populated
+    Chord chords[kMaxPositions];
+};
+
+enum class Status : uint8_t {
+    Ok = 0,
+    InvalidKey,
+    InvalidLength,
+    InvalidParam,
+    InvalidChord,
+    ImpossiblePosition,   // static conflict or no valid candidate (see failedPosition)
+    WorkLimit,            // bounded execution stopped the search; no partial result
+    kCount
+};
+
+const char* statusName(Status s);
+
+// ------------------------------------------------------------------ params
+// Everything below is configuration. Defaults are PROVISIONAL (Task 05).
+struct GeneratorParams {
+    Key key;
+    uint8_t length = 4;                // 1..12
+    uint8_t adventurousness = 2;       // 0..4 (harmonic choices only)
+    uint32_t seed = 1;                 // deterministic
+};
+
+struct ScoreWeights {                  // own-cost weights (ported from Subtask A)
+    int16_t spanFree = 12, wSpan = 1;
+    int16_t gapFree = 12, wGap = 2;
+    int16_t wClash = 2;
+    int16_t mudBelow = 48, mudGap = 4, wMud = 3;
+    int16_t wReg = 1;
+    int16_t wPref = 4;
+    int16_t dblRoot = 0, dblFifth = 1, dblOther = 3;
+    bool dblFifthIsPerfectFifth = false; // true => always root+7 (prototype compat)
+};
+
+struct VoicingParams {
+    uint8_t low = 36, high = 84;       // HARD global pitch bounds (MIDI), inclusive
+    uint8_t voiceLeadingFreedom = 2;   // 0 (tight) .. 4 (free); independent of adventurousness
+    uint8_t retainPerBucket = 3;       // 1..4 candidates kept per (lowest pc, highest pc)
+    bool optimizeProgression = true;   // false => best own-cost per position (baseline)
+    uint32_t maxWork = 4000000;        // bounded execution; 0 => default
+    ScoreWeights weights;
+};
+
+struct Request {
+    GeneratorParams generator;
+    VoicingParams voicing;
+};
+
+// ------------------------------------------------------------------ output
+constexpr uint8_t kTermCount = 7;      // span gap clash mud reg pref dbl
+extern const char* const kTermNames[kTermCount];
+
+struct VoicedPosition {
+    uint8_t notes[kVoices] = {0, 0, 0, 0}; // ascending, MIDI numbers; row 0 = lowest
+    int16_t ownCost = 0;                   // unscaled sum of terms
+    int16_t terms[kTermCount] = {0, 0, 0, 0, 0, 0, 0};
+    int16_t transMove = 0;                 // transition from previous used position (raw L1)
+    int16_t transCommon = 0;               //   common-tone bonus (<= 0)
+    int16_t transConvex = 0;               //   convex (squared) term
+    uint16_t retained = 0;                 // candidates retained for this position
+    uint32_t validCandidates = 0;          // candidates passing hard constraints
+};
+
+struct Diagnostics {
+    uint32_t workUsed = 0;
+    uint32_t enumWork = 0;
+    uint32_t dpWork = 0;
+    uint32_t validTotal = 0;
+    uint32_t retainedTotal = 0;
+    uint16_t maxRetained = 0;
+    int32_t objective = 0;                 // scaled objective of the chosen path
+    uint8_t failedPosition = 0xFF;
+};
+
+// Compact deterministic final output (Milestone E): what a pad layer would need.
+struct CompactOutput {
+    uint16_t usedMask = 0;
+    uint8_t notes[kMaxPositions][kVoices] = {};
+    // column = position, row = voice (0 lowest). 0 for unused positions.
+    uint8_t pitchAt(uint8_t column, uint8_t row) const {
+        return (column < kMaxPositions && row < kVoices) ? notes[column][row] : 0;
+    }
+};
+
+struct Result {
+    Status status = Status::InvalidParam;
+    Progression progression;               // harmony: inspectable without voicing
+    VoicedPosition voicing[kMaxPositions]; // voicing + per-position score diagnostics
+    Diagnostics diag;
+    CompactOutput compact() const;
+};
+
+// Caller-provided scratch memory; the engine never allocates.
+struct Workspace {
+    static constexpr uint16_t kMaxRetain = 256;   // >= 4 * 49 buckets used at most 7 pcs
+    struct Cand { uint8_t n[kVoices]; int16_t own; };
+    Cand cand[kMaxPositions][kMaxRetain];
+    uint16_t count[kMaxPositions];
+    uint16_t pred[kMaxPositions][kMaxRetain];
+    int32_t dpPrev[kMaxRetain];
+    int32_t dpCur[kMaxRetain];
+    Cand bucket[144][4];
+    uint8_t bucketCount[144];
+};
+
+} // namespace harmonyEngine
