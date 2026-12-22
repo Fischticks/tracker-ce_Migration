@@ -114,7 +114,10 @@ struct Gen {
                            minorTarget ? Quality::HalfDim7 : Quality::Min7, 0, Function::SecondaryPredominant);
         o.c[1] = makeChord(key, static_cast<uint8_t>(t.rootPc + 7), Quality::Dom7, 0, Function::SecondaryDominant);
         o.count = 2;
-        return o.c[0].rootPc != seq[slot - 1].rootPc && o.c[1].rootPc != t.rootPc;
+        // The inserted V follows the inserted ii, not the original predecessor.
+        // Keep all three new adjacencies distinct: predecessor -> ii -> V -> target.
+        return o.c[0].rootPc != seq[slot - 1].rootPc && o.c[1].rootPc != o.c[0].rootPc &&
+               o.c[1].rootPc != t.rootPc;
     }
     bool candBorrowed(uint8_t slot, Cand& o) {
         struct B { uint8_t rel; Quality q; Function f; };

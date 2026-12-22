@@ -88,6 +88,17 @@ int main() {
               }
           }
 
+    // The two-chord ii-V insertion must not create adjacent repeated roots.
+    for (int sc = 0; sc < 2; ++sc)
+        for (uint8_t adv = 0; adv <= 4; ++adv)
+            for (uint32_t seed = 1; seed <= 200; ++seed) {
+                GeneratorParams gp; gp.key = {static_cast<uint8_t>((seed * 7) % 12), static_cast<Scale>(sc)};
+                gp.length = 12; gp.adventurousness = adv; gp.seed = seed;
+                Progression p; CHECK(generateProgression(gp, p) == Status::Ok);
+                for (uint8_t i = 1; i < p.length; ++i)
+                    CHECK(p.chords[i].rootPc != p.chords[i - 1].rootPc);
+            }
+
     // determinism + variety across seeds
     { Request a = mk(0, Scale::Major, 8, 3, 77), b = a;
       Result ra, rb;
