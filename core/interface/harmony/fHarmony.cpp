@@ -254,7 +254,7 @@ void cHarmony::onPad(uint8_t pad, uint8_t state)
         const bool isBeatSlice =
           mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
           mtProject.instrument[mtProject.values.lastUsedInstrument].playMode == playModeBeatSlice;
-        // The dispatch seam: Default keeps the stock mapping, Harmony uses the placeholder grid.
+        // Default keeps the stock mapping; Harmony uses the generated grid when available and otherwise falls back to stock notes.
         const uint8_t note = harmonyPad::resolveNote(harmonyPad::mode(),
                                                      pad,
                                                      isBeatSlice,

@@ -4,7 +4,7 @@ namespace harmonyConfig {
 namespace {
 const char* const kLength[] = {"12"};
 const char* const kKey[] = {"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-const char* const kScale[] = {"Major","Minor"};
+const char* const kScale[] = {"Major","Natural minor"};
 const char* const kLevel[] = {"1","2","3","4","5"};
 const char* const kFreedom[] = {"1","2","3","4","5"};
 const char* const kScope[] = {"Global"};

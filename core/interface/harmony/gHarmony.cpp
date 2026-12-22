@@ -225,11 +225,15 @@ void cHarmony::showNoteEdit()
     const bool harmonyMode = harmonyPad::mode() == harmonyPad::Mode::Harmony;
     display.setControlText(modeBox, harmonyMode ? "Harmony" : "Default");
     display.setControlText(descLine[0],
-                           harmonyMode ? "The 4 x 12 pads play the generated progression."
-                                       : "The pads keep the standard Tracker note mapping.");
+                           harmonyMode
+                             ? (harmonyModel::hasGenerated() ? "The 4 x 12 pads play the generated progression."
+                                                             : "Harmony is selected; no progression has been generated.")
+                             : "The pads keep the standard Tracker note mapping.");
     display.setControlText(descLine[1],
-                           harmonyMode ? "Set generation options in Config, then press Generate."
-                                       : "Select Harmony to change the project-wide pad context.");
+                           harmonyMode
+                             ? (harmonyModel::hasGenerated() ? "Set generation options in Config, then press Generate."
+                                                             : "Open Edit, then press Generate to assign chord notes.")
+                             : "Select Harmony to change the project-wide pad context.");
     display.setControlText(hintLine, "Edit opens the Harmony screen without changing the pad context.");
 
     display.setControlShow(bodyHeader);
@@ -280,7 +284,10 @@ void cHarmony::refreshInfoLine()
     {
         if (!harmonyModel::hasGenerated())
         {
-            snprintf(infoText, sizeof(infoText), "No progression - press Generate");
+            if (harmonyModel::hasAttempted() && harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
+                snprintf(infoText, sizeof(infoText), "Generate failed (%s)", harmonyEngine::statusName(harmonyModel::lastStatus()));
+            else
+                snprintf(infoText, sizeof(infoText), "No progression - press Generate");
         }
         else if (harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
         {
