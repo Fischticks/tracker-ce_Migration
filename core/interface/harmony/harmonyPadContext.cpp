@@ -4,7 +4,7 @@
 
 namespace harmonyPad
 {
-static Mode currentMode = Mode::Default; // runtime only; every power-up / project load starts Default
+static Mode currentMode = Mode::Default;
 
 Mode mode()
 {

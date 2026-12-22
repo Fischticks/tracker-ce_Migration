@@ -1,9 +1,14 @@
-// Host test for the dependency-free parts of the Harmony UI milestone: the pad-context dispatch seam,
-// the placeholder demonstration grid and the Config navigation model.
+// Host tests for the dependency-free Harmony pad dispatch seam, runtime model adapter,
+// and Config navigation model.
+//
 // Build:
-//   g++ -std=c++17 -Wall -Wextra -DMOD_CHORD_PAD_HARMONY -Icore/interface tests/host/test_harmonyUi.cpp core/interface/harmony/harmonyPadContext.cpp
-//       core/interface/harmony/harmonyConfigModel.cpp -o /tmp/test_harmonyUi && /tmp/test_harmonyUi
+//   g++ -std=c++17 -Wall -Wextra -DMOD_CHORD_PAD_HARMONY -Icore/interface -Icore/source/harmonyEngine \
+//       tests/host/test_harmonyUi.cpp core/interface/harmony/harmonyPadContext.cpp \
+//       core/interface/harmony/harmonyConfigModel.cpp core/interface/harmony/harmonyModel.cpp \
+//       core/source/harmonyEngine/*.cpp -o /tmp/test_harmonyUi && /tmp/test_harmonyUi
+
 #include "harmony/harmonyConfigModel.h"
+#include "harmony/harmonyModel.h"
 #include "harmony/harmonyPadContext.h"
 
 #include <cstdio>
@@ -11,15 +16,15 @@
 
 static int failures = 0;
 static int checks = 0;
-#define CHECK(c)                                                  \
-    do                                                            \
-    {                                                             \
-        checks++;                                                 \
-        if (!(c))                                                 \
-        {                                                         \
-            failures++;                                           \
-            printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c);   \
-        }                                                         \
+#define CHECK(c)                                                                                 \
+    do                                                                                           \
+    {                                                                                            \
+        checks++;                                                                                \
+        if (!(c))                                                                                \
+        {                                                                                        \
+            failures++;                                                                          \
+            printf("FAIL %s:%d  %s\\n", __FILE__, __LINE__, #c);                                \
+        }                                                                                        \
     } while (0)
 
 using namespace harmonyPad;
@@ -27,23 +32,13 @@ using namespace harmonyPad;
 int main()
 {
     // --- mode state ---------------------------------------------------------------------------
-    CHECK(mode() == Mode::Default); // initial mode is Default
+    CHECK(mode() == Mode::Default);
     setMode(Mode::Harmony);
     CHECK(mode() == Mode::Harmony);
     setMode(Mode::Default);
     CHECK(mode() == Mode::Default);
 
-    // --- placeholder grid is well formed: 12 columns, 4 strictly ascending notes, labels ---------
-    for (uint8_t c = 0; c < kColumns; ++c)
-    {
-        const DemoColumn& d = demoColumn(c);
-        CHECK(d.label != nullptr && d.label[0] != 0 && strlen(d.label) <= 7);
-        for (uint8_t v = 1; v < kRows; ++v)
-            CHECK(d.notes[v] > d.notes[v - 1]);
-        CHECK(d.notes[kRows - 1] < 128);
-    }
-
-    // --- pad -> cell mapping covers all 48 pads exactly once, top row = highest voice ------------
+    // --- pad -> cell mapping covers all 48 pads exactly once ---------------------------------
     bool seen[kColumns][kRows] = {};
     for (uint8_t pad = 0; pad < kPads; ++pad)
     {
@@ -54,55 +49,84 @@ int main()
         seen[col][voice] = true;
         CHECK(col == pad % 12);
     }
-    uint8_t col, voice;
+    uint8_t col = 0, voice = 0;
     CHECK(!padToCell(kPads, col, voice));
-    CHECK(padToCell(0, col, voice) && col == 0 && voice == 3);   // first pad: top row, highest voice
-    CHECK(padToCell(47, col, voice) && col == 11 && voice == 0); // last pad: bottom row, lowest voice
+    CHECK(padToCell(0, col, voice) && col == 0 && voice == 3);
+    CHECK(padToCell(47, col, voice) && col == 11 && voice == 0);
 
-    // --- the dispatch seam -----------------------------------------------------------------------
-    for (uint8_t pad = 0; pad < kPads; ++pad)
-    {
-        const uint8_t stock = static_cast<uint8_t>(10 + pad); // arbitrary distinct "stock" notes
-        // Default mode never changes the stock note, for every pad, either Beat Slice setting.
-        CHECK(resolveNote(Mode::Default, pad, false, stock) == stock);
-        CHECK(resolveNote(Mode::Default, pad, true, stock) == stock);
-        // Harmony leaves Beat Slice alone.
-        CHECK(resolveNote(Mode::Harmony, pad, true, stock) == stock);
-        // Harmony replaces the note with the deterministic demonstration note.
-        uint8_t c2, v2;
-        padToCell(pad, c2, v2);
-        CHECK(resolveNote(Mode::Harmony, pad, false, stock) == demoNote(c2, v2));
-        // Determinism.
-        CHECK(resolveNote(Mode::Harmony, pad, false, stock) == resolveNote(Mode::Harmony, pad, false, stock));
-    }
-    // Out-of-range pads fall back to the stock note in every mode.
-    CHECK(resolveNote(Mode::Harmony, 48, false, 77) == 77);
-    CHECK(resolveNote(Mode::Harmony, 255, false, 77) == 77);
-
-    // A column's four pads form its chord (strictly ascending from bottom row to top row).
+    // --- dispatch preserves stock behavior and maps valid Harmony pads ------------------------
+    NoteGrid grid;
+    grid.valid = true;
     for (uint8_t c = 0; c < kColumns; ++c)
     {
-        uint8_t prev = 0;
-        for (int row = kRows - 1; row >= 0; --row) // bottom row first
+        for (uint8_t v = 0; v < kRows; ++v)
         {
-            const uint8_t n = demoNoteFromPad(static_cast<uint8_t>(row * kColumns + c), 0);
-            CHECK(n > prev);
-            prev = n;
+            grid.notes[c][v] = static_cast<uint8_t>(48 + c + v * 12);
         }
     }
+    for (uint8_t pad = 0; pad < kPads; ++pad)
+    {
+        const uint8_t stock = static_cast<uint8_t>(10 + pad);
+        CHECK(resolveNote(Mode::Default, pad, false, stock, grid) == stock);
+        CHECK(resolveNote(Mode::Default, pad, true, stock, grid) == stock);
+        CHECK(resolveNote(Mode::Harmony, pad, true, stock, grid) == stock);
+        uint8_t c = 0, v = 0;
+        CHECK(padToCell(pad, c, v));
+        CHECK(resolveNote(Mode::Harmony, pad, false, stock, grid) == grid.notes[c][v]);
+    }
+    CHECK(resolveNote(Mode::Harmony, 48, false, 77, grid) == 77);
+    CHECK(resolveNote(Mode::Harmony, 255, false, 77, grid) == 77);
+    grid.valid = false;
+    CHECK(resolveNote(Mode::Harmony, 0, false, 77, grid) == 77);
 
-    // --- Config model ----------------------------------------------------------------------------
+    // --- integrated engine/model smoke test ---------------------------------------------------
+    CHECK(!harmonyModel::hasGenerated());
+    CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+    CHECK(harmonyModel::hasGenerated());
+    CHECK(harmonyModel::noteGrid().valid);
+    for (uint8_t c = 0; c < kColumns; ++c)
+    {
+        CHECK(harmonyModel::chordLabel(c) != nullptr);
+        CHECK(harmonyModel::chordLabel(c)[0] != 0);
+        uint8_t previous = 0;
+        for (uint8_t v = 0; v < kRows; ++v)
+        {
+            const uint8_t note = harmonyModel::noteAt(c, v);
+            CHECK(note > previous);
+            previous = note;
+        }
+    }
+    for (uint8_t pad = 0; pad < kPads; ++pad)
+    {
+        uint8_t c = 0, v = 0;
+        CHECK(padToCell(pad, c, v));
+        CHECK(resolveNote(Mode::Harmony, pad, false, 60, harmonyModel::noteGrid()) ==
+              harmonyModel::noteAt(c, v));
+    }
+
+    // --- Config navigation model ----------------------------------------------------------------
     namespace hc = harmonyConfig;
-    using hc::State; using hc::Field; using hc::Special; using hc::kFieldTotal; using hc::kGroups;
-    using hc::moveFocus; using hc::jumpGroup; using hc::moveColumn; using hc::changeValue; using hc::isEditable;
-    using hc::field; using hc::group; using hc::focusGroup; using hc::focusField;
+    using hc::State;
+    using hc::Special;
+    using hc::kFieldTotal;
+    using hc::kGroups;
+    using hc::moveFocus;
+    using hc::jumpGroup;
+    using hc::moveColumn;
+    using hc::changeValue;
+    using hc::isEditable;
+    using hc::field;
+    using hc::group;
+    using hc::focusGroup;
+    using hc::focusField;
+
     State s;
     CHECK(s.focus == 0 && s.column == 0);
     moveFocus(s, -1);
-    CHECK(s.focus == 0); // stops at the start
+    CHECK(s.focus == 0);
     for (int i = 0; i < 100; ++i)
         moveFocus(s, 1);
-    CHECK(s.focus == kFieldTotal - 1); // stops at the end
+    CHECK(s.focus == kFieldTotal - 1);
     s = State();
     jumpGroup(s, 1);
     CHECK(focusGroup(s) == 1 && focusField(s) == 0);
@@ -113,34 +137,32 @@ int main()
         jumpGroup(s, 1);
     CHECK(focusGroup(s) == kGroups - 1);
 
-    // Columns clamp at both ends.
     s = State();
     moveColumn(s, -1);
     CHECK(s.column == 0);
     for (int i = 0; i < 40; ++i)
         moveColumn(s, 1);
-    CHECK(s.column == harmonyPad::kColumns - 1);
+    CHECK(s.column == kColumns - 1);
 
-    // Read-only and derived fields never change; editable fields clamp.
     s = State();
-    s.focus = 1; // Progression/Length: read-only
+    s.focus = 1;
     CHECK(!isEditable(1));
     CHECK(!changeValue(s, 1) && s.value[1] == 0);
-    s.focus = 0; // Progression/Style
+    s.focus = 0;
     CHECK(isEditable(0));
     CHECK(changeValue(s, 1) && s.value[0] == 1);
     CHECK(changeValue(s, 50) && s.value[0] == field(0).count - 1);
-    CHECK(!changeValue(s, 1)); // already at the top
+    CHECK(!changeValue(s, 1));
     CHECK(changeValue(s, -100) && s.value[0] == 0);
     CHECK(!changeValue(s, -1));
     for (uint8_t g = 0; g < kGroups; ++g)
         CHECK(group(g).title != nullptr);
-    CHECK(field(15).special == Special::SelectedChordName); // group 5, field 0
-    CHECK(field(19).special == Special::SelectedNotePitch); // group 6, field 1
+    CHECK(field(15).special == Special::SelectedChordName);
+    CHECK(field(19).special == Special::SelectedNotePitch);
     CHECK(!isEditable(15) && !isEditable(19));
     for (uint8_t i = 0; i < kFieldTotal; ++i)
     {
-        const Field& f = field(i);
+        const hc::Field& f = field(i);
         CHECK(f.name != nullptr);
         if (f.special == Special::None)
             CHECK(f.values != nullptr && f.count >= 2);
@@ -148,6 +170,6 @@ int main()
             CHECK(f.values != nullptr && f.values[0] != nullptr);
     }
 
-    printf("%d checks, %d failures\n", checks, failures);
+    printf("%d checks, %d failures\\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }
