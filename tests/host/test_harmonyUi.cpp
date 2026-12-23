@@ -81,7 +81,7 @@ int main()
 
     // --- integrated engine/model smoke test ---------------------------------------------------
     CHECK(!harmonyModel::hasGenerated());
-    CHECK(strcmp(harmonyModel::statusLabel(), "Not generated") == 0);
+    CHECK(strcmp(harmonyModel::statusLabel(), "Empty") == 0);
     harmonyModel::Settings settings = harmonyModel::getSettings();
     CHECK(settings.key == 0 && settings.scale == 0);
     CHECK(settings.adventurousness == 2 && settings.voiceLeadingFreedom == 2);
@@ -132,7 +132,7 @@ int main()
     }
     CHECK(harmonyModel::setProjectIdentity("Projects", "Project A"));
     CHECK(!harmonyModel::hasGenerated());
-    CHECK(strcmp(harmonyModel::statusLabel(), "Not generated") == 0);
+    CHECK(strcmp(harmonyModel::statusLabel(), "Empty") == 0);
     CHECK(!harmonyModel::setProjectIdentity("Projects", "Project A"));
     CHECK(harmonyModel::setProjectIdentity("Projects", "Project B"));
 
@@ -178,8 +178,9 @@ int main()
     CHECK(s.column == kColumns - 1);
 
     s = State();
-    s.focus = 0;
-    CHECK(!isEditable(0) && !changeValue(s, 1));
+    s.focus = 5;
+    CHECK(isEditable(0));                                  // Length is now editable
+    CHECK(!isEditable(5) && !changeValue(s, 1));           // Scope is the one intentionally read-only field
     s.focus = 3;
     CHECK(isEditable(3));
     CHECK(changeValue(s, 1) && s.value[3] == 1);
@@ -200,6 +201,129 @@ int main()
             CHECK(f.values != nullptr && f.count >= 2);
         if (f.special == Special::ReadOnly)
             CHECK(f.values != nullptr && f.values[0] != nullptr);
+    }
+
+    // --- Task: every editable Config field reaches the engine ---------------------------------------
+    {
+        using harmonyModel::Settings;
+        harmonyModel::setProjectIdentity("Projects", "Config audit");
+        State c;
+        // defaults map to the documented defaults
+        Settings d = harmonyModel::settingsFromConfig(c);
+        CHECK(d.length == 12 && d.source == 0 && !d.fixedSeed && d.optimizeProgression && d.scoring == 0);
+        // every non-read-only, non-special field must exist and change what the model sends to the engine
+        int editable = 0;
+        for (uint8_t i = 0; i < kFieldTotal; ++i)
+            if (isEditable(i)) ++editable;
+        CHECK(editable == 12);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Voice
+        struct Probe { uint8_t idx; int delta; };
+        const Probe probes[] = {{hc::kLength, -4}, {hc::kKey, 3}, {hc::kScale, 1}, {hc::kAdventure, 1}, {hc::kFreedom, -1},
+                                {hc::kVariation, 1}, {hc::kOptimize, 1}, {hc::kScoring, 1}, {hc::kLow, 2}, {hc::kHigh, -1}};
+        for (const Probe& p : probes)
+        {
+            State t;
+            t.focus = p.idx;
+            CHECK(changeValue(t, static_cast<int16_t>(p.delta)));
+            Settings x = harmonyModel::settingsFromConfig(t);
+            CHECK(!(x.length == d.length && x.key == d.key && x.scale == d.scale && x.adventurousness == d.adventurousness &&
+                    x.voiceLeadingFreedom == d.voiceLeadingFreedom && x.fixedSeed == d.fixedSeed &&
+                    x.optimizeProgression == d.optimizeProgression && x.scoring == d.scoring && x.low == d.low && x.high == d.high));
+            CHECK(harmonyModel::setSettings(x));
+            CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+        }
+        // values actually consumed by the engine
+        {   State t; t.focus = hc::kLength; changeValue(t, -6);      // 6 positions
+            harmonyModel::setSettings(harmonyModel::settingsFromConfig(t));
+            CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+            CHECK(harmonyModel::progressionLength() == 6);
+            CHECK(harmonyModel::chordLabel(5)[0] != 0 && harmonyModel::chordLabel(6)[0] == 0);
+            CHECK(harmonyModel::noteAt(6, 0) == 0);
+            CHECK(!(harmonyModel::noteGrid().usedMask & (1u << 6)) && (harmonyModel::noteGrid().usedMask & (1u << 5)));
+            CHECK(resolveNote(Mode::Harmony, 6, false, 60, harmonyModel::noteGrid()) != 0);      // unused column: stock note
+        }
+        {   // Optimize + Scoring really change the engine result
+            State a, b;
+            harmonyModel::setSettings(harmonyModel::settingsFromConfig(a));
+            auto run = [&](State& st) {
+                st.focus = hc::kVariation; if (st.value[hc::kVariation] == 0) changeValue(st, 1);
+                harmonyModel::setSettings(harmonyModel::settingsFromConfig(st));
+                harmonyModel::initializeProgression();
+                harmonyModel::generate();
+                int sum = 0; for (uint8_t c = 0; c < 12; ++c) for (uint8_t v = 0; v < 4; ++v) sum += harmonyModel::noteAt(c, v) * (c + 1) * (v + 3);
+                return sum;
+            };
+            b.focus = hc::kScoring; changeValue(b, 1);
+            CHECK(run(a) != run(b));
+            State o; o.focus = hc::kOptimize; changeValue(o, 1);
+            CHECK(run(a) != run(o));
+        }
+        {   // Fixed seed repeats; New seed advances
+            State t; t.focus = hc::kVariation;
+            harmonyModel::setSettings(harmonyModel::settingsFromConfig(t));
+            harmonyModel::generate(); uint32_t s1 = harmonyModel::lastSeed(); harmonyModel::generate();
+            CHECK(harmonyModel::lastSeed() == s1 + 1);
+            changeValue(t, 1);
+            harmonyModel::setSettings(harmonyModel::settingsFromConfig(t));
+            harmonyModel::generate(); uint32_t s2 = harmonyModel::lastSeed(); harmonyModel::generate();
+            CHECK(harmonyModel::lastSeed() == s2);
+        }
+        // Source names match the engine preset table; Source <-> Length coupling
+        const hc::Field& src = field(hc::kSource);
+        CHECK(src.count == 1 + harmonyEngine::presetCount());
+        CHECK(strcmp(src.values[0], "Generated") == 0);
+        for (uint8_t i = 0; i < harmonyEngine::presetCount(); ++i)
+        {
+            CHECK(strcmp(src.values[1 + i], harmonyEngine::preset(i).name) == 0);
+            CHECK(strlen(harmonyEngine::preset(i).name) <= 13);
+        }
+        State t; t.focus = hc::kSource;
+        CHECK(changeValue(t, 5));                                   // ii-V-I
+        CHECK(hc::lengthValue(t) == 3 && t.value[hc::kLength] == 2);
+        t.focus = hc::kLength;
+        CHECK(changeValue(t, 4));                                   // editing Length leaves the preset
+        CHECK(t.value[hc::kSource] == 0 && hc::lengthValue(t) == 7);
+        t.focus = hc::kSource; changeValue(t, 100);                 // 12-bar blues
+        CHECK(hc::lengthValue(t) == 12);
+    }
+
+    // --- Task: presets, Clear and Initialize ---------------------------------------------------------
+    {
+        using harmonyModel::ProgressionState;
+        State t; t.focus = hc::kKey; changeValue(t, 7);              // G
+        t.focus = hc::kFreedom; changeValue(t, 1);
+        harmonyModel::setSettings(harmonyModel::settingsFromConfig(t));
+        harmonyModel::clearProgression();
+        CHECK(harmonyModel::progressionState() == ProgressionState::Empty && harmonyModel::progressionLength() == 0);
+        CHECK(!harmonyModel::hasGenerated() && strcmp(harmonyModel::statusLabel(), "Empty") == 0);
+        for (uint8_t c = 0; c < kColumns; ++c)
+            CHECK(harmonyModel::chordLabel(c)[0] == 0 && harmonyModel::noteAt(c, 0) == 0);
+        CHECK(!harmonyModel::noteGrid().valid);
+        harmonyModel::initializeProgression();
+        CHECK(harmonyModel::progressionState() == ProgressionState::Initialized && harmonyModel::progressionLength() == 12);
+        CHECK(!harmonyModel::hasGenerated() && strcmp(harmonyModel::statusLabel(), "Initialized") == 0);
+        CHECK(strcmp(harmonyModel::chordLabel(0), "--") == 0 && strcmp(harmonyModel::chordLabel(11), "--") == 0);
+        CHECK(!harmonyModel::noteGrid().valid && harmonyModel::noteAt(0, 0) == 0);
+        CHECK(harmonyModel::getSettings().key == 7 && harmonyModel::getSettings().voiceLeadingFreedom == 3);   // settings kept
+        // initialise with a preset selected: preset length is reserved
+        State p = t; p.focus = hc::kSource; changeValue(p, 4);       // I-IV-V
+        harmonyModel::setSettings(harmonyModel::settingsFromConfig(p));
+        harmonyModel::initializeProgression();
+        CHECK(harmonyModel::progressionLength() == 3 && strcmp(harmonyModel::chordLabel(3), "") == 0);
+        // generate -> Generated; clear again removes everything
+        CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok && harmonyModel::progressionState() == ProgressionState::Generated);
+        CHECK(strcmp(harmonyModel::chordLabel(0), "I") == 0 && strcmp(harmonyModel::chordLabel(1), "IV") == 0 && strcmp(harmonyModel::chordLabel(2), "V") == 0);
+        harmonyModel::clearProgression();
+        CHECK(!harmonyModel::hasGenerated() && harmonyModel::noteAt(0, 0) == 0 && !harmonyModel::noteGrid().valid);
+        CHECK(harmonyModel::getSettings().source == 4 && harmonyModel::getSettings().key == 7);
+        // failed generation keeps the previous complete result (no partial output)
+        harmonyModel::setSettings(harmonyModel::settingsFromConfig(t));
+        CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+        uint8_t before[12][4];
+        for (uint8_t c = 0; c < 12; ++c) for (uint8_t v = 0; v < 4; ++v) before[c][v] = harmonyModel::noteAt(c, v);
+        harmonyModel::Settings narrow = harmonyModel::getSettings(); narrow.low = 60; narrow.high = 63;
+        CHECK(harmonyModel::setSettings(narrow));
+        CHECK(harmonyModel::generate() != harmonyEngine::Status::Ok);
+        for (uint8_t c = 0; c < 12; ++c) for (uint8_t v = 0; v < 4; ++v) CHECK(before[c][v] == harmonyModel::noteAt(c, v));
     }
 
     printf("%d checks, %d failures\n", checks, failures);

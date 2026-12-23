@@ -3,6 +3,7 @@
 // STATUS: engine only. NOT wired into the Harmony screen, Config screen, pad
 // dispatch or persistence.
 #pragma once
+#include "harmonyPresets.h"
 #include "harmonyProgression.h"
 #include "harmonyTheory.h"
 #include "harmonyTypes.h"
@@ -12,5 +13,9 @@ namespace harmonyEngine {
 
 // generate harmony, then voice it. `ws` is caller-owned scratch (~30 KB).
 Status generate(const Request& req, Workspace& ws, Result& out);
+
+// Voice a preset progression (harmony from the preset table, voicing from the engine).
+// preset index: see harmonyPresets.h. Generator params contribute only the key.
+Status generatePreset(uint8_t presetIndex, const Request& req, Workspace& ws, Result& out);
 
 } // namespace harmonyEngine

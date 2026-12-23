@@ -1,5 +1,6 @@
 #ifndef INTERFACE_HARMONY_MODEL_H_
 #define INTERFACE_HARMONY_MODEL_H_
+#include "harmony/harmonyConfigModel.h"
 #include "harmony/harmonyPadContext.h"
 #include "harmonyEngine.h"
 #include <stdint.h>
@@ -11,10 +12,25 @@ struct Settings {
     uint8_t voiceLeadingFreedom = 2;
     uint8_t low = 36;
     uint8_t high = 84;
+    uint8_t length = 12;        // 1..12 positions (a preset overrides this with its own length)
+    uint8_t source = 0;         // 0 = generated, 1..presetCount() = preset progression
+    bool fixedSeed = false;     // false: every Generate uses a new seed; true: reuse the last seed
+    bool optimizeProgression = true;
+    uint8_t scoring = 0;        // 0 = Musical, 1 = Classic
 };
+
+// Progression state model. Empty = no progression (cleared / project start); Initialized = a fresh,
+// valid progression of the configured length with no chords or notes yet; Generated = engine result.
+enum class ProgressionState : uint8_t { Empty = 0, Initialized, Generated };
+// The single mapping from Config screen state to engine-facing settings (host-tested).
+Settings settingsFromConfig(const harmonyConfig::State& cfg);
 void initialize();
 bool setProjectIdentity(const char* path, const char* name);
 harmonyEngine::Status generate();
+void clearProgression();       // Empty: removes all chords/notes; settings are kept
+void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
+ProgressionState progressionState();
+uint8_t progressionLength();   // positions currently populated/reserved (0 when Empty)
 Settings getSettings();
 bool setSettings(const Settings& settings);
 bool hasGenerated();

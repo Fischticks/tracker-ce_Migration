@@ -121,14 +121,7 @@ void cHarmony::selectMode(harmonyPad::Mode mode)
 
 void cHarmony::applyConfigSettings()
 {
-    harmonyModel::Settings settings;
-    settings.key = cfg.value[3];
-    settings.scale = cfg.value[4];
-    settings.adventurousness = cfg.value[6];
-    settings.voiceLeadingFreedom = cfg.value[9];
-    settings.low = harmonyConfig::lowPitchValue(cfg.value[12]);
-    settings.high = harmonyConfig::highPitchValue(cfg.value[13]);
-    harmonyModel::setSettings(settings);
+    harmonyModel::setSettings(harmonyModel::settingsFromConfig(cfg));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -167,6 +160,16 @@ void cHarmony::onFunction(uint8_t button)
                 harmonyModel::generate();
                 showScreen(); // redraw the complete result, or retain the previous result on failure
             }
+            else if (button == 2)
+            {
+                harmonyModel::clearProgression();
+                showScreen();
+            }
+            else if (button == 3)
+            {
+                harmonyModel::initializeProgression();
+                showScreen();
+            }
             break;
 
         case screenConfig:
@@ -183,9 +186,19 @@ void cHarmony::onFunction(uint8_t button)
                 refreshConfigFields();
                 refreshInfoLine();
             }
+            else if (button == 4)
+            {
+                harmonyModel::clearProgression();
+                showScreen();
+            }
             else if (button == 5)
             {
                 harmonyModel::generate();
+                showScreen();
+            }
+            else if (button == 6)
+            {
+                harmonyModel::initializeProgression();
                 showScreen();
             }
             break;

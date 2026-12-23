@@ -22,6 +22,7 @@ struct NoteGrid
 {
     uint8_t notes[kColumns][kRows] = {};
     bool valid = false;
+    uint16_t usedMask = 0x0FFF; // bit c set = column c holds a chord; other columns keep the stock note
 };
 
 // Physical pad index = row * 12 + column. The top physical row plays the
@@ -53,6 +54,10 @@ inline uint8_t resolveNote(Mode mode,
     uint8_t column = 0;
     uint8_t voice = 0;
     if (!padToCell(pad, column, voice))
+    {
+        return defaultNote;
+    }
+    if (!(grid.usedMask & (1u << column)))
     {
         return defaultNote;
     }

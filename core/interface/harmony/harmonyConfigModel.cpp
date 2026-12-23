@@ -1,30 +1,32 @@
 #ifdef MOD_CHORD_PAD_HARMONY
 #include "harmony/harmonyConfigModel.h"
+#include "harmonyPresets.h"
 namespace harmonyConfig {
 namespace {
-const char* const kLength[] = {"12"};
-const char* const kKey[] = {"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-const char* const kScale[] = {"Major","Natural minor"};
+const char* const kTxtLength[] = {"1","2","3","4","5","6","7","8","9","10","11","12"};
+const char* const kTxtKey[] = {"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+const char* const kTxtScale[] = {"Major","Natural minor"};
 const char* const kLevel[] = {"1","2","3","4","5"};
-const char* const kFreedom[] = {"1","2","3","4","5"};
-const char* const kScope[] = {"Global"};
-const char* const kSource[] = {"Internal"};
-const char* const kVariation[] = {"Seeded"};
-const char* const kOptimization[] = {"Progression"};
-const char* const kScoring[] = {"Heuristic"};
-const char* const kLow[] = {"C2","G2","C3","E3"};
-const char* const kHigh[] = {"C5","G5","C6"};
+const char* const kTxtFreedom[] = {"1","2","3","4","5"};
+const char* const kScope[] = {"Global (fixed)"};
+// Index 0 = engine-generated; 1.. = harmonyEngine::preset(index-1). Names must match the preset table (host-tested).
+const char* const kTxtSource[] = {"Generated","I-V-vi-IV","vi-IV-I-V","I-vi-IV-V","I-IV-V","ii-V-I","I-IV-vi-V","12-bar blues"};
+const char* const kTxtVariation[] = {"New seed","Fixed seed"};
+const char* const kOptimization[] = {"Progression","Per chord"};
+const char* const kTxtScoring[] = {"Musical","Classic"};
+const char* const kTxtLow[] = {"C2","G2","C3","E3"};
+const char* const kTxtHigh[] = {"C5","G5","C6"};
 const char* const kRow[] = {"1","2","3","4"};
 const uint8_t kLowMidi[] = {36,43,48,52};
 const uint8_t kHighMidi[] = {72,79,84};
 #define ED(n,v) {n,v,static_cast<uint8_t>(sizeof(v)/sizeof(v[0])),Special::None}
 #define RO(n,v) {n,v,1,Special::ReadOnly}
 const Group kGroupTable[kGroups] = {
-    {"PROGRESSION",{RO("Length",kLength),{"Status",nullptr,0,Special::GenerationStatus},{"Seed",nullptr,0,Special::GenerationSeed}}},
-    {"KEY / SCALE",{ED("Key",kKey),ED("Scale",kScale),RO("Scope",kScope)}},
-    {"ADVENTURE",{ED("Level",kLevel),RO("Source",kSource),RO("Variation",kVariation)}},
-    {"VOICE LEADING",{ED("Freedom",kFreedom),RO("Optimize",kOptimization),RO("Scoring",kScoring)}},
-    {"PITCH RANGE",{ED("Low",kLow),ED("High",kHigh),{"Span",nullptr,0,Special::SelectedSpan}}},
+    {"PROGRESSION",{ED("Length",kTxtLength),{"Status",nullptr,0,Special::GenerationStatus},{"Seed",nullptr,0,Special::GenerationSeed}}},
+    {"KEY / SCALE",{ED("Key",kTxtKey),ED("Scale",kTxtScale),RO("Scope",kScope)}},
+    {"ADVENTURE",{ED("Level",kLevel),ED("Source",kTxtSource),ED("Variation",kTxtVariation)}},
+    {"VOICE LEADING",{ED("Freedom",kTxtFreedom),ED("Optimize",kOptimization),ED("Scoring",kTxtScoring)}},
+    {"PITCH RANGE",{ED("Low",kTxtLow),ED("High",kTxtHigh),{"Span",nullptr,0,Special::SelectedSpan}}},
     {"SELECTED CHORD",{{"Chord",nullptr,0,Special::SelectedChordName},{"Quality",nullptr,0,Special::SelectedChordQuality},{"Function",nullptr,0,Special::SelectedChordFunction}}},
     {"SELECTED NOTE",{ED("Voice",kRow),{"Pitch",nullptr,0,Special::SelectedNotePitch},{"Role",nullptr,0,Special::SelectedNoteRole}}}
 };
@@ -54,6 +56,10 @@ void moveColumn(State& s, int8_t d) {
     if (n > kColumns - 1) n = kColumns - 1;
     s.column = static_cast<uint8_t>(n);
 }
+uint8_t lengthValue(const State& s) {
+    if (s.value[kSource] > 0) return harmonyEngine::preset(static_cast<uint8_t>(s.value[kSource] - 1)).length;
+    return static_cast<uint8_t>(s.value[kLength] + 1);
+}
 bool changeValue(State& s, int16_t d) {
     if (!isEditable(s.focus)) return false;
     const Field& f = field(s.focus);
@@ -62,6 +68,14 @@ bool changeValue(State& s, int16_t d) {
     if (n > f.count - 1) n = f.count - 1;
     const bool changed = n != s.value[s.focus];
     s.value[s.focus] = static_cast<uint8_t>(n);
+    if (changed) {
+        // A preset owns the progression length: choosing one shows its length; editing Length afterwards
+        // leaves the preset and returns to a generated progression of the chosen length.
+        if (s.focus == kSource && n > 0)
+            s.value[kLength] = static_cast<uint8_t>(harmonyEngine::preset(static_cast<uint8_t>(n - 1)).length - 1);
+        else if (s.focus == kLength && s.value[kSource] != 0)
+            s.value[kSource] = 0;
+    }
     return changed;
 }
 }

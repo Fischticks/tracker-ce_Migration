@@ -20,6 +20,10 @@ struct PosCtx {
     uint16_t reqMask, prefMask;
     uint8_t rootPc, fifthPc;
     uint8_t low, high;
+    uint8_t quality;       // Quality enum value
+    bool musical;
+    uint32_t seed;         // 0 = no variation
+    uint8_t pos;
 };
 
 bool candLess(const Workspace::Cand& a, const Workspace::Cand& b) {
@@ -48,7 +52,7 @@ int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeight
         if (c[i] < w.mudBelow && g[i] < w.mudGap) ++mud;
     }
     t[1] = static_cast<int16_t>(gs * w.wGap);
-    t[2] = static_cast<int16_t>(clash * w.wClash);
+    t[2] = static_cast<int16_t>(clash * w.wClash * (x.musical ? 3 : 1));   // minor seconds sound harsh in pad chords
     t[3] = static_cast<int16_t>(mud * w.wMud);
     int sum = a + b + cc + d;
     t[4] = static_cast<int16_t>((absi(sum - 2 * (x.low + x.high)) / 4) * w.wReg);
@@ -67,25 +71,91 @@ int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeight
         }
     }
     t[6] = static_cast<int16_t>(dbl);
+    t[7] = t[8] = t[9] = 0;
+    if (x.musical) {
+        // Lowest note: the root is the conventional bass; inversions cost a little, a seventh or
+        // colour tone in the bass costs more.
+        const int rel = (a - x.rootPc + 120) % 12;
+        int bass;
+        if (rel == 0) bass = 0;
+        else if (x.roles[a % 12] == 0) bass = w.wBassOther;
+        else if (rel == 3 || rel == 4) bass = w.wBassThird;
+        else if (a % 12 == x.fifthPc) bass = w.wBassFifth;
+        else if (rel == 9 || rel == 10 || rel == 11) bass = w.wBassSeventh;
+        else bass = w.wBassOther;
+        t[7] = static_cast<int16_t>(bass);
+        t[8] = (present & (1u << x.rootPc)) ? 0 : w.wRoot;
+        if (x.seed && w.variationRange > 1) {
+            uint32_t h = x.seed * 2654435761u + x.pos * 40503u;
+            for (int i = 0; i < kVoices; ++i) h = (h ^ c[i]) * 16777619u;
+            h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+            t[9] = static_cast<int16_t>(h % static_cast<uint32_t>(w.variationRange));
+        }
+    }
     int tot = 0;
     for (int i = 0; i < kTermCount; ++i) tot += t[i];
     return static_cast<int16_t>(tot);
 }
 
+void initCtx(PosCtx& x, const Chord& chord, uint8_t low, uint8_t high, const ScoreWeights& w,
+             ScoreProfile profile, uint32_t seed, uint8_t pos) {
+    chordRoles(chord, x.roles);
+    x.reqMask = x.prefMask = 0;
+    for (int i = 0; i < 12; ++i) {
+        if (x.roles[i] == 3) x.reqMask = static_cast<uint16_t>(x.reqMask | (1u << i));
+        if (x.roles[i] == 2) x.prefMask = static_cast<uint16_t>(x.prefMask | (1u << i));
+    }
+    x.rootPc = chord.rootPc;
+    x.fifthPc = w.dblFifthIsPerfectFifth ? static_cast<uint8_t>((chord.rootPc + 7) % 12) : chordFifthPc(chord);
+    x.low = low;
+    x.high = high;
+    x.quality = static_cast<uint8_t>(chord.quality);
+    x.musical = profile == ScoreProfile::Musical;
+    x.seed = seed;
+    x.pos = pos;
+}
+
 struct Trans { int move, common, convex; };
 
-inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& f) {
-    int l1 = 0, ct = 0, sq = 0;
+// Musical-profile tendency-tone resolution: a dominant seventh whose root falls a fifth resolves its
+// seventh down by step and its third up by step, in the same row.
+inline int resolutionBonus(const uint8_t* a, const uint8_t* b, const Chord& ca, const Chord& cb) {
+    if (ca.quality != Quality::Dom7 || cb.rootPc != static_cast<uint8_t>((ca.rootPc + 5) % 12)) return 0;
+    const int seventh = (ca.rootPc + 10) % 12, third = (ca.rootPc + 4) % 12;
+    int bonus = 0;
+    for (int i = 0; i < kVoices; ++i) {
+        const int d = static_cast<int>(b[i]) - static_cast<int>(a[i]);
+        if (a[i] % 12 == seventh && (d == -1 || d == -2)) bonus -= 2;
+        if (a[i] % 12 == third && d == 1) bonus -= 2;
+    }
+    return bonus;
+}
+
+inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& f, bool musical,
+                      const Chord& ca, const Chord& cb) {
+    int l1 = 0, sq = 0, stay = 0;
+    int leap = 0;
+    static const uint8_t kLeapFree[kVoices] = {7, 4, 4, 3};   // bass may leap further; top voice sings
     for (int i = 0; i < kVoices; ++i) {
         int d = absi(static_cast<int>(a[i]) - static_cast<int>(b[i]));
         l1 += d;
-        if (d == 0) ++ct;
+        if (d == 0) ++stay;
         sq += d * d;
+        if (d > kLeapFree[i]) leap += (d - kLeapFree[i]) * (d - kLeapFree[i]);
     }
     Trans t;
     t.move = l1;
-    t.common = -f.commonTone * ct;
-    t.convex = f.convexW ? (f.convexW * sq) / 4 : 0;
+    if (!musical) {
+        t.common = -f.commonTone * stay;
+        t.convex = f.convexW ? (f.convexW * sq) / 4 : 0;
+        return t;
+    }
+    // Rows that stay put are good in moderation (a held common tone), static in quantity.
+    static const int8_t kStay[5] = {0, -2, 3, 8, 20};
+    int st = kStay[stay];
+    if (st > 0) st = (st * f.staticMul) / 2;
+    t.common = st + resolutionBonus(a, b, ca, cb);
+    t.convex = leap;
     return t;
 }
 
@@ -108,31 +178,33 @@ Status fail(Result& out, Status s, uint8_t pos) {
 } // namespace
 
 FreedomProfile freedomProfile(uint8_t freedom) {
-    // PROVISIONAL mapping of the user-facing "voice-leading freedom" control.
-    // ownMul : moveMul sets how strongly movement is penalised relative to
-    // voicing quality; commonTone/convexW add stay-put and even-movement bias.
+    // PROVISIONAL mapping of the user-facing "voice-leading freedom" control (Classic profile).
     switch (freedom) {
-        case 0: return {1, 4, 2, 1};   // tight
-        case 1: return {1, 2, 2, 0};
-        case 2: return {1, 1, 0, 0};   // default (matches prototype "L1")
-        case 3: return {2, 1, 0, 0};
-        default: return {4, 1, 0, 0};  // free
+        case 0: return {1, 4, 2, 1, 2};   // tight
+        case 1: return {1, 2, 2, 0, 2};
+        case 2: return {1, 1, 0, 0, 2};   // default (matches prototype "L1")
+        case 3: return {2, 1, 0, 0, 2};
+        default: return {4, 1, 0, 0, 2};  // free
+    }
+}
+
+FreedomProfile freedomProfileMusical(uint8_t freedom) {
+    // Musical profile. ownMul : moveMul balances voicing quality against movement; staticMul/2 scales the
+    // static-row penalty: tight voice leading tolerates held rows, free voice leading discourages them.
+    switch (freedom) {
+        case 0: return {1, 3, 0, 0, 1};
+        case 1: return {1, 2, 0, 0, 1};
+        case 2: return {1, 1, 0, 0, 2};   // default
+        case 3: return {1, 1, 0, 0, 3};
+        default: return {2, 1, 0, 0, 4};
     }
 }
 
 int16_t ownCostTerms(const uint8_t cand[kVoices], const Chord& chord, uint8_t low, uint8_t high,
-                     const ScoreWeights& w, int16_t terms[kTermCount]) {
+                     const ScoreWeights& w, int16_t terms[kTermCount], ScoreProfile profile,
+                     uint32_t voicingSeed, uint8_t position) {
     PosCtx x;
-    chordRoles(chord, x.roles);
-    x.reqMask = x.prefMask = 0;
-    for (int i = 0; i < 12; ++i) {
-        if (x.roles[i] == 3) x.reqMask = static_cast<uint16_t>(x.reqMask | (1u << i));
-        if (x.roles[i] == 2) x.prefMask = static_cast<uint16_t>(x.prefMask | (1u << i));
-    }
-    x.rootPc = chord.rootPc;
-    x.fifthPc = w.dblFifthIsPerfectFifth ? static_cast<uint8_t>((chord.rootPc + 7) % 12) : chordFifthPc(chord);
-    x.low = low;
-    x.high = high;
+    initCtx(x, chord, low, high, w, profile, voicingSeed, position);
     return ownTermsCtx(cand, x, w, terms);
 }
 
@@ -157,7 +229,8 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         if (!validateChord(prog.chords[order[l]])) return fail(out, Status::InvalidChord, order[l]);
 
     const uint32_t limit = vp.maxWork ? vp.maxWork : kDefaultMaxWork;
-    const FreedomProfile fp = freedomProfile(vp.voiceLeadingFreedom);
+    const bool musical = vp.profile == ScoreProfile::Musical;
+    const FreedomProfile fp = musical ? freedomProfileMusical(vp.voiceLeadingFreedom) : freedomProfile(vp.voiceLeadingFreedom);
     const ScoreWeights& w = vp.weights;
     uint32_t work = 0;
     uint32_t enumWork = 0;
@@ -171,16 +244,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         const uint8_t pos = order[l];
         const Chord& chord = prog.chords[pos];
         PosCtx x;
-        chordRoles(chord, x.roles);
-        x.reqMask = x.prefMask = 0;
-        for (int i = 0; i < 12; ++i) {
-            if (x.roles[i] == 3) x.reqMask = static_cast<uint16_t>(x.reqMask | (1u << i));
-            if (x.roles[i] == 2) x.prefMask = static_cast<uint16_t>(x.prefMask | (1u << i));
-        }
-        x.rootPc = chord.rootPc;
-        x.fifthPc = w.dblFifthIsPerfectFifth ? static_cast<uint8_t>((chord.rootPc + 7) % 12) : chordFifthPc(chord);
-        x.low = vp.low;
-        x.high = vp.high;
+        initCtx(x, chord, vp.low, vp.high, w, vp.profile, vp.voicingSeed, pos);
 
         int n = 0;
         uint16_t seen = 0;
@@ -281,7 +345,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
                     int32_t best = 0;
                     uint16_t bi = 0;
                     for (uint16_t i = 0; i < ws.count[l - 1]; ++i) {
-                        Trans t = transRaw(ws.cand[l - 1][i].n, ws.cand[l][j].n, fp);
+                        Trans t = transRaw(ws.cand[l - 1][i].n, ws.cand[l][j].n, fp, musical, prog.chords[order[l - 1]], prog.chords[order[l]]);
                         int32_t v = ws.dpPrev[i] + transScalar(t, fp);
                         if (i == 0 || v < best) { best = v; bi = i; }
                     }
@@ -307,10 +371,10 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
             VoicedPosition& vpn = out.voicing[pos];
             const Workspace::Cand& c = ws.cand[l][sel[l]];
             for (int v = 0; v < kVoices; ++v) vpn.notes[v] = c.n[v];
-            vpn.ownCost = ownCostTerms(c.n, prog.chords[pos], vp.low, vp.high, w, vpn.terms);
+            vpn.ownCost = ownCostTerms(c.n, prog.chords[pos], vp.low, vp.high, w, vpn.terms, vp.profile, vp.voicingSeed, pos);
             recomputed += fp.ownMul * vpn.ownCost;
             if (l > 0) {
-                Trans t = transRaw(ws.cand[l - 1][sel[l - 1]].n, c.n, fp);
+                Trans t = transRaw(ws.cand[l - 1][sel[l - 1]].n, c.n, fp, musical, prog.chords[order[l - 1]], prog.chords[pos]);
                 vpn.transMove = static_cast<int16_t>(t.move);
                 vpn.transCommon = static_cast<int16_t>(t.common);
                 vpn.transConvex = static_cast<int16_t>(t.convex);

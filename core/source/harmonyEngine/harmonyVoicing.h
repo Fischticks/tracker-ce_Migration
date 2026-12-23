@@ -14,9 +14,11 @@ Status voiceProgression(const Progression& prog, const VoicingParams& params,
 // Own-cost of one ascending candidate (exposed for tests/diagnostics).
 int16_t ownCostTerms(const uint8_t cand[kVoices], const Chord& chord,
                      uint8_t low, uint8_t high, const ScoreWeights& w,
-                     int16_t terms[kTermCount]);
+                     int16_t terms[kTermCount],
+                     ScoreProfile profile = ScoreProfile::Classic, uint32_t voicingSeed = 0, uint8_t position = 0);
 
-struct FreedomProfile { int16_t ownMul, moveMul, commonTone, convexW; };
-FreedomProfile freedomProfile(uint8_t freedom);
+struct FreedomProfile { int16_t ownMul, moveMul, commonTone, convexW, staticMul; };
+FreedomProfile freedomProfile(uint8_t freedom);          // Classic
+FreedomProfile freedomProfileMusical(uint8_t freedom);   // Musical
 
 } // namespace harmonyEngine

@@ -101,7 +101,7 @@ const char* statusName(Status s) {
     }
 }
 
-const char* const kTermNames[kTermCount] = {"span", "gap", "clash", "mud", "reg", "pref", "dbl"};
+const char* const kTermNames[kTermCount] = {"span", "gap", "clash", "mud", "reg", "pref", "dbl", "bass", "root", "var"};
 
 CompactOutput Result::compact() const {
     CompactOutput c;

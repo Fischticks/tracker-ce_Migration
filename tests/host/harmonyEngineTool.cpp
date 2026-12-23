@@ -201,6 +201,7 @@ static int cmdDump(const char* path) {
         rq.generator.adventurousness = static_cast<uint8_t>(seed % 5);
         rq.generator.seed = seed * 7919;
         rq.voicing.weights.dblFifthIsPerfectFifth = true;     // prototype-compatible doubling weights
+        rq.voicing.profile = ScoreProfile::Classic;           // the Python prototype implements the Classic profile
         rq.voicing.low = (seed % 3 == 0) ? 40 : 36;
         rq.voicing.high = (seed % 3 == 0) ? 76 : 84;
         Result r;

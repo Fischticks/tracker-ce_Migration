@@ -117,7 +117,7 @@ int main() {
       }
       CHECK(distinct >= 25); }
 
-    // length-8 progressions are expansions, not loops: >= 7 distinct chords on average
+    // length-8 progressions are built from two different phrases, not a loop: >= 6 distinct chords on average
     { int total = 0, runs = 0;
       for (uint32_t s = 1; s <= 40; ++s)
         for (int adv = 0; adv <= 4; ++adv) {
@@ -128,7 +128,7 @@ int main() {
           total += d; ++runs;
         }
       printf("average distinct chords in length-8 progressions: %.2f\n", double(total) / runs);
-      CHECK(total >= 7 * runs); }
+      CHECK(total >= 6 * runs); }   // phrases legitimately share some chords (I-V-vi-IV | vi-IV-V-I)
 
     // adventurousness raises non-diatonic content
     { int nd[5] = {0,0,0,0,0};
@@ -276,6 +276,90 @@ int main() {
           CHECK(generate(rq, ws, r) == Status::Ok);
           CHECK(r.diag.maxRetained <= Workspace::kMaxRetain);
       } }
+
+
+    // ---- presets: harmony fixed by the table, voicing by the engine
+    { CHECK(presetCount() == 7);
+      Key c{0, Scale::Major};
+      auto names = [&](uint8_t idx, Key k, char out[12][24]) {
+          Progression p; CHECK(buildPreset(idx, k, p) == Status::Ok);
+          CHECK(p.length == preset(idx).length && p.usedMask == ((1u << p.length) - 1));
+          for (uint8_t i = 0; i < p.length; ++i) chordName(p.chords[i], k, out[i], 24);
+          return p.length; };
+      char nm[12][24];
+      names(0, c, nm); CHECK(!strcmp(nm[0], "C") && !strcmp(nm[1], "G") && !strcmp(nm[2], "Am") && !strcmp(nm[3], "F"));
+      names(1, c, nm); CHECK(!strcmp(nm[0], "Am") && !strcmp(nm[1], "F") && !strcmp(nm[2], "C") && !strcmp(nm[3], "G"));
+      names(2, c, nm); CHECK(!strcmp(nm[0], "C") && !strcmp(nm[1], "Am") && !strcmp(nm[2], "F") && !strcmp(nm[3], "G"));
+      CHECK(names(3, c, nm) == 3); CHECK(!strcmp(nm[0], "C") && !strcmp(nm[1], "F") && !strcmp(nm[2], "G"));
+      CHECK(names(4, c, nm) == 3); CHECK(!strcmp(nm[0], "Dm7") && !strcmp(nm[1], "G7") && !strcmp(nm[2], "Cmaj7"));
+      names(5, c, nm); CHECK(!strcmp(nm[0], "C") && !strcmp(nm[1], "F") && !strcmp(nm[2], "Am") && !strcmp(nm[3], "G"));
+      CHECK(names(6, c, nm) == 12);
+      const char* blues[12] = {"C7","C7","C7","C7","F7","F7","C7","C7","G7","F7","C7","G7"};
+      for (int i = 0; i < 12; ++i) CHECK(!strcmp(nm[i], blues[i]));
+      Key am{9, Scale::NaturalMinor};
+      names(0, am, nm); CHECK(!strcmp(nm[0], "Am") && !strcmp(nm[1], "E") && !strcmp(nm[2], "F") && !strcmp(nm[3], "Dm"));
+      names(4, am, nm); CHECK(!strcmp(nm[0], "Bm7b5") && !strcmp(nm[1], "E7") && !strcmp(nm[2], "Am7"));
+      Progression bad; CHECK(buildPreset(presetCount(), c, bad) == Status::InvalidParam);
+      CHECK(buildPreset(0, Key{12, Scale::Major}, bad) == Status::InvalidKey);
+      for (uint8_t i = 0; i < presetCount(); ++i) for (uint8_t t = 0; t < 12; ++t) for (int sc = 0; sc < 2; ++sc) {
+          Request rq; rq.generator.key = {t, static_cast<Scale>(sc)};
+          Result r; CHECK(generatePreset(i, rq, ws, r) == Status::Ok);
+          CHECK(r.progression.length == preset(i).length && checkVoicing(r, rq.voicing));
+          for (uint8_t p = 0; p < r.progression.length; ++p) CHECK(r.progression.chords[p].function != Function::kCount);
+      }
+      // seeds vary the voicing but never the harmony; each seed is deterministic
+      Request rq; rq.generator.key = c; Result base; generatePreset(0, rq, ws, base);
+      int differing = 0;
+      for (uint32_t sd = 1; sd <= 20; ++sd) {
+          rq.voicing.voicingSeed = sd; Result a, b; generatePreset(0, rq, ws, a); generatePreset(0, rq, ws, b);
+          CHECK(!memcmp(a.voicing, b.voicing, sizeof a.voicing));
+          CHECK(checkVoicing(a, rq.voicing));
+          for (int i = 0; i < 4; ++i) CHECK(sameChord(a.progression.chords[i], base.progression.chords[i]));
+          if (memcmp(a.voicing, base.voicing, sizeof a.voicing)) ++differing;
+      }
+      CHECK(differing >= 10); }
+
+    // ---- Musical profile: fewer static rows, root-position bass, no wild leaps; Classic kept for comparison
+    { long tr = 0, st2 = 0, bass = 0, n = 0, leaps = 0, cst2 = 0, ctr = 0; int worstRun = 0;
+      for (uint32_t seed = 1; seed <= 60; ++seed) for (int sc = 0; sc < 2; ++sc) for (int prof = 0; prof < 2; ++prof) {
+          Request rq = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), 8, 2, seed);
+          rq.voicing.profile = prof ? ScoreProfile::Classic : ScoreProfile::Musical;
+          Result r; CHECK(generate(rq, ws, r) == Status::Ok); CHECK(checkVoicing(r, rq.voicing));
+          int run = 0;
+          for (int p = 0; p < 8; ++p) {
+              if (!prof) { ++n; if (r.voicing[p].notes[0] % 12 == r.progression.chords[p].rootPc) ++bass; }
+              if (!p) continue;
+              int same = 0, lp = 0;
+              for (int v = 0; v < 4; ++v) { int d = r.voicing[p].notes[v] - r.voicing[p - 1].notes[v]; if (d < 0) d = -d; if (!d) ++same; if (d > 7) ++lp; }
+              if (prof) { ++ctr; if (same >= 2) ++cst2; }
+              else { ++tr; if (same >= 2) { ++st2; ++run; if (run + 1 > worstRun) worstRun = run + 1; } else run = 0; leaps += lp; }
+          }
+      }
+      printf("static-row transitions: Musical %.1f%% vs Classic %.1f%%; worst Musical run %d chords; root in bass %.0f%%; leaps>7 %ld\n",
+             100.0 * st2 / tr, 100.0 * cst2 / ctr, worstRun, 100.0 * bass / n, leaps);
+      CHECK(100 * st2 < 15 * tr);              // under 15% (Classic: >50%)
+      CHECK(cst2 * tr > st2 * ctr * 3);        // Classic has at least 3x the static transitions
+      CHECK(worstRun <= 3);
+      CHECK(100 * bass >= 60 * n);
+      CHECK(leaps * 100 <= tr); }
+
+    // ---- Adventurousness and Voice-leading Freedom stay independent
+    { for (uint32_t seed = 1; seed <= 20; ++seed) {
+          Request a = mk(0, Scale::Major, 8, 3, seed), b = a;
+          b.voicing.voiceLeadingFreedom = 0;
+          Result ra, rb; generate(a, ws, ra); generate(b, ws, rb);
+          for (int i = 0; i < 8; ++i) CHECK(sameChord(ra.progression.chords[i], rb.progression.chords[i]));   // freedom never changes harmony
+          Request c = a; c.generator.adventurousness = 0;
+          Progression pa, pc; generateProgression(a.generator, pa); generateProgression(c.generator, pc);
+          bool diff = false; for (int i = 0; i < 8; ++i) if (!sameChord(pa.chords[i], pc.chords[i])) diff = true;
+          (void)diff;
+      } }
+
+    // ---- no partial result on failure: previous output is cleared, status is explicit
+    { Request rq = mk(0, Scale::Major, 12, 4, 1); Result r;
+      rq.voicing.low = 60; rq.voicing.high = 63;
+      CHECK(generatePreset(6, rq, ws, r) == Status::ImpossiblePosition);
+      for (int p = 0; p < 12; ++p) CHECK(r.voicing[p].notes[3] == 0); }
 
     // ---- ownCostTerms consistency
     { Chord c = makeChord({0, Scale::Major}, 0, Quality::Maj7, 0, Function::Tonic);

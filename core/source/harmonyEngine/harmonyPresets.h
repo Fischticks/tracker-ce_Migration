@@ -1,0 +1,30 @@
+// Harmony Engine core -- preset progressions (harmony only; voicing is always done by the engine).
+// A preset is a table of scale-degree steps. Adding a preset = adding one entry to kPresets.
+#pragma once
+#include "harmonyTypes.h"
+
+namespace harmonyEngine {
+
+enum PresetStepFlag : uint8_t {
+    kStepSeventh = 1,   // diatonic seventh chord instead of the triad
+    kStepDominant = 2,  // major (V) / dominant-seventh chord on degree 5 even in natural minor
+    kStepDom7 = 4,      // force a dominant seventh on this degree (blues)
+};
+
+struct PresetStep { uint8_t degree; uint8_t flags; };   // degree 0..6 (I..vii)
+
+struct Preset {
+    const char* name;       // short UI name (<= 13 characters)
+    const char* longName;   // descriptive name for documentation
+    uint8_t length;         // 1..12
+    PresetStep steps[kMaxPositions];
+};
+
+uint8_t presetCount();
+const Preset& preset(uint8_t index);                       // index clamped to a valid preset
+
+// Realise preset `index` in `key`. Fails with InvalidParam for an unknown index and
+// InvalidKey for a bad key; `out` is only written on success.
+Status buildPreset(uint8_t index, const Key& key, Progression& out);
+
+} // namespace harmonyEngine

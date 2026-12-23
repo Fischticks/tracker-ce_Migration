@@ -226,13 +226,17 @@ void cHarmony::showFunctionLabels()
         case screenHarmony:
             text[0] = "Config";
             text[1] = "Generate";
+            text[2] = "Clear";
+            text[3] = "Init";
             break;
         case screenConfig:
             text[0] = "Group -";
             text[1] = "Group +";
             text[2] = "Chord -";
             text[3] = "Chord +";
+            text[4] = "Clear";
             text[5] = "Generate";
+            text[6] = "Init";
             break;
     }
     text[7] = "Back";
@@ -335,8 +339,11 @@ void cHarmony::refreshInfoLine()
         {
             if (harmonyModel::hasAttempted() && harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
                 snprintf(infoText, sizeof(infoText), "Generate failed (%s)", harmonyEngine::statusName(harmonyModel::lastStatus()));
+            else if (harmonyModel::progressionState() == harmonyModel::ProgressionState::Initialized)
+                snprintf(infoText, sizeof(infoText), "Initialized: %u empty positions - press Generate",
+                         static_cast<unsigned>(harmonyModel::progressionLength()));
             else
-                snprintf(infoText, sizeof(infoText), "No progression - press Generate");
+                snprintf(infoText, sizeof(infoText), "No progression (cleared) - Generate or Init");
         }
         else if (harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
         {

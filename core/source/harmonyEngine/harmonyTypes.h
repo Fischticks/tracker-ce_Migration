@@ -89,6 +89,11 @@ struct GeneratorParams {
     uint32_t seed = 1;                 // deterministic
 };
 
+// Scoring profile. Classic = the Task 05 weights (kept for before/after comparison and the
+// Python cross-check). Musical = conventional-voicing profile added after hands-on testing:
+// root-in-bass preference, per-row static-voice penalty, leap limits and tendency-tone resolution.
+enum class ScoreProfile : uint8_t { Musical = 0, Classic = 1 };
+
 struct ScoreWeights {                  // own-cost weights (ported from Subtask A)
     int16_t spanFree = 12, wSpan = 1;
     int16_t gapFree = 12, wGap = 2;
@@ -98,6 +103,10 @@ struct ScoreWeights {                  // own-cost weights (ported from Subtask 
     int16_t wPref = 4;
     int16_t dblRoot = 0, dblFifth = 1, dblOther = 3;
     bool dblFifthIsPerfectFifth = false; // true => always root+7 (prototype compat)
+    // Musical profile only (PROVISIONAL):
+    int16_t wRoot = 8;                 // cost when the chord root is absent
+    int16_t wBassThird = 5, wBassFifth = 8, wBassSeventh = 10, wBassOther = 12; // lowest note not the root
+    int16_t variationRange = 3;        // jitter 0..range-1 added per candidate when voicingSeed != 0
 };
 
 struct VoicingParams {
@@ -105,6 +114,8 @@ struct VoicingParams {
     uint8_t voiceLeadingFreedom = 2;   // 0 (tight) .. 4 (free); independent of adventurousness
     uint8_t retainPerBucket = 3;       // 1..4 candidates kept per (lowest pc, highest pc)
     bool optimizeProgression = true;   // false => best own-cost per position (baseline)
+    ScoreProfile profile = ScoreProfile::Musical;
+    uint32_t voicingSeed = 0;          // 0 = canonical voicing; non-zero = seeded near-optimal variation
     uint32_t maxWork = 4000000;        // bounded execution; 0 => default
     ScoreWeights weights;
 };
@@ -115,16 +126,16 @@ struct Request {
 };
 
 // ------------------------------------------------------------------ output
-constexpr uint8_t kTermCount = 7;      // span gap clash mud reg pref dbl
+constexpr uint8_t kTermCount = 10;     // span gap clash mud reg pref dbl bass root var
 extern const char* const kTermNames[kTermCount];
 
 struct VoicedPosition {
     uint8_t notes[kVoices] = {0, 0, 0, 0}; // ascending, MIDI numbers; row 0 = lowest
     int16_t ownCost = 0;                   // unscaled sum of terms
-    int16_t terms[kTermCount] = {0, 0, 0, 0, 0, 0, 0};
+    int16_t terms[kTermCount] = {};
     int16_t transMove = 0;                 // transition from previous used position (raw L1)
-    int16_t transCommon = 0;               //   common-tone bonus (<= 0)
-    int16_t transConvex = 0;               //   convex (squared) term
+    int16_t transCommon = 0;               //   Classic: common-tone bonus. Musical: static-row penalty + resolution bonus
+    int16_t transConvex = 0;               //   Classic: convex term. Musical: leap penalty
     uint16_t retained = 0;                 // candidates retained for this position
     uint32_t validCandidates = 0;          // candidates passing hard constraints
 };
