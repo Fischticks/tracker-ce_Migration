@@ -51,8 +51,106 @@ struct Tail { uint8_t n; uint8_t deg[3]; };
 
 // Root-motion preference by upward interval in semitones (cost; -1 = forbidden repeat).
 const int8_t kRootCost[12] = {-1, 3, 1, 2, 2, 0, 4, 1, 1, 1, 2, 3};
-// Cost 7 = never chosen by the connector (the diminished vii / ii chords only appear where a template or the user places them).
-const uint8_t kNodeCost[2][7] = {{1, 0, 2, 0, 0, 0, 7}, {1, 7, 1, 0, 2, 0, 1}};
+// ---------------------------------------------------------------------------
+// Per-scale generation data. Everything the generator needs to know about a tonal collection lives here, so a new
+// scale is a new row (plus its template lists) rather than a new branch in the generator.
+//   nodeCost   connector preference per degree (0 favoured .. 6 rare; 7 = never chosen by the connector)
+//   templates  phrase skeletons (degrees are indices into the scale; 7 = borrowed bVII, major only)
+//   tails      the degrees that close the progression for each ending kind
+//   dom        how degree V is realised: none (the scale's own chord), raised to a major/dominant chord at a
+//              cadence (natural minor), or a dominant seventh when it resolves to the tonic
+//   borrow     which borrowed-chord substitutions elaborate() may use
+// Major and Natural minor reproduce the original generator exactly (guarded by the golden-output test).
+// ---------------------------------------------------------------------------
+enum DomMode : uint8_t { DomNone, DomRaise, DomSeventh };
+enum BorrowMode : uint8_t { BorrowNone, BorrowMajor, BorrowMinor };
+struct TplList { const Tpl* p; uint8_t n; };
+#define TL(x) {x, static_cast<uint8_t>(sizeof(x) / sizeof((x)[0]))}
+
+// Dorian: i IV bVII / v colour
+const Tpl kDorO4[] = {{4, {0, 3, 6, 3}}, {4, {0, 6, 3, 4}}, {4, {0, 2, 6, 3}}, {4, {0, 1, 3, 6}}};
+const Tpl kDorM4[] = {{4, {3, 6, 2, 3}}, {4, {1, 3, 6, 3}}, {4, {6, 3, 2, 6}}, {4, {2, 1, 3, 6}}};
+const Tpl kDorO3[] = {{3, {0, 3, 6}}, {3, {0, 6, 3}}, {3, {0, 2, 3}}};
+const Tpl kDorM3[] = {{3, {1, 3, 6}}, {3, {2, 3, 6}}, {3, {6, 3, 2}}};
+const Tpl kDorO2[] = {{2, {0, 3}}, {2, {0, 6}}};
+const Tpl kDorM2[] = {{2, {3, 6}}, {2, {6, 3}}};
+// Mixolydian: I bVII IV
+const Tpl kMixO4[] = {{4, {0, 6, 3, 6}}, {4, {0, 3, 6, 3}}, {4, {0, 3, 1, 6}}, {4, {0, 5, 3, 6}}};
+const Tpl kMixM4[] = {{4, {3, 6, 0, 3}}, {4, {5, 3, 6, 3}}, {4, {1, 3, 6, 0}}, {4, {6, 3, 5, 3}}};
+const Tpl kMixO3[] = {{3, {0, 6, 3}}, {3, {0, 3, 6}}, {3, {0, 5, 3}}};
+const Tpl kMixM3[] = {{3, {3, 6, 0}}, {3, {5, 3, 6}}, {3, {1, 3, 6}}};
+const Tpl kMixO2[] = {{2, {0, 6}}, {2, {0, 3}}};
+const Tpl kMixM2[] = {{2, {3, 6}}, {2, {6, 3}}};
+// Lydian: I II V
+const Tpl kLydO4[] = {{4, {0, 1, 0, 4}}, {4, {0, 1, 5, 4}}, {4, {0, 4, 1, 4}}, {4, {0, 2, 1, 4}}};
+const Tpl kLydM4[] = {{4, {5, 1, 4, 0}}, {4, {2, 1, 5, 4}}, {4, {1, 4, 5, 1}}, {4, {4, 5, 1, 4}}};
+const Tpl kLydO3[] = {{3, {0, 1, 4}}, {3, {0, 5, 1}}, {3, {0, 4, 1}}};
+const Tpl kLydM3[] = {{3, {5, 1, 4}}, {3, {1, 4, 5}}, {3, {2, 1, 4}}};
+const Tpl kLydO2[] = {{2, {0, 1}}, {2, {0, 4}}};
+const Tpl kLydM2[] = {{2, {1, 4}}, {2, {5, 1}}};
+// Phrygian: i bII bvii bVI
+const Tpl kPhrO4[] = {{4, {0, 1, 0, 6}}, {4, {0, 1, 2, 3}}, {4, {0, 6, 5, 1}}, {4, {0, 5, 6, 1}}};
+const Tpl kPhrM4[] = {{4, {3, 1, 0, 6}}, {4, {5, 6, 1, 0}}, {4, {2, 3, 1, 6}}, {4, {1, 2, 5, 6}}};
+const Tpl kPhrO3[] = {{3, {0, 1, 6}}, {3, {0, 3, 1}}, {3, {0, 5, 1}}};
+const Tpl kPhrM3[] = {{3, {1, 3, 6}}, {3, {5, 6, 1}}, {3, {2, 3, 1}}};
+const Tpl kPhrO2[] = {{2, {0, 1}}, {2, {0, 6}}};
+const Tpl kPhrM2[] = {{2, {1, 6}}, {2, {3, 1}}};
+// Harmonic minor: i iv V VI (no ii dim / vii dim skeletons)
+const Tpl kHarO4[] = {{4, {0, 3, 4, 5}}, {4, {0, 5, 3, 4}}, {4, {0, 3, 5, 4}}, {4, {0, 5, 4, 3}}};
+const Tpl kHarM4[] = {{4, {5, 3, 0, 4}}, {4, {3, 0, 5, 4}}, {4, {3, 5, 0, 4}}, {4, {5, 0, 3, 4}}};
+const Tpl kHarO3[] = {{3, {0, 3, 4}}, {3, {0, 5, 4}}, {3, {0, 5, 3}}};
+const Tpl kHarM3[] = {{3, {5, 3, 4}}, {3, {3, 5, 4}}, {3, {3, 0, 4}}};
+const Tpl kHarO2[] = {{2, {0, 4}}, {2, {0, 3}}};
+const Tpl kHarM2[] = {{2, {3, 4}}, {2, {5, 4}}};
+// Melodic minor: i ii IV V
+const Tpl kMelO4[] = {{4, {0, 3, 4, 3}}, {4, {0, 1, 4, 3}}, {4, {0, 4, 3, 4}}, {4, {0, 3, 1, 4}}};
+const Tpl kMelM4[] = {{4, {3, 1, 4, 0}}, {4, {1, 3, 4, 3}}, {4, {3, 4, 1, 4}}, {4, {4, 3, 0, 4}}};
+const Tpl kMelO3[] = {{3, {0, 3, 4}}, {3, {0, 1, 4}}, {3, {0, 3, 1}}};
+const Tpl kMelM3[] = {{3, {3, 1, 4}}, {3, {1, 4, 3}}, {3, {3, 0, 4}}};
+const Tpl kMelO2[] = {{2, {0, 4}}, {2, {0, 3}}};
+const Tpl kMelM2[] = {{2, {3, 4}}, {2, {1, 4}}};
+
+struct GenScale {
+    uint8_t nodeCost[7];
+    TplList open4, mid4, open3, mid3, open2, mid2;
+    Tail auth, plagal, decept;
+    Tail modalShort, modalLong; uint8_t modalLongPct;    // modalLongPct 255: the long form is never used (and no random draw is made)
+    uint8_t halfTarget, halfShortPct, halfLeadA, halfLeadB;
+    uint8_t soft[3];
+    uint8_t modalFloor;                                  // minimum weight of the modal ending (it is native to the modal scales)
+    bool modalBorrowed;                                  // the modal ending borrows chords (so it is excluded at the lowest level)
+    DomMode dom;
+    BorrowMode borrow;
+};
+
+//                nodeCost            open4/mid4                         open3/mid3                         open2/mid2
+//                auth        plagal      decept      modalShort   modalLong       pct  halfT sPct leadA leadB  soft        floor borrowed dom          borrow
+const GenScale kGenScale[static_cast<int>(Scale::kCount)] = {
+    // Major
+    {{1, 0, 2, 0, 0, 0, 7}, TL(kOpen4Major), TL(kMid4Major), TL(kOpen3), TL(kMid3), TL(kOpen2), TL(kMid2),
+     {2, {4, 0, 0}}, {2, {3, 0, 0}}, {2, {4, 5, 0}}, {2, {7, 0, 0}}, {3, {7, 3, 0}}, 45, 4, 55, 1, 3, {3, 5, 1}, 0, true, DomSeventh, BorrowMajor},
+    // Natural minor
+    {{1, 7, 1, 0, 2, 0, 1}, TL(kOpen4Minor), TL(kMid4Minor), TL(kOpen3), TL(kMid3), TL(kOpen2), TL(kMid2),
+     {2, {4, 0, 0}}, {2, {3, 0, 0}}, {2, {4, 5, 0}}, {2, {6, 0, 0}}, {2, {6, 0, 0}}, 255, 4, 55, 3, 5, {3, 5, 2}, 7, false, DomRaise, BorrowMinor},
+    // Dorian: IV and bVII are the colour; the cadence is IV-i or bVII-i
+    {{1, 0, 1, 0, 2, 7, 1}, TL(kDorO4), TL(kDorM4), TL(kDorO3), TL(kDorM3), TL(kDorO2), TL(kDorM2),
+     {2, {4, 0, 0}}, {2, {3, 0, 0}}, {2, {4, 2, 0}}, {2, {6, 0, 0}}, {3, {6, 3, 0}}, 45, 3, 55, 1, 6, {3, 6, 2}, 14, false, DomNone, BorrowNone},
+    // Mixolydian: bVII-I is the signature cadence
+    {{1, 0, 7, 0, 2, 0, 0}, TL(kMixO4), TL(kMixM4), TL(kMixO3), TL(kMixM3), TL(kMixO2), TL(kMixM2),
+     {2, {4, 0, 0}}, {2, {3, 0, 0}}, {2, {6, 5, 0}}, {2, {6, 0, 0}}, {3, {6, 3, 0}}, 45, 6, 55, 1, 3, {3, 5, 6}, 20, false, DomNone, BorrowNone},
+    // Lydian: the major II (and its II-I step) is the colour; there is no usable IV
+    {{1, 0, 2, 7, 0, 0, 2}, TL(kLydO4), TL(kLydM4), TL(kLydO3), TL(kLydM3), TL(kLydO2), TL(kLydM2),
+     {2, {4, 0, 0}}, {2, {1, 0, 0}}, {2, {4, 5, 0}}, {2, {1, 0, 0}}, {3, {1, 4, 0}}, 45, 4, 55, 1, 5, {1, 5, 2}, 10, false, DomNone, BorrowNone},
+    // Phrygian: bII-i is the signature cadence; the fifth degree is diminished and is not used
+    {{1, 0, 1, 0, 7, 0, 2}, TL(kPhrO4), TL(kPhrM4), TL(kPhrO3), TL(kPhrM3), TL(kPhrO2), TL(kPhrM2),
+     {2, {6, 0, 0}}, {2, {3, 0, 0}}, {2, {1, 5, 0}}, {2, {1, 0, 0}}, {3, {1, 3, 0}}, 45, 6, 55, 3, 5, {3, 5, 1}, 20, false, DomNone, BorrowNone},
+    // Harmonic minor: the raised seventh gives a true V (and the diminished vii / augmented III as rare colours)
+    {{1, 4, 5, 0, 0, 0, 4}, TL(kHarO4), TL(kHarM4), TL(kHarO3), TL(kHarM3), TL(kHarO2), TL(kHarM2),
+     {2, {4, 0, 0}}, {2, {3, 0, 0}}, {2, {4, 5, 0}}, {2, {5, 0, 0}}, {3, {5, 4, 0}}, 45, 4, 55, 3, 5, {3, 5, 3}, 7, false, DomSeventh, BorrowMinor},
+    // Melodic minor (ascending collection): major IV and V, minor i and ii
+    {{1, 0, 5, 0, 0, 5, 5}, TL(kMelO4), TL(kMelM4), TL(kMelO3), TL(kMelM3), TL(kMelO2), TL(kMelM2),
+     {2, {4, 0, 0}}, {2, {3, 0, 0}}, {2, {4, 3, 0}}, {2, {3, 0, 0}}, {3, {3, 4, 0}}, 45, 4, 55, 1, 3, {3, 1, 3}, 0, false, DomSeventh, BorrowNone},
+};
 
 inline uint32_t weightOfCost(int c) {
     static const uint32_t W[8] = {81, 27, 9, 3, 1, 1, 1, 0};
@@ -78,7 +176,7 @@ struct Gen {
         for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = false; }
     }
 
-    bool minor() const { return key.scale == Scale::NaturalMinor; }
+    const GenScale& prof() const { return kGenScale[static_cast<int>(key.scale)]; }
     uint8_t degRoot(uint8_t d) const {
         return d == 7 ? static_cast<uint8_t>((key.tonic + 10) % 12) : scaleDegreeRoot(key, d);
     }
@@ -96,7 +194,7 @@ struct Gen {
 
     static uint32_t T(uint8_t fromPc, uint8_t toPc) { return weightOfCost(kRootCost[(toPc + 12 - fromPc) % 12]); }
     // node preference; degrees already used in this progression are progressively less attractive (variety)
-    uint32_t N(uint8_t d) const { return weightOfCost(kNodeCost[minor() ? 1 : 0][d]) * 54u / (1u + 2u * useCount[d] * useCount[d]); }
+    uint32_t N(uint8_t d) const { return weightOfCost(prof().nodeCost[d]) * 54u / (1u + 2u * useCount[d] * useCount[d]); }
 
     // Sample g diatonic degrees leading from root fromPc to root toPc (neither endpoint is written).
     void connect(uint8_t fromPc, uint8_t toPc, uint8_t g, uint8_t* out) {
@@ -135,24 +233,23 @@ struct Gen {
 
     // ------------------------------------------------------------ ending kinds
     Tail tailFor(uint8_t kind) {
+        const GenScale& g = prof();
         Tail t{1, {0, 0, 0}};
         switch (kind) {
-            case EndAuth: t = {2, {4, 0, 0}}; break;
-            case EndPlagal: t = {2, {3, 0, 0}}; break;
+            case EndAuth: t = g.auth; break;
+            case EndPlagal: t = g.plagal; break;
             case EndModal:
-                if (minor()) t = {2, {6, 0, 0}};                               // VII - i (Aeolian cadence)
-                else if (rng.chance(45)) t = {3, {7, 3, 0}};                   // bVII - IV - I
-                else t = {2, {7, 0, 0}};                                       // bVII - I
+                t = g.modalShort;
+                if (g.modalLongPct != 255 && rng.chance(g.modalLongPct)) t = g.modalLong;
                 break;
             case EndHalf:
-                if (rng.chance(55)) t = {1, {4, 0, 0}};
-                else t = {2, {static_cast<uint8_t>(minor() ? (rng.chance(50) ? 3 : 5) : (rng.chance(50) ? 1 : 3)), 4, 0}};
+                if (rng.chance(g.halfShortPct)) t = {1, {g.halfTarget, 0, 0}};
+                else t = {2, {rng.chance(50) ? g.halfLeadA : g.halfLeadB, g.halfTarget, 0}};
                 break;
-            case EndDecept: t = {2, {4, 5, 0}}; break;
-            default: {                                                         // soft continuation: IV / vi / (ii or III)
+            case EndDecept: t = g.decept; break;
+            default: {                                                         // soft continuation
                 const uint8_t r = static_cast<uint8_t>(rng.below(100));
-                const uint8_t d = r < 42 ? 3 : (r < 84 ? 5 : (minor() ? 2 : 1));
-                t = {1, {d, 0, 0}};
+                t = {1, {g.soft[r < 42 ? 0 : (r < 84 ? 1 : 2)], 0, 0}};
             } break;
         }
         return t;
@@ -164,9 +261,10 @@ struct Gen {
         uint64_t w[kEndKinds];
         for (uint8_t k = 0; k < kEndKinds; ++k) {
             uint32_t wt = W[adv][k];
-            if (k == EndModal && minor() && wt < 7) wt = 7;
+            if (k == EndModal && wt < prof().modalFloor) wt = prof().modalFloor;
             // loop seam: weigh the ending's last chord -> first chord root motion
-            uint8_t lastDeg = k == EndAuth || k == EndPlagal || k == EndModal ? 0 : (k == EndHalf ? 4 : (k == EndDecept ? 5 : 3));
+            const GenScale& gs = prof();
+            uint8_t lastDeg = k == EndAuth || k == EndPlagal || k == EndModal ? 0 : (k == EndHalf ? gs.halfTarget : (k == EndDecept ? gs.decept.deg[gs.decept.n - 1] : gs.soft[0]));
             const int c = kRootCost[(firstPc + 12 - degRoot(lastDeg)) % 12];
             const uint32_t factor = c < 0 ? 2 : (4 - (c > 3 ? 3 : c));          // repeated tonic at the seam: allowed, not favoured
             w[k] = static_cast<uint64_t>(wt) * factor;
@@ -188,16 +286,10 @@ struct Gen {
     }
 
     const Tpl* pickTemplate(bool open, uint8_t len, uint8_t at) {
-        const Tpl* list = nullptr; size_t cnt = 0;
-        if (open) {
-            if (len == 4) { list = minor() ? kOpen4Minor : kOpen4Major; cnt = minor() ? countOf(kOpen4Minor) : countOf(kOpen4Major); }
-            else if (len == 3) { list = kOpen3; cnt = countOf(kOpen3); }
-            else { list = kOpen2; cnt = countOf(kOpen2); }
-        } else {
-            if (len == 4) { list = minor() ? kMid4Minor : kMid4Major; cnt = minor() ? countOf(kMid4Minor) : countOf(kMid4Major); }
-            else if (len == 3) { list = kMid3; cnt = countOf(kMid3); }
-            else { list = kMid2; cnt = countOf(kMid2); }
-        }
+        const GenScale& g = prof();
+        const TplList& tl = open ? (len == 4 ? g.open4 : (len == 3 ? g.open3 : g.open2))
+                                 : (len == 4 ? g.mid4 : (len == 3 ? g.mid3 : g.mid2));
+        const Tpl* list = tl.p; const size_t cnt = tl.n;
         const size_t idx = rng.below(static_cast<uint32_t>(cnt));
         for (size_t tries = 0; tries < cnt; ++tries) {
             const Tpl& t = list[(idx + tries) % cnt];
@@ -287,7 +379,7 @@ struct Gen {
                 break;
             }
             kind = static_cast<uint8_t>((kind + 1) % kEndKinds);
-            if (kind == EndModal && adv == 0 && !minor()) kind = EndHalf;   // borrowed chords are not conventional at level 1
+            if (kind == EndModal && adv == 0 && prof().modalBorrowed) kind = EndHalf;   // borrowed chords are not conventional at level 1
         }
         endKind = kind;
     }
@@ -306,11 +398,15 @@ struct Gen {
                 continue;
             }
             seq[i] = makeDiatonic(key, d, seventh);
-            if (minor() && d == 4 && (nextIsTonic || rng.chance(50))) {
+            // Rare colours of the harmonic/melodic minor family: the minor-major seventh and the augmented major seventh are
+            // plain triads most of the time (these qualities do not occur in Major / Natural minor, so no existing result changes).
+            if (seq[i].quality == Quality::MinMaj7 && !rng.chance(static_cast<uint32_t>(adv) * 12u)) seq[i].quality = Quality::Minor;
+            if (seq[i].quality == Quality::Maj7Sharp5 && !rng.chance(static_cast<uint32_t>(adv) * 20u)) seq[i].quality = Quality::Augmented;
+            if (prof().dom == DomRaise && d == 4 && (nextIsTonic || rng.chance(50))) {
                 seq[i] = makeChord(key, seq[i].rootPc, seventh || nextIsTonic ? Quality::Dom7 : Quality::Major, 0, Function::Dominant);
                 if (!seventh && nextIsTonic && !rng.chance(50)) seq[i] = makeChord(key, seq[i].rootPc, Quality::Major, 0, Function::Dominant);
             }
-            if (!minor() && d == 4 && nextIsTonic && rng.chance(60))
+            if (prof().dom == DomSeventh && d == 4 && nextIsTonic && rng.chance(60))
                 seq[i] = makeChord(key, seq[i].rootPc, Quality::Dom7, 0, Function::Dominant);
         }
     }
@@ -344,6 +440,7 @@ struct Gen {
             if (cur.function == Function::Dominant) continue;
             const uint8_t r = static_cast<uint8_t>((target.rootPc + 7) % 12);
             if (!rootsDistinctAround(i, r)) continue;
+            if (prof().dom == DomNone && r == key.tonic) continue;                  // a tonic-rooted dominant would leave a modal centre
             const uint8_t d = target.scaleDegree;
             if (!(d == 1 || d == 3 || d == 4 || d == 5)) continue;                    // ii, IV, V, vi
             seq[i] = makeChord(key, r, Quality::Dom7, 0, Function::SecondaryDominant);
@@ -360,7 +457,7 @@ struct Gen {
                 continue;
             }
             if (!rng.chance(borrowPct[adv])) continue;
-            if (!minor()) {
+            if (prof().borrow == BorrowMajor) {
                 // minor iv in place of IV where it leads to I (bittersweet plagal) or closes the loop on iv
                 if (c.scaleDegree == 3 && c.function == Function::Predominant && (c.quality == Quality::Major || c.quality == Quality::Maj7) &&
                     (beforeTonic || i + 1 == n)) {
@@ -373,7 +470,7 @@ struct Gen {
                     const uint8_t r = static_cast<uint8_t>((key.tonic + 10) % 12);       // bVII7 "backdoor" before I
                     if (rootsDistinctAround(i, r)) c = makeChord(key, r, Quality::Dom7, 0, Function::Borrowed);
                 }
-            } else {
+            } else if (prof().borrow == BorrowMinor) {
                 if (adv >= 3 && c.scaleDegree == 3 && !beforeTonic && c.function == Function::Predominant)
                     c = makeChord(key, c.rootPc, c.quality == Quality::Min7 ? Quality::Dom7 : Quality::Major, 0, Function::Borrowed);
             }
@@ -402,8 +499,17 @@ struct Gen {
             if (!rng.chance(pct)) continue;
             const Chord before = c;
             switch (c.quality) {
-                case Quality::Maj7: c.ext = rng.chance(60) ? kExt9 : kExt13; break;
-                case Quality::Min7: c.ext = rng.chance(60) ? kExt9 : kExt11; break;
+                case Quality::Maj7:
+                    c.ext = rng.chance(60) ? kExt9 : kExt13;
+                    // Lydian signature: the raised eleventh, wherever the scale itself contains it
+                    if (key.scale == Scale::Lydian && (scaleMask(key) & (1u << ((c.rootPc + 6) % 12))) && rng.chance(80)) c.ext = kSharp11;
+                    break;
+                case Quality::Min7:
+                    c.ext = rng.chance(60) ? kExt9 : kExt11;
+                    // Dorian signature: the natural sixth over the tonic minor chord; Phrygian: the flat ninth
+                    if (c.relRoot == 0 && key.scale == Scale::Dorian && rng.chance(80)) c.ext = kExt13;
+                    if (c.relRoot == 0 && key.scale == Scale::Phrygian && rng.chance(80)) c.ext = kFlat9;
+                    break;
                 case Quality::Dom7: c.ext = rng.chance(60) ? kExt9 : kExt13; break;
                 case Quality::HalfDim7: c.ext = kExt11; break;
                 default: break;

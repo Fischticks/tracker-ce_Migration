@@ -4,7 +4,22 @@ namespace harmonyEngine {
 
 namespace {
 
-const uint8_t kScaleIv[2][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}};
+const int kScaleCount = static_cast<int>(Scale::kCount);
+// Interval tables (semitones above the tonic), indexed by Scale.
+const uint8_t kScaleIv[kScaleCount][7] = {
+    {0, 2, 4, 5, 7, 9, 11},   // Major
+    {0, 2, 3, 5, 7, 8, 10},   // Natural minor
+    {0, 2, 3, 5, 7, 9, 10},   // Dorian
+    {0, 2, 4, 5, 7, 9, 10},   // Mixolydian
+    {0, 2, 4, 6, 7, 9, 11},   // Lydian
+    {0, 1, 3, 5, 7, 8, 10},   // Phrygian
+    {0, 2, 3, 5, 7, 8, 11},   // Harmonic minor
+    {0, 2, 3, 5, 7, 9, 11},   // Melodic minor (ascending collection)
+};
+const char* const kScaleName[kScaleCount] = {"Major", "Natural minor", "Dorian", "Mixolydian", "Lydian", "Phrygian",
+                                             "Harmonic minor", "Melodic minor"};
+// Semitones from the tonic up to the tonic of the major key whose signature the scale uses (sharp/flat spelling only).
+const uint8_t kSpellOffset[kScaleCount] = {0, 3, 10, 5, 7, 8, 3, 3};
 
 struct QDef { uint8_t n; uint8_t iv[4]; uint8_t role[4]; };
 // roles: 3 required, 2 preferred, 1 optional. Root is Preferred, never
@@ -21,6 +36,7 @@ const QDef kQDef[static_cast<int>(Quality::kCount)] = {
     {4, {0, 3, 6, 10}, {2, 3, 3, 3}},     // HalfDim7
     {4, {0, 3, 6, 9}, {2, 3, 3, 3}},      // Dim7
     {4, {0, 3, 7, 11}, {2, 3, 1, 3}},     // MinMaj7
+    {4, {0, 4, 8, 11}, {2, 3, 3, 3}},     // Maj7Sharp5
 };
 
 struct ExtDef { uint8_t flag; uint8_t iv; uint8_t role; };
@@ -34,10 +50,10 @@ const char* const kRootSharp[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "
 const char* const kRootFlat[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 
 bool useFlats(const Key& key) {
-    uint8_t major = key.scale == Scale::Major ? key.tonic : static_cast<uint8_t>((key.tonic + 3) % 12);
+    const uint8_t major = static_cast<uint8_t>((key.tonic + kSpellOffset[static_cast<int>(key.scale)]) % 12);
     switch (major) {                      // sharp keys: G D A E B (F# major only)
         case 7: case 2: case 9: case 4: case 11: return false;
-        case 6: return key.scale == Scale::NaturalMinor;   // D#/Eb minor => flats
+        case 6: return key.scale != Scale::Major;          // D#/Eb minor and the modes on that signature => flats
         default: return true;
     }
 }
@@ -62,6 +78,7 @@ const char* qualitySuffix(Quality q) {
         case Quality::HalfDim7: return "m7b5";
         case Quality::Dim7: return "dim7";
         case Quality::MinMaj7: return "mMaj7";
+        case Quality::Maj7Sharp5: return "maj7#5";
         default: return "?";
     }
 }
@@ -134,18 +151,25 @@ uint8_t scaleDegreeRoot(const Key& key, uint8_t degree) {
 }
 
 Quality diatonicQuality(Scale scale, uint8_t degree, bool seventh) {
-    const uint8_t* s = kScaleIv[static_cast<int>(scale)];
+    const uint8_t* s = kScaleIv[static_cast<int>(scale) < kScaleCount ? static_cast<int>(scale) : 0];
     uint8_t d = degree % 7;
     int third = (s[(d + 2) % 7] - s[d] + 12) % 12;
     int fifth = (s[(d + 4) % 7] - s[d] + 12) % 12;
     int sev = (s[(d + 6) % 7] - s[d] + 12) % 12;
     if (!seventh) {
         if (third == 3 && fifth == 6) return Quality::Diminished;
+        if (third == 4 && fifth == 8) return Quality::Augmented;
         return third == 3 ? Quality::Minor : Quality::Major;
     }
-    if (third == 3 && fifth == 6) return Quality::HalfDim7;
-    if (third == 3) return Quality::Min7;
+    if (third == 3 && fifth == 6) return sev == 9 ? Quality::Dim7 : Quality::HalfDim7;
+    if (third == 3) return sev == 11 ? Quality::MinMaj7 : Quality::Min7;
+    if (third == 4 && fifth == 8 && sev == 11) return Quality::Maj7Sharp5;
     return sev == 11 ? Quality::Maj7 : Quality::Dom7;
+}
+
+const char* scaleName(Scale scale) { return kScaleName[static_cast<int>(scale) < kScaleCount ? static_cast<int>(scale) : 0]; }
+uint8_t scaleInterval(Scale scale, uint8_t degree) {
+    return kScaleIv[static_cast<int>(scale) < kScaleCount ? static_cast<int>(scale) : 0][degree % 7];
 }
 
 Function functionOfDegree(uint8_t degree) {
@@ -198,7 +222,7 @@ bool isDiatonic(const Chord& c, const Key& key) { return (chordToneMask(c) & ~sc
 uint8_t chordFifthPc(const Chord& c) {
     switch (c.quality) {
         case Quality::Diminished: case Quality::HalfDim7: case Quality::Dim7: return static_cast<uint8_t>((c.rootPc + 6) % 12);
-        case Quality::Augmented: return static_cast<uint8_t>((c.rootPc + 8) % 12);
+        case Quality::Augmented: case Quality::Maj7Sharp5: return static_cast<uint8_t>((c.rootPc + 8) % 12);
         default: return static_cast<uint8_t>((c.rootPc + 7) % 12);
     }
 }
@@ -242,8 +266,10 @@ size_t chordName(const Chord& c, const Key& key, char* buf, size_t cap) {
 
 size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap) {
     static const char* const maj[12] = {"I", "bII", "II", "bIII", "III", "IV", "bV", "V", "bVI", "VI", "bVII", "VII"};
-    static const char* const min[12] = {"I", "bII", "II", "III", "#III", "IV", "bV", "V", "VI", "#VI", "VII", "#VII"};
-    const char* n = (key.scale == Scale::Major ? maj : min)[c.relRoot % 12];
+    // Parallel-major reference for every scale: the numeral names the interval above the tonic as measured against
+    // the major scale (Dorian: i ii bIII IV v vi-dim bVII; Lydian shows its raised fourth as #IV).
+    const char* n = maj[c.relRoot % 12];
+    if (c.relRoot == 6 && scaleDegreeOfPc(key, c.rootPc) != kNoDegree) n = "#IV";
     Out o{buf, cap, 0};
     bool lower = minorish(c.quality);
     for (const char* p = n; *p; ++p) {
@@ -262,6 +288,7 @@ size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap) {
         case Quality::HalfDim7: o.put("\xC3\xB8" "7"); break;
         case Quality::Dim7: o.put("\xC2\xB0" "7"); break;
         case Quality::MinMaj7: o.put("(maj7)"); break;
+        case Quality::Maj7Sharp5: o.put("maj7#5"); break;
         default: break;
     }
     putExt(o, c.ext);

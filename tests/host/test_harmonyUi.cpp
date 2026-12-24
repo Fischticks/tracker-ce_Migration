@@ -395,6 +395,39 @@ int main()
         CHECK(strcmp(harmonyModel::chordLabel(0), "I") == 0 || strcmp(harmonyModel::chordLabel(0), "Imaj7") == 0 || strcmp(harmonyModel::chordLabel(0), "I7") == 0);
     }
 
+    // --- Scale generalization: the Config list, model and engine agree on the eight scales ------------------------
+    {
+        using harmonyModel::Settings;
+        const hc::Field& sf = hc::field(hc::kScale);
+        CHECK(sf.count == static_cast<uint8_t>(harmonyEngine::Scale::kCount) && sf.count == 8);
+        for (uint8_t i = 0; i < sf.count; ++i) { CHECK(strlen(sf.values[i]) > 0 && strlen(sf.values[i]) <= 13); }
+        CHECK(strcmp(sf.values[0], "Major") == 0 && strcmp(sf.values[1], "Natural minor") == 0 && strcmp(sf.values[2], "Dorian") == 0);
+        harmonyModel::setProjectIdentity("Projects", "Scales");
+        State c; c.value[hc::kLength] = 7;
+        c.focus = hc::kScale;
+        for (uint8_t i = 0; i < 8; ++i) {
+            c.value[hc::kScale] = i;
+            Settings st = harmonyModel::settingsFromConfig(c);
+            CHECK(st.scale == i);
+            CHECK(harmonyModel::setSettings(st) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+            // the opening chord is the tonic of the chosen scale and every column has four playable notes
+            const char* first = harmonyModel::chordLabel(0);
+            CHECK(first[0] == 'I' || first[0] == 'i');
+            for (uint8_t col = 0; col < 8; ++col) for (uint8_t v = 0; v < 4; ++v) CHECK(harmonyModel::noteAt(col, v) != 0);
+        }
+        // the Scale field steps through all eight values and stops at the ends
+        c.value[hc::kScale] = 0;
+        for (uint8_t i = 1; i < 8; ++i) CHECK(changeValue(c, 1) && c.value[hc::kScale] == i);
+        CHECK(!changeValue(c, 1) && c.value[hc::kScale] == 7);
+        // anchors resolve against the chosen scale (harmonic minor V is the real dominant)
+        c.value[hc::kScale] = 6; c.focus = hc::kChord; c.column = 3; c.value[hc::kLength] = 7;
+        c.anchor[3] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 4 + 1);   // V7
+        Settings sa = harmonyModel::settingsFromConfig(c);
+        CHECK(harmonyModel::setSettings(sa) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+        CHECK(strncmp(harmonyModel::chordLabel(3), "V7", 2) == 0);
+        CHECK(strcmp(harmonyModel::qualityLabel(3), "Dom7") == 0);
+    }
+
     printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

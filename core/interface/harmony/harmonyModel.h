@@ -7,7 +7,7 @@
 namespace harmonyModel {
 struct Settings {
     uint8_t key = 0;
-    uint8_t scale = 0; // 0 = Major, 1 = Natural minor
+    uint8_t scale = 0; // harmonyEngine::Scale value: 0 Major, 1 Natural minor, 2 Dorian, 3 Mixolydian, 4 Lydian, 5 Phrygian, 6 Harmonic minor, 7 Melodic minor
     uint8_t adventurousness = 2;
     uint8_t voiceLeadingFreedom = 2;
     uint8_t low = 36;

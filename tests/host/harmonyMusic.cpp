@@ -2,6 +2,7 @@
 //   build: g++ -std=c++20 -O2 -Icore/source/harmonyEngine tests/host/harmonyMusic.cpp core/source/harmonyEngine/*.cpp -o harmonyMusic
 //          (add -DHE_PREV to build against the previous engine copy: anchors/slash/personality features are compiled out)
 //   usage: harmonyMusic suite <outdir>     curated examples -> <outdir>/examples.txt and <outdir>/midi/*.mid
+//          harmonyMusic scales <outdir>    three examples per tonal collection (key C) -> examples.txt + midi/*.mid
 //          harmonyMusic stats [seeds]      aggregate diagnostics (not a measure of musical quality by themselves)
 // Nothing here has been listened to unless the report says so: MIDI files are provided for auditioning.
 #include <cstdio>
@@ -64,7 +65,7 @@ static bool run(const Ex& e, Result& r, Status& st) {
 
 static void show(FILE* out, const Ex& e, const char* midiPath) {
     Result r; Status st; bool ok = run(e, r, st);
-    fprintf(out, "%s  [key %s %s len %u level %u freedom %u seed %u vseed %u]%s\n", e.title, kN[e.key], e.sc == Scale::Major ? "maj" : "min", e.len, e.adv + 1, e.fr + 1, e.seed, e.vseed, ok ? "" : " FAILED");
+    fprintf(out, "%s  [key %s %s len %u level %u freedom %u seed %u vseed %u]%s\n", e.title, kN[e.key], scaleName(e.sc), e.len, e.adv + 1, e.fr + 1, e.seed, e.vseed, ok ? "" : " FAILED");
     if (!ok) { fprintf(out, "  status %s (position %u)\n\n", statusName(st), r.diag.failedPosition); return; }
 #ifndef HE_PREV
     static const char* sp[] = {"Balanced","Close","Open","Split","Cluster"};
@@ -132,6 +133,25 @@ int main(int argc, char** argv) {
         for (auto& n : v) show(f, n.e, (dir + "/midi/" + n.file + ".mid").c_str());
         fclose(f);
         printf("wrote %zu examples\n", v.size());
+        return 0;
+    }
+    if (argc >= 3 && !strcmp(argv[1], "scales")) {
+        std::string dir = argv[2];
+        std::string cmd = "mkdir -p " + dir + "/midi"; if (system(cmd.c_str())) return 1;
+        FILE* f = fopen((dir + "/examples.txt").c_str(), "w"); if (!f) return 1;
+        struct Setup { uint8_t len, adv; uint32_t seed; const char* tag; };
+        static const Setup setups[] = {{4, 1, 3, "4 chords, level 2"}, {4, 2, 11, "4 chords, level 3"}, {8, 2, 21, "8 chords, level 3"}};
+        static char titles[8 * 3][96]; static char files[8 * 3][64]; int n = 0;
+        for (int sc = 0; sc < (int)Scale::kCount; ++sc)
+            for (const Setup& su : setups) {
+                snprintf(titles[n], sizeof titles[n], "%s, %s", scaleName((Scale)sc), su.tag);
+                snprintf(files[n], sizeof files[n], "%s_%d_%uc_l%u_s%u", "scale", sc, su.len, su.adv + 1, su.seed);
+                Ex e = {titles[n], 0, (Scale)sc, su.len, su.adv, 2, su.seed, su.seed, 0, {}, {}, -1, -1};
+                show(f, e, (dir + "/midi/" + files[n] + ".mid").c_str());
+                ++n;
+            }
+        fclose(f);
+        printf("wrote %d examples\n", n);
         return 0;
     }
     if (argc >= 2 && !strcmp(argv[1], "stats")) {

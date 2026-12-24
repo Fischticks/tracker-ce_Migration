@@ -9,6 +9,8 @@ uint8_t scaleDegreeOfPc(const Key& key, uint8_t pc);      // 0..6 or kNoDegree
 uint8_t scaleDegreeRoot(const Key& key, uint8_t degree);  // absolute pitch class
 Quality diatonicQuality(Scale scale, uint8_t degree, bool seventh);
 Function functionOfDegree(uint8_t degree);
+const char* scaleName(Scale scale);                        // UI/diagnostic name
+uint8_t scaleInterval(Scale scale, uint8_t degree);        // semitones above the tonic of degree 0..6
 
 bool validateKey(const Key& key);
 bool validateChord(const Chord& c);

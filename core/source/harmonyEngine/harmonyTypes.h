@@ -22,11 +22,17 @@ constexpr uint8_t kVoices = 4;
 constexpr uint8_t kNoDegree = 0xFF;
 constexpr uint8_t kNoBass = 0xFF;      // Chord::bassPc value meaning "bass is whatever the voicing chooses"
 
-enum class Scale : uint8_t { Major = 0, NaturalMinor = 1, kCount };
+// Tonal collections. Values 0 and 1 are the original Major / Natural minor and must not change.
+// Order here is the order of the Config scale list. Every scale is a 7-note collection described by
+// harmonyTheory.cpp (intervals, display, spelling) and harmonyProgression.cpp (generation data).
+enum class Scale : uint8_t {
+    Major = 0, NaturalMinor = 1, Dorian, Mixolydian, Lydian, Phrygian, HarmonicMinor, MelodicMinor, kCount
+};
 
 enum class Quality : uint8_t {
     Major = 0, Minor, Diminished, Augmented, Sus4,
     Maj7, Dom7, Min7, HalfDim7, Dim7, MinMaj7,
+    Maj7Sharp5,                        // major seventh with a raised fifth (Lydian augmented / III+ of harmonic and melodic minor)
     kCount
 };
 

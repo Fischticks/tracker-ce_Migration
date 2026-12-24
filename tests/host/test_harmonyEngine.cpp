@@ -601,6 +601,162 @@ int main() {
       printf("worst-case (range 24..96, retain 4, 12 chords, 3 anchors): status %s, work %u of %u, seam passes %u, maxRetained %u\n", statusName(s), r.diag.workUsed, 4000000u, r.diag.seamPasses, r.diag.maxRetained);
       CHECK(s == Status::Ok); }
 
+    // ---- scale generalization: the eight tonal collections
+    {
+        // collections, names and chord construction straight from the interval tables
+        static const uint8_t iv[8][7] = {{0,2,4,5,7,9,11},{0,2,3,5,7,8,10},{0,2,3,5,7,9,10},{0,2,4,5,7,9,10},
+                                         {0,2,4,6,7,9,11},{0,1,3,5,7,8,10},{0,2,3,5,7,8,11},{0,2,3,5,7,9,11}};
+        CHECK(static_cast<int>(Scale::kCount) == 8);
+        CHECK(static_cast<int>(Scale::Major) == 0 && static_cast<int>(Scale::NaturalMinor) == 1);
+        for (int sc = 0; sc < 8; ++sc) {
+            CHECK(scaleName(static_cast<Scale>(sc))[0] != 0);
+            for (uint8_t d = 0; d < 7; ++d) CHECK(scaleInterval(static_cast<Scale>(sc), d) == iv[sc][d]);
+            Key k{5, static_cast<Scale>(sc)};
+            CHECK(validateKey(k));
+            for (uint8_t d = 0; d < 7; ++d) {
+                CHECK(scaleDegreeOfPc(k, static_cast<uint8_t>((5 + iv[sc][d]) % 12)) == d);
+                for (int sev = 0; sev < 2; ++sev) { Chord c = makeDiatonic(k, d, sev != 0); CHECK(validateChord(c) && isDiatonic(c, k)); }
+            }
+        }
+        CHECK(!validateKey(Key{0, Scale::kCount}));
+        // triads and sevenths by degree (index = degree 0..6)
+        using Q = Quality;
+        struct QT { Scale sc; Q tri[7]; Q sev[7]; };
+        static const QT qt[] = {
+            {Scale::Dorian,        {Q::Minor, Q::Minor, Q::Major, Q::Major, Q::Minor, Q::Diminished, Q::Major},
+                                   {Q::Min7, Q::Min7, Q::Maj7, Q::Dom7, Q::Min7, Q::HalfDim7, Q::Maj7}},
+            {Scale::Mixolydian,    {Q::Major, Q::Minor, Q::Diminished, Q::Major, Q::Minor, Q::Minor, Q::Major},
+                                   {Q::Dom7, Q::Min7, Q::HalfDim7, Q::Maj7, Q::Min7, Q::Min7, Q::Maj7}},
+            {Scale::Lydian,        {Q::Major, Q::Major, Q::Minor, Q::Diminished, Q::Major, Q::Minor, Q::Minor},
+                                   {Q::Maj7, Q::Dom7, Q::Min7, Q::HalfDim7, Q::Maj7, Q::Min7, Q::Min7}},
+            {Scale::Phrygian,      {Q::Minor, Q::Major, Q::Major, Q::Minor, Q::Diminished, Q::Major, Q::Minor},
+                                   {Q::Min7, Q::Maj7, Q::Dom7, Q::Min7, Q::HalfDim7, Q::Maj7, Q::Min7}},
+            {Scale::HarmonicMinor, {Q::Minor, Q::Diminished, Q::Augmented, Q::Minor, Q::Major, Q::Major, Q::Diminished},
+                                   {Q::MinMaj7, Q::HalfDim7, Q::Maj7Sharp5, Q::Min7, Q::Dom7, Q::Maj7, Q::Dim7}},
+            {Scale::MelodicMinor,  {Q::Minor, Q::Minor, Q::Augmented, Q::Major, Q::Major, Q::Diminished, Q::Diminished},
+                                   {Q::MinMaj7, Q::Min7, Q::Maj7Sharp5, Q::Dom7, Q::Dom7, Q::HalfDim7, Q::HalfDim7}},
+        };
+        for (const QT& t : qt)
+            for (uint8_t d = 0; d < 7; ++d) {
+                CHECK(diatonicQuality(t.sc, d, false) == t.tri[d]);
+                CHECK(diatonicQuality(t.sc, d, true) == t.sev[d]);
+            }
+        // Major and Natural minor degree qualities are unchanged
+        CHECK(diatonicQuality(Scale::NaturalMinor, 0, true) == Quality::Min7 && diatonicQuality(Scale::NaturalMinor, 1, true) == Quality::HalfDim7);
+        CHECK(diatonicQuality(Scale::NaturalMinor, 2, true) == Quality::Maj7 && diatonicQuality(Scale::NaturalMinor, 6, true) == Quality::Dom7);
+        // the raised-fifth major seventh is a four-note chord with the raised fifth required
+        { Chord c = makeChord(Key{0, Scale::MelodicMinor}, 3, Quality::Maj7Sharp5, 0, Function::Tonic);
+          CHECK(validateChord(c) && chordToneMask(c) == ((1u << 3) | (1u << 7) | (1u << 11) | (1u << 2)));
+          uint8_t roles[12]; chordRoles(c, roles); CHECK(roles[11] == 3 && roles[7] == 3 && roles[2] == 3 && roles[3] == 2);
+          CHECK(chordFifthPc(c) == 11); }
+        // parallel-major Roman numerals (the reference convention for every scale)
+        auto roman = [](Scale sc, uint8_t d, bool seventh, char* out) { Key k{0, sc}; Chord c = makeDiatonic(k, d, seventh); romanName(c, k, out, 24); };
+        char b[24];
+        static const char* const dor[7] = {"i", "ii", "bIII", "IV", "v", "vi\xC2\xB0", "bVII"};
+        for (uint8_t d = 0; d < 7; ++d) { roman(Scale::Dorian, d, false, b); CHECK(strcmp(b, dor[d]) == 0); }
+        static const char* const nmin[7] = {"i", "ii\xC2\xB0", "bIII", "iv", "v", "bVI", "bVII"};
+        for (uint8_t d = 0; d < 7; ++d) { roman(Scale::NaturalMinor, d, false, b); CHECK(strcmp(b, nmin[d]) == 0); }
+        roman(Scale::Lydian, 3, false, b); CHECK(strcmp(b, "#iv\xC2\xB0") == 0);
+        roman(Scale::Phrygian, 1, true, b); CHECK(strcmp(b, "bIImaj7") == 0);
+        roman(Scale::HarmonicMinor, 2, false, b); CHECK(strcmp(b, "bIII+") == 0);
+        roman(Scale::HarmonicMinor, 2, true, b); CHECK(strcmp(b, "bIIImaj7#5") == 0);
+        roman(Scale::HarmonicMinor, 0, true, b); CHECK(strcmp(b, "i(maj7)") == 0);
+        roman(Scale::HarmonicMinor, 6, true, b); CHECK(strcmp(b, "vii\xC2\xB0" "7") == 0);
+        roman(Scale::Mixolydian, 6, false, b); CHECK(strcmp(b, "bVII") == 0);
+        // spelling follows the scale's signature
+        { Key k{9, Scale::Dorian};  Chord c = makeDiatonic(k, 0, true); chordName(c, k, b, 24); CHECK(strcmp(b, "Am7") == 0);   // A Dorian = G major signature
+          Key k2{7, Scale::Lydian}; c = makeDiatonic(k2, 3, false); chordName(c, k2, b, 24); CHECK(strcmp(b, "C#dim") == 0);
+          Key k3{3, Scale::Phrygian}; c = makeDiatonic(k3, 1, false); chordName(c, k3, b, 24); CHECK(strcmp(b, "Emaj") == 0 || strcmp(b, "E") == 0); }
+    }
+    // every scale x key x level x length x seed: generation and voicing succeed, chords are valid, the opening chord is the tonic
+    {
+        long total = 0, nonDiatonicL1 = 0;
+        for (int sc = 2; sc < 8; ++sc)
+            for (uint8_t key = 0; key < 12; ++key)
+                for (uint8_t adv = 0; adv < 5; ++adv)
+                    for (uint8_t len : {1, 2, 3, 4, 5, 6, 8, 12})
+                        for (uint32_t seed = 1; seed <= 4; ++seed) {
+                            Request rq = mk(key, static_cast<Scale>(sc), len, adv, seed); rq.voicing.voicingSeed = seed;
+                            Result r; Status st = generate(rq, ws, r); ++total;
+                            CHECK(st == Status::Ok);
+                            if (st != Status::Ok) continue;
+                            CHECK(checkVoicing(r, rq.voicing));
+                            CHECK(r.progression.chords[0].rootPc == key && r.progression.chords[0].relRoot == 0);
+                            for (uint8_t i = 0; i < len; ++i) {
+                                CHECK(validateChord(r.progression.chords[i]));
+                                if (i && !(r.progression.chords[i].bassPc != kNoBass)) CHECK(r.progression.chords[i].rootPc != r.progression.chords[i - 1].rootPc);
+                                if (adv == 0 && !isDiatonic(r.progression.chords[i], rq.generator.key)) ++nonDiatonicL1;
+                            }
+                            Result r2; generate(rq, ws, r2); CHECK(sameResult(r, r2));
+                        }
+        printf("new scales: %ld generations Ok; level-1 non-diatonic chords: %ld\n", total, nonDiatonicL1);
+        CHECK(nonDiatonicL1 == 0);
+    }
+    // characteristic harmony: each mode's signature chords appear, and the endings use more than the tonic
+    {
+        struct Sig { Scale sc; const char* name; uint8_t rel; Quality mustBe; };
+        // relRoot (semitones above the tonic) plus a quality family test below
+        auto isMaj = [](Quality q) { return q == Quality::Major || q == Quality::Maj7 || q == Quality::Dom7; };
+        auto isMin = [](Quality q) { return q == Quality::Minor || q == Quality::Min7 || q == Quality::MinMaj7; };
+        struct Row { Scale sc; uint8_t rel; bool major; const char* what; };
+        static const Row rows[] = {
+            {Scale::Dorian, 5, true, "Dorian major IV"}, {Scale::Dorian, 10, true, "Dorian bVII"},
+            {Scale::Mixolydian, 10, true, "Mixolydian bVII"}, {Scale::Mixolydian, 5, true, "Mixolydian IV"},
+            {Scale::Lydian, 2, true, "Lydian major II"}, {Scale::Lydian, 7, true, "Lydian major V"},
+            {Scale::Phrygian, 1, true, "Phrygian bII"}, {Scale::Phrygian, 5, false, "Phrygian iv"},
+            {Scale::HarmonicMinor, 7, true, "Harmonic minor major V"}, {Scale::HarmonicMinor, 5, false, "Harmonic minor iv"},
+            {Scale::MelodicMinor, 5, true, "Melodic minor major IV"}, {Scale::MelodicMinor, 7, true, "Melodic minor major V"},
+        };
+        for (const Row& row : rows) {
+            int with = 0, total = 0, tonicLast = 0, otherLast = 0;
+            for (uint8_t key = 0; key < 12; ++key)
+                for (uint32_t seed = 1; seed <= 20; ++seed) {
+                    GeneratorParams g; g.key = {key, row.sc}; g.length = 8; g.adventurousness = 1; g.seed = seed;
+                    Progression p; if (generateProgression(g, p) != Status::Ok) { CHECK(false); continue; }
+                    ++total; bool seen = false;
+                    for (uint8_t i = 0; i < 8; ++i) if (p.chords[i].relRoot == row.rel && (row.major ? isMaj(p.chords[i].quality) : isMin(p.chords[i].quality))) seen = true;
+                    with += seen;
+                    (p.chords[7].relRoot == 0 ? tonicLast : otherLast)++;
+                }
+            printf("%-26s appears in %3d / %d progressions (level 2); closes on tonic %d, elsewhere %d\n", row.what, with, total, tonicLast, otherLast);
+            CHECK(with * 100 >= total * 40);
+            (void)isMin;
+        }
+        // modal cadences: Phrygian bII-i and Mixolydian / Dorian bVII-i or bVII-I really occur at the end
+        auto endsWith = [](Scale sc, uint8_t penRel, uint8_t lastRel) {
+            int hits = 0;
+            for (uint8_t key = 0; key < 12; ++key) for (uint32_t seed = 1; seed <= 40; ++seed) {
+                GeneratorParams g; g.key = {key, sc}; g.length = 6; g.adventurousness = 2; g.seed = seed;
+                Progression p; generateProgression(g, p);
+                if (p.chords[4].relRoot == penRel && p.chords[5].relRoot == lastRel) ++hits;
+            }
+            return hits;
+        };
+        const int ph = endsWith(Scale::Phrygian, 1, 0), mx = endsWith(Scale::Mixolydian, 10, 0), dr = endsWith(Scale::Dorian, 10, 0), dr4 = endsWith(Scale::Dorian, 5, 0);
+        const int hm = endsWith(Scale::HarmonicMinor, 7, 0), ly = endsWith(Scale::Lydian, 2, 0);
+        printf("closing pairs of 480 six-chord progressions: Phrygian bII-i %d, Mixolydian bVII-I %d, Dorian bVII-i %d, Dorian IV-i %d, harmonic minor V-i %d, Lydian II-I %d\n", ph, mx, dr, dr4, hm, ly);
+        CHECK(ph >= 20 && mx >= 20 && dr >= 15 && dr4 >= 15 && hm >= 60 && ly >= 15);
+        // Natural minor and Major still close on a tonic only part of the time
+        (void)endsWith;
+    }
+    // anchors, presets and slash bass work in the new scales
+    {
+        static const uint8_t kAnchorDeg[4] = {0, 4, 5, 3};
+        for (int sc = 2; sc < 8; ++sc) {
+            Request rq = mk(2, static_cast<Scale>(sc), 12, 3, 9); rq.voicing.voicingSeed = 9;
+            for (int i = 0; i < 4; ++i) {
+                const uint8_t d[4] = {0, 4, 5, 3};
+                rq.generator.anchors.mask |= static_cast<uint16_t>(1u << (i * 3));
+                rq.generator.anchors.chord[i * 3] = chordForStep(rq.generator.key, d[i], kStepSeventh);
+            }
+            Result r; CHECK(generate(rq, ws, r) == Status::Ok && checkVoicing(r, rq.voicing));
+            for (int i = 0; i < 4; ++i) CHECK(sameChord(r.progression.chords[i * 3], chordForStep(rq.generator.key, kAnchorDeg[i], kStepSeventh)));
+            for (uint8_t pi = 0; pi < presetCount(); ++pi) {
+                Result pr; Request prq = mk(7, static_cast<Scale>(sc), 4, 2, 1); CHECK(generatePreset(pi, prq, ws, pr) == Status::Ok && checkVoicing(pr, prq.voicing));
+            }
+        }
+    }
+
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

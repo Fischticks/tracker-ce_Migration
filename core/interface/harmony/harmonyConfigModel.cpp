@@ -5,7 +5,8 @@ namespace harmonyConfig {
 namespace {
 const char* const kTxtLength[] = {"1","2","3","4","5","6","7","8","9","10","11","12"};
 const char* const kTxtKey[] = {"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-const char* const kTxtScale[] = {"Major","Natural minor"};
+// Order must match harmonyEngine::Scale (host-tested). Names are kept to 13 characters or fewer.
+const char* const kTxtScale[] = {"Major","Natural minor","Dorian","Mixolydian","Lydian","Phrygian","Harm. minor","Mel. minor"};
 const char* const kLevel[] = {"1","2","3","4","5"};
 const char* const kTxtFreedom[] = {"1","2","3","4","5"};
 const char* const kScope[] = {"Global (fixed)"};

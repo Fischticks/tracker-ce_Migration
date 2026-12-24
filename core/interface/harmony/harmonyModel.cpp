@@ -91,6 +91,7 @@ const char* qualityName(harmonyEngine::Quality q) {
         case Quality::HalfDim7: return "Half-dim7";
         case Quality::Dim7: return "Dim7";
         case Quality::MinMaj7: return "MinMaj7";
+        case Quality::Maj7Sharp5: return "Maj7#5";
         default: return "?";
     }
 }
@@ -260,7 +261,7 @@ ProgressionState progressionState() { return progState; }
 uint8_t progressionLength() { return progLength; }
 Settings getSettings() { return currentSettings; }
 bool setSettings(const Settings& s) {
-    if (s.key >= 12 || s.scale > 1 || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
+    if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
         s.low >= s.high || s.high > 127 || s.length < 1 || s.length > harmonyEngine::kMaxPositions ||
         s.source > harmonyEngine::presetCount() || s.scoring > 1) return false;
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
