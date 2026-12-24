@@ -18,6 +18,17 @@ const Preset kPresets[] = {
 constexpr uint8_t kCount = sizeof(kPresets) / sizeof(kPresets[0]);
 }
 
+Chord chordForStep(const Key& key, uint8_t degree, uint8_t flags) {
+    const bool seventh = (flags & kStepSeventh) != 0;
+    Chord c = makeDiatonic(key, degree, seventh);
+    if (flags & kStepDom7) {
+        c = makeChord(key, scaleDegreeRoot(key, degree), Quality::Dom7, 0, functionOfDegree(degree));
+    } else if ((flags & kStepDominant) && key.scale == Scale::NaturalMinor) {
+        c = makeChord(key, scaleDegreeRoot(key, degree), seventh ? Quality::Dom7 : Quality::Major, 0, Function::Dominant);
+    }
+    return c;
+}
+
 uint8_t presetCount() { return kCount; }
 const Preset& preset(uint8_t index) { return kPresets[index < kCount ? index : 0]; }
 
@@ -31,16 +42,7 @@ Status buildPreset(uint8_t index, const Key& key, Progression& out) {
     r.length = p.length;
     r.usedMask = static_cast<uint16_t>((1u << p.length) - 1u);
     for (uint8_t i = 0; i < p.length; ++i) {
-        const PresetStep& st = p.steps[i];
-        const bool seventh = (st.flags & kStepSeventh) != 0;
-        Chord c = makeDiatonic(key, st.degree, seventh);
-        if (st.flags & kStepDom7) {
-            c = makeChord(key, scaleDegreeRoot(key, st.degree), Quality::Dom7, 0, functionOfDegree(st.degree));
-        } else if ((st.flags & kStepDominant) && key.scale == Scale::NaturalMinor) {
-            c = makeChord(key, scaleDegreeRoot(key, st.degree), seventh ? Quality::Dom7 : Quality::Major, 0,
-                          Function::Dominant);
-        }
-        r.chords[i] = c;
+        r.chords[i] = chordForStep(key, p.steps[i].degree, p.steps[i].flags);
     }
     out = r;
     return Status::Ok;

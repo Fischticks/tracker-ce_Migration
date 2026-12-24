@@ -19,7 +19,15 @@ struct State {
     // Defaults: Length 12; Key C; Scale Major; Adventure 3 of 5; Source Generated; Freedom 3 of 5;
     // Low C2; High C6; the rest at their first choice.
     uint8_t value[kFieldTotal] = {11,0,0,0,0,0,2,0,0,2,0,0,0,2,0,0,0,0,0,0,0};
+    // Harmonic anchors, one option per progression position (0 = Auto: the engine chooses). Set from the
+    // SELECTED CHORD > Chord field for the selected column. Not persisted.
+    uint8_t anchor[kColumns] = {};
 };
+// Anchor options for the Chord field: 0 Auto, 1 Lock (keep the chord currently generated at that position),
+// 2..15 = scale degree I..vii as triad / seventh chord (in a minor key the fifth degree is the dominant).
+constexpr uint8_t kAnchorOptions = 16;
+enum AnchorOption : uint8_t { kAnchorAuto = 0, kAnchorLock = 1, kAnchorFirstDegree = 2 };
+bool anchorStep(uint8_t option, uint8_t& degree, uint8_t& flags);   // false for Auto / Lock
 inline uint8_t focusGroup(const State& s) { return s.focus / kFieldsPerGroup; }
 inline uint8_t focusField(const State& s) { return s.focus % kFieldsPerGroup; }
 const Field& field(uint8_t flatIndex);
@@ -32,7 +40,7 @@ void moveColumn(State& s, int8_t direction);
 bool changeValue(State& s, int16_t delta);
 // Flat field indices that the engine/model consume.
 enum FieldIndex : uint8_t { kLength = 0, kKey = 3, kScale = 4, kAdventure = 6, kSource = 7, kVariation = 8,
-                            kFreedom = 9, kOptimize = 10, kScoring = 11, kLow = 12, kHigh = 13, kVoice = 18 };
+                            kFreedom = 9, kOptimize = 10, kScoring = 11, kLow = 12, kHigh = 13, kChord = 15, kVoice = 18 };
 uint8_t lengthValue(const State& s);   // positions the current selection will generate (preset length if a preset is chosen)
 }
 #endif

@@ -4,10 +4,12 @@ namespace harmonyEngine {
 
 Status generate(const Request& req, Workspace& ws, Result& out) {
     Progression prog;
-    Status s = generateProgression(req.generator, prog);
+    uint8_t failedPos = 0xFF;
+    Status s = generateProgression(req.generator, prog, &failedPos);
     if (s != Status::Ok) {
         out = Result();
         out.status = s;
+        out.diag.failedPosition = failedPos;
         return s;
     }
     return voiceProgression(prog, req.voicing, ws, out);

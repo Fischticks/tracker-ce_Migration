@@ -97,6 +97,7 @@ const char* statusName(Status s) {
         case Status::InvalidChord: return "InvalidChord";
         case Status::ImpossiblePosition: return "ImpossiblePosition";
         case Status::WorkLimit: return "WorkLimit";
+        case Status::InvalidAnchor: return "InvalidAnchor";
         default: return "?";
     }
 }
@@ -160,8 +161,11 @@ bool validateKey(const Key& key) {
 }
 
 bool validateChord(const Chord& c) {
-    return c.rootPc < 12 && static_cast<uint8_t>(c.quality) < static_cast<uint8_t>(Quality::kCount) &&
-           (c.ext & ~kExtAll) == 0 && static_cast<uint8_t>(c.function) < static_cast<uint8_t>(Function::kCount);
+    if (!(c.rootPc < 12 && static_cast<uint8_t>(c.quality) < static_cast<uint8_t>(Quality::kCount) &&
+          (c.ext & ~kExtAll) == 0 && static_cast<uint8_t>(c.function) < static_cast<uint8_t>(Function::kCount)))
+        return false;
+    // A slash bass must be a chord tone.
+    return c.bassPc == kNoBass || (c.bassPc < 12 && (chordToneMask(c) & (1u << c.bassPc)) != 0);
 }
 
 Chord makeChord(const Key& key, uint8_t rootPc, Quality q, uint8_t ext, Function f) {
@@ -232,6 +236,7 @@ size_t chordName(const Chord& c, const Key& key, char* buf, size_t cap) {
     o.put((flats ? kRootFlat : kRootSharp)[c.rootPc % 12]);
     o.put(qualitySuffix(c.quality));
     putExt(o, c.ext);
+    if (c.bassPc != kNoBass) { o.putc('/'); o.put((flats ? kRootFlat : kRootSharp)[c.bassPc % 12]); }
     return o.done();
 }
 
@@ -260,6 +265,12 @@ size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap) {
         default: break;
     }
     putExt(o, c.ext);
+    if (c.bassPc != kNoBass) {
+        // Figured-bass style: /3 /5 /7 = which chord tone is in the bass.
+        const int rel = (c.bassPc + 12 - c.rootPc) % 12;
+        o.putc('/');
+        o.putc(rel == 3 || rel == 4 ? '3' : (rel >= 6 && rel <= 8 ? '5' : (rel >= 9 ? '7' : '?')));
+    }
     return o.done();
 }
 

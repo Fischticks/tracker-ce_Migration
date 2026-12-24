@@ -17,6 +17,9 @@ struct Settings {
     bool fixedSeed = false;     // false: every Generate uses a new seed; true: reuse the last seed
     bool optimizeProgression = true;
     uint8_t scoring = 0;        // 0 = Musical, 1 = Classic
+    // Harmonic anchors per position (harmonyConfig anchor options: 0 Auto, 1 Lock, 2.. = scale degree chords).
+    // They constrain Generated progressions only; a preset's harmony is fixed.
+    uint8_t anchor[harmonyEngine::kMaxPositions] = {};
 };
 
 // Progression state model. Empty = no progression (cleared / project start); Initialized = a fresh,
@@ -29,6 +32,11 @@ bool setProjectIdentity(const char* path, const char* name);
 harmonyEngine::Status generate();
 void clearProgression();       // Empty: removes all chords/notes; settings are kept
 void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
+// Lock the chord currently generated at `column` as that column's anchor (identity only: root, quality,
+// extensions; the voicing stays free). Returns false (and changes nothing) if no chord exists there.
+bool lockColumn(uint8_t column);
+// Text for the SELECTED CHORD > Chord field: the generated chord, or "*<chord>" when the column is anchored.
+const char* chordFieldLabel(uint8_t column);
 ProgressionState progressionState();
 uint8_t progressionLength();   // positions currently populated/reserved (0 when Empty)
 Settings getSettings();

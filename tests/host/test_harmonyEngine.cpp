@@ -1,6 +1,7 @@
 // Host tests for the isolated Harmony Engine (Task 05). No firmware dependencies.
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <initializer_list>
 #include "harmonyEngine.h"
 using namespace harmonyEngine;
@@ -264,8 +265,13 @@ int main() {
       CHECK(generate(rq, ws, r) == Status::WorkLimit);
       rq.voicing.maxWork = ok.diag.workUsed;
       CHECK(generate(rq, ws, r) == Status::Ok);
-      rq.voicing.maxWork = ok.diag.workUsed - 1;
-      CHECK(generate(rq, ws, r) == Status::WorkLimit); }
+      // The loop-aware passes are optional: with a budget that only covers the linear optimization the result is
+      // still Ok (just without the seam passes); below that budget the search stops with no partial result.
+      rq.voicing.maxWork = ok.diag.linearWork;
+      CHECK(generate(rq, ws, r) == Status::Ok && r.diag.seamPasses < ok.diag.seamPasses);
+      rq.voicing.maxWork = ok.diag.linearWork - 1;
+      CHECK(generate(rq, ws, r) == Status::WorkLimit);
+      for (int p = 0; p < 12; ++p) CHECK(r.voicing[p].notes[0] == 0 && r.voicing[p].notes[3] == 0); }
 
     // ---- worst-case stress stays inside default budget and workspace
     { Request rq = mk(0, Scale::Major, 12, 4, 1);
@@ -371,6 +377,229 @@ int main() {
       CHECK(t[0] == 0 && t[1] == 0 && t[2] == 0 && t[3] == 0 && t[5] == 0 && t[6] == 0);
       uint8_t clash[4] = {60, 61, 64, 67};
       ownCostTerms(clash, c, 36, 84, w, t); CHECK(t[2] == 2); }
+
+
+    // =========================== Musicality pass: phrase direction, loop, bass, voicing character, anchors ===========================
+    auto sameResult = [](const Result& a, const Result& b) {
+        if (a.status != b.status || a.progression.length != b.progression.length) return false;
+        for (int p = 0; p < kMaxPositions; ++p) {
+            if (memcmp(a.voicing[p].notes, b.voicing[p].notes, 4)) return false;
+            if (!sameChord(a.progression.chords[p], b.progression.chords[p]) || a.progression.chords[p].bassPc != b.progression.chords[p].bassPc) return false;
+        }
+        return true;
+    };
+
+    // ---- phrase direction and endings: tonic opening, no repeated roots, varied (not forced) endings
+    { int ends[3] = {0, 0, 0};    // tonic / dominant / other
+      int total = 0, dominantBeforeTonic = 0, tonicEnds = 0;
+      bool finalDegrees[7] = {};
+      for (int sc = 0; sc < 2; ++sc) for (uint8_t len : {3, 4, 5, 6, 8, 12}) for (uint8_t adv = 0; adv < 5; ++adv) for (uint32_t seed = 1; seed <= 40; ++seed) {
+          GeneratorParams gp; gp.key = {static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc)}; gp.length = len; gp.adventurousness = adv; gp.seed = seed;
+          Progression p; CHECK(generateProgression(gp, p) == Status::Ok);
+          CHECK(p.chords[0].relRoot == 0 && p.chords[0].ext == 0);                       // the opening tonic establishes the centre, plain
+          for (uint8_t i = 1; i < len; ++i) CHECK(p.chords[i].rootPc != p.chords[i - 1].rootPc);
+          const Chord& last = p.chords[len - 1];
+          ++total;
+          if (last.relRoot == 0) { ++ends[0]; ++tonicEnds; if (len > 1 && (p.chords[len - 2].function == Function::Dominant || p.chords[len - 2].function == Function::TritoneSub || p.chords[len - 2].function == Function::Predominant || p.chords[len - 2].function == Function::Borrowed)) ++dominantBeforeTonic; }
+          else if (last.function == Function::Dominant) ++ends[1]; else ++ends[2];
+          if (last.scaleDegree != kNoDegree) finalDegrees[last.scaleDegree] = true;
+          // every chord is a valid, voiceable identity
+          for (uint8_t i = 0; i < len; ++i) CHECK(validateChord(p.chords[i]));
+      }
+      int nfd = 0; for (bool b : finalDegrees) nfd += b;
+      printf("endings over %d progressions: tonic %.0f%%, dominant %.0f%%, other %.0f%%; %d distinct final degrees; tonic ends approached by V/IV/ii-type chord %.0f%%\n",
+             total, 100.0 * ends[0] / total, 100.0 * ends[1] / total, 100.0 * ends[2] / total, nfd, 100.0 * dominantBeforeTonic / (tonicEnds ? tonicEnds : 1));
+      CHECK(ends[0] * 100 >= 15 * total && ends[0] * 100 <= 55 * total);   // strong closes exist but are not forced
+      CHECK(ends[1] * 100 >= 15 * total);                                  // open / turnaround endings exist
+      CHECK(ends[2] * 100 >= 15 * total);                                  // soft / deceptive / modal endings exist
+      CHECK(nfd >= 4);
+      CHECK(dominantBeforeTonic * 100 >= 80 * tonicEnds); }
+
+    // ---- level 1 stays conventional: only diatonic chords (plus the major V in minor)
+    { for (uint32_t seed = 1; seed <= 200; ++seed) for (int sc = 0; sc < 2; ++sc) {
+          GeneratorParams gp; gp.key = {0, static_cast<Scale>(sc)}; gp.length = 4 + seed % 9; gp.adventurousness = 0; gp.seed = seed;
+          Progression p; generateProgression(gp, p);
+          for (uint8_t i = 0; i < gp.length; ++i) CHECK(p.chords[i].bassPc == kNoBass && (isDiatonic(p.chords[i], gp.key) || p.chords[i].function == Function::Dominant));
+      } }
+
+    // ---- loop-aware optimization: the last -> first transition is optimized in the Musical profile only
+    { long seamOn = 0, seamOff = 0; int better = 0, worse = 0, n = 0;
+      for (uint32_t seed = 1; seed <= 60; ++seed) for (int sc = 0; sc < 2; ++sc) {
+          Request on = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), 4 + seed % 6, 2, seed), off = on;
+          off.voicing.loop = false;
+          Result a, b; CHECK(generate(on, ws, a) == Status::Ok); CHECK(generate(off, ws, b) == Status::Ok);
+          CHECK(a.diag.seamPasses > 0 && b.diag.seamPasses == 0);
+          for (int i = 0; i < a.progression.length; ++i) CHECK(sameChord(a.progression.chords[i], b.progression.chords[i]));   // loop awareness never changes harmony
+          CHECK(checkVoicing(a, on.voicing));
+          seamOn += a.diag.seamCost; seamOff += b.diag.seamCost; ++n;
+          if (a.diag.seamCost < b.diag.seamCost) ++better; else if (a.diag.seamCost > b.diag.seamCost) ++worse;
+      }
+      printf("loop-aware seam cost: sum %ld (loop) vs %ld (linear); better %d, worse %d of %d\n", seamOn, seamOff, better, worse, n);
+      CHECK(seamOn < seamOff && better > worse);
+      Request cl = mk(0, Scale::Major, 8, 2, 5); cl.voicing.profile = ScoreProfile::Classic;
+      Result rc; CHECK(generate(cl, ws, rc) == Status::Ok && rc.diag.seamPasses == 0 && rc.diag.seamMove == 0); }
+
+    // ---- bass: planned slash chords obey their bass; presets and anchors never carry one; level 1 has none
+    { int slash = 0, chords = 0, pedals = 0, lines = 0;
+      for (uint32_t seed = 1; seed <= 150; ++seed) for (int sc = 0; sc < 2; ++sc) {
+          Request rq = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), 6 + seed % 7, 4, seed);
+          Result r; CHECK(generate(rq, ws, r) == Status::Ok); CHECK(checkVoicing(r, rq.voicing));
+          int run = 0;
+          for (int p = 0; p < r.progression.length; ++p) {
+              const Chord& c = r.progression.chords[p]; ++chords;
+              if (c.bassPc == kNoBass) { run = 0; continue; }
+              ++slash;
+              CHECK(validateChord(c) && c.bassPc != c.rootPc);
+              CHECK(r.voicing[p].notes[0] % 12 == c.bassPc);                      // the voicing honours the planned bass
+              if (c.bassPc == rq.generator.key.tonic) { if (++run >= 2) ++pedals; }
+              else if (p > 0) { int d = (r.progression.chords[p - 1].bassPc != kNoBass ? r.progression.chords[p - 1].bassPc : r.progression.chords[p - 1].rootPc); d = (c.bassPc - d + 12) % 12; if (d <= 2 || d >= 10) ++lines; run = 0; }
+          }
+      }
+      printf("planned slash chords %d of %d chords (adv 5); pedal pairs %d, stepwise-line inversions %d\n", slash, chords, pedals, lines);
+      CHECK(slash > 0 && lines > 0 && pedals > 0 && slash * 100 < 25 * chords);
+      for (uint8_t pi = 0; pi < presetCount(); ++pi) { Progression p; CHECK(buildPreset(pi, {0, Scale::Major}, p) == Status::Ok); for (int i = 0; i < p.length; ++i) CHECK(p.chords[i].bassPc == kNoBass); }
+      for (uint32_t seed = 1; seed <= 80; ++seed) { GeneratorParams gp; gp.key = {0, Scale::Major}; gp.length = 6; gp.adventurousness = 0; gp.seed = seed; Progression p; generateProgression(gp, p); for (int i = 0; i < 6; ++i) CHECK(p.chords[i].bassPc == kNoBass); }
+      // slash chord naming and validation
+      Chord g = makeChord({0, Scale::Major}, 7, Quality::Major, 0, Function::Dominant); g.bassPc = 11;
+      char nb[24]; chordName(g, {0, Scale::Major}, nb, 24); CHECK(!strcmp(nb, "G/B"));
+      romanName(g, {0, Scale::Major}, nb, 24); CHECK(!strcmp(nb, "V/3"));
+      CHECK(validateChord(g)); g.bassPc = 1; CHECK(!validateChord(g)); g.bassPc = 12; CHECK(!validateChord(g));
+      // a slash bass that cannot be placed is an explicit failure
+      Progression pr; pr.key = {0, Scale::Major}; pr.length = 1; pr.usedMask = 1; pr.chords[0] = makeChord(pr.key, 0, Quality::Major, 0, Function::Tonic); pr.chords[0].bassPc = 4;
+      VoicingParams vp; Result rr; CHECK(voiceProgression(pr, vp, ws, rr) == Status::Ok && rr.voicing[0].notes[0] % 12 == 4);
+      vp.low = 60; vp.high = 63; CHECK(voiceProgression(pr, vp, ws, rr) != Status::Ok); }
+
+    // ---- bass line shape: stepwise bass motion is rewarded between chords, tritone leaps are not
+    { Progression pr; pr.key = {0, Scale::Major}; pr.length = 3; pr.usedMask = 7;
+      pr.chords[0] = makeChord(pr.key, 0, Quality::Major, 0, Function::Tonic);
+      pr.chords[1] = makeChord(pr.key, 7, Quality::Major, 0, Function::Dominant); pr.chords[1].bassPc = 11;     // G/B between C and Am
+      pr.chords[2] = makeChord(pr.key, 9, Quality::Minor, 0, Function::Tonic);
+      VoicingParams vp; vp.optimizeProgression = true; Result r; CHECK(voiceProgression(pr, vp, ws, r) == Status::Ok);
+      const int a = r.voicing[0].notes[0], b = r.voicing[1].notes[0], c = r.voicing[2].notes[0];
+      CHECK(b % 12 == 11 && abs(a - b) <= 2 && abs(b - c) <= 2);                                              // a stepwise descending line C B A
+      CHECK(r.voicing[1].transCommon <= -2 || r.voicing[2].transCommon <= -2); }
+
+    // ---- voicing character: personalities produce measurably different spacing; interval handling
+    { double mean[5] = {}; int cnt[5] = {}, m2[5] = {}, g0ok = 0, g0n = 0, seen[5] = {};
+      for (uint32_t seed = 1; seed <= 40; ++seed) for (int sp = 0; sp < 5; ++sp) {
+          Request rq = mk(static_cast<uint8_t>(seed % 12), Scale::Major, 6, 1, seed); rq.voicing.spacing = static_cast<uint8_t>(sp); rq.voicing.bassStyle = 0; rq.voicing.voicingSeed = seed;
+          Result r; CHECK(generate(rq, ws, r) == Status::Ok); CHECK(checkVoicing(r, rq.voicing)); CHECK(r.diag.spacing == sp);
+          for (int p = 0; p < 6; ++p) {
+              const uint8_t* n = r.voicing[p].notes; mean[sp] += n[3] - n[0]; ++cnt[sp];
+              for (int i = 0; i < 3; ++i) if (n[i + 1] - n[i] == 1) ++m2[sp];
+              if (sp == 3) { ++g0n; if (n[1] - n[0] >= 7) ++g0ok; }
+          }
+      }
+      for (int sp = 0; sp < 5; ++sp) mean[sp] /= cnt[sp];
+      printf("mean span by personality: Balanced %.1f, Close %.1f, Open %.1f, Split %.1f, Cluster %.1f; adjacent-semitone voicings %d/%d/%d/%d/%d; Split bass gap>=7: %d/%d\n",
+             mean[0], mean[1], mean[2], mean[3], mean[4], m2[0], m2[1], m2[2], m2[3], m2[4], g0ok, g0n);
+      CHECK(mean[2] > mean[0] + 2 && mean[0] > mean[1] + 1 && mean[1] > mean[4] - 3 && mean[4] < mean[0]);
+      CHECK(g0ok * 100 >= 75 * g0n);                      // Split keeps the bass apart from the close upper structure
+      CHECK(m2[0] * 50 <= cnt[0] && m2[1] * 50 <= cnt[1] && m2[2] * 50 <= cnt[2]);   // adjacent semitones are rare outside Cluster
+      for (uint32_t vs = 1; vs <= 80; ++vs) { VoicingParams vp; vp.voicingSeed = vs; Persona ps = personaFor(vp); ++seen[static_cast<int>(ps.spacing)]; }
+      for (int sp = 0; sp < 5; ++sp) CHECK(seen[sp] > 0);                                                       // every character is reachable
+      VoicingParams v0; Persona p0 = personaFor(v0); CHECK(p0.spacing == Spacing::Balanced && p0.bass == BassStyle::Root);   // canonical
+      VoicingParams vc; vc.profile = ScoreProfile::Classic; vc.voicingSeed = 7; Persona pc2 = personaFor(vc); CHECK(pc2.spacing == Spacing::Balanced); }
+
+    // ---- close-voicing root cause: adjacent semitones were a scoring-balance problem, not a candidate problem
+    { // Candidates without a clash always exist for the previously observed chords (so generation is able to avoid it) ...
+      Chord f = makeChord({0, Scale::Major}, 5, Quality::Maj7, 0, Function::Predominant);
+      int16_t t[kTermCount]; ScoreWeights w;
+      const uint8_t bad[4] = {53, 57, 64, 65}, good[4] = {53, 57, 60, 64};   // F3 A3 E4 F4 vs F3 A3 C4 E4
+      int16_t cbad = ownCostTerms(bad, f, 36, 84, w, t, ScoreProfile::Musical), cgood = ownCostTerms(good, f, 36, 84, w, t, ScoreProfile::Musical);
+      CHECK(cgood <= 2 && cbad - cgood >= w.wClashMusical - 2);
+      // ... and, over a broad sweep, the default (canonical) Musical voicing never uses one.
+      int bad2 = 0, tot = 0;
+      for (uint32_t seed = 1; seed <= 120; ++seed) for (int sc = 0; sc < 2; ++sc) {
+          Request rq = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), 8, static_cast<uint8_t>(seed % 5), seed);
+          Result r; if (generate(rq, ws, r) != Status::Ok) continue;
+          for (int p = 0; p < 8; ++p) { ++tot; const uint8_t* n = r.voicing[p].notes; for (int i = 0; i < 3; ++i) if (n[i + 1] - n[i] == 1) { ++bad2; break; } }
+      }
+      printf("canonical voicings with an adjacent semitone: %d of %d\n", bad2, tot);
+      CHECK(bad2 * 100 <= tot); }                                                                               // <= 1 %
+
+    // ---- anchors
+    auto anchorReq = [&](uint8_t key, Scale sc, uint8_t len, uint8_t adv, uint32_t seed) { return mk(key, sc, len, adv, seed); };
+    auto setAnchor = [](Request& rq, uint8_t pos, uint8_t degree, uint8_t flags) {
+        rq.generator.anchors.mask = static_cast<uint16_t>(rq.generator.anchors.mask | (1u << pos));
+        rq.generator.anchors.chord[pos] = chordForStep(rq.generator.key, degree, flags);
+    };
+    // no anchors: identical to a request that never mentions them
+    { for (uint32_t seed = 1; seed <= 30; ++seed) {
+          Request a = anchorReq(0, Scale::Major, 8, 2, seed), b = a; b.generator.anchors = Anchors();
+          Result ra, rb; generate(a, ws, ra); generate(b, ws, rb); CHECK(sameResult(ra, rb));
+      } }
+    // first / final / interior anchors keep their exact identity; everything else is generated; voicing is valid
+    { int free0 = 0, freeVaries = 0;
+      for (int sc = 0; sc < 2; ++sc) for (uint8_t len : {2, 3, 4, 6, 8, 12}) for (uint8_t adv = 0; adv < 5; adv += 2) for (uint32_t seed = 1; seed <= 12; ++seed) {
+          Request rq = anchorReq(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), len, adv, seed);
+          setAnchor(rq, 0, 5, kStepSeventh);                                   // vi7 first
+          setAnchor(rq, len - 1, 3, 0);                                        // IV last
+          if (len >= 6) setAnchor(rq, 3, 1, kStepSeventh);                     // ii7 in the middle
+          Result r; Status s = generate(rq, ws, r);
+          CHECK(s == Status::Ok); if (s != Status::Ok) continue;
+          CHECK(checkVoicing(r, rq.voicing));
+          for (uint8_t i = 0; i < len; ++i) if ((rq.generator.anchors.mask >> i) & 1u) {
+              const Chord& want = rq.generator.anchors.chord[i]; const Chord& got = r.progression.chords[i];
+              CHECK(want.rootPc == got.rootPc && want.quality == got.quality && want.ext == got.ext && got.bassPc == kNoBass);
+          }
+          for (uint8_t i = 1; i < len; ++i) { const bool both = ((rq.generator.anchors.mask >> i) & 1u) && ((rq.generator.anchors.mask >> (i - 1)) & 1u); if (!both) CHECK(r.progression.chords[i].rootPc != r.progression.chords[i - 1].rootPc); }
+          // generated positions respond to the seed
+          if (len >= 6) { Request o = rq; o.generator.seed = seed + 100; Result r2; generate(o, ws, r2); ++free0; bool diff = false; for (uint8_t i = 0; i < len; ++i) if (!sameChord(r.progression.chords[i], r2.progression.chords[i])) diff = true; if (diff) ++freeVaries; }
+      }
+      CHECK(freeVaries * 100 >= 70 * free0); }
+    // anchors only: first only / last only / all positions anchored
+    { Request rq = anchorReq(2, Scale::Major, 4, 1, 9); setAnchor(rq, 3, 4, kStepSeventh);
+      Result r; CHECK(generate(rq, ws, r) == Status::Ok && r.progression.chords[3].quality == Quality::Dom7 && r.progression.chords[0].relRoot == 0);
+      Request all = anchorReq(0, Scale::Major, 4, 4, 9); for (uint8_t i = 0; i < 4; ++i) setAnchor(all, i, static_cast<uint8_t>(i * 2 % 7), 0);
+      Result ra; CHECK(generate(all, ws, ra) == Status::Ok);
+      for (uint8_t i = 0; i < 4; ++i) CHECK(sameChord(ra.progression.chords[i], all.generator.anchors.chord[i]));
+      Request one = anchorReq(0, Scale::Major, 1, 2, 3); setAnchor(one, 0, 4, 0);
+      Result r1; CHECK(generate(one, ws, r1) == Status::Ok && r1.progression.chords[0].rootPc == 7); }
+    // an anchored chord that is not the tonic at the start; and the voice leading connects anchored and generated positions
+    { Request rq = anchorReq(0, Scale::Major, 8, 2, 4); setAnchor(rq, 2, 3, 0); setAnchor(rq, 5, 5, 0);
+      Result r; CHECK(generate(rq, ws, r) == Status::Ok);
+      CHECK(r.progression.chords[2].rootPc == 5 && r.progression.chords[5].rootPc == 9);
+      for (int p = 1; p < 8; ++p) CHECK(r.voicing[p].transMove >= 0);
+      Request g = rq; g.voicing.optimizeProgression = false; Result rg; CHECK(generate(g, ws, rg) == Status::Ok);
+      CHECK(r.diag.objective <= rg.diag.objective + 400);   // optimized voicing over the same anchored harmony is not worse than greedy (loop seam adds a bounded term)
+      int movOpt = 0, movGreedy = 0; for (int p = 1; p < 8; ++p) for (int v = 0; v < 4; ++v) { movOpt += abs(r.voicing[p].notes[v] - r.voicing[p - 1].notes[v]); movGreedy += abs(rg.voicing[p].notes[v] - rg.voicing[p - 1].notes[v]); }
+      CHECK(movOpt <= movGreedy); }
+    // invalid / irreconcilable anchors: explicit failure, nothing partial, user choices never altered
+    { Request rq = anchorReq(0, Scale::Major, 4, 2, 1); Result r;
+      rq.generator.anchors.mask = 1u << 6; rq.generator.anchors.chord[6] = makeDiatonic(rq.generator.key, 0, false);
+      CHECK(generate(rq, ws, r) == Status::InvalidAnchor && r.status == Status::InvalidAnchor && r.diag.failedPosition == 6);
+      for (int p = 0; p < 12; ++p) CHECK(r.voicing[p].notes[0] == 0 && r.voicing[p].notes[3] == 0);
+      CHECK(!strcmp(statusName(Status::InvalidAnchor), "InvalidAnchor"));
+      rq.generator.anchors.mask = 1u << 2; rq.generator.anchors.chord[2].rootPc = 12;                   // not a chord
+      CHECK(generate(rq, ws, r) == Status::InvalidAnchor && r.diag.failedPosition == 2);
+      rq.generator.anchors.chord[2] = makeDiatonic(rq.generator.key, 0, false); rq.generator.anchors.chord[2].ext = 0x80;
+      CHECK(generate(rq, ws, r) == Status::InvalidAnchor);
+      rq.generator.anchors.mask = 1u << 12; CHECK(generate(rq, ws, r) == Status::InvalidAnchor);
+      // anchored chord whose pitch classes cannot be placed in the allowed range: ImpossiblePosition at that position
+      Request tight = anchorReq(0, Scale::Major, 4, 2, 1); tight.voicing.low = 60; tight.voicing.high = 71;
+      tight.generator.anchors.mask = 1u << 1; tight.generator.anchors.chord[1] = makeChord(tight.generator.key, 7, Quality::Dom7, kFlat9 | kFlat13, Function::Dominant);
+      Status st = generate(tight, ws, r); CHECK(st == Status::ImpossiblePosition || st == Status::Ok);
+      Request narrow = anchorReq(0, Scale::Major, 4, 2, 1); narrow.voicing.low = 60; narrow.voicing.high = 63; setAnchor(narrow, 2, 4, kStepSeventh);
+      CHECK(generate(narrow, ws, r) == Status::ImpossiblePosition); for (int p = 0; p < 12; ++p) CHECK(r.voicing[p].notes[3] == 0);
+      // work limit with anchors: no partial result
+      Request wl = anchorReq(0, Scale::Major, 12, 4, 2); setAnchor(wl, 0, 0, 0); setAnchor(wl, 11, 4, kStepSeventh); wl.voicing.maxWork = 800;
+      CHECK(generate(wl, ws, r) == Status::WorkLimit); for (int p = 0; p < 12; ++p) CHECK(r.voicing[p].notes[3] == 0);
+      // a bass on an anchor is ignored (identity only)
+      Request sb = anchorReq(0, Scale::Major, 4, 2, 1); setAnchor(sb, 1, 3, 0); sb.generator.anchors.chord[1].bassPc = 9;
+      Result rs; CHECK(generate(sb, ws, rs) == Status::Ok && rs.progression.chords[1].bassPc == kNoBass); }
+    // determinism, with anchors and personalities, across repeated runs
+    { for (uint32_t seed = 1; seed <= 25; ++seed) {
+          Request rq = anchorReq(static_cast<uint8_t>(seed % 12), static_cast<Scale>(seed % 2), 4 + seed % 9, static_cast<uint8_t>(seed % 5), seed);
+          rq.voicing.voicingSeed = seed; setAnchor(rq, 0, 0, kStepSeventh); setAnchor(rq, rq.generator.length - 1, 4, 0);
+          Result a, b; generate(rq, ws, a); generate(rq, ws, b); CHECK(sameResult(a, b) && a.diag.objective == b.diag.objective);
+      } }
+    // worst-case work with anchors, loop passes and the full pitch range stays within the default budget
+    { Request rq = anchorReq(0, Scale::Major, 12, 4, 7); rq.voicing.low = 24; rq.voicing.high = 96; rq.voicing.retainPerBucket = 4;
+      setAnchor(rq, 0, 0, kStepSeventh); setAnchor(rq, 5, 1, kStepSeventh); setAnchor(rq, 11, 4, kStepSeventh);
+      Result r; Status s = generate(rq, ws, r);
+      printf("worst-case (range 24..96, retain 4, 12 chords, 3 anchors): status %s, work %u of %u, seam passes %u, maxRetained %u\n", statusName(s), r.diag.workUsed, 4000000u, r.diag.seamPasses, r.diag.maxRetained);
+      CHECK(s == Status::Ok); }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;

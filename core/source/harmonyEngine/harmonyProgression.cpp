@@ -14,21 +14,24 @@ struct Rng {
 };
 
 // ---------------------------------------------------------------------------
-// Conventional phrase templates, written as scale degrees (0 = I/i ... 6 = vii).
-// Generation picks one template per phrase, so every result starts from a progression a musician
-// would recognise. Adventurousness then only *substitutes and elaborates* chords inside that skeleton
-// (secondary dominants, borrowed chords, tritone substitution, extensions). It never loops phrases.
-// Degree 4 in a minor key is the dominant: it becomes a major (or dominant-seventh) V at a cadence.
+// Structure of a generated progression (musicality pass):
+//   * Position 0 establishes the tonic (unless the user anchored it).
+//   * Long progressions (> 4 chords, no anchors) are built from conventional 4-chord phrase templates:
+//     an opening phrase that leaves the tonic, middle phrases that wander and head back toward the
+//     dominant, then a closing phrase.
+//   * The closing phrase (and every gap between user anchors) is filled by a small root-motion "grammar":
+//     a deterministic sampler over the seven diatonic degrees that prefers fourth/fifth root motion, steps
+//     and third-related chords, forbids repeated roots, and must land on the next fixed chord.
+//   * The ending is chosen from six kinds (authentic, plagal, modal, half/open, deceptive, soft). The
+//     choice weighs the first chord of the progression because the pattern LOOPS: the last -> first
+//     root motion should work, so a tonic ending (which repeats the opening tonic at the seam) is only one
+//     option among several.
+//   * Adventurousness only substitutes and elaborates inside this skeleton, gated by phrase position.
+// Degree code 7 = bVII (borrowed, major keys only). Degree 4 in a minor key is the dominant: it becomes
+// a major (or dominant-seventh) V at a cadence.
 // ---------------------------------------------------------------------------
 struct Tpl { uint8_t n; uint8_t deg[4]; };
 
-// Whole short progressions (length 1..4). Index = length-1 -> list of templates.
-const Tpl kFull4Major[] = {{4, {0, 4, 5, 3}}, {4, {0, 5, 3, 4}}, {4, {0, 3, 4, 0}}, {4, {0, 5, 1, 4}},
-                           {4, {0, 3, 5, 4}}, {4, {0, 2, 3, 4}}, {4, {0, 3, 1, 4}}};
-const Tpl kFull4Minor[] = {{4, {0, 5, 2, 6}}, {4, {0, 6, 5, 6}}, {4, {0, 3, 4, 0}}, {4, {0, 3, 6, 2}},
-                           {4, {0, 5, 3, 4}}, {4, {0, 6, 5, 4}}, {4, {0, 3, 5, 4}}};
-const Tpl kFull3[] = {{3, {0, 3, 4}}, {3, {0, 1, 4}}, {3, {0, 5, 4}}, {3, {0, 3, 0}}};
-const Tpl kFull2[] = {{2, {0, 4}}, {2, {0, 3}}};
 // Opening phrases (first chunk of a longer progression): start on I, end open (usually on V / IV).
 const Tpl kOpen4Major[] = {{4, {0, 4, 5, 3}}, {4, {0, 5, 3, 4}}, {4, {0, 5, 1, 4}}, {4, {0, 3, 1, 4}}, {4, {0, 2, 3, 4}}, {4, {0, 3, 5, 4}}};
 const Tpl kOpen4Minor[] = {{4, {0, 5, 2, 6}}, {4, {0, 6, 5, 6}}, {4, {0, 3, 6, 2}}, {4, {0, 5, 3, 4}}, {4, {0, 6, 5, 4}}};
@@ -40,86 +43,141 @@ const Tpl kMid4Minor[] = {{4, {5, 6, 0, 4}}, {4, {3, 6, 2, 5}}, {4, {5, 3, 6, 4}
 const Tpl kMid3[] = {{3, {5, 3, 4}}, {3, {1, 4, 5}}, {3, {3, 0, 4}}};
 const Tpl kMid2[] = {{2, {3, 4}}, {2, {1, 4}}, {2, {5, 4}}};
 // Closing phrases: end on the tonic with a cadence.
-const Tpl kClose4Major[] = {{4, {5, 1, 4, 0}}, {4, {3, 1, 4, 0}}, {4, {1, 3, 4, 0}}, {4, {5, 3, 4, 0}}, {4, {3, 5, 4, 0}}};
-const Tpl kClose4Minor[] = {{4, {5, 3, 4, 0}}, {4, {3, 6, 4, 0}}, {4, {5, 1, 4, 0}}, {4, {2, 5, 4, 0}}, {4, {6, 5, 4, 0}}};
-const Tpl kClose3[] = {{3, {1, 4, 0}}, {3, {3, 4, 0}}, {3, {5, 4, 0}}};
-const Tpl kClose2[] = {{2, {4, 0}}, {2, {3, 0}}};
-const Tpl kClose1[] = {{1, {0}}};
 
-template <size_t N> struct Bank { const Tpl* t; size_t n; };
-template <size_t N> constexpr Bank<N> bank(const Tpl (&a)[N]) { return {a, N}; }
+template <size_t N> constexpr size_t countOf(const Tpl (&)[N]) { return N; }
 
-enum Role : uint8_t { Full, Open, Mid, Close };
+enum EndKind : uint8_t { EndAuth, EndPlagal, EndModal, EndHalf, EndDecept, EndSoft, kEndKinds };
+struct Tail { uint8_t n; uint8_t deg[3]; };
 
-struct Chunk { uint8_t n; Role role; };
+// Root-motion preference by upward interval in semitones (cost; -1 = forbidden repeat).
+const int8_t kRootCost[12] = {-1, 3, 1, 2, 2, 0, 4, 1, 1, 1, 2, 3};
+// Cost 7 = never chosen by the connector (the diminished vii / ii chords only appear where a template or the user places them).
+const uint8_t kNodeCost[2][7] = {{1, 0, 2, 0, 0, 0, 7}, {1, 7, 1, 0, 2, 0, 1}};
+
+inline uint32_t weightOfCost(int c) {
+    static const uint32_t W[8] = {81, 27, 9, 3, 1, 1, 1, 0};
+    return c < 0 ? 0u : W[c > 7 ? 7 : c];
+}
 
 struct Gen {
     Key key;
     uint8_t target;
     uint8_t adv;
     Rng rng;
+    Anchors anchors;
     Chord seq[kMaxPositions];
     uint8_t degs[kMaxPositions];
-    bool dominantFlag[kMaxPositions];
+    bool fixed[kMaxPositions];          // chord identity decided before elaboration (anchor or opening tonic)
+    bool userAnchor[kMaxPositions];
     uint8_t n = 0;
+    uint8_t endKind = EndHalf;
+    uint8_t useCount[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // how often each degree (7 = bVII) is already in the progression
 
-    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed) {}
+    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), anchors(p.anchors) {
+        n = target;
+        for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = false; }
+    }
 
     bool minor() const { return key.scale == Scale::NaturalMinor; }
+    uint8_t degRoot(uint8_t d) const {
+        return d == 7 ? static_cast<uint8_t>((key.tonic + 10) % 12) : scaleDegreeRoot(key, d);
+    }
+    uint8_t rootOfPos(uint8_t i) const { return degs[i] == kNoDegree ? seq[i].rootPc : degRoot(degs[i]); }
 
-    bool pick(Role role, uint8_t len, uint8_t& idxOut, const Tpl*& list, size_t& cnt) {
-        list = nullptr; cnt = 0;
-        switch (role) {
-            case Full:
-                if (len == 4) { list = minor() ? kFull4Minor : kFull4Major; cnt = minor() ? sizeof kFull4Minor / sizeof(Tpl) : sizeof kFull4Major / sizeof(Tpl); }
-                else if (len == 3) { list = kFull3; cnt = sizeof kFull3 / sizeof(Tpl); }
-                else if (len == 2) { list = kFull2; cnt = sizeof kFull2 / sizeof(Tpl); }
-                else { list = kClose1; cnt = 1; }
-                break;
-            case Open:
-                if (len == 4) { list = minor() ? kOpen4Minor : kOpen4Major; cnt = minor() ? sizeof kOpen4Minor / sizeof(Tpl) : sizeof kOpen4Major / sizeof(Tpl); }
-                else if (len == 3) { list = kOpen3; cnt = sizeof kOpen3 / sizeof(Tpl); }
-                else if (len == 2) { list = kOpen2; cnt = sizeof kOpen2 / sizeof(Tpl); }
-                else { list = kClose1; cnt = 1; }
-                break;
-            case Mid:
-                if (len == 4) { list = minor() ? kMid4Minor : kMid4Major; cnt = minor() ? sizeof kMid4Minor / sizeof(Tpl) : sizeof kMid4Major / sizeof(Tpl); }
-                else if (len == 3) { list = kMid3; cnt = sizeof kMid3 / sizeof(Tpl); }
-                else if (len == 2) { list = kMid2; cnt = sizeof kMid2 / sizeof(Tpl); }
-                else { list = kClose1; cnt = 1; }
-                break;
-            case Close:
-                if (len == 4) { list = minor() ? kClose4Minor : kClose4Major; cnt = minor() ? sizeof kClose4Minor / sizeof(Tpl) : sizeof kClose4Major / sizeof(Tpl); }
-                else if (len == 3) { list = kClose3; cnt = sizeof kClose3 / sizeof(Tpl); }
-                else if (len == 2) { list = kClose2; cnt = sizeof kClose2 / sizeof(Tpl); }
-                else { list = kClose1; cnt = 1; }
-                break;
-        }
-        idxOut = static_cast<uint8_t>(rng.below(static_cast<uint32_t>(cnt)));
-        return list != nullptr;
+    uint64_t rand64() { return (static_cast<uint64_t>(rng.next()) << 32) | rng.next(); }
+    uint8_t pickWeighted(const uint64_t* w, uint8_t cnt) {
+        uint64_t tot = 0;
+        for (uint8_t i = 0; i < cnt; ++i) tot += w[i];
+        if (!tot) return 0;
+        uint64_t r = rand64() % tot;
+        for (uint8_t i = 0; i < cnt; ++i) { if (r < w[i]) return i; r -= w[i]; }
+        return static_cast<uint8_t>(cnt - 1);
     }
 
-    void splitChunks(Chunk* c, uint8_t& count) {
-        count = 0;
-        uint8_t rem = target;
-        uint8_t sizes[6]; uint8_t k = 0;
-        while (rem > 0) {
-            uint8_t s;
-            if (rem <= 4) s = rem;
-            else if (rem == 5 || rem == 6) s = 3;
-            else s = 4;
-            sizes[k++] = s;
-            rem = static_cast<uint8_t>(rem - s);
+    static uint32_t T(uint8_t fromPc, uint8_t toPc) { return weightOfCost(kRootCost[(toPc + 12 - fromPc) % 12]); }
+    // node preference; degrees already used in this progression are progressively less attractive (variety)
+    uint32_t N(uint8_t d) const { return weightOfCost(kNodeCost[minor() ? 1 : 0][d]) * 54u / (1u + 2u * useCount[d] * useCount[d]); }
+
+    // Sample g diatonic degrees leading from root fromPc to root toPc (neither endpoint is written).
+    void connect(uint8_t fromPc, uint8_t toPc, uint8_t g, uint8_t* out) {
+        if (!g) return;
+        uint64_t f[kMaxPositions][7];
+        for (uint8_t d = 0; d < 7; ++d) f[0][d] = static_cast<uint64_t>(T(fromPc, degRoot(d))) * N(d);
+        for (uint8_t k = 1; k < g; ++k) {
+            uint64_t mx = 0;
+            for (uint8_t d = 0; d < 7; ++d) {
+                uint64_t sum = 0;
+                for (uint8_t p = 0; p < 7; ++p) sum += f[k - 1][p] * T(degRoot(p), degRoot(d));
+                f[k][d] = sum * N(d);
+                if (f[k][d] > mx) mx = f[k][d];
+            }
+            if (mx > (1ull << 30))
+                for (uint8_t d = 0; d < 7; ++d) if (f[k][d]) { f[k][d] >>= 16; if (!f[k][d]) f[k][d] = 1; }
         }
-        for (uint8_t i = 0; i < k; ++i) {
-            Role r = (k == 1) ? Full : (i == 0 ? Open : (i == k - 1 ? Close : Mid));
-            c[count++] = {sizes[i], r};
+        uint64_t w[7];
+        for (uint8_t d = 0; d < 7; ++d) w[d] = f[g - 1][d] * T(degRoot(d), toPc);
+        uint64_t tot = 0;
+        for (uint8_t d = 0; d < 7; ++d) tot += w[d];
+        if (!tot) {                                   // cannot happen with 7 states; stay deterministic anyway
+            uint8_t cur = fromPc;
+            for (uint8_t k = 0; k < g; ++k) { out[k] = static_cast<uint8_t>((k + 1) % 7); cur = degRoot(out[k]); }
+            (void)cur;
+            return;
+        }
+        uint8_t d = pickWeighted(w, 7);
+        out[g - 1] = d;
+        for (int k = g - 1; k > 0; --k) {
+            for (uint8_t p = 0; p < 7; ++p) w[p] = f[k - 1][p] * T(degRoot(p), degRoot(d));
+            d = pickWeighted(w, 7);
+            out[k - 1] = d;
         }
     }
 
-    // True when appending this template after the current chain would repeat a root at the seam.
-    bool seamOk(const Tpl& t) const { return n == 0 || degs[n - 1] != t.deg[0]; }
+    // ------------------------------------------------------------ ending kinds
+    Tail tailFor(uint8_t kind) {
+        Tail t{1, {0, 0, 0}};
+        switch (kind) {
+            case EndAuth: t = {2, {4, 0, 0}}; break;
+            case EndPlagal: t = {2, {3, 0, 0}}; break;
+            case EndModal:
+                if (minor()) t = {2, {6, 0, 0}};                               // VII - i (Aeolian cadence)
+                else if (rng.chance(45)) t = {3, {7, 3, 0}};                   // bVII - IV - I
+                else t = {2, {7, 0, 0}};                                       // bVII - I
+                break;
+            case EndHalf:
+                if (rng.chance(55)) t = {1, {4, 0, 0}};
+                else t = {2, {static_cast<uint8_t>(minor() ? (rng.chance(50) ? 3 : 5) : (rng.chance(50) ? 1 : 3)), 4, 0}};
+                break;
+            case EndDecept: t = {2, {4, 5, 0}}; break;
+            default: {                                                         // soft continuation: IV / vi / (ii or III)
+                const uint8_t r = static_cast<uint8_t>(rng.below(100));
+                const uint8_t d = r < 42 ? 3 : (r < 84 ? 5 : (minor() ? 2 : 1));
+                t = {1, {d, 0, 0}};
+            } break;
+        }
+        return t;
+    }
 
+    uint8_t chooseEndKind(uint8_t firstPc) {
+        static const uint8_t W[5][kEndKinds] = {{34, 10, 0, 34, 6, 16}, {30, 10, 4, 30, 10, 16}, {24, 8, 8, 26, 14, 20},
+                                                {19, 8, 13, 22, 16, 22}, {14, 8, 16, 20, 18, 24}};
+        uint64_t w[kEndKinds];
+        for (uint8_t k = 0; k < kEndKinds; ++k) {
+            uint32_t wt = W[adv][k];
+            if (k == EndModal && minor() && wt < 7) wt = 7;
+            // loop seam: weigh the ending's last chord -> first chord root motion
+            uint8_t lastDeg = k == EndAuth || k == EndPlagal || k == EndModal ? 0 : (k == EndHalf ? 4 : (k == EndDecept ? 5 : 3));
+            const int c = kRootCost[(firstPc + 12 - degRoot(lastDeg)) % 12];
+            const uint32_t factor = c < 0 ? 2 : (4 - (c > 3 ? 3 : c));          // repeated tonic at the seam: allowed, not favoured
+            w[k] = static_cast<uint64_t>(wt) * factor;
+        }
+        return pickWeighted(w, kEndKinds);
+    }
+
+    // ------------------------------------------------------------ skeleton
+    struct Chunk { uint8_t n; bool open; };
+
+    bool seamOk(const Tpl& t, uint8_t at) const { return at == 0 || degs[at - 1] != t.deg[0]; }
     bool alreadyUsed(const Tpl& t, uint8_t start) const {
         for (uint8_t s = 0; s + t.n <= start; ++s) {
             bool same = true;
@@ -129,37 +187,131 @@ struct Gen {
         return false;
     }
 
-    void skeleton() {
-        Chunk chunks[6]; uint8_t nc = 0;
-        splitChunks(chunks, nc);
-        for (uint8_t ci = 0; ci < nc; ++ci) {
-            const Tpl* list; size_t cnt; uint8_t idx = 0;
-            pick(chunks[ci].role, chunks[ci].n, idx, list, cnt);
-            const Tpl* chosen = &list[idx];
-            for (uint8_t tries = 0; tries < cnt; ++tries) {
-                const Tpl& t = list[(idx + tries) % cnt];
-                if (seamOk(t) && !alreadyUsed(t, n)) { chosen = &t; break; }
-            }
-            for (uint8_t i = 0; i < chosen->n && n < kMaxPositions; ++i) { degs[n] = chosen->deg[i]; dominantFlag[n] = false; ++n; }
+    const Tpl* pickTemplate(bool open, uint8_t len, uint8_t at) {
+        const Tpl* list = nullptr; size_t cnt = 0;
+        if (open) {
+            if (len == 4) { list = minor() ? kOpen4Minor : kOpen4Major; cnt = minor() ? countOf(kOpen4Minor) : countOf(kOpen4Major); }
+            else if (len == 3) { list = kOpen3; cnt = countOf(kOpen3); }
+            else { list = kOpen2; cnt = countOf(kOpen2); }
+        } else {
+            if (len == 4) { list = minor() ? kMid4Minor : kMid4Major; cnt = minor() ? countOf(kMid4Minor) : countOf(kMid4Major); }
+            else if (len == 3) { list = kMid3; cnt = countOf(kMid3); }
+            else { list = kMid2; cnt = countOf(kMid2); }
         }
-        // A seam can still repeat a root when every alternative did; break it by stepping the chord.
-        for (uint8_t i = 1; i < n; ++i)
-            if (degs[i] == degs[i - 1]) degs[i] = static_cast<uint8_t>((degs[i] + 3) % 7);
+        const size_t idx = rng.below(static_cast<uint32_t>(cnt));
+        for (size_t tries = 0; tries < cnt; ++tries) {
+            const Tpl& t = list[(idx + tries) % cnt];
+            if (seamOk(t, at) && !alreadyUsed(t, at)) return &t;
+        }
+        return &list[idx];
+    }
+
+    void countUse(uint8_t d) { if (d < 8) ++useCount[d]; }
+
+    void skeleton() {
+        // 1. user anchors
+        for (uint8_t i = 0; i < n; ++i) {
+            if (!((anchors.mask >> i) & 1u)) continue;
+            seq[i] = anchors.chord[i];
+            seq[i].bassPc = kNoBass;
+            seq[i].scaleDegree = scaleDegreeOfPc(key, seq[i].rootPc);
+            seq[i].relRoot = static_cast<uint8_t>((seq[i].rootPc + 12 - key.tonic) % 12);
+            degs[i] = seq[i].scaleDegree;
+            fixed[i] = userAnchor[i] = true;
+            countUse(degs[i]);
+        }
+        const bool anyAnchor = anchors.mask != 0;
+        // 2. position 0 establishes the centre
+        if (!fixed[0]) {
+            uint8_t d0 = 0;
+            if (n > 1 && fixed[1] && seq[1].rootPc == degRoot(0)) d0 = rng.chance(60) ? 4 : 3;   // anchor is I: pick up into it
+            degs[0] = d0;
+            fixed[0] = true;
+            countUse(d0);
+        }
+        // 3. long, unanchored progressions: phrase templates for every phrase but the last
+        uint8_t filled = 0;                 // positions 0..filled-1 have degrees
+        if (!anyAnchor && n > 4) {
+            uint8_t rem = n; uint8_t sizes[6]; uint8_t k = 0;
+            while (rem > 0) {
+                uint8_t s = rem <= 4 ? rem : (rem == 5 || rem == 6 ? 3 : 4);
+                sizes[k++] = s; rem = static_cast<uint8_t>(rem - s);
+            }
+            uint8_t at = 0;
+            for (uint8_t ci = 0; ci + 1 < k; ++ci) {
+                const Tpl* t = pickTemplate(ci == 0, sizes[ci], at);
+                for (uint8_t i = 0; i < t->n && at < n; ++i) { degs[at] = t->deg[i]; if (at > 0) countUse(t->deg[i]); ++at; }
+            }
+            filled = at;
+            for (uint8_t i = 0; i < filled; ++i) fixed[i] = true;
+        }
+        // 4. connect consecutive fixed positions
+        int prev = -1;
+        for (uint8_t i = 0; i < n; ++i) {
+            if (!fixed[i]) continue;
+            if (prev >= 0 && i - prev > 1) {
+                uint8_t tmp[kMaxPositions];
+                connect(rootOfPos(static_cast<uint8_t>(prev)), rootOfPos(i), static_cast<uint8_t>(i - prev - 1), tmp);
+                for (uint8_t k = 0; k < i - prev - 1; ++k) { degs[prev + 1 + k] = tmp[k]; countUse(tmp[k]); }
+            }
+            prev = i;
+        }
+        // 5. ending after the last fixed position
+        const uint8_t q = static_cast<uint8_t>(prev);
+        const uint8_t r = static_cast<uint8_t>(n - 1 - q);
+        if (r > 0) fillEnding(q, r);
+        // positions with a degree but no chord yet are realised below
+        for (uint8_t i = 1; i < n; ++i)           // never repeat a root unless the user anchored both
+            if (!(userAnchor[i] && userAnchor[i - 1]) && !userAnchor[i] && degs[i] == degs[i - 1] && degs[i] != kNoDegree)
+                degs[i] = static_cast<uint8_t>((degs[i] + 3) % 7);
+        realise();
+    }
+
+    void fillEnding(uint8_t q, uint8_t r) {
+        const uint8_t firstPc = rootOfPos(0);
+        uint8_t degTmp[kMaxPositions];
+        Tail tail{1, {0, 0, 0}};
+        uint8_t tl = 1, g = 0;
+        uint8_t kind = chooseEndKind(firstPc);
+        for (uint8_t attempt = 0; attempt <= kEndKinds; ++attempt) {
+            tail = tailFor(kind);
+            tl = tail.n < r ? tail.n : r;
+            g = static_cast<uint8_t>(r - tl);
+            const uint8_t* td = tail.deg + (tail.n - tl);
+            const uint8_t prevRoot = rootOfPos(q);
+            const bool ok = !(g == 0 && degRoot(td[0]) == prevRoot);        // a repeated root at the join is not allowed
+            if (ok || attempt == kEndKinds) {
+                if (g) connect(prevRoot, degRoot(td[0]), g, degTmp);
+                for (uint8_t k = 0; k < g; ++k) { degs[q + 1 + k] = degTmp[k]; countUse(degTmp[k]); }
+                for (uint8_t k = 0; k < tl; ++k) { degs[q + 1 + g + k] = td[k]; countUse(td[k]); }
+                break;
+            }
+            kind = static_cast<uint8_t>((kind + 1) % kEndKinds);
+            if (kind == EndModal && adv == 0 && !minor()) kind = EndHalf;   // borrowed chords are not conventional at level 1
+        }
+        endKind = kind;
+    }
+
+    // ------------------------------------------------------------ chords
+    void realise() {
         static const uint8_t seventhPct[5] = {40, 70, 90, 100, 100};
         for (uint8_t i = 0; i < n; ++i) {
-            const bool nextIsTonic = (i + 1 < n && degs[i + 1] == 0) || i + 1 == n;
+            if (userAnchor[i]) continue;
+            const uint8_t d = degs[i];
+            const bool nextIsTonic = (i + 1 < n ? rootOfPos(static_cast<uint8_t>(i + 1)) : rootOfPos(0)) == degRoot(0);
             const bool seventh = rng.chance(seventhPct[adv]);
-            seq[i] = makeDiatonic(key, degs[i], seventh);
-            // The dominant is a major chord with a leading tone, in minor as well.
-            if (minor() && degs[i] == 4 && (nextIsTonic || rng.chance(50))) {
+            if (d == 7) {                                         // bVII (borrowed), major keys
+                seq[i] = makeChord(key, degRoot(7), Quality::Major, 0, Function::Borrowed);
+                if (seventh && i + 1 < n && nextIsTonic && rng.chance(40)) seq[i].quality = Quality::Dom7;
+                continue;
+            }
+            seq[i] = makeDiatonic(key, d, seventh);
+            if (minor() && d == 4 && (nextIsTonic || rng.chance(50))) {
                 seq[i] = makeChord(key, seq[i].rootPc, seventh || nextIsTonic ? Quality::Dom7 : Quality::Major, 0, Function::Dominant);
                 if (!seventh && nextIsTonic && !rng.chance(50)) seq[i] = makeChord(key, seq[i].rootPc, Quality::Major, 0, Function::Dominant);
-                dominantFlag[i] = true;
             }
-            // Dominant sevenths in major are the diatonic V7 already; keep V a Dom7 at cadences.
-            if (!minor() && degs[i] == 4 && nextIsTonic && rng.chance(60))
+            if (!minor() && d == 4 && nextIsTonic && rng.chance(60))
                 seq[i] = makeChord(key, seq[i].rootPc, Quality::Dom7, 0, Function::Dominant);
-            // The last chord of a progression is a tonic seventh (maj7/m7) or triad, never a dominant.
         }
     }
 
@@ -167,40 +319,39 @@ struct Gen {
         return t.quality == Quality::Major || t.quality == Quality::Minor || t.quality == Quality::Maj7 ||
                t.quality == Quality::Min7 || t.quality == Quality::Dom7;
     }
-
     bool rootsDistinctAround(uint8_t i, uint8_t rootPc) const {
         if (i > 0 && seq[i - 1].rootPc == rootPc) return false;
         if (i + 1 < n && seq[i + 1].rootPc == rootPc) return false;
         return true;
     }
+    bool isLastTonicEnding() const { return seq[n - 1].relRoot == 0; }
 
-    // -------- substitutions and elaborations (length-preserving)
+    // -------- substitutions and elaborations (length-preserving, never touch user anchors)
     void elaborate() {
         static const uint8_t secDomPct[5] = {0, 18, 30, 40, 50};
         static const uint8_t borrowPct[5] = {0, 0, 22, 35, 45};
         static const uint8_t ttPct[5] = {0, 0, 0, 25, 40};
-        uint8_t secDomMax = adv >= 3 ? 2 : 1;
+        const uint8_t secDomMax = adv >= 3 ? 2 : 1;
         uint8_t secDoms = 0;
-        // 1. secondary dominants: V7 of the following chord replaces the chord before it
+        // 1. secondary dominants build tension toward the NEXT chord (not on the opening tonic, never V/I)
         for (uint8_t i = 1; i + 1 < n && secDoms < secDomMax; ++i) {
+            if (userAnchor[i]) continue;
             const Chord& target = seq[i + 1];
             const Chord& cur = seq[i];
             if (!rng.chance(secDomPct[adv])) continue;
-            if (target.relRoot == 0 || !resolvable(target)) continue;                  // never V/I
+            if (target.relRoot == 0 || !resolvable(target)) continue;
             if (target.scaleDegree == kNoDegree) continue;
-            if (cur.function == Function::Dominant || cur.function == Function::Tonic) {
-                if (cur.function == Function::Dominant) continue;
-            }
+            if (cur.function == Function::Dominant) continue;
             const uint8_t r = static_cast<uint8_t>((target.rootPc + 7) % 12);
             if (!rootsDistinctAround(i, r)) continue;
-            // keep the surprise musical: only before ii, IV, V or vi (degrees 1,3,4,5)
             const uint8_t d = target.scaleDegree;
-            if (!(d == 1 || d == 3 || d == 4 || d == 5)) continue;
+            if (!(d == 1 || d == 3 || d == 4 || d == 5)) continue;                    // ii, IV, V, vi
             seq[i] = makeChord(key, r, Quality::Dom7, 0, Function::SecondaryDominant);
             ++secDoms;
         }
-        // 2. borrowed chords and the tritone substitution
+        // 2. borrowed chords (colour at a cadence or turn) and the tritone substitution (authentic cadence only)
         for (uint8_t i = 1; i < n; ++i) {
+            if (userAnchor[i]) continue;
             Chord& c = seq[i];
             const bool beforeTonic = i + 1 < n && seq[i + 1].relRoot == 0;
             if (c.function == Function::Dominant && c.quality == Quality::Dom7 && beforeTonic && rng.chance(ttPct[adv])) {
@@ -210,40 +361,45 @@ struct Gen {
             }
             if (!rng.chance(borrowPct[adv])) continue;
             if (!minor()) {
-                // minor iv in place of IV (before I or V), bVI in place of vi
-                if (c.scaleDegree == 3 && c.function == Function::Predominant && (c.quality == Quality::Major || c.quality == Quality::Maj7)) {
+                // minor iv in place of IV where it leads to I (bittersweet plagal) or closes the loop on iv
+                if (c.scaleDegree == 3 && c.function == Function::Predominant && (c.quality == Quality::Major || c.quality == Quality::Maj7) &&
+                    (beforeTonic || i + 1 == n)) {
                     c = makeChord(key, c.rootPc, c.quality == Quality::Maj7 ? Quality::Min7 : Quality::Minor, 0, Function::Borrowed);
                 } else if (adv >= 3 && c.scaleDegree == 5 && i + 1 < n && seq[i + 1].function != Function::Tonic) {
                     const uint8_t r = static_cast<uint8_t>((key.tonic + 8) % 12);
                     if (rootsDistinctAround(i, r))
                         c = makeChord(key, r, c.quality == Quality::Min7 ? Quality::Maj7 : Quality::Major, 0, Function::Borrowed);
-                } else if (adv >= 3 && c.function == Function::Dominant && beforeTonic) {
+                } else if (adv >= 3 && c.function == Function::Dominant && beforeTonic && endKind == EndAuth) {
                     const uint8_t r = static_cast<uint8_t>((key.tonic + 10) % 12);       // bVII7 "backdoor" before I
                     if (rootsDistinctAround(i, r)) c = makeChord(key, r, Quality::Dom7, 0, Function::Borrowed);
                 }
             } else {
-                // major IV (dorian colour) instead of iv, never at a cadence
                 if (adv >= 3 && c.scaleDegree == 3 && !beforeTonic && c.function == Function::Predominant)
                     c = makeChord(key, c.rootPc, c.quality == Quality::Min7 ? Quality::Dom7 : Quality::Major, 0, Function::Borrowed);
             }
         }
     }
 
-    // -------- extensions / alterations
+    // -------- extensions / alterations, chosen by role in the phrase
     void decorate() {
         static const uint8_t extPct[5] = {0, 8, 22, 35, 45};
         static const uint8_t altPct[5] = {0, 0, 0, 25, 45};
         for (uint8_t i = 0; i < n; ++i) {
+            if (userAnchor[i]) continue;
             Chord& c = seq[i];
-            const bool first = i == 0;
             const bool dom = c.function == Function::Dominant || c.function == Function::SecondaryDominant ||
                              c.function == Function::TritoneSub;
-            if (c.quality == Quality::Dom7 && dom && !first && rng.chance(altPct[adv])) {
+            const bool last = i + 1 == n;
+            // tension chords: alterations that lean into the resolution (not on a plain open ending)
+            if (c.quality == Quality::Dom7 && dom && i > 0 && !(last && endKind == EndHalf) && rng.chance(altPct[adv])) {
                 static const uint8_t alts[5] = {kFlat9, kSharp9, kSharp11, kFlat13, kFlat9 | kFlat13};
                 c.ext = alts[rng.below(5)];
                 continue;
             }
-            if (first || !rng.chance(extPct[adv])) continue;     // the opening tonic stays plain
+            if (i == 0) continue;                                // the opening tonic stays plain
+            uint8_t pct = extPct[adv];
+            if (last && adv >= 2) pct = static_cast<uint8_t>(pct + 10);   // the arrival chord may carry colour
+            if (!rng.chance(pct)) continue;
             const Chord before = c;
             switch (c.quality) {
                 case Quality::Maj7: c.ext = rng.chance(60) ? kExt9 : kExt13; break;
@@ -255,18 +411,94 @@ struct Gen {
             if (adv < 3 && isDiatonic(before, key) && !isDiatonic(c, key)) c.ext = before.ext;
         }
     }
+
+    // -------- planned bass line: a stepwise inversion line or a tonic pedal (slash chords)
+    static int pcStep(int a, int b) { const int d = (a - b + 12) % 12; return d > 6 ? 12 - d : d; }
+
+    uint8_t bassOf(uint8_t i) const { return seq[i].bassPc != kNoBass ? seq[i].bassPc : seq[i].rootPc; }
+
+    uint8_t thirdPc(const Chord& c) const {
+        Chord b = c; b.ext = 0; b.bassPc = kNoBass;
+        const uint16_t m = chordToneMask(b);
+        for (int iv = 3; iv <= 4; ++iv) if (m & (1u << ((c.rootPc + iv) % 12))) return static_cast<uint8_t>((c.rootPc + iv) % 12);
+        return kNoBass;
+    }
+
+    // A slash bass must be placeable: a chord tone, and (with four voices) the chord's required pitch classes plus
+    // the bass must fit. Altered chords with four required tones therefore only accept a bass that is one of them.
+    static bool bassFeasible(const Chord& c, uint8_t pc) {
+        uint8_t roles[12];
+        chordRoles(c, roles);
+        if (roles[pc % 12] == 0) return false;
+        int req = 0;
+        for (int i = 0; i < 12; ++i) if (roles[i] == 3) ++req;
+        return roles[pc % 12] == 3 || req <= 3;
+    }
+
+    void planBass() {
+        static const uint8_t planPct[5] = {0, 22, 38, 50, 60};
+        if (n < 3 || !rng.chance(planPct[adv])) return;
+        if (rng.chance(75)) {
+            uint8_t used = 0;
+            for (uint8_t i = 1; i + 1 < n && used < 2; ++i) {
+                if (userAnchor[i] || seq[i].bassPc != kNoBass) continue;
+                const uint8_t pb = bassOf(static_cast<uint8_t>(i - 1)), nb = seq[i + 1].rootPc;
+                if (pcStep(pb, seq[i].rootPc) <= 2) continue;                  // already stepwise
+                const uint8_t cands[2] = {thirdPc(seq[i]), chordFifthPc(seq[i])};
+                for (uint8_t k = 0; k < 2; ++k) {
+                    const uint8_t alt = cands[k];
+                    if (alt == kNoBass || alt == seq[i].rootPc || !bassFeasible(seq[i], alt)) continue;
+                    const int s1 = pcStep(pb, alt), s2 = pcStep(alt, nb);
+                    if (s1 < 1 || s1 > 2) continue;
+                    if (!(s2 >= 1 && s2 <= 2) && !(s2 >= 5)) continue;         // continue the line or leap away by 4th/5th
+                    if (!rng.chance(75)) break;
+                    seq[i].bassPc = alt;
+                    ++used;
+                    break;
+                }
+            }
+        } else {
+            // tonic pedal under the opening chords: a run (max 4) of chords that all contain the tonic as root,
+            // third or fifth (a pedal under a seventh or colour tone is too sour to plan)
+            const uint8_t tonic = key.tonic;
+            uint8_t run = 0;
+            while (run < n && run < 4) {
+                const Chord& c = seq[run];
+                const bool ok = c.rootPc == tonic || ((thirdPc(c) == tonic || chordFifthPc(c) == tonic) && bassFeasible(c, tonic));
+                if (!ok) break;
+                ++run;
+            }
+            if (run < 3) return;
+            for (uint8_t i = 1; i < run; ++i)
+                if (!userAnchor[i] && seq[i].rootPc != tonic) seq[i].bassPc = tonic;
+        }
+    }
 };
 
 } // namespace
 
-Status generateProgression(const GeneratorParams& p, Progression& out) {
+Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* failedPosition) {
+    if (failedPosition) *failedPosition = 0xFF;
     if (!validateKey(p.key)) return Status::InvalidKey;
     if (p.length < 1 || p.length > kMaxPositions) return Status::InvalidLength;
     if (p.adventurousness > 4) return Status::InvalidParam;
+    // anchors: inside the progression, valid chord identities
+    if (p.anchors.mask >> p.length) {
+        if (failedPosition)
+            for (uint8_t i = p.length; i < 16; ++i) if ((p.anchors.mask >> i) & 1u) { *failedPosition = i < 0xFF ? i : 0xFF; break; }
+        return Status::InvalidAnchor;
+    }
+    for (uint8_t i = 0; i < p.length; ++i) {
+        if (!((p.anchors.mask >> i) & 1u)) continue;
+        Chord c = p.anchors.chord[i];
+        c.bassPc = kNoBass;
+        if (!validateChord(c)) { if (failedPosition) *failedPosition = i; return Status::InvalidAnchor; }
+    }
     Gen g(p);
     g.skeleton();
     g.elaborate();
     g.decorate();
+    g.planBass();
     Progression r;
     r.key = p.key;
     r.length = g.n;

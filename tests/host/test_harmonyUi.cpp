@@ -192,7 +192,7 @@ int main()
         CHECK(group(g).title != nullptr);
     CHECK(field(15).special == Special::SelectedChordName);
     CHECK(field(19).special == Special::SelectedNotePitch);
-    CHECK(!isEditable(15) && !isEditable(19));
+    CHECK(isEditable(15) && !isEditable(19));   // Chord is the anchor selector; Pitch stays read-only
     for (uint8_t i = 0; i < kFieldTotal; ++i)
     {
         const hc::Field& f = field(i);
@@ -215,7 +215,7 @@ int main()
         int editable = 0;
         for (uint8_t i = 0; i < kFieldTotal; ++i)
             if (isEditable(i)) ++editable;
-        CHECK(editable == 12);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Voice
+        CHECK(editable == 13);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Chord(anchor) Voice
         struct Probe { uint8_t idx; int delta; };
         const Probe probes[] = {{hc::kLength, -4}, {hc::kKey, 3}, {hc::kScale, 1}, {hc::kAdventure, 1}, {hc::kFreedom, -1},
                                 {hc::kVariation, 1}, {hc::kOptimize, 1}, {hc::kScoring, 1}, {hc::kLow, 2}, {hc::kHigh, -1}};
@@ -324,6 +324,75 @@ int main()
         CHECK(harmonyModel::setSettings(narrow));
         CHECK(harmonyModel::generate() != harmonyEngine::Status::Ok);
         for (uint8_t c = 0; c < 12; ++c) for (uint8_t v = 0; v < 4; ++v) CHECK(before[c][v] == harmonyModel::noteAt(c, v));
+    }
+
+
+    // --- Musicality pass: harmonic anchors through Config -> model -> engine ---------------------------------------
+    {
+        using harmonyModel::Settings;
+        harmonyModel::setProjectIdentity("Projects", "Anchors");
+        State c; c.value[hc::kLength] = 7;                  // 8 positions
+        c.value[hc::kKey] = 0; c.value[hc::kScale] = 0;
+        // no anchors: normal generation, settings carry no anchors
+        Settings s0 = harmonyModel::settingsFromConfig(c);
+        for (uint8_t i = 0; i < 12; ++i) CHECK(s0.anchor[i] == 0);
+        CHECK(harmonyModel::setSettings(s0) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+        // Chord field: Auto -> Lock -> I -> I7 -> ii ... and back; stored per column
+        c.focus = hc::kChord; c.column = 0;
+        CHECK(changeValue(c, 1) && c.anchor[0] == hc::kAnchorLock);
+        CHECK(changeValue(c, 1) && c.anchor[0] == hc::kAnchorFirstDegree);
+        CHECK(changeValue(c, 100) && c.anchor[0] == hc::kAnchorOptions - 1);
+        CHECK(!changeValue(c, 1) && changeValue(c, -100) && c.anchor[0] == 0 && c.anchor[1] == 0);
+        // explicit anchors: first = vi7 (option 2 + 2*5 + 1), column 5 = IV, last (7) = V7
+        c.column = 0; c.anchor[0] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 5 + 1);
+        c.anchor[5] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 3);
+        c.anchor[7] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 4 + 1);
+        c.anchor[10] = static_cast<uint8_t>(hc::kAnchorFirstDegree);            // beyond length 8: ignored
+        Settings s1 = harmonyModel::settingsFromConfig(c);
+        CHECK(s1.anchor[0] == c.anchor[0] && s1.anchor[10] == c.anchor[10]);
+        CHECK(harmonyModel::setSettings(s1));
+        CHECK(strcmp(harmonyModel::chordFieldLabel(0), "*vi7") == 0 && strcmp(harmonyModel::chordFieldLabel(7), "*V7") == 0);
+        CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+        CHECK(strcmp(harmonyModel::chordLabel(0), "vi7") == 0 && strcmp(harmonyModel::chordLabel(5), "IV") == 0 && strcmp(harmonyModel::chordLabel(7), "V7") == 0);
+        CHECK(strcmp(harmonyModel::chordFieldLabel(3), harmonyModel::chordLabel(3)) == 0);   // un-anchored column shows the generated chord
+        CHECK(harmonyModel::noteAt(0, 0) != 0 && harmonyModel::noteAt(7, 3) != 0 && harmonyModel::noteAt(10, 0) == 0);
+        // other positions follow the seed; anchors stay put across new seeds
+        bool varied = false; char first[24];
+        snprintf(first, sizeof first, "%s", harmonyModel::chordLabel(2));
+        for (int k = 0; k < 8; ++k) {
+            CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+            CHECK(strcmp(harmonyModel::chordLabel(0), "vi7") == 0 && strcmp(harmonyModel::chordLabel(5), "IV") == 0 && strcmp(harmonyModel::chordLabel(7), "V7") == 0);
+            if (strcmp(first, harmonyModel::chordLabel(2)) != 0) varied = true;
+        }
+        CHECK(varied);
+        // Lock: captures the generated chord's identity at that column; with nothing generated there it is refused
+        CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+        char lockedName[24]; snprintf(lockedName, sizeof lockedName, "%s", harmonyModel::chordLabel(3));
+        CHECK(harmonyModel::lockColumn(3) && !harmonyModel::lockColumn(11));
+        c.anchor[3] = hc::kAnchorLock;
+        CHECK(harmonyModel::setSettings(harmonyModel::settingsFromConfig(c)));
+        for (int k = 0; k < 6; ++k) { CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok); CHECK(strcmp(harmonyModel::chordLabel(3), lockedName) == 0); }
+        char want[28]; snprintf(want, sizeof want, "*%s", lockedName);
+        CHECK(strcmp(harmonyModel::chordFieldLabel(3), want) == 0);
+        // a preset's harmony is fixed: anchors do not apply to it
+        State p = c; p.focus = hc::kSource; changeValue(p, 1);      // I-V-vi-IV
+        CHECK(harmonyModel::setSettings(harmonyModel::settingsFromConfig(p)) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+        CHECK(strcmp(harmonyModel::chordLabel(0), "I") == 0 && strcmp(harmonyModel::chordLabel(1), "V") == 0);
+        // an anchor that cannot be voiced inside the pitch range fails cleanly and keeps the previous result
+        CHECK(harmonyModel::setSettings(harmonyModel::settingsFromConfig(c)) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+        uint8_t keep[12][4]; char keepName[12][24];
+        for (uint8_t col = 0; col < 12; ++col) { snprintf(keepName[col], 24, "%s", harmonyModel::chordLabel(col)); for (uint8_t v = 0; v < 4; ++v) keep[col][v] = harmonyModel::noteAt(col, v); }
+        Settings bad = harmonyModel::getSettings(); bad.low = 60; bad.high = 63;
+        CHECK(harmonyModel::setSettings(bad) && harmonyModel::generate() == harmonyEngine::Status::ImpossiblePosition);
+        CHECK(strcmp(harmonyModel::statusLabel(), "Failed; previous kept") == 0);
+        for (uint8_t col = 0; col < 12; ++col) { CHECK(strcmp(keepName[col], harmonyModel::chordLabel(col)) == 0); for (uint8_t v = 0; v < 4; ++v) CHECK(keep[col][v] == harmonyModel::noteAt(col, v)); }
+        // invalid anchor option rejected by the model
+        Settings inv = harmonyModel::getSettings(); inv.low = 36; inv.high = 84; inv.anchor[2] = hc::kAnchorOptions;
+        CHECK(!harmonyModel::setSettings(inv));
+        // regeneration still replaces everything un-anchored (no silent preservation of generated data)
+        Settings ok = harmonyModel::settingsFromConfig(c); for (uint8_t i = 0; i < 12; ++i) ok.anchor[i] = 0;
+        CHECK(harmonyModel::setSettings(ok) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+        CHECK(strcmp(harmonyModel::chordLabel(0), "I") == 0 || strcmp(harmonyModel::chordLabel(0), "Imaj7") == 0 || strcmp(harmonyModel::chordLabel(0), "I7") == 0);
     }
 
     printf("%d checks, %d failures\n", checks, failures);

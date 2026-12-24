@@ -20,6 +20,10 @@ struct Preset {
     PresetStep steps[kMaxPositions];
 };
 
+// The chord a preset step (or a user anchor option) stands for: diatonic triad/seventh on `degree`, with the
+// minor-key dominant and forced-dominant-seventh flags of PresetStepFlag applied.
+Chord chordForStep(const Key& key, uint8_t degree, uint8_t flags);
+
 uint8_t presetCount();
 const Preset& preset(uint8_t index);                       // index clamped to a valid preset
 

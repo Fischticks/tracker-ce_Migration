@@ -15,6 +15,24 @@ inline int pop12(uint32_t v) {
 
 inline int absi(int v) { return v < 0 ? -v : v; }
 
+struct SpacingDef {
+    int8_t spanLo, spanHi;      // preferred total span (semitones)
+    int8_t wLo, wHi;            // cost per semitone below / above the preferred span
+    int8_t gapFree;             // gaps beyond this cost 2 per semitone
+    int8_t g0Lo, g0Hi, wG0;     // preferred bass -> second voice gap (wG0 == 0: unconstrained)
+    int8_t upperMax, wUpper;    // preferred maximum span of the upper three voices (wUpper == 0: unconstrained)
+    bool cluster;               // tolerate adjacent semitones
+    int8_t regShift;            // target register centre relative to the middle of the global range (semitones)
+};
+// Balanced reproduces the previous spacing (span free to 12, gap free to 12).
+const SpacingDef kSpacing[static_cast<int>(Spacing::kCount)] = {
+    {0, 12, 0, 1, 12, 0, 99, 0, 99, 0, false, 0},     // Balanced
+    {0, 10, 0, 3, 7, 0, 99, 0, 99, 0, false, -2},      // Close
+    {15, 24, 2, 2, 12, 0, 99, 0, 99, 0, false, 0},    // Open
+    {0, 24, 0, 1, 12, 7, 12, 2, 11, 2, false, 0},     // Split
+    {0, 9, 0, 3, 5, 0, 99, 0, 99, 0, true, -2},        // Cluster
+};
+
 struct PosCtx {
     uint8_t roles[12];
     uint16_t reqMask, prefMask;
@@ -24,7 +42,13 @@ struct PosCtx {
     bool musical;
     uint32_t seed;         // 0 = no variation
     uint8_t pos;
+    uint8_t bassPc;        // kNoBass or the mandatory lowest pitch class
+    uint8_t spacing, bassStyle;
+    bool endpoint;         // first or last position: stable (root) bass preferred
+    int wRoot;
 };
+
+uint32_t mixHash(uint32_t h) { h ^= h >> 16; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16; return h; }
 
 bool candLess(const Workspace::Cand& a, const Workspace::Cand& b) {
     if (a.own != b.own) return a.own < b.own;
@@ -32,7 +56,6 @@ bool candLess(const Workspace::Cand& a, const Workspace::Cand& b) {
         if (a.n[i] != b.n[i]) return a.n[i] < b.n[i];
     return false;
 }
-
 bool notesLess(const Workspace::Cand& a, const Workspace::Cand& b) {
     for (int i = 0; i < kVoices; ++i)
         if (a.n[i] != b.n[i]) return a.n[i] < b.n[i];
@@ -42,20 +65,36 @@ bool notesLess(const Workspace::Cand& a, const Workspace::Cand& b) {
 int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeights& w, int16_t t[kTermCount]) {
     int a = c[0], b = c[1], cc = c[2], d = c[3];
     int g[3] = {b - a, cc - b, d - cc};
-    int span = (d - a) - w.spanFree;
-    t[0] = static_cast<int16_t>((span > 0 ? span : 0) * w.wSpan);
+    const SpacingDef& sd = kSpacing[x.musical ? x.spacing : 0];
+    const int span = d - a;
     int gs = 0, clash = 0, mud = 0;
+    const int gapFree = x.musical ? sd.gapFree : w.gapFree;
     for (int i = 0; i < 3; ++i) {
-        int e = g[i] - w.gapFree;
+        int e = g[i] - gapFree;
         if (e > 0) gs += e;
         if (g[i] == 1) ++clash;
         if (c[i] < w.mudBelow && g[i] < w.mudGap) ++mud;
     }
+    if (!x.musical) {
+        int sp = span - w.spanFree;
+        t[0] = static_cast<int16_t>((sp > 0 ? sp : 0) * w.wSpan);
+        t[2] = static_cast<int16_t>(clash * w.wClash);
+    } else {
+        int sc = 0;
+        if (span > sd.spanHi) sc += (span - sd.spanHi) * sd.wHi;
+        if (span < sd.spanLo) sc += (sd.spanLo - span) * sd.wLo;
+        if (sd.wG0) {
+            if (g[0] < sd.g0Lo) sc += (sd.g0Lo - g[0]) * sd.wG0;
+            if (g[0] > sd.g0Hi) sc += (g[0] - sd.g0Hi) * sd.wG0;
+        }
+        if (sd.wUpper && d - b > sd.upperMax) sc += (d - b - sd.upperMax) * sd.wUpper;
+        t[0] = static_cast<int16_t>(sc);
+        t[2] = static_cast<int16_t>(clash * (sd.cluster ? w.wClashCluster : w.wClashMusical));
+    }
     t[1] = static_cast<int16_t>(gs * w.wGap);
-    t[2] = static_cast<int16_t>(clash * w.wClash * (x.musical ? 3 : 1));   // minor seconds sound harsh in pad chords
     t[3] = static_cast<int16_t>(mud * w.wMud);
     int sum = a + b + cc + d;
-    t[4] = static_cast<int16_t>((absi(sum - 2 * (x.low + x.high)) / 4) * w.wReg);
+    t[4] = static_cast<int16_t>((absi(sum - 2 * (x.low + x.high) - 4 * (x.musical ? sd.regShift : 0)) / 4) * w.wReg);
     uint16_t present = 0;
     uint8_t cnt[12] = {0};
     for (int i = 0; i < kVoices; ++i) {
@@ -73,18 +112,24 @@ int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeight
     t[6] = static_cast<int16_t>(dbl);
     t[7] = t[8] = t[9] = 0;
     if (x.musical) {
-        // Lowest note: the root is the conventional bass; inversions cost a little, a seventh or
-        // colour tone in the bass costs more.
-        const int rel = (a - x.rootPc + 120) % 12;
+        // Lowest note. A planned slash bass is the intended bass and costs nothing; otherwise the root is the
+        // conventional bass, inversions cost a little (less for the Linear bass style, more at the endpoints),
+        // and a seventh or colour tone in the bass costs more.
         int bass;
-        if (rel == 0) bass = 0;
-        else if (x.roles[a % 12] == 0) bass = w.wBassOther;
-        else if (rel == 3 || rel == 4) bass = w.wBassThird;
-        else if (a % 12 == x.fifthPc) bass = w.wBassFifth;
-        else if (rel == 9 || rel == 10 || rel == 11) bass = w.wBassSeventh;
-        else bass = w.wBassOther;
+        if (x.bassPc != kNoBass) {
+            bass = 0;
+        } else {
+            const int rel = (a - x.rootPc + 120) % 12;
+            if (rel == 0) bass = 0;
+            else if (x.roles[a % 12] == 0) bass = w.wBassOther;
+            else if (rel == 3 || rel == 4) bass = x.bassStyle ? (w.wBassThird * 3) / 4 : w.wBassThird;
+            else if (a % 12 == x.fifthPc) bass = x.bassStyle ? (w.wBassFifth * 3) / 4 : w.wBassFifth;
+            else if (rel == 9 || rel == 10 || rel == 11) bass = w.wBassSeventh;
+            else bass = w.wBassOther;
+            if (x.endpoint) bass *= w.wEndpointBass;
+        }
         t[7] = static_cast<int16_t>(bass);
-        t[8] = (present & (1u << x.rootPc)) ? 0 : w.wRoot;
+        t[8] = (present & (1u << x.rootPc)) ? 0 : x.wRoot;
         if (x.seed && w.variationRange > 1) {
             uint32_t h = x.seed * 2654435761u + x.pos * 40503u;
             for (int i = 0; i < kVoices; ++i) h = (h ^ c[i]) * 16777619u;
@@ -98,7 +143,8 @@ int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeight
 }
 
 void initCtx(PosCtx& x, const Chord& chord, uint8_t low, uint8_t high, const ScoreWeights& w,
-             ScoreProfile profile, uint32_t seed, uint8_t pos) {
+             ScoreProfile profile, uint32_t seed, uint8_t pos, uint8_t spacing = 0, uint8_t bassStyle = 0,
+             bool endpoint = false) {
     chordRoles(chord, x.roles);
     x.reqMask = x.prefMask = 0;
     for (int i = 0; i < 12; ++i) {
@@ -113,6 +159,15 @@ void initCtx(PosCtx& x, const Chord& chord, uint8_t low, uint8_t high, const Sco
     x.musical = profile == ScoreProfile::Musical;
     x.seed = seed;
     x.pos = pos;
+    x.bassPc = x.musical ? chord.bassPc : kNoBass;
+    x.spacing = spacing;
+    x.bassStyle = bassStyle;
+    x.endpoint = endpoint;
+    // Rootless voicings (3-5-7-9 style) are justified on coloured seventh chords; elsewhere the root is wanted.
+    const bool seventh = chord.quality == Quality::Maj7 || chord.quality == Quality::Dom7 ||
+                         chord.quality == Quality::Min7 || chord.quality == Quality::HalfDim7;
+    // (a planned slash chord keeps its root: only a free bass is allowed a rootless colour voicing)
+    x.wRoot = (chord.ext && seventh && chord.bassPc == kNoBass) ? w.wRootExt : w.wRoot;
 }
 
 struct Trans { int move, common, convex; };
@@ -131,7 +186,24 @@ inline int resolutionBonus(const uint8_t* a, const uint8_t* b, const Chord& ca, 
     return bonus;
 }
 
-inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& f, bool musical,
+// Bass-line shape between two consecutive positions (Musical profile). Its own logic, separate from the upper
+// voices: stepwise motion is rewarded (a line), repeats and fourth/fifth root motion are neutral (continuity,
+// root movement), and awkward leaps (tritone, sixths, sevenths) cost a little. Leaps beyond a fifth are also
+// charged by the per-row leap penalty.
+inline int bassMotion(int a0, int b0, const ScoreWeights& w, bool linear) {
+    const int d = absi(a0 - b0);
+    switch (d % 12 + (d >= 12 ? 12 : 0)) {
+        case 1: case 2: return -(linear ? w.wStepBass + 1 : w.wStepBass);
+        case 6: return w.wBassTritone;
+        case 8: case 9: return w.wBassSixth;
+        case 10: case 11: return w.wBassSeventh2;
+        default: return 0;
+    }
+}
+
+struct TransCtx { bool musical; bool linear; const ScoreWeights* w; };
+
+inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& f, const TransCtx& tc,
                       const Chord& ca, const Chord& cb) {
     int l1 = 0, sq = 0, stay = 0;
     int leap = 0;
@@ -145,7 +217,7 @@ inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& 
     }
     Trans t;
     t.move = l1;
-    if (!musical) {
+    if (!tc.musical) {
         t.common = -f.commonTone * stay;
         t.convex = f.convexW ? (f.convexW * sq) / 4 : 0;
         return t;
@@ -154,7 +226,7 @@ inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& 
     static const int8_t kStay[5] = {0, -2, 3, 8, 20};
     int st = kStay[stay];
     if (st > 0) st = (st * f.staticMul) / 2;
-    t.common = st + resolutionBonus(a, b, ca, cb);
+    t.common = st + resolutionBonus(a, b, ca, cb) + bassMotion(a[0], b[0], *tc.w, tc.linear);
     t.convex = leap;
     return t;
 }
@@ -176,6 +248,21 @@ Status fail(Result& out, Status s, uint8_t pos) {
 }
 
 } // namespace
+
+Persona personaFor(const VoicingParams& vp) {
+    Persona p{Spacing::Balanced, BassStyle::Root};
+    if (vp.profile != ScoreProfile::Musical) return p;
+    if (vp.voicingSeed) {
+        const uint32_t h = mixHash(vp.voicingSeed ^ 0x5bd1e995u);
+        const uint32_t r = (h >> 8) % 100, q = (h >> 20) % 100;
+        // Balanced 35 / Close 20 / Open 20 / Split 20 / Cluster 5; Linear bass 30 %.
+        p.spacing = r < 35 ? Spacing::Balanced : r < 55 ? Spacing::Close : r < 75 ? Spacing::Open : r < 95 ? Spacing::Split : Spacing::Cluster;
+        p.bass = q < 30 ? BassStyle::Linear : BassStyle::Root;
+    }
+    if (vp.spacing != kAuto && vp.spacing < static_cast<uint8_t>(Spacing::kCount)) p.spacing = static_cast<Spacing>(vp.spacing);
+    if (vp.bassStyle != kAuto && vp.bassStyle < static_cast<uint8_t>(BassStyle::kCount)) p.bass = static_cast<BassStyle>(vp.bassStyle);
+    return p;
+}
 
 FreedomProfile freedomProfile(uint8_t freedom) {
     // PROVISIONAL mapping of the user-facing "voice-leading freedom" control (Classic profile).
@@ -202,11 +289,73 @@ FreedomProfile freedomProfileMusical(uint8_t freedom) {
 
 int16_t ownCostTerms(const uint8_t cand[kVoices], const Chord& chord, uint8_t low, uint8_t high,
                      const ScoreWeights& w, int16_t terms[kTermCount], ScoreProfile profile,
-                     uint32_t voicingSeed, uint8_t position) {
+                     uint32_t voicingSeed, uint8_t position, uint8_t spacing, uint8_t bassStyle, bool endpoint) {
     PosCtx x;
-    initCtx(x, chord, low, high, w, profile, voicingSeed, position);
+    initCtx(x, chord, low, high, w, profile, voicingSeed, position, spacing, bassStyle, endpoint);
     return ownTermsCtx(cand, x, w, terms);
 }
+
+namespace {
+
+constexpr int32_t kInf = 1 << 28;
+constexpr uint8_t kSeamStarts = 6;
+
+struct DpState {
+    Workspace& ws;
+    const Progression& prog;
+    const uint8_t* order;
+    uint8_t nLayers;
+    const FreedomProfile& fp;
+    const TransCtx& tc;
+    uint32_t limit;
+    uint32_t& work;
+};
+
+// One forward pass over the retained layers. start < 0: free first layer. start >= 0: first layer restricted to
+// that candidate. seam: add the last -> first transition (requires start >= 0). Returns false on WorkLimit.
+bool runPass(DpState& d, int start, bool seam, uint16_t* sel, int32_t& objective) {
+    Workspace& ws = d.ws;
+    for (uint16_t j = 0; j < ws.count[0]; ++j)
+        ws.dpPrev[j] = (start < 0 || j == start) ? d.fp.ownMul * ws.cand[0][j].own : kInf;
+    for (uint8_t l = 1; l < d.nLayers; ++l) {
+        const Chord& ca = d.prog.chords[d.order[l - 1]];
+        const Chord& cb = d.prog.chords[d.order[l]];
+        for (uint16_t j = 0; j < ws.count[l]; ++j) {
+            d.work += (start >= 0 && l == 1) ? 1u : ws.count[l - 1];
+            if (d.work > d.limit) return false;
+            int32_t best = kInf * 2;
+            uint16_t bi = 0;
+            for (uint16_t i = 0; i < ws.count[l - 1]; ++i) {
+                if (ws.dpPrev[i] >= kInf) continue;
+                Trans t = transRaw(ws.cand[l - 1][i].n, ws.cand[l][j].n, d.fp, d.tc, ca, cb);
+                int32_t v = ws.dpPrev[i] + transScalar(t, d.fp);
+                if (v < best) { best = v; bi = i; }
+            }
+            ws.dpCur[j] = best >= kInf ? kInf : best + d.fp.ownMul * ws.cand[l][j].own;
+            ws.pred[l][j] = bi;
+        }
+        for (uint16_t j = 0; j < ws.count[l]; ++j) ws.dpPrev[j] = ws.dpCur[j];
+    }
+    const uint8_t last = static_cast<uint8_t>(d.nLayers - 1);
+    int32_t bestV = kInf * 2;
+    uint16_t bj = 0;
+    for (uint16_t j = 0; j < ws.count[last]; ++j) {
+        int32_t v = ws.dpPrev[j];
+        if (v >= kInf) continue;
+        if (seam) {
+            Trans t = transRaw(ws.cand[last][j].n, ws.cand[0][start].n, d.fp, d.tc,
+                               d.prog.chords[d.order[last]], d.prog.chords[d.order[0]]);
+            v += transScalar(t, d.fp);
+        }
+        if (v < bestV) { bestV = v; bj = j; }
+    }
+    objective = bestV;
+    sel[last] = bj;
+    for (int l = last; l > 0; --l) sel[l - 1] = ws.pred[l][sel[l]];
+    return true;
+}
+
+} // namespace
 
 Status voiceProgression(const Progression& prog, const VoicingParams& vp, Workspace& ws, Result& out) {
     out.progression = prog;
@@ -232,6 +381,12 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
     const bool musical = vp.profile == ScoreProfile::Musical;
     const FreedomProfile fp = musical ? freedomProfileMusical(vp.voiceLeadingFreedom) : freedomProfile(vp.voiceLeadingFreedom);
     const ScoreWeights& w = vp.weights;
+    const Persona persona = personaFor(vp);
+    const uint8_t spacingIdx = static_cast<uint8_t>(persona.spacing);
+    const uint8_t bassIdx = static_cast<uint8_t>(persona.bass);
+    out.diag.spacing = spacingIdx;
+    out.diag.bassStyle = bassIdx;
+    const TransCtx tc{musical, bassIdx != 0, &w};
     uint32_t work = 0;
     uint32_t enumWork = 0;
 
@@ -244,7 +399,8 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         const uint8_t pos = order[l];
         const Chord& chord = prog.chords[pos];
         PosCtx x;
-        initCtx(x, chord, vp.low, vp.high, w, vp.profile, vp.voicingSeed, pos);
+        initCtx(x, chord, vp.low, vp.high, w, vp.profile, vp.voicingSeed, pos, spacingIdx, bassIdx,
+                l == 0 || l + 1 == nLayers);
 
         int n = 0;
         uint16_t seen = 0;
@@ -258,6 +414,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         // static conflicts
         if (x.reqMask & ~seen) return fail(out, Status::ImpossiblePosition, pos);  // required unplaceable
         if (n < kVoices) return fail(out, Status::ImpossiblePosition, pos);        // too few pitches
+        if (x.bassPc != kNoBass && !(seen & (1u << x.bassPc))) return fail(out, Status::ImpossiblePosition, pos);
 
         for (int i = 0; i < 144; ++i) ws.bucketCount[i] = 0;
         const uint8_t m = vp.retainPerBucket;
@@ -266,6 +423,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
 
         for (int i = 0; i < n; ++i) {
             if (++work > limit) goto work_limit;
+            if (x.bassPc != kNoBass && pitch[i] % 12 != x.bassPc) continue;     // slash chord: bass is fixed
             { const uint16_t ci = bits[i];
               if (pop12(req & ~ci) > 3) continue;
               for (int j = i + 1; j < n; ++j) {
@@ -329,6 +487,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
     {
         uint16_t sel[kMaxPositions];
         int32_t objective = 0;
+        bool seamUsed = false;
         if (!vp.optimizeProgression) {
             for (uint8_t l = 0; l < nLayers; ++l) {
                 uint16_t best = 0;
@@ -337,30 +496,53 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
                 sel[l] = best;
             }
         } else {
-            for (uint16_t j = 0; j < ws.count[0]; ++j) ws.dpPrev[j] = fp.ownMul * ws.cand[0][j].own;
-            for (uint8_t l = 1; l < nLayers; ++l) {
-                for (uint16_t j = 0; j < ws.count[l]; ++j) {
-                    work += ws.count[l - 1];
-                    if (work > limit) goto work_limit;
-                    int32_t best = 0;
-                    uint16_t bi = 0;
-                    for (uint16_t i = 0; i < ws.count[l - 1]; ++i) {
-                        Trans t = transRaw(ws.cand[l - 1][i].n, ws.cand[l][j].n, fp, musical, prog.chords[order[l - 1]], prog.chords[order[l]]);
-                        int32_t v = ws.dpPrev[i] + transScalar(t, fp);
-                        if (i == 0 || v < best) { best = v; bi = i; }
-                    }
-                    ws.dpCur[j] = best + fp.ownMul * ws.cand[l][j].own;
-                    ws.pred[l][j] = bi;
+            DpState ds{ws, prog, order, nLayers, fp, tc, limit, work};
+            // Pass 0: the plain linear optimum.
+            if (!runPass(ds, -1, false, sel, objective)) goto work_limit;
+            out.diag.linearWork = work;
+            // Loop-aware passes: the progression repeats, so the last -> first transition matters. The exact
+            // cyclic optimum is approximated by fixing the first position to a few promising candidates (the
+            // linear optimum's own start plus the lowest-own-cost ones) and charging the seam. The number of
+            // passes shrinks to what the work budget allows; with no budget left the linear result stands.
+            if (musical && vp.loop && nLayers >= 2) {
+                uint32_t passCost = 0;
+                for (uint8_t l = 1; l < nLayers; ++l) passCost += static_cast<uint32_t>(ws.count[l]) * ws.count[l - 1];
+                uint16_t starts[kSeamStarts];
+                uint8_t ns = 0;
+                starts[ns++] = sel[0];
+                // lowest-own candidates of layer 0 (stable by index), skipping the one already taken
+                bool taken[Workspace::kMaxRetain] = {};
+                taken[sel[0]] = true;
+                while (ns < kSeamStarts) {
+                    int bi = -1;
+                    for (uint16_t j = 0; j < ws.count[0]; ++j)
+                        if (!taken[j] && (bi < 0 || ws.cand[0][j].own < ws.cand[0][bi].own)) bi = j;
+                    if (bi < 0) break;
+                    taken[bi] = true;
+                    starts[ns++] = static_cast<uint16_t>(bi);
                 }
-                for (uint16_t j = 0; j < ws.count[l]; ++j) ws.dpPrev[j] = ws.dpCur[j];
+                int32_t bestObj = 0;
+                uint16_t bestSel[kMaxPositions];
+                bool have = false;
+                for (uint8_t si = 0; si < ns; ++si) {
+                    // each restricted pass costs at most passCost (usually far less); stop when the budget is short
+                    if (work + passCost > limit && have) break;
+                    if (work + passCost > limit) break;
+                    uint16_t s2[kMaxPositions];
+                    int32_t obj2;
+                    if (!runPass(ds, starts[si], true, s2, obj2)) goto work_limit;
+                    if (obj2 < kInf && (!have || obj2 < bestObj)) {
+                        bestObj = obj2; have = true;
+                        for (uint8_t l = 0; l < nLayers; ++l) bestSel[l] = s2[l];
+                    }
+                    ++out.diag.seamPasses;
+                }
+                if (have) {
+                    objective = bestObj;
+                    for (uint8_t l = 0; l < nLayers; ++l) sel[l] = bestSel[l];
+                    seamUsed = true;
+                }
             }
-            uint8_t last = static_cast<uint8_t>(nLayers - 1);
-            uint16_t bj = 0;
-            for (uint16_t j = 1; j < ws.count[last]; ++j)
-                if (ws.dpPrev[j] < ws.dpPrev[bj]) bj = j;
-            objective = ws.dpPrev[bj];
-            sel[last] = bj;
-            for (int l = last; l > 0; --l) sel[l - 1] = ws.pred[l][sel[l]];
         }
         out.diag.dpWork = work - enumWork;
 
@@ -371,17 +553,26 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
             VoicedPosition& vpn = out.voicing[pos];
             const Workspace::Cand& c = ws.cand[l][sel[l]];
             for (int v = 0; v < kVoices; ++v) vpn.notes[v] = c.n[v];
-            vpn.ownCost = ownCostTerms(c.n, prog.chords[pos], vp.low, vp.high, w, vpn.terms, vp.profile, vp.voicingSeed, pos);
+            vpn.ownCost = ownCostTerms(c.n, prog.chords[pos], vp.low, vp.high, w, vpn.terms, vp.profile, vp.voicingSeed,
+                                       pos, spacingIdx, bassIdx, l == 0 || l + 1 == nLayers);
             recomputed += fp.ownMul * vpn.ownCost;
             if (l > 0) {
-                Trans t = transRaw(ws.cand[l - 1][sel[l - 1]].n, c.n, fp, musical, prog.chords[order[l - 1]], prog.chords[pos]);
+                Trans t = transRaw(ws.cand[l - 1][sel[l - 1]].n, c.n, fp, tc, prog.chords[order[l - 1]], prog.chords[pos]);
                 vpn.transMove = static_cast<int16_t>(t.move);
                 vpn.transCommon = static_cast<int16_t>(t.common);
                 vpn.transConvex = static_cast<int16_t>(t.convex);
                 recomputed += transScalar(t, fp);
             }
         }
-        out.diag.objective = vp.optimizeProgression ? objective : recomputed;
+        if (musical && nLayers >= 2) {
+            // Seam diagnostics (reported whether or not the optimizer used it).
+            Trans t = transRaw(ws.cand[nLayers - 1][sel[nLayers - 1]].n, ws.cand[0][sel[0]].n, fp, tc,
+                               prog.chords[order[nLayers - 1]], prog.chords[order[0]]);
+            out.diag.seamMove = static_cast<int16_t>(t.move);
+            out.diag.seamCost = static_cast<int16_t>(transScalar(t, fp));
+            if (seamUsed) recomputed += transScalar(t, fp);
+        }
+        out.diag.objective = (vp.optimizeProgression && !seamUsed) ? objective : (seamUsed ? objective : recomputed);
     }
     out.diag.workUsed = work;
     out.diag.enumWork = enumWork;

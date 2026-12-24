@@ -21,6 +21,9 @@ struct State
     char currentLabels[harmonyEngine::kMaxPositions][24] = {};
     char seedText[12] = {};
     char spanText[12] = {};
+    char anchorText[28] = {};
+    harmonyEngine::Chord locked[harmonyEngine::kMaxPositions];
+    bool lockedValid[harmonyEngine::kMaxPositions] = {};
     bool generated = false;
     ProgressionState progState = ProgressionState::Empty;
     uint8_t progLength = 0;
@@ -49,6 +52,9 @@ harmonyPad::NoteGrid& currentGrid = S.currentGrid;
 char (&currentLabels)[harmonyEngine::kMaxPositions][24] = S.currentLabels;
 char (&seedText)[12] = S.seedText;
 char (&spanText)[12] = S.spanText;
+char (&anchorText)[28] = S.anchorText;
+harmonyEngine::Chord (&lockedChord)[harmonyEngine::kMaxPositions] = S.locked;
+bool (&lockedValid)[harmonyEngine::kMaxPositions] = S.lockedValid;
 bool& generated = S.generated;
 ProgressionState& progState = S.progState;
 uint8_t& progLength = S.progLength;
@@ -64,7 +70,8 @@ bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high &&
            a.length == b.length && a.source == b.source && a.fixedSeed == b.fixedSeed &&
-           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring;
+           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring &&
+           memcmp(a.anchor, b.anchor, sizeof(a.anchor)) == 0;
 }
 bool columnUsed(uint8_t c) {
     return c < harmonyEngine::kMaxPositions && (generated ? ((currentResult.progression.usedMask >> c) & 1u) != 0
@@ -101,6 +108,8 @@ Settings settingsFromConfig(const harmonyConfig::State& cfg) {
     s.fixedSeed = cfg.value[harmonyConfig::kVariation] != 0;
     s.optimizeProgression = cfg.value[harmonyConfig::kOptimize] == 0;
     s.scoring = cfg.value[harmonyConfig::kScoring];
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions && i < harmonyConfig::kColumns; ++i)
+        s.anchor[i] = cfg.anchor[i];
     return s;
 }
 void initialize() {
@@ -133,6 +142,7 @@ bool setProjectIdentity(const char* path, const char* name) {
     projectIdentitySet = true;
     currentSettings = Settings();
     generatedSettings = Settings();
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i) lockedValid[i] = false;
     resetRuntime();
     settingsDirty = true;
     nextSeed = 1;
@@ -169,11 +179,28 @@ harmonyEngine::Status generate() {
     request.voicing.optimizeProgression = currentSettings.optimizeProgression;
     request.voicing.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic
                                                       : harmonyEngine::ScoreProfile::Musical;
+    request.voicing.voicingSeed = seed;      // personality + near-optimal variation follow the seed (new seed => new character)
+    if (!currentSettings.source) {
+        // Anchors: only positions inside the progression; a Lock without a captured chord counts as Auto.
+        for (uint8_t i = 0; i < currentSettings.length && i < harmonyEngine::kMaxPositions; ++i) {
+            const uint8_t opt = currentSettings.anchor[i];
+            harmonyEngine::Chord c;
+            if (opt == harmonyConfig::kAnchorLock) {
+                if (!lockedValid[i]) continue;
+                c = lockedChord[i];
+            } else {
+                uint8_t degree, flags;
+                if (!harmonyConfig::anchorStep(opt, degree, flags)) continue;
+                c = harmonyEngine::chordForStep(request.generator.key, degree, flags);
+            }
+            request.generator.anchors.mask = static_cast<uint16_t>(request.generator.anchors.mask | (1u << i));
+            request.generator.anchors.chord[i] = c;
+        }
+    }
     harmonyEngine::Result candidate;
     harmonyEngine::Status status;
     if (currentSettings.source) {
         // A preset fixes the harmony; the seed varies only the voicing.
-        request.voicing.voicingSeed = seed;
         status = harmonyEngine::generatePreset(static_cast<uint8_t>(currentSettings.source - 1), request,
                                                workspace(), candidate);
     } else {
@@ -202,6 +229,33 @@ harmonyEngine::Status generate() {
     generated = true;
     return status;
 }
+bool lockColumn(uint8_t c) {
+    initialize();
+    if (!generated || c >= harmonyEngine::kMaxPositions || !((currentResult.progression.usedMask >> c) & 1u)) return false;
+    lockedChord[c] = currentResult.progression.chords[c];
+    lockedChord[c].bassPc = harmonyEngine::kNoBass;      // identity only
+    lockedValid[c] = true;
+    return true;
+}
+const char* chordFieldLabel(uint8_t c) {
+    if (c >= harmonyEngine::kMaxPositions) return "";
+    const uint8_t opt = currentSettings.anchor[c];
+    if (opt == harmonyConfig::kAnchorAuto) return chordLabel(c);
+    harmonyEngine::Chord ch;
+    harmonyEngine::Key key = {currentSettings.key, static_cast<harmonyEngine::Scale>(currentSettings.scale)};
+    uint8_t degree, flags;
+    if (opt == harmonyConfig::kAnchorLock) {
+        if (!lockedValid[c]) return "*(none)";
+        ch = lockedChord[c];
+    } else if (harmonyConfig::anchorStep(opt, degree, flags)) {
+        ch = harmonyEngine::chordForStep(key, degree, flags);
+    } else {
+        return "";
+    }
+    anchorText[0] = '*';
+    harmonyEngine::romanName(ch, key, anchorText + 1, sizeof(anchorText) - 1);
+    return anchorText;
+}
 ProgressionState progressionState() { return progState; }
 uint8_t progressionLength() { return progLength; }
 Settings getSettings() { return currentSettings; }
@@ -209,6 +263,8 @@ bool setSettings(const Settings& s) {
     if (s.key >= 12 || s.scale > 1 || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
         s.low >= s.high || s.high > 127 || s.length < 1 || s.length > harmonyEngine::kMaxPositions ||
         s.source > harmonyEngine::presetCount() || s.scoring > 1) return false;
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
+        if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
     currentSettings = s;
     settingsDirty = !generated || !sameSettings(currentSettings, generatedSettings);
     return true;

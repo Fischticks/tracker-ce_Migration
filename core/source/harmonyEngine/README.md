@@ -35,3 +35,12 @@ g++ -std=c++17 -O2 -Wall -Wextra -DMOD_CHORD_PAD_HARMONY -Icore/interface -I$E \
 ```
 
 All scoring weights, the freedom/adventurousness mappings and limits remain **provisional** (see the Task 05 report in the docs repo). The engine is deterministic for a given request/seed; the UI adapter advances its runtime seed on each explicit Generate action.
+
+## Musicality pass additions (musicality, bass, voicing character, anchors)
+
+- **Phrase direction / endings:** six ending kinds (authentic, plagal, modal, half/open, deceptive, soft) chosen with the loop seam (last -> first chord) in mind; the closing phrase and every gap between anchors are filled by a small root-motion grammar sampler. Long progressions still use the conventional 4-chord phrase templates for the opening and middle phrases.
+- **Loop-aware voicing:** Musical profile + progression-wide optimization also optimizes the last -> first transition (up to 6 restricted DP passes, budget-adaptive; `Diagnostics::seamPasses`, `VoicingParams::loop`). Classic is unchanged (bit-identical to the Python prototype).
+- **Bass:** `Chord::bassPc` carries a planned slash bass (stepwise inversion lines, short tonic pedals) written only by the generator; the voicing makes it the lowest note. The Musical transition cost has a separate bass-motion term.
+- **Voicing personality:** `Spacing` (Balanced/Close/Open/Split/Cluster) and `BassStyle` (Root/Linear) derive from `voicingSeed` (0 = canonical Balanced/Root).
+- **Anchors:** `GeneratorParams::anchors` fixes chord identity at chosen positions; `Status::InvalidAnchor` for out-of-range/invalid anchors. In the UI: Config > SELECTED CHORD > Chord field (Auto / Lock / degree chords) per selected column; Generated source only; not persisted.
+- `tests/host/harmonyMusic.cpp` prints examples (suite) with MIDI files and aggregate diagnostics (stats).

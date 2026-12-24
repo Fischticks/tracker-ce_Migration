@@ -35,7 +35,17 @@ const Group kGroupTable[kGroups] = {
 }
 const Group& group(uint8_t i) { return kGroupTable[i < kGroups ? i : kGroups - 1]; }
 const Field& field(uint8_t i) { return group(i / kFieldsPerGroup).fields[i % kFieldsPerGroup]; }
-bool isEditable(uint8_t i) { const Field& f = field(i); return f.special == Special::None && f.count > 1; }
+bool isEditable(uint8_t i) {
+    if (i == kChord) return true;       // anchor selector for the selected column
+    const Field& f = field(i); return f.special == Special::None && f.count > 1;
+}
+bool anchorStep(uint8_t option, uint8_t& degree, uint8_t& flags) {
+    if (option < kAnchorFirstDegree || option >= kAnchorOptions) return false;
+    degree = static_cast<uint8_t>((option - kAnchorFirstDegree) / 2);
+    flags = static_cast<uint8_t>(((option - kAnchorFirstDegree) & 1 ? harmonyEngine::kStepSeventh : 0) |
+                                 (degree == 4 ? harmonyEngine::kStepDominant : 0));
+    return true;
+}
 uint8_t lowPitchValue(uint8_t i) { return kLowMidi[i < sizeof(kLowMidi) ? i : 0]; }
 uint8_t highPitchValue(uint8_t i) { return kHighMidi[i < sizeof(kHighMidi) ? i : 0]; }
 void moveFocus(State& s, int8_t d) {
@@ -62,6 +72,14 @@ uint8_t lengthValue(const State& s) {
 }
 bool changeValue(State& s, int16_t d) {
     if (!isEditable(s.focus)) return false;
+    if (s.focus == kChord) {
+        int16_t a = static_cast<int16_t>(s.anchor[s.column]) + d;
+        if (a < 0) a = 0;
+        if (a > kAnchorOptions - 1) a = kAnchorOptions - 1;
+        const bool changedAnchor = a != s.anchor[s.column];
+        s.anchor[s.column] = static_cast<uint8_t>(a);
+        return changedAnchor;
+    }
     const Field& f = field(s.focus);
     int16_t n = static_cast<int16_t>(s.value[s.focus]) + d;
     if (n < 0) n = 0;

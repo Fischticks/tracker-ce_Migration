@@ -20,6 +20,7 @@ namespace harmonyEngine {
 constexpr uint8_t kMaxPositions = 12;
 constexpr uint8_t kVoices = 4;
 constexpr uint8_t kNoDegree = 0xFF;
+constexpr uint8_t kNoBass = 0xFF;      // Chord::bassPc value meaning "bass is whatever the voicing chooses"
 
 enum class Scale : uint8_t { Major = 0, NaturalMinor = 1, kCount };
 
@@ -58,6 +59,10 @@ struct Chord {
     Function function = Function::Tonic;
     uint8_t scaleDegree = kNoDegree;   // 0..6 if root lies in the key's scale
     uint8_t relRoot = 0;               // semitones above the tonic
+    // Slash-chord bass. kNoBass = unconstrained (the voicing layer prefers the root but may invert).
+    // Otherwise a pitch class that MUST be the lowest sounding note and must be a chord tone. Written only by
+    // the harmony generator (planned bass lines / pedals); presets and user anchors never set it.
+    uint8_t bassPc = kNoBass;
 };
 
 struct Progression {
@@ -75,6 +80,7 @@ enum class Status : uint8_t {
     InvalidChord,
     ImpossiblePosition,   // static conflict or no valid candidate (see failedPosition)
     WorkLimit,            // bounded execution stopped the search; no partial result
+    InvalidAnchor,        // an anchor lies outside the progression or is not a valid chord (see failedPosition)
     kCount
 };
 
@@ -82,17 +88,35 @@ const char* statusName(Status s);
 
 // ------------------------------------------------------------------ params
 // Everything below is configuration. Defaults are PROVISIONAL (Task 05).
+// User harmonic anchors: fix the chord IDENTITY (root, quality, extensions) at chosen positions. They say
+// nothing about voicing; the engine still voices anchored positions. Positions without an anchor are generated.
+struct Anchors {
+    uint16_t mask = 0;                 // bit p set => position p is anchored
+    Chord chord[kMaxPositions];        // identity for each set bit (bassPc is ignored and cleared)
+};
+
 struct GeneratorParams {
     Key key;
     uint8_t length = 4;                // 1..12
     uint8_t adventurousness = 2;       // 0..4 (harmonic choices only)
     uint32_t seed = 1;                 // deterministic
+    Anchors anchors;                   // none by default: unchanged generation
 };
 
 // Scoring profile. Classic = the Task 05 weights (kept for before/after comparison and the
 // Python cross-check). Musical = conventional-voicing profile added after hands-on testing:
 // root-in-bass preference, per-row static-voice penalty, leap limits and tendency-tone resolution.
 enum class ScoreProfile : uint8_t { Musical = 0, Classic = 1 };
+
+// Voicing personality (Musical profile only). Derived deterministically from VoicingParams::voicingSeed so one
+// progression has one consistent character; voicingSeed 0 is the canonical Balanced / Root personality.
+//   Spacing:   Balanced = the Task 05/06 spacing; Close = tight (<= ~10 st); Open = wide (15..24 st);
+//              Split = bass note + close upper structure (drop-2/4 flavour); Cluster = tight with tolerated seconds.
+//   BassStyle: Root = root-position bass is strongly preferred; Linear = inversions are cheaper and stepwise
+//              bass motion is rewarded more, so the optimizer is willing to shape a bass line.
+enum class Spacing : uint8_t { Balanced = 0, Close, Open, Split, Cluster, kCount };
+enum class BassStyle : uint8_t { Root = 0, Linear, kCount };
+constexpr uint8_t kAuto = 0xFF;
 
 struct ScoreWeights {                  // own-cost weights (ported from Subtask A)
     int16_t spanFree = 12, wSpan = 1;
@@ -104,9 +128,15 @@ struct ScoreWeights {                  // own-cost weights (ported from Subtask 
     int16_t dblRoot = 0, dblFifth = 1, dblOther = 3;
     bool dblFifthIsPerfectFifth = false; // true => always root+7 (prototype compat)
     // Musical profile only (PROVISIONAL):
-    int16_t wRoot = 8;                 // cost when the chord root is absent
-    int16_t wBassThird = 5, wBassFifth = 8, wBassSeventh = 10, wBassOther = 12; // lowest note not the root
+    int16_t wRoot = 14;                // cost when the chord root is absent
+    int16_t wBassThird = 8, wBassFifth = 11, wBassSeventh = 18, wBassOther = 20; // lowest note not the root
     int16_t variationRange = 3;        // jitter 0..range-1 added per candidate when voicingSeed != 0
+    int16_t wClashMusical = 24;        // adjacent semitone (minor second) between two voices; Cluster personality uses wClashCluster
+    int16_t wClashCluster = 4;
+    int16_t wRootExt = 3;              // cost of omitting the root on an extended seventh chord (rootless voicing is justified there)
+    int16_t wStepBass = 2;             // reward (cost -= ) when the bass moves by a semitone/tone between positions
+    int16_t wBassTritone = 4, wBassSixth = 2, wBassSeventh2 = 3;   // bass leap costs by interval class
+    int16_t wEndpointBass = 2;         // inversion-cost multiplier for the first and last position
 };
 
 struct VoicingParams {
@@ -115,7 +145,10 @@ struct VoicingParams {
     uint8_t retainPerBucket = 3;       // 1..4 candidates kept per (lowest pc, highest pc)
     bool optimizeProgression = true;   // false => best own-cost per position (baseline)
     ScoreProfile profile = ScoreProfile::Musical;
-    uint32_t voicingSeed = 0;          // 0 = canonical voicing; non-zero = seeded near-optimal variation
+    uint32_t voicingSeed = 0;          // 0 = canonical voicing; non-zero = seeded personality + near-optimal variation
+    uint8_t spacing = kAuto;           // kAuto: derived from voicingSeed; otherwise a Spacing value (tests / diagnostics)
+    uint8_t bassStyle = kAuto;         // kAuto: derived from voicingSeed; otherwise a BassStyle value
+    bool loop = true;                  // Musical + optimizeProgression: also optimize the last->first transition
     uint32_t maxWork = 4000000;        // bounded execution; 0 => default
     ScoreWeights weights;
 };
@@ -144,11 +177,17 @@ struct Diagnostics {
     uint32_t workUsed = 0;
     uint32_t enumWork = 0;
     uint32_t dpWork = 0;
+    uint32_t linearWork = 0;               // total work after the linear (non-loop) optimization pass
     uint32_t validTotal = 0;
     uint32_t retainedTotal = 0;
     uint16_t maxRetained = 0;
-    int32_t objective = 0;                 // scaled objective of the chosen path
+    int32_t objective = 0;                 // scaled objective of the chosen path (includes the loop seam when used)
     uint8_t failedPosition = 0xFF;
+    uint8_t spacing = 0;                   // Spacing actually used
+    uint8_t bassStyle = 0;                 // BassStyle actually used
+    uint8_t seamPasses = 0;                // loop-aware optimization passes run (0 = not loop-optimized)
+    int16_t seamMove = 0;                  // raw L1 movement of the last -> first transition (0 if not evaluated)
+    int16_t seamCost = 0;                  // scalar cost of the last -> first transition
 };
 
 // Compact deterministic final output (Milestone E): what a pad layer would need.

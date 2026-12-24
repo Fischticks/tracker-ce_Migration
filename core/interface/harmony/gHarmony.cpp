@@ -403,7 +403,7 @@ void cHarmony::refreshConfigFields()
             switch (field.special)
             {
                 case harmonyConfig::Special::SelectedChordName:
-                    valueText = harmonyModel::chordLabel(cfg.column);
+                    valueText = harmonyModel::chordFieldLabel(cfg.column);
                     break;
                 case harmonyConfig::Special::SelectedNotePitch:
                 {
