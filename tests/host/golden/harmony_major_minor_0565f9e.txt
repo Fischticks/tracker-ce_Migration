@@ -1,0 +1,3336 @@
+gen k0 s0 n1 a0 seed1|0|2903d975a4a0018b|18a4270084367d70
+gen k0 s0 n1 a0 seed2|0|77f3f0744a591a6e|cf2396ad4fd2037f
+gen k0 s0 n1 a0 seed3|0|77f3f0744a591a6e|2ee90bbb0d8d24e9
+gen k0 s0 n1 a1 seed1|0|2903d975a4a0018b|18a4270084367d70
+gen k0 s0 n1 a1 seed2|0|77f3f0744a591a6e|cf2396ad4fd2037f
+gen k0 s0 n1 a1 seed3|0|77f3f0744a591a6e|2ee90bbb0d8d24e9
+gen k0 s0 n1 a2 seed1|0|77f3f0744a591a6e|32a0980092ee7971
+gen k0 s0 n1 a2 seed2|0|77f3f0744a591a6e|cf2396ad4fd2037f
+gen k0 s0 n1 a2 seed3|0|77f3f0744a591a6e|2ee90bbb0d8d24e9
+gen k0 s0 n1 a3 seed1|0|77f3f0744a591a6e|32a0980092ee7971
+gen k0 s0 n1 a3 seed2|0|77f3f0744a591a6e|cf2396ad4fd2037f
+gen k0 s0 n1 a3 seed3|0|77f3f0744a591a6e|2ee90bbb0d8d24e9
+gen k0 s0 n1 a4 seed1|0|77f3f0744a591a6e|32a0980092ee7971
+gen k0 s0 n1 a4 seed2|0|77f3f0744a591a6e|cf2396ad4fd2037f
+gen k0 s0 n1 a4 seed3|0|77f3f0744a591a6e|2ee90bbb0d8d24e9
+gen k0 s0 n2 a0 seed1|0|3aebdbd619fc3100|817dccaaa7af99eb
+gen k0 s0 n2 a0 seed2|0|b58576c77facd2af|090cf9740a83f251
+gen k0 s0 n2 a0 seed3|0|6bcc4be497898770|697b913ac77c1f30
+gen k0 s0 n2 a1 seed1|0|f3a9ff3a7af5499c|5236335035bf9771
+gen k0 s0 n2 a1 seed2|0|b58576c77facd2af|090cf9740a83f251
+gen k0 s0 n2 a1 seed3|0|a99cf6b8469e40a1|01da693d688d483b
+gen k0 s0 n2 a2 seed1|0|f3a9ff3a7af5499c|5236335035bf9771
+gen k0 s0 n2 a2 seed2|0|b34b6ced94c7c657|acfa6b5b35be4232
+gen k0 s0 n2 a2 seed3|0|32a5b75d62c0e8ca|264ff5fb11d092e6
+gen k0 s0 n2 a3 seed1|0|f3a9ff3a7af5499c|5236335035bf9771
+gen k0 s0 n2 a3 seed2|0|b34b6ced94c7c657|acfa6b5b35be4232
+gen k0 s0 n2 a3 seed3|0|6bcc4be497898770|697b913ac77c1f30
+gen k0 s0 n2 a4 seed1|0|ccde648102770fd1|9606056b5aac5ccf
+gen k0 s0 n2 a4 seed2|0|b34b6ced94c7c657|acfa6b5b35be4232
+gen k0 s0 n2 a4 seed3|0|a99cf6b8469e40a1|01da693d688d483b
+gen k0 s0 n3 a0 seed1|0|5f371cd3e328f101|153b5a331483c7f8
+gen k0 s0 n3 a0 seed2|0|42fd8005ac0fe65c|691e85613635a18c
+gen k0 s0 n3 a0 seed3|0|3c2b61c37f585ae9|a61282b5e69736dc
+gen k0 s0 n3 a1 seed1|0|08373ff3e4f464f2|e39ff28ebe8f013b
+gen k0 s0 n3 a1 seed2|0|833d5bccd7d5c674|846187a6bff4e1ff
+gen k0 s0 n3 a1 seed3|0|e00f7ffda75b4e09|495868f817063840
+gen k0 s0 n3 a2 seed1|0|08373ff3e4f464f2|e39ff28ebe8f013b
+gen k0 s0 n3 a2 seed2|0|d8c05a9e75e4adb1|2671c20b79f335c8
+gen k0 s0 n3 a2 seed3|0|42fd8005ac0fe65c|5358cdcb0fe2d5c8
+gen k0 s0 n3 a3 seed1|0|08373ff3e4f464f2|e39ff28ebe8f013b
+gen k0 s0 n3 a3 seed2|0|4f8d113f93e2c351|b3fa77b17b4a8b80
+gen k0 s0 n3 a3 seed3|0|4b374f8d73233bb5|dedfef3e6441c628
+gen k0 s0 n3 a4 seed1|0|2c39382c47a1d245|34a47377a1a7eaed
+gen k0 s0 n3 a4 seed2|0|4f8d113f93e2c351|b3fa77b17b4a8b80
+gen k0 s0 n3 a4 seed3|0|a015d8435ba65ad8|0e9ab38e9af6cf19
+gen k0 s0 n4 a0 seed1|0|38559e7fd7e08202|28b349c58b4618e6
+gen k0 s0 n4 a0 seed2|0|41d171a53b7984e2|3606ab1a47296cda
+gen k0 s0 n4 a0 seed3|0|e21ff34544489b92|ebe3131bfbc335ff
+gen k0 s0 n4 a1 seed1|0|b19e7d62cca1fe23|c3285413acee5738
+gen k0 s0 n4 a1 seed2|0|fa0e5154f0fda78c|362c3d3a4de77cd4
+gen k0 s0 n4 a1 seed3|0|de06014ebc568530|525d8f5ab2e016f6
+gen k0 s0 n4 a2 seed1|0|7ded4f029b699e1d|027deef49912155a
+gen k0 s0 n4 a2 seed2|0|a624986e795bc55b|05b4f7fe48f161e3
+gen k0 s0 n4 a2 seed3|0|d7944c3e054e4c37|0c13770d9dd0af0a
+gen k0 s0 n4 a3 seed1|0|e4646412af1d6e77|5972e8725c5ce669
+gen k0 s0 n4 a3 seed2|0|fa0e5154f0fda78c|362c3d3a4de77cd4
+gen k0 s0 n4 a3 seed3|0|4852c2f2bb63552f|1559b91e1953497d
+gen k0 s0 n4 a4 seed1|0|69cac921496cccc8|3c09c119308343c4
+gen k0 s0 n4 a4 seed2|0|b5fc9fd101ac4820|730ff4a46e36b80e
+gen k0 s0 n4 a4 seed3|0|697ba9cd74bb88ec|a4380122a85f8470
+gen k0 s0 n5 a0 seed1|0|05c8994fae6ccd52|7d33504180922d4d
+gen k0 s0 n5 a0 seed2|0|b18389844c126b2d|49c930ab60ae4c16
+gen k0 s0 n5 a0 seed3|0|68c4869686c93d81|1853c9c0a2dd1a86
+gen k0 s0 n5 a1 seed1|0|a40c943283382008|47bdac9f44fee302
+gen k0 s0 n5 a1 seed2|0|5a86565f5bb3e25d|afe8d8161734299a
+gen k0 s0 n5 a1 seed3|0|69652f699966939c|dd4ed7378bae25ba
+gen k0 s0 n5 a2 seed1|0|b1d9c614219f16f2|7da2cc4c349c61bb
+gen k0 s0 n5 a2 seed2|0|448670e9477bd7e8|2d929853ea0da011
+gen k0 s0 n5 a2 seed3|0|71fb69ea473c9bd6|7f30ffe4e10c6303
+gen k0 s0 n5 a3 seed1|0|818bebb4f02096d2|f0eda1dbab23a4e2
+gen k0 s0 n5 a3 seed2|0|cc7e15e6e1460e16|675409173e52209e
+gen k0 s0 n5 a3 seed3|0|58c6c725a4b767c2|369b7a6332010a7e
+gen k0 s0 n5 a4 seed1|0|8feca7c791bc027a|5cc8dc1e0a82f2dc
+gen k0 s0 n5 a4 seed2|0|2662fd8990bca401|fa7b8b41275406b5
+gen k0 s0 n5 a4 seed3|0|053b1ec7c9fd4d01|a9dfae09d8d5b970
+gen k0 s0 n6 a0 seed1|0|9827459594025ddf|325fcb3ef0c6e17a
+gen k0 s0 n6 a0 seed2|0|d66a2ebb36a665e2|ef6451dfdec2a3e9
+gen k0 s0 n6 a0 seed3|0|dca6cd7e17da6506|86326b055421c6bf
+gen k0 s0 n6 a1 seed1|0|70c195f6ac4afd24|fb05cb230d52ce9c
+gen k0 s0 n6 a1 seed2|0|bcca409f4db0328e|a020b33897cd9226
+gen k0 s0 n6 a1 seed3|0|caac78c08b6b9e5d|58a778c820e31733
+gen k0 s0 n6 a2 seed1|0|a5cd1d7ad63f455b|7371d71b05f9ba59
+gen k0 s0 n6 a2 seed2|0|6d31453a2c389ed9|05047d4f7bca754a
+gen k0 s0 n6 a2 seed3|0|66e76534b9d3d267|4df4b1618c41e1aa
+gen k0 s0 n6 a3 seed1|0|d761ede7fa27d0f9|dbdd85fbc25f17a6
+gen k0 s0 n6 a3 seed2|0|da8c84386e4fdfe0|bd52cb4d5935700b
+gen k0 s0 n6 a3 seed3|0|fb8f572974ae21bf|9bb0fac4f4e158a2
+gen k0 s0 n6 a4 seed1|0|f50d44815c1435e1|788a7d18c68ee332
+gen k0 s0 n6 a4 seed2|0|18d3964f4280902e|36f45b2ffdbbd0ba
+gen k0 s0 n6 a4 seed3|0|f144220aeb8b0a30|ce1f15149fdbfd05
+gen k0 s0 n8 a0 seed1|0|dc21ca5580a18e4c|5b6fb83d288d6f7a
+gen k0 s0 n8 a0 seed2|0|c946b52c24dcb2b4|0f32b0190bdaba27
+gen k0 s0 n8 a0 seed3|0|f0befa2a2cb2ff7b|9ba8d85956ec5634
+gen k0 s0 n8 a1 seed1|0|30039f0b2b54d7b8|c02d3cff90bef516
+gen k0 s0 n8 a1 seed2|0|9f8344b01a877815|272d45237d012abc
+gen k0 s0 n8 a1 seed3|0|95404518e3120101|80d0b74670ce9a90
+gen k0 s0 n8 a2 seed1|0|03b8e73999ca8322|5cdef588947a5bf7
+gen k0 s0 n8 a2 seed2|0|09c6eba0bbe96cd1|9b44cf07e4c8e2d3
+gen k0 s0 n8 a2 seed3|0|d4ed922c36524929|7a81cd5c5be7e2e1
+gen k0 s0 n8 a3 seed1|0|303dfac0c27767ea|6440cf8d3c6b4d8f
+gen k0 s0 n8 a3 seed2|0|78f8b5507db21fd8|91b155c2fd20de4f
+gen k0 s0 n8 a3 seed3|0|e86ecd61e7eff2cb|431aa45c78dbc9e5
+gen k0 s0 n8 a4 seed1|0|527579b1e278c5d9|42a2b2b1555490b5
+gen k0 s0 n8 a4 seed2|0|7ac53fa4c6c34521|2d8e27bff193566a
+gen k0 s0 n8 a4 seed3|0|c482a51a48d0f6fa|c676a895437ab2c4
+gen k0 s0 n12 a0 seed1|0|7100e16f154688af|52d0b5fdca9f1fe4
+gen k0 s0 n12 a0 seed2|0|46784ee5d8db4e51|5631e1c851b387ed
+gen k0 s0 n12 a0 seed3|0|b779a75da698aceb|fcdd8a3ea8d3be32
+gen k0 s0 n12 a1 seed1|0|8202a85e4208f46b|48f6c8dbeff17f7c
+gen k0 s0 n12 a1 seed2|0|52edcf59c2de76b2|1db05179bfa13648
+gen k0 s0 n12 a1 seed3|0|81b72957cae9ecbd|708e76dc35aad7c5
+gen k0 s0 n12 a2 seed1|0|992d217b20c882fa|ddc8bff65333b461
+gen k0 s0 n12 a2 seed2|0|15c7c48b5c7c5bf6|9166bc898034f1e9
+gen k0 s0 n12 a2 seed3|0|86109855c49db8f8|4306cb86176c0ef4
+gen k0 s0 n12 a3 seed1|0|ef14c0572101da09|31081c597900a2cf
+gen k0 s0 n12 a3 seed2|0|b47f355b4f6d8f77|fb9bbd83e87e2fa4
+gen k0 s0 n12 a3 seed3|0|92c5cde2515ce37c|730c333990e1d5b0
+gen k0 s0 n12 a4 seed1|0|a842d3f261babfaa|7bb3900453586428
+gen k0 s0 n12 a4 seed2|0|38694570db5e963a|6bc918ad61407daa
+gen k0 s0 n12 a4 seed3|0|cbe7794e8e287c07|75a8d1607b357b3e
+classic k0 s0 seed1|0|03b8e73999ca8322|a47f12f86624493a
+perchord k0 s0 seed1|0|03b8e73999ca8322|45aed183b02d4677
+classic k0 s0 seed2|0|09c6eba0bbe96cd1|e3c4bdae6130b93b
+perchord k0 s0 seed2|0|09c6eba0bbe96cd1|0dea8cee10c1ce95
+classic k0 s0 seed3|0|d4ed922c36524929|2637649fb78d2a44
+perchord k0 s0 seed3|0|d4ed922c36524929|c4e4bd8d3391e081
+anchor4 k0 s0 seed1|0|a81a571655268011|a2844cd3a9367dba
+anchor1 k0 s0 seed1|0|dbd785b3caae141b|97e35836315161ec
+anchor4 k0 s0 seed2|0|d4493969966649ad|ad13de51c6766b55
+anchor1 k0 s0 seed2|0|198fb8aecabe188e|bb0ef31afd69e887
+anchor4 k0 s0 seed3|0|0b8a42a58267b3ac|529fe859d5976e6f
+anchor1 k0 s0 seed3|0|8ee69b3ef547c686|53a9fa768d9273c9
+preset0 k0 s0|0|4fdece0135ef3843|be357937a773e834
+preset1 k0 s0|0|468902141e852bd7|5db3d4867173b9d2
+preset2 k0 s0|0|b17c629f2ce4997f|ba0493daaea4e353
+preset3 k0 s0|0|3c2b61c37f585ae9|645ec49c4cf6abdc
+preset4 k0 s0|0|97c8521654253075|10392374ebd6b614
+preset5 k0 s0|0|62cb426f46673f9f|a7dbd0307f80a020
+preset6 k0 s0|0|4c5deb2419f6579b|6d9e24069c78bc45
+gen k1 s0 n1 a0 seed1|0|ee55e2fff67312b0|96cd042eaafdd23a
+gen k1 s0 n1 a0 seed2|0|9f65cc0150b9f9cd|04bb95847fbca8fe
+gen k1 s0 n1 a0 seed3|0|9f65cc0150b9f9cd|433d397f7b1f9c01
+gen k1 s0 n1 a1 seed1|0|ee55e2fff67312b0|96cd042eaafdd23a
+gen k1 s0 n1 a1 seed2|0|9f65cc0150b9f9cd|04bb95847fbca8fe
+gen k1 s0 n1 a1 seed3|0|9f65cc0150b9f9cd|433d397f7b1f9c01
+gen k1 s0 n1 a2 seed1|0|9f65cc0150b9f9cd|9f68e72eafda4441
+gen k1 s0 n1 a2 seed2|0|9f65cc0150b9f9cd|04bb95847fbca8fe
+gen k1 s0 n1 a2 seed3|0|9f65cc0150b9f9cd|433d397f7b1f9c01
+gen k1 s0 n1 a3 seed1|0|9f65cc0150b9f9cd|9f68e72eafda4441
+gen k1 s0 n1 a3 seed2|0|9f65cc0150b9f9cd|04bb95847fbca8fe
+gen k1 s0 n1 a3 seed3|0|9f65cc0150b9f9cd|433d397f7b1f9c01
+gen k1 s0 n1 a4 seed1|0|9f65cc0150b9f9cd|9f68e72eafda4441
+gen k1 s0 n1 a4 seed2|0|9f65cc0150b9f9cd|04bb95847fbca8fe
+gen k1 s0 n1 a4 seed3|0|9f65cc0150b9f9cd|433d397f7b1f9c01
+gen k1 s0 n2 a0 seed1|0|b83ece8dcefeda2e|59cc660895f9d7ef
+gen k1 s0 n2 a0 seed2|0|d025be441d9d0f5b|348c440df284eddf
+gen k1 s0 n2 a0 seed3|0|df54cefa5437e75c|382bb5cf52a05ce6
+gen k1 s0 n2 a1 seed1|0|57771ba470cc2530|fda51480a316f906
+gen k1 s0 n2 a1 seed2|0|d025be441d9d0f5b|348c440df284eddf
+gen k1 s0 n2 a1 seed3|0|31f78d3c52e5b791|5a29d44f592a83a3
+gen k1 s0 n2 a2 seed1|0|57771ba470cc2530|fda51480a316f906
+gen k1 s0 n2 a2 seed2|0|b16c80039ff78d93|bb19aa27609690ca
+gen k1 s0 n2 a2 seed3|0|8b192c0a8f2e1e5e|497eabcf5c705a3c
+gen k1 s0 n2 a3 seed1|0|57771ba470cc2530|fda51480a316f906
+gen k1 s0 n2 a3 seed2|0|b16c80039ff78d93|bb19aa27609690ca
+gen k1 s0 n2 a3 seed3|0|df54cefa5437e75c|382bb5cf52a05ce6
+gen k1 s0 n2 a4 seed1|0|8b0373cea898c12b|e8a02a940408bef7
+gen k1 s0 n2 a4 seed2|0|b16c80039ff78d93|bb19aa27609690ca
+gen k1 s0 n2 a4 seed3|0|31f78d3c52e5b791|5a29d44f592a83a3
+gen k1 s0 n3 a0 seed1|0|2fef7d19576aee6a|b92ba2a22279365a
+gen k1 s0 n3 a0 seed2|0|7eab100bc591050f|8493092029637c03
+gen k1 s0 n3 a0 seed3|0|3bf63be9c8e531c8|f6d7d831098767ea
+gen k1 s0 n3 a1 seed1|0|3b54e196605be529|a881a153b55774ed
+gen k1 s0 n3 a1 seed2|0|0a812a0171535b19|0a20dc4ee9713f8d
+gen k1 s0 n3 a1 seed3|0|61ee5936f65b6a24|82e2ce40df53ed56
+gen k1 s0 n3 a2 seed1|0|3b54e196605be529|a881a153b55774ed
+gen k1 s0 n3 a2 seed2|0|e8e83572fbbc3dba|f91c0d457f83493c
+gen k1 s0 n3 a2 seed3|0|7eab100bc591050f|69389bf7e75aebde
+gen k1 s0 n3 a3 seed1|0|3b54e196605be529|a881a153b55774ed
+gen k1 s0 n3 a3 seed2|0|f3ff104ab16d86ca|fe9bfcb6e45bf3cc
+gen k1 s0 n3 a3 seed3|0|8de13b39f8f966e2|2d65ef2061d6cc0e
+gen k1 s0 n3 a4 seed1|0|64d82353523d4eca|0f9024b57f136484
+gen k1 s0 n3 a4 seed2|0|f3ff104ab16d86ca|fe9bfcb6e45bf3cc
+gen k1 s0 n3 a4 seed3|0|567fbde1cf089923|bc8292fe66fea729
+gen k1 s0 n4 a0 seed1|0|a4a9c96a63d8165e|c3df50a7677e8a1b
+gen k1 s0 n4 a0 seed2|0|12df3e9f02be9244|889a8ddc5d101e06
+gen k1 s0 n4 a0 seed3|0|cb4db4c6724a7e9e|5aa99e1ed72e84fa
+gen k1 s0 n4 a1 seed1|0|5489bd8ccbb75be1|c4872a65b985caed
+gen k1 s0 n4 a1 seed2|0|8ab26743ed08fe84|191801e3287327e9
+gen k1 s0 n4 a1 seed3|0|a99fc674b969160a|f13796816fd2365e
+gen k1 s0 n4 a2 seed1|0|1206be031c220ddb|65f364def024bc1f
+gen k1 s0 n4 a2 seed2|0|f4572847ec86b5a9|40183148479bbb3d
+gen k1 s0 n4 a2 seed3|0|a8a21937cc935999|f5ffc80960c00728
+gen k1 s0 n4 a3 seed1|0|05e00a8a29a845d9|3924b8cc0a8e50dd
+gen k1 s0 n4 a3 seed2|0|8ab26743ed08fe84|191801e3287327e9
+gen k1 s0 n4 a3 seed3|0|f2ae541f1a4daa6d|217823c7033e0a51
+gen k1 s0 n4 a4 seed1|0|e3d83f4481211d3c|e7b1db786ca4caa6
+gen k1 s0 n4 a4 seed2|0|267e5757908407f0|02d0a61bcee2c63a
+gen k1 s0 n4 a4 seed3|0|6ca7c9acd6322628|a29b68c5fa25b0f6
+gen k1 s0 n5 a0 seed1|0|c28bd0cae3099ecd|b6618ab700c1fcdd
+gen k1 s0 n5 a0 seed2|0|bba4e735649ec0c0|b3789e3fd8eeccad
+gen k1 s0 n5 a0 seed3|0|60daa73ca1822c1e|c78fb3d8042812dc
+gen k1 s0 n5 a1 seed1|0|3a31093b6782c447|dfc530a9d1051446
+gen k1 s0 n5 a1 seed2|0|43ccb85ea08cad16|1474cbf7e623523e
+gen k1 s0 n5 a1 seed3|0|17a1044eff584703|6228a800aceab320
+gen k1 s0 n5 a2 seed1|0|d19f549f1d67b993|f535113789b9ee92
+gen k1 s0 n5 a2 seed2|0|62a0aa61db5da48d|ce7021b1a41fc599
+gen k1 s0 n5 a2 seed3|0|12eea3f7b7fb3950|ae04a57213a62ee7
+gen k1 s0 n5 a3 seed1|0|34bc86cd57a24526|241779d27fba5b9e
+gen k1 s0 n5 a3 seed2|0|7305a8bcfdd7391d|66b2761ebb1c4eb9
+gen k1 s0 n5 a3 seed3|0|cb38bf2310e298ed|f928e8e6344d4963
+gen k1 s0 n5 a4 seed1|0|90164c2403b2fa8b|87fa82f06769ba83
+gen k1 s0 n5 a4 seed2|0|64311886217c1376|aede6720f15bb707
+gen k1 s0 n5 a4 seed3|0|4ea23df5952fbeb7|94616d505de97e56
+gen k1 s0 n6 a0 seed1|0|58e5835e5f200763|33e1ebfd53b28fa4
+gen k1 s0 n6 a0 seed2|0|1b2416d6c837f986|89d62c639bbfe2ac
+gen k1 s0 n6 a0 seed3|0|dcb080fb4802f538|3ba6677e60a60831
+gen k1 s0 n6 a1 seed1|0|010b03d3d3c9f9ec|c474691f5e35bcff
+gen k1 s0 n6 a1 seed2|0|92c69eecfa3060b1|fce33fee078f56ea
+gen k1 s0 n6 a1 seed3|0|ec9309e681675c55|5cc5bc8e88ae97f3
+gen k1 s0 n6 a2 seed1|0|b5c36025a3bfdadf|0ec183220cd31ae2
+gen k1 s0 n6 a2 seed2|0|2f0e49506c11b39d|28263f4ae90c3f88
+gen k1 s0 n6 a2 seed3|0|8ba24c57626e17a9|e8d938616149e3d7
+gen k1 s0 n6 a3 seed1|0|cb3fd3af7272c3e7|d35b5124fdacf06b
+gen k1 s0 n6 a3 seed2|0|e69489a2b9107563|b9eb3423a53e4489
+gen k1 s0 n6 a3 seed3|0|e7a31e03a4ddc39f|665fa60e3655847c
+gen k1 s0 n6 a4 seed1|0|eb213ee44a0fd991|e452188f947579b0
+gen k1 s0 n6 a4 seed2|0|79fad8d0f92f1171|b572019a6547d242
+gen k1 s0 n6 a4 seed3|0|e6e3521cee315038|e65785c20afed457
+gen k1 s0 n8 a0 seed1|0|73b6d658538dd94e|27ad6c9061a313ff
+gen k1 s0 n8 a0 seed2|0|4b0dd94ce3d1ca88|9a26ef1d9c376533
+gen k1 s0 n8 a0 seed3|0|911fb8abb400aef3|50a2ff5eef533bae
+gen k1 s0 n8 a1 seed1|0|bc56e7736f24b645|7044c3f1fd99125b
+gen k1 s0 n8 a1 seed2|0|c4c5db7e7d640c11|8599dc130d82fa30
+gen k1 s0 n8 a1 seed3|0|5168f8a945e2103f|ff6a911ba67a5ac7
+gen k1 s0 n8 a2 seed1|0|399d73fafd0f4ebe|7f952a558bdc121b
+gen k1 s0 n8 a2 seed2|0|7d5fa23a85d5fe35|1945f7ad955d5c3a
+gen k1 s0 n8 a2 seed3|0|c2bbcac3b6ea78b5|b587abaf20015a69
+gen k1 s0 n8 a3 seed1|0|dbeaec34dbc301de|ba6bf3bcc0b43f30
+gen k1 s0 n8 a3 seed2|0|27e229cfe0b3a282|d9cc8f0caa8c87d4
+gen k1 s0 n8 a3 seed3|0|2cac70ca36596901|0c86478fd3cf9fb1
+gen k1 s0 n8 a4 seed1|0|d5e1c94e535b7fd5|a117b9f46503af6b
+gen k1 s0 n8 a4 seed2|0|40c5eedf738d6ff9|ffdbf8e556ac1a5d
+gen k1 s0 n8 a4 seed3|0|9fcd9d9dc8d14474|8a7af9434e1d458a
+gen k1 s0 n12 a0 seed1|0|863ea23d9104f981|84a81b3043d0163d
+gen k1 s0 n12 a0 seed2|0|70b03d5277041b47|6f4f139d74f65584
+gen k1 s0 n12 a0 seed3|0|292e7f58ce807401|0aeae44b9b893577
+gen k1 s0 n12 a1 seed1|0|1adfe237305c1695|988a7ae2ed409eeb
+gen k1 s0 n12 a1 seed2|0|b73682edc85eab72|f5271dcb00c10622
+gen k1 s0 n12 a1 seed3|0|9e695e67b696b3e5|c7e6ead27c3cb562
+gen k1 s0 n12 a2 seed1|0|629274b2e458418c|e6f1f16b24a07ba0
+gen k1 s0 n12 a2 seed2|0|d91fa24e8ab93cf9|ac58f0c876535c71
+gen k1 s0 n12 a2 seed3|0|f93cf6807bf4b66a|00477dff1e056434
+gen k1 s0 n12 a3 seed1|0|fb95d4e0abe73ce7|4b41fc1da3edf156
+gen k1 s0 n12 a3 seed2|0|5fd80958a98ee989|2ac724808c8bff3b
+gen k1 s0 n12 a3 seed3|0|896f075afb75e7c8|ffcf13e3c7a70056
+gen k1 s0 n12 a4 seed1|0|22951d10044fb14a|3e8b59802da4857b
+gen k1 s0 n12 a4 seed2|0|3d4fcb32dcdcfb36|e1bc2a5a10daa69e
+gen k1 s0 n12 a4 seed3|0|84e957880ebc7d9b|da5ca327c9f765b8
+classic k1 s0 seed1|0|399d73fafd0f4ebe|55acf2d3681cab94
+perchord k1 s0 seed1|0|399d73fafd0f4ebe|3e88a0110f33b9a7
+classic k1 s0 seed2|0|7d5fa23a85d5fe35|d2a076023228e831
+perchord k1 s0 seed2|0|7d5fa23a85d5fe35|d0e6d7ed91eff7d9
+classic k1 s0 seed3|0|c2bbcac3b6ea78b5|7f3e3a74ae3783c4
+perchord k1 s0 seed3|0|c2bbcac3b6ea78b5|d2a9e318e37706a5
+anchor4 k1 s0 seed1|0|30a0712e348a8191|770a371e71f1e5ff
+anchor1 k1 s0 seed1|0|707458af1a5ba37b|84d8ea46e5fb8f66
+anchor4 k1 s0 seed2|0|66997fb77645b419|ea824a9d70d68274
+anchor1 k1 s0 seed2|0|0fef9cdfc9238d22|4177bc74d48a1331
+anchor4 k1 s0 seed3|0|9f11ea047478e682|eda4b13dc70c2d27
+anchor1 k1 s0 seed3|0|0fb7f75ef3bf5723|7efdf3023c13b239
+preset0 k1 s0|0|6ccffbc4f51e2a89|a3b533a3586c955e
+preset1 k1 s0|0|138a184cae9c151d|b456ccb2027fe9c8
+preset2 k1 s0|0|d8e60893fc9cf6ad|5c0e953e0945518f
+preset3 k1 s0|0|3bf63be9c8e531c8|63191f1ccb334afe
+preset4 k1 s0|0|770a6f4a79a2965a|dbc574729a2c7f3e
+preset5 k1 s0|0|c225cce9222cb41d|454b629f4736fe42
+preset6 k1 s0|0|7e4a6afd72688d19|031e6ba10aeaf364
+gen k2 s0 n1 a0 seed1|0|9e5dc66100f67941|e46518bdb46f2b34
+gen k2 s0 n1 a0 seed2|0|089aebc83721b1ec|250790ebce6967cf
+gen k2 s0 n1 a0 seed3|0|089aebc83721b1ec|ee54ea154c6be895
+gen k2 s0 n1 a1 seed1|0|9e5dc66100f67941|e46518bdb46f2b34
+gen k2 s0 n1 a1 seed2|0|089aebc83721b1ec|250790ebce6967cf
+gen k2 s0 n1 a1 seed3|0|089aebc83721b1ec|ee54ea154c6be895
+gen k2 s0 n1 a2 seed1|0|089aebc83721b1ec|6e7105f3f39abca3
+gen k2 s0 n1 a2 seed2|0|089aebc83721b1ec|250790ebce6967cf
+gen k2 s0 n1 a2 seed3|0|089aebc83721b1ec|ee54ea154c6be895
+gen k2 s0 n1 a3 seed1|0|089aebc83721b1ec|6e7105f3f39abca3
+gen k2 s0 n1 a3 seed2|0|089aebc83721b1ec|250790ebce6967cf
+gen k2 s0 n1 a3 seed3|0|089aebc83721b1ec|ee54ea154c6be895
+gen k2 s0 n1 a4 seed1|0|089aebc83721b1ec|6e7105f3f39abca3
+gen k2 s0 n1 a4 seed2|0|089aebc83721b1ec|250790ebce6967cf
+gen k2 s0 n1 a4 seed3|0|089aebc83721b1ec|ee54ea154c6be895
+gen k2 s0 n2 a0 seed1|0|64791342ead1a698|dd05e524e275a64e
+gen k2 s0 n2 a0 seed2|0|09a6fa86df219d6f|a254caff84f7e9ed
+gen k2 s0 n2 a0 seed3|0|8ae7956746f33f08|24970bc4056d02a0
+gen k2 s0 n2 a1 seed1|0|12c548bd2a5f0134|991f5a8a50d73900
+gen k2 s0 n2 a1 seed2|0|09a6fa86df219d6f|a254caff84f7e9ed
+gen k2 s0 n2 a1 seed3|0|6d72bf568f91c3fd|f24510e5cbb05dcf
+gen k2 s0 n2 a2 seed1|0|12c548bd2a5f0134|991f5a8a50d73900
+gen k2 s0 n2 a2 seed2|0|d266b67044317def|565b6d852b80bde0
+gen k2 s0 n2 a2 seed3|0|51c100e0122aa062|3d7ffbe563fd97c9
+gen k2 s0 n2 a3 seed1|0|12c548bd2a5f0134|991f5a8a50d73900
+gen k2 s0 n2 a3 seed2|0|d266b67044317def|565b6d852b80bde0
+gen k2 s0 n2 a3 seed3|0|8ae7956746f33f08|24970bc4056d02a0
+gen k2 s0 n2 a4 seed1|0|c16561b123417241|d25a5c92e8444277
+gen k2 s0 n2 a4 seed2|0|d266b67044317def|565b6d852b80bde0
+gen k2 s0 n2 a4 seed3|0|6d72bf568f91c3fd|f24510e5cbb05dcf
+gen k2 s0 n3 a0 seed1|0|61ed3d97ea70be23|b23f701b6909daaa
+gen k2 s0 n3 a0 seed2|0|f3dea57c9936176e|a942c31fa58f50f6
+gen k2 s0 n3 a0 seed3|0|7c63f6dcbf094fcb|e812bde2ab54fbfa
+gen k2 s0 n3 a1 seed1|0|0767ccdb9f5b04c0|60b4e9cc21f7f733
+gen k2 s0 n3 a1 seed2|0|0b581d5f40c88402|d7fb53662f9581bb
+gen k2 s0 n3 a1 seed3|0|ee0ac26b09ddf77b|fc57e3a85ffc5070
+gen k2 s0 n3 a2 seed1|0|0767ccdb9f5b04c0|60b4e9cc21f7f733
+gen k2 s0 n3 a2 seed2|0|a4ee8e7df37cfe8b|eeddd5c9429a7816
+gen k2 s0 n3 a2 seed3|0|f3dea57c9936176e|6d1a9c9da29cc528
+gen k2 s0 n3 a3 seed1|0|0767ccdb9f5b04c0|60b4e9cc21f7f733
+gen k2 s0 n3 a3 seed2|0|4ee6ede49c9943a7|5210dd483a81cac0
+gen k2 s0 n3 a3 seed3|0|f4a700021ef23933|55255a3ece1e91b0
+gen k2 s0 n3 a4 seed1|0|4f80d66eec997dcf|34d875aa4b3fd172
+gen k2 s0 n3 a4 seed2|0|4ee6ede49c9943a7|5210dd483a81cac0
+gen k2 s0 n3 a4 seed3|0|ae9ccdfddae9b94a|adbd0920aedfb0e8
+gen k2 s0 n4 a0 seed1|0|2cf33c4176d9c9ce|780b3492d58ef587
+gen k2 s0 n4 a0 seed2|0|a485de43a3716a9e|8a49617b77ea611d
+gen k2 s0 n4 a0 seed3|0|9dc8c4e03e313fce|66c14c0d2aa7c987
+gen k2 s0 n4 a1 seed1|0|3e098182d23f3cab|e19232886ac712fe
+gen k2 s0 n4 a1 seed2|0|2864ac21ade1c09c|8bf6ff1f6b9e0c59
+gen k2 s0 n4 a1 seed3|0|ba2c6db7298ec128|e6ccf117255952e8
+gen k2 s0 n4 a2 seed1|0|aa683e49589549dd|eb6ac5d1f13a0a97
+gen k2 s0 n4 a2 seed2|0|cf1f1a7882839353|ec46bbb39ccbb0b9
+gen k2 s0 n4 a2 seed3|0|5595c744fdb851bb|a52521b82e0b0342
+gen k2 s0 n4 a3 seed1|0|10e153596c4c8037|d2ff25eccc7c4dfd
+gen k2 s0 n4 a3 seed2|0|2864ac21ade1c09c|8bf6ff1f6b9e0c59
+gen k2 s0 n4 a3 seed3|0|15b560d7852e40fb|79103f7df378b1ed
+gen k2 s0 n4 a4 seed1|0|c0dc04ba953b33b0|edf7298699c0eb10
+gen k2 s0 n4 a4 seed2|0|243f690d4ae68f40|c6a954c787bb74ee
+gen k2 s0 n4 a4 seed3|0|fe2d894fe706d320|4094ea992ded4c3a
+gen k2 s0 n5 a0 seed1|0|19a3fc6f95cd7300|571c70f0e1be64b0
+gen k2 s0 n5 a0 seed2|0|ef27e61b9d4b5ca7|1d00069ca89627a0
+gen k2 s0 n5 a0 seed3|0|ffdd25168f3bcf7f|15423d16b13ae646
+gen k2 s0 n5 a1 seed1|0|451a2c61737ca87a|ada393e4f4da71ee
+gen k2 s0 n5 a1 seed2|0|ef9da0783ebdf3f7|27e57b9c076e5bd4
+gen k2 s0 n5 a1 seed3|0|6d6e41e4a4c7d9fe|50c7b48056911e42
+gen k2 s0 n5 a2 seed1|0|bb718b42d68a7110|61dcc49ff7274b08
+gen k2 s0 n5 a2 seed2|0|c69481dce29ba19a|bf33ba4a7206a399
+gen k2 s0 n5 a2 seed3|0|818cf7da1d9a446e|c8c8d88594c5ac03
+gen k2 s0 n5 a3 seed1|0|9df20a82ed29d1de|339786346a406bdc
+gen k2 s0 n5 a3 seed2|0|635c0f01e2ed50ac|f01188133ee7bead
+gen k2 s0 n5 a3 seed3|0|0d98b7d0fc15baf4|615558717b6578ee
+gen k2 s0 n5 a4 seed1|0|ddcca98f66cc0a68|98a2bef6babc9faa
+gen k2 s0 n5 a4 seed2|0|afc0d75f071ce25f|876a2ca22458ac3c
+gen k2 s0 n5 a4 seed3|0|905ad4541c9f946d|9ad3208e71dfc687
+gen k2 s0 n6 a0 seed1|0|c3e7fa23f8c19b9f|d7e5142b7837cf78
+gen k2 s0 n6 a0 seed2|0|2bd74d7ce2e9ce66|ce4bf114ef8881bc
+gen k2 s0 n6 a0 seed3|0|0ea161e2bd16f672|f024c47dfd83ae57
+gen k2 s0 n6 a1 seed1|0|988d609dde6dc048|7be851fac509db72
+gen k2 s0 n6 a1 seed2|0|2d55e4c11869f294|5bbe0b1c238850c5
+gen k2 s0 n6 a1 seed3|0|2ac356331d91f5fd|8ecdbad97affb47e
+gen k2 s0 n6 a2 seed1|0|9e499e593b45ba0b|8da5c1b64f3c8399
+gen k2 s0 n6 a2 seed2|0|64c6b8c97ef82f35|a964e51d6eb3a0f9
+gen k2 s0 n6 a2 seed3|0|029b57f422eba733|04402ac0edd3a98e
+gen k2 s0 n6 a3 seed1|0|d0a8bd0b6939abcd|7cd3d9f11c6aab3a
+gen k2 s0 n6 a3 seed2|0|529cddffb06b7bc2|cc74ffdfd207061f
+gen k2 s0 n6 a3 seed3|0|ea789066fde6e60b|694d5dda11d9fe82
+gen k2 s0 n6 a4 seed1|0|37df0542b6b3e499|e905542dd14873de
+gen k2 s0 n6 a4 seed2|0|ada8c7aceebbca1c|7d700ce804ce1fb6
+gen k2 s0 n6 a4 seed3|0|ab2678c6090c8b34|80df6f8b93bd02eb
+gen k2 s0 n8 a0 seed1|0|33e34a559d281ca0|ecf6af71a1014c78
+gen k2 s0 n8 a0 seed2|0|aff77ec433ddb92c|e4b5a7c29519e1c6
+gen k2 s0 n8 a0 seed3|0|2f3bd433e495ea33|9ef78e4b47a9fa68
+gen k2 s0 n8 a1 seed1|0|0a5ff9d8ec7e9552|9d14ce2fab1ffd58
+gen k2 s0 n8 a1 seed2|0|8b7710149e9cae65|44f026d983d054b5
+gen k2 s0 n8 a1 seed3|0|1fa65e9ec4b844a1|6204b5f6cf2f2d77
+gen k2 s0 n8 a2 seed1|0|1df1d10b79ef1ff6|165005dba437deaf
+gen k2 s0 n8 a2 seed2|0|2bff9c2963389195|efa27e6328a07742
+gen k2 s0 n8 a2 seed3|0|2f3e99e2fd894c49|2d598c471cd298a7
+gen k2 s0 n8 a3 seed1|0|7fe036893e92d77e|114594d8db8dc242
+gen k2 s0 n8 a3 seed2|0|7c0adc4917d83ebc|fb793d2a2a21dd8c
+gen k2 s0 n8 a3 seed3|0|fee3eb8f850ac1db|8dd748a142efdf58
+gen k2 s0 n8 a4 seed1|0|c9f2d9e2e46a180d|4dd2de574563487f
+gen k2 s0 n8 a4 seed2|0|036daaf52720e96d|6f185fad0875662e
+gen k2 s0 n8 a4 seed3|0|d6800eb22743e85a|55524e7ed2ffe855
+gen k2 s0 n12 a0 seed1|0|f228ca77c83037b3|8f7cdcdb1dbe1e23
+gen k2 s0 n12 a0 seed2|0|1ab8e0719d8a6da5|81738d7a9b45423b
+gen k2 s0 n12 a0 seed3|0|bd513310018a7ca7|263c95a556320514
+gen k2 s0 n12 a1 seed1|0|8963299ad0ff0153|43e8f1754cc486f0
+gen k2 s0 n12 a1 seed2|0|552c3a5c1b5e07ca|04668b05352f8050
+gen k2 s0 n12 a1 seed3|0|1f5d3398c5504889|132aac90f1e0bdbc
+gen k2 s0 n12 a2 seed1|0|613ca27f045be7e2|89d46a33a8920bd5
+gen k2 s0 n12 a2 seed2|0|61b26f1f70ba7b64|9db6bda70bb4c9e6
+gen k2 s0 n12 a2 seed3|0|35461863e4203638|63490b0188783f32
+gen k2 s0 n12 a3 seed1|0|91baa4803c9c9175|51623da5daf7811a
+gen k2 s0 n12 a3 seed2|0|95fcf02f7860d967|e3e1c70f4da4ee82
+gen k2 s0 n12 a3 seed3|0|1d1864545380e698|fbdb416df31aecdd
+gen k2 s0 n12 a4 seed1|0|fbe99ebb59ad2a0a|c7ea1688943cd9b8
+gen k2 s0 n12 a4 seed2|0|843582d98cbd9682|6024e54ac8e29a00
+gen k2 s0 n12 a4 seed3|0|5a9d02bd93c50593|d7e767435e069dd9
+classic k2 s0 seed1|0|1df1d10b79ef1ff6|482c5149ba32976a
+perchord k2 s0 seed1|0|1df1d10b79ef1ff6|90e27243720f8417
+classic k2 s0 seed2|0|2bff9c2963389195|db24b5f1caf20d49
+perchord k2 s0 seed2|0|2bff9c2963389195|1a0077513a8bbfc5
+classic k2 s0 seed3|0|2f3e99e2fd894c49|9f8679d59a712582
+perchord k2 s0 seed3|0|2f3e99e2fd894c49|d1e6d1bee4630289
+anchor4 k2 s0 seed1|0|fbdde6c3a7485ddd|86ddc31d40245c3e
+anchor1 k2 s0 seed1|0|5f0a088ed397e2f3|c7887cf394062d70
+anchor4 k2 s0 seed2|0|6735647dda73aeb9|c544041e0c340d28
+anchor1 k2 s0 seed2|0|6d2562c35e6fe82e|f144887af421cbf8
+anchor4 k2 s0 seed3|0|a0be162577284ed8|5df58717874b46fa
+anchor1 k2 s0 seed3|0|d2b92a8e2657fe8c|bd6de4a5f90b3f55
+preset0 k2 s0|0|583089d1512970a7|e2522a2c58dea6ec
+preset1 k2 s0|0|e5d0752fc519e6eb|be991546deefd4c2
+preset2 k2 s0|0|7d5b0909d917be5b|294285f8868c5243
+preset3 k2 s0|0|7c63f6dcbf094fcb|72100ce3fcfacbec
+preset4 k2 s0|0|cfa77ae961c42b57|3ce8249920abe4a0
+preset5 k2 s0|0|85bc2b65ed909ceb|30c16d918bfb2150
+preset6 k2 s0|0|878c7a01a7226bf7|e8c015685339dcf5
+gen k3 s0 n1 a0 seed1|0|63afcfeb52c98a66|0c4ed3d95b58aeaa
+gen k3 s0 n1 a0 seed2|0|14c1b8ecad13d783|e9a8e8d947b8b5b1
+gen k3 s0 n1 a0 seed3|0|14c1b8ecad13d783|d3ad48051c3f0751
+gen k3 s0 n1 a1 seed1|0|63afcfeb52c98a66|0c4ed3d95b58aeaa
+gen k3 s0 n1 a1 seed2|0|14c1b8ecad13d783|e9a8e8d947b8b5b1
+gen k3 s0 n1 a1 seed3|0|14c1b8ecad13d783|d3ad48051c3f0751
+gen k3 s0 n1 a2 seed1|0|14c1b8ecad13d783|68f8c3e4606db0bf
+gen k3 s0 n1 a2 seed2|0|14c1b8ecad13d783|e9a8e8d947b8b5b1
+gen k3 s0 n1 a2 seed3|0|14c1b8ecad13d783|d3ad48051c3f0751
+gen k3 s0 n1 a3 seed1|0|14c1b8ecad13d783|68f8c3e4606db0bf
+gen k3 s0 n1 a3 seed2|0|14c1b8ecad13d783|e9a8e8d947b8b5b1
+gen k3 s0 n1 a3 seed3|0|14c1b8ecad13d783|d3ad48051c3f0751
+gen k3 s0 n1 a4 seed1|0|14c1b8ecad13d783|68f8c3e4606db0bf
+gen k3 s0 n1 a4 seed2|0|14c1b8ecad13d783|e9a8e8d947b8b5b1
+gen k3 s0 n1 a4 seed3|0|14c1b8ecad13d783|d3ad48051c3f0751
+gen k3 s0 n2 a0 seed1|0|b136d168c815eb6a|f50395c24612ebe8
+gen k3 s0 n2 a0 seed2|0|a48a5d0bd133daa3|3e7dba01bfca73ff
+gen k3 s0 n2 a0 seed3|0|aef6aa9d5a182d0c|8e0e6eab4e0f1466
+gen k3 s0 n2 a1 seed1|0|2718f74776ac6ae0|5379787b14602cb6
+gen k3 s0 n2 a1 seed2|0|a48a5d0bd133daa3|3e7dba01bfca73ff
+gen k3 s0 n2 a1 seed3|0|fb7a80a00f8b0d55|fcbf6e6e4bf612f7
+gen k3 s0 n2 a2 seed1|0|2718f74776ac6ae0|5379787b14602cb6
+gen k3 s0 n2 a2 seed2|0|810c5ba6a5d46d43|c6d160d64ceab610
+gen k3 s0 n2 a2 seed3|0|5abb07ad950e640e|dfe1a4f83e28f011
+gen k3 s0 n2 a3 seed1|0|2718f74776ac6ae0|5379787b14602cb6
+gen k3 s0 n2 a3 seed2|0|810c5ba6a5d46d43|c6d160d64ceab610
+gen k3 s0 n2 a3 seed3|0|aef6aa9d5a182d0c|8e0e6eab4e0f1466
+gen k3 s0 n2 a4 seed1|0|8b3a840386376b37|b452007dc1b31c53
+gen k3 s0 n2 a4 seed2|0|810c5ba6a5d46d43|c6d160d64ceab610
+gen k3 s0 n2 a4 seed3|0|fb7a80a00f8b0d55|fcbf6e6e4bf612f7
+gen k3 s0 n3 a0 seed1|0|9ddbb870b954ca4c|79eec82ccd2d2358
+gen k3 s0 n3 a0 seed2|0|a5503e002edd7d99|5ad63da219fda5a1
+gen k3 s0 n3 a0 seed3|0|681698eec032073a|3e44dc58197d9fa8
+gen k3 s0 n3 a1 seed1|0|16e03a384d30bfff|23632328a43b132d
+gen k3 s0 n3 a1 seed2|0|a915ffd2207de85f|0cc0f437e365a2e5
+gen k3 s0 n3 a1 seed3|0|ba7e3aba74a11db2|1d382c7d0e56d072
+gen k3 s0 n3 a2 seed1|0|16e03a384d30bfff|23632328a43b132d
+gen k3 s0 n3 a2 seed2|0|0f8d63676508b644|4f92b54a60b53227
+gen k3 s0 n3 a2 seed3|0|a5503e002edd7d99|aec870ac17014bca
+gen k3 s0 n3 a3 seed1|0|16e03a384d30bfff|23632328a43b132d
+gen k3 s0 n3 a3 seed2|0|cf61192f4ff28118|ccd1ec287336ab70
+gen k3 s0 n3 a3 seed3|0|f076a991ac370330|aaa6e2c8bb278fea
+gen k3 s0 n3 a4 seed1|0|3463e6e4942a6ca4|eb4d7bb63b8326ec
+gen k3 s0 n3 a4 seed2|0|cf61192f4ff28118|ccd1ec287336ab70
+gen k3 s0 n3 a4 seed3|0|85e7ed77108fdbfd|54f974a238fd446a
+gen k3 s0 n4 a0 seed1|0|f7c7db756b6abb76|ac5ca817827f159f
+gen k3 s0 n4 a0 seed2|0|4a860690e341274c|b3decfda97c6a3d9
+gen k3 s0 n4 a0 seed3|0|fc6704bfab60432e|3d0ac4e7572382de
+gen k3 s0 n4 a1 seed1|0|7b3f8cc5f91c5b31|f21a8bfc22cd09fd
+gen k3 s0 n4 a1 seed2|0|3ef8398a3100eb9c|d8b6846919b811be
+gen k3 s0 n4 a1 seed3|0|02a80c2f91089c4a|a29639a076c6505a
+gen k3 s0 n4 a2 seed1|0|3eb28de3c25ba09b|e0da10f308383c0f
+gen k3 s0 n4 a2 seed2|0|0aab22ec1e4125ed|430daddc7aff1cb9
+gen k3 s0 n4 a2 seed3|0|e048e129ad15eea1|c9ba40bdc1cd19f0
+gen k3 s0 n4 a3 seed1|0|328bda6acfe1d899|cf7982f2fe5cb215
+gen k3 s0 n4 a3 seed2|0|3ef8398a3100eb9c|d8b6846919b811be
+gen k3 s0 n4 a3 seed3|0|93ca752a48d58d5d|71d97328089ea951
+gen k3 s0 n4 a4 seed1|0|0a7f26e5de34d4c8|3046e56d703ebc01
+gen k3 s0 n4 a4 seed2|0|acaa11eabf7dad10|8e90ba918ef20447
+gen k3 s0 n4 a4 seed3|0|6cdff8b02f57eed4|dbaa7c1fb2e88d34
+gen k3 s0 n5 a0 seed1|0|461d42764e0bbe4b|ac3856dca69af1f2
+gen k3 s0 n5 a0 seed2|0|8d0f124bf4540562|d6e611eafbdbe5f7
+gen k3 s0 n5 a0 seed3|0|f51330c8a7d13fa4|74c539f95f132b69
+gen k3 s0 n5 a1 seed1|0|230abf72b7907c61|920e50778eeab10c
+gen k3 s0 n5 a1 seed2|0|075b3619d8259a08|555c8d1c7b337cb8
+gen k3 s0 n5 a1 seed3|0|8f702069a5f79285|d6adb2727051bf2c
+gen k3 s0 n5 a2 seed1|0|4b0dd9f939e6f555|48becda770062bba
+gen k3 s0 n5 a2 seed2|0|83cb5f499cf87d5f|7c19069d7b77efb6
+gen k3 s0 n5 a2 seed3|0|008a99e1379bdaf4|0f64aeef1426d089
+gen k3 s0 n5 a3 seed1|0|2b8c71270bac9a86|82d41152c19aff53
+gen k3 s0 n5 a3 seed2|0|57c4139a404131bb|5dbf474e6d001cfc
+gen k3 s0 n5 a3 seed3|0|63c479158dd54d0f|add49ecff5b4dd8a
+gen k3 s0 n5 a4 seed1|0|370249cf3601eb2d|35882172a4b8060d
+gen k3 s0 n5 a4 seed2|0|897f212adeebc31c|fc9377cdd918634c
+gen k3 s0 n5 a4 seed3|0|c82a3f2451486d1f|940f5349d4a02a9a
+gen k3 s0 n6 a0 seed1|0|fc115f085a1371eb|094bc1da8ee4623e
+gen k3 s0 n6 a0 seed2|0|40ad487a7a648182|afc60edcb481b530
+gen k3 s0 n6 a0 seed3|0|234c08335dab4e6c|b537306efcd44213
+gen k3 s0 n6 a1 seed1|0|53d76628aae9b318|e20744bad6c4e3f3
+gen k3 s0 n6 a1 seed2|0|62e1b7acace11ecf|7b9e5f9537d6d397
+gen k3 s0 n6 a1 seed3|0|07f04bbd1f980da1|bca9ec28e2d12504
+gen k3 s0 n6 a2 seed1|0|d8039c8eaa87e0eb|751410e9731c6b09
+gen k3 s0 n6 a2 seed2|0|36bcc9d8a8daebcd|cc07ab598e8b3d0b
+gen k3 s0 n6 a2 seed3|0|e309f70a65c37b45|1ad4cd5dfdc403b0
+gen k3 s0 n6 a3 seed1|0|dbe04de5e255a21f|ea53c5c46dbf58af
+gen k3 s0 n6 a3 seed2|0|1107171b86895d85|beb3856113f2a80e
+gen k3 s0 n6 a3 seed3|0|35fc2b3c0a3e1497|a4817e1bafa0d54c
+gen k3 s0 n6 a4 seed1|0|3b5a00c4bec53b3d|1cbbf268a7a1562c
+gen k3 s0 n6 a4 seed2|0|ed85de749564bc6f|13fe91677452e255
+gen k3 s0 n6 a4 seed3|0|06caf61328310e5c|cbef035dda7a4e7f
+gen k3 s0 n8 a0 seed1|0|0cceab3d30725316|bf05ab4c0b193cf1
+gen k3 s0 n8 a0 seed2|0|624a3dd06e93614c|fa8cab87eee2f0a9
+gen k3 s0 n8 a0 seed3|0|bc043c8feecb9d4f|4673885cd9c7bd2c
+gen k3 s0 n8 a1 seed1|0|ad0ef65663f4ddb7|47921ed52b46292e
+gen k3 s0 n8 a1 seed2|0|d95f22f7777d9e45|ee70c767dcf8422e
+gen k3 s0 n8 a1 seed3|0|07606c8ebb027bdf|857dba626b30ecf3
+gen k3 s0 n8 a2 seed1|0|c43b7fd0a6be962e|cd750f51390deab3
+gen k3 s0 n8 a2 seed2|0|6d744a0f4732fae1|8e4c512632a13059
+gen k3 s0 n8 a2 seed3|0|cecfb5f69ec4efdd|a6ceb406f46380ed
+gen k3 s0 n8 a3 seed1|0|b452e98cc74d6a22|5835960de721b101
+gen k3 s0 n8 a3 seed2|0|5c77d9cd477cea6e|47a8495714da6895
+gen k3 s0 n8 a3 seed3|0|687280a06520bbb9|de8b9379f1c02c7e
+gen k3 s0 n8 a4 seed1|0|4a911b2ab069485d|a55fa7c606fb7c4f
+gen k3 s0 n8 a4 seed2|0|6d45e12932a3aeb9|0cba7210996b2717
+gen k3 s0 n8 a4 seed3|0|7bc5c7e337d8e840|c1a7e1f26c40493a
+gen k3 s0 n12 a0 seed1|0|c7a5de8acefb986d|f04e5deb1c215d39
+gen k3 s0 n12 a0 seed2|0|8e8c118a0cf6a487|b39037902fabde5d
+gen k3 s0 n12 a0 seed3|0|cc77a44d5de8cd05|ed5f0de4e20d6425
+gen k3 s0 n12 a1 seed1|0|3a67dedd7a11c575|b701247ecd71e3d1
+gen k3 s0 n12 a1 seed2|0|b7df7a051fdf5846|60b662027b63e1eb
+gen k3 s0 n12 a1 seed3|0|6d5d4db8638779a9|ee918cdb502985ac
+gen k3 s0 n12 a2 seed1|0|3631f7adceb3250c|5fa42a8605225c89
+gen k3 s0 n12 a2 seed2|0|62312a60037ddf17|4fc60b1396eba5d1
+gen k3 s0 n12 a2 seed3|0|1ffb1866723bda26|a3de18a369bdba3b
+gen k3 s0 n12 a3 seed1|0|4498eccfa23d8e53|ca474e8dff281008
+gen k3 s0 n12 a3 seed2|0|10c74427bb1ae83d|9e8385e18915e875
+gen k3 s0 n12 a3 seed3|0|ae9ca6e001cb04f8|e02568391828891d
+gen k3 s0 n12 a4 seed1|0|6bd9177bff8326b2|ecd6586c60cc1f95
+gen k3 s0 n12 a4 seed2|0|2f4ae74e39d8bc5a|12e05556655f465f
+gen k3 s0 n12 a4 seed3|0|a7bb131b8ee4f373|8d6839872c372005
+classic k3 s0 seed1|0|c43b7fd0a6be962e|4a6f5366a0d2cba8
+perchord k3 s0 seed1|0|c43b7fd0a6be962e|a017e2ef61f10aa7
+classic k3 s0 seed2|0|6d744a0f4732fae1|1cbb7e2dbe2c4215
+perchord k3 s0 seed2|0|6d744a0f4732fae1|896b355af07d4e76
+classic k3 s0 seed3|0|cecfb5f69ec4efdd|910fd43c9f6104e9
+perchord k3 s0 seed3|0|cecfb5f69ec4efdd|26761a75f5d5ef11
+anchor4 k3 s0 seed1|0|1fb67466dcb790d1|c3c1ec49258cd77a
+anchor1 k3 s0 seed1|0|c8d2ada5c7d61d77|0b43bebaf87ac687
+anchor4 k3 s0 seed2|0|929a0ca491b641d5|3933acc56913c26e
+anchor1 k3 s0 seed2|0|9fc8245ff7bb57ee|ac2f948e25344663
+anchor4 k3 s0 seed3|0|fb77dcb3840e0d86|d5c186ec6fc4188c
+anchor1 k3 s0 seed3|0|e151dc282aa70069|ad48eb540e239ded
+preset0 k3 s0|0|d6d804306a6a663d|dac622176664ba1a
+preset1 k3 s0|0|d9b1e6c2e9445069|262d39d840cfd80f
+preset2 k3 s0|0|2f844397d6635a99|7a9ec3290f4f02af
+preset3 k3 s0|0|681698eec032073a|a3370b4f257e9433
+preset4 k3 s0|0|43c788132070d7b4|4a2023982dd526a6
+preset5 k3 s0|0|f3579bff82695851|6d40b16a5de3f517
+preset6 k3 s0|0|d70c5a55356e5ce9|123ed743333d99b5
+gen k4 s0 n1 a0 seed1|0|13b9b34c5d5056f7|47d8cf51b5cc36ac
+gen k4 s0 n1 a0 seed2|0|7df6d8b3937b8fa2|3b7a369f9aa2a9f4
+gen k4 s0 n1 a0 seed3|0|7df6d8b3937b8fa2|30c66bc0a4f3ece9
+gen k4 s0 n1 a1 seed1|0|13b9b34c5d5056f7|47d8cf51b5cc36ac
+gen k4 s0 n1 a1 seed2|0|7df6d8b3937b8fa2|3b7a369f9aa2a9f4
+gen k4 s0 n1 a1 seed3|0|7df6d8b3937b8fa2|30c66bc0a4f3ece9
+gen k4 s0 n1 a2 seed1|0|7df6d8b3937b8fa2|3b7a379f9aa2aba7
+gen k4 s0 n1 a2 seed2|0|7df6d8b3937b8fa2|3b7a369f9aa2a9f4
+gen k4 s0 n1 a2 seed3|0|7df6d8b3937b8fa2|30c66bc0a4f3ece9
+gen k4 s0 n1 a3 seed1|0|7df6d8b3937b8fa2|3b7a379f9aa2aba7
+gen k4 s0 n1 a3 seed2|0|7df6d8b3937b8fa2|3b7a369f9aa2a9f4
+gen k4 s0 n1 a3 seed3|0|7df6d8b3937b8fa2|30c66bc0a4f3ece9
+gen k4 s0 n1 a4 seed1|0|7df6d8b3937b8fa2|3b7a379f9aa2aba7
+gen k4 s0 n1 a4 seed2|0|7df6d8b3937b8fa2|3b7a369f9aa2a9f4
+gen k4 s0 n1 a4 seed3|0|7df6d8b3937b8fa2|30c66bc0a4f3ece9
+gen k4 s0 n2 a0 seed1|0|1cd7a739285c58f8|08abf151c32571da
+gen k4 s0 n2 a0 seed2|0|c2058e7d1cac4fcf|608f4f79c6dcb061
+gen k4 s0 n2 a0 seed3|0|4808ec8232347700|2abe73198d33dc90
+gen k4 s0 n2 a1 seed1|0|cfe69fd815a0392c|11d95af667841914
+gen k4 s0 n2 a1 seed2|0|c2058e7d1cac4fcf|608f4f79c6dcb061
+gen k4 s0 n2 a1 seed3|0|85db9755e14c9631|952c398b81cee5e3
+gen k4 s0 n2 a2 seed1|0|cfe69fd815a0392c|11d95af667841914
+gen k4 s0 n2 a2 seed2|0|8f8a0d8b2f761be7|3b93e446cd844bf8
+gen k4 s0 n2 a2 seed3|0|0ee457fafd6f3e5a|ccc5ab52ad1a9401
+gen k4 s0 n2 a3 seed1|0|cfe69fd815a0392c|11d95af667841914
+gen k4 s0 n2 a3 seed2|0|8f8a0d8b2f761be7|3b93e446cd844bf8
+gen k4 s0 n2 a3 seed3|0|4808ec8232347700|2abe73198d33dc90
+gen k4 s0 n2 a4 seed1|0|d3b151712bc4ba89|16aee37e6b2f56a7
+gen k4 s0 n2 a4 seed2|0|8f8a0d8b2f761be7|3b93e446cd844bf8
+gen k4 s0 n2 a4 seed3|0|85db9755e14c9631|952c398b81cee5e3
+gen k4 s0 n3 a0 seed1|0|e555b700b6e77565|2a8f7550ef35a385
+gen k4 s0 n3 a0 seed2|0|c91c1a327fce6ac0|ac4ad30517fc4247
+gen k4 s0 n3 a0 seed3|0|296c38c41692e2bd|ecc2c7e4d540b94a
+gen k4 s0 n3 a1 seed1|0|6782479c5090d616|123e885b649f0feb
+gen k4 s0 n3 a1 seed2|0|cab21b72693dff68|22b8d73d8bf3c59f
+gen k4 s0 n3 a1 seed3|0|88e0a3d7ceb3ac49|e492b9f94e10a250
+gen k4 s0 n3 a2 seed1|0|6782479c5090d616|123e885b649f0feb
+gen k4 s0 n3 a2 seed2|0|7a2c0333da1551dd|80b972f514ec9508
+gen k4 s0 n3 a2 seed3|0|c91c1a327fce6ac0|a962ebc6527ad177
+gen k4 s0 n3 a3 seed1|0|6782479c5090d616|123e885b649f0feb
+gen k4 s0 n3 a3 seed2|0|3938a8e84dcfa655|b362371a1cce1bac
+gen k4 s0 n3 a3 seed3|0|b608db51b66fa051|6655f5a7f9afc1a8
+gen k4 s0 n3 a4 seed1|0|cda4e0c1abd27671|ac19dc599b5f1377
+gen k4 s0 n3 a4 seed2|0|3938a8e84dcfa655|b362371a1cce1bac
+gen k4 s0 n3 a4 seed3|0|b3e6f58792772d18|0b19fb44037123a9
+gen k4 s0 n4 a0 seed1|0|43fddc7b58686876|2a44b3d9eee11f01
+gen k4 s0 n4 a0 seed2|0|e3fd6dddff8ea73a|76fb0c34cc889bdc
+gen k4 s0 n4 a0 seed3|0|a618a0c58b98a276|574e342103cbc324
+gen k4 s0 n4 a1 seed1|0|b1c77974d033e43f|0c9089a29a00dd4a
+gen k4 s0 n4 a1 seed2|0|2c8ab6c68a300cc4|70f7b10c05eef84a
+gen k4 s0 n4 a1 seed3|0|a2f94500b9d5acd4|0938fe7e4eb9ac2e
+gen k4 s0 n4 a2 seed1|0|3fca6b5a90e26209|7a7b160e1093f39b
+gen k4 s0 n4 a2 seed2|0|a86e869a5f1460db|15bbf6bdcd77ba27
+gen k4 s0 n4 a2 seed3|0|79c04876c9636e8f|65424b80fce8131a
+gen k4 s0 n4 a3 seed1|0|4bf11ed3835c2a0b|691a880e06b869a1
+gen k4 s0 n4 a3 seed2|0|2c8ab6c68a300cc4|70f7b10c05eef84a
+gen k4 s0 n4 a3 seed3|0|5802438391fd6153|129bacc04c7335dd
+gen k4 s0 n4 a4 seed1|0|36ffa33cd946581c|064d9b19dd7f160d
+gen k4 s0 n4 a4 seed2|0|448dc071532a22d8|b16b226d21703750
+gen k4 s0 n4 a4 seed3|0|3dad84bfe3d4ae9c|40138c994b2ce392
+gen k4 s0 n5 a0 seed1|0|3c169f1b71047776|2a35057de0fec490
+gen k4 s0 n5 a0 seed2|0|a20ccc67db74f309|6352d455ed07f919
+gen k4 s0 n5 a0 seed3|0|3e81a8e47c67f00d|b39f59b7c5766879
+gen k4 s0 n5 a1 seed1|0|7a8af28f37948efc|5b60b0ddbddfdafd
+gen k4 s0 n5 a1 seed2|0|afd42f6383daead9|d3cdef35c344e065
+gen k4 s0 n5 a1 seed3|0|8aa0e78dcb376bd8|f0c369d608e3b47e
+gen k4 s0 n5 a2 seed1|0|381fb1366b5c53d2|7badec6730643bc0
+gen k4 s0 n5 a2 seed2|0|5b9e65159642931c|4b7502d89aee3466
+gen k4 s0 n5 a2 seed3|0|b05085ec8552c326|621b13cd3fca90f1
+gen k4 s0 n5 a3 seed1|0|2be58a41ca7ef866|a683eae4b9573d2b
+gen k4 s0 n5 a3 seed2|0|3e4133be433f5a22|2bfd499984755898
+gen k4 s0 n5 a3 seed3|0|7f6d254a9de31b06|262ac1b340ccac48
+gen k4 s0 n5 a4 seed1|0|afa1682818d9317a|14eaa936dff90bb1
+gen k4 s0 n5 a4 seed2|0|1483721a8ed55bd1|b1bc0efc56ef2685
+gen k4 s0 n5 a4 seed3|0|ab8b018912923229|780fe507f42d6942
+gen k4 s0 n6 a0 seed1|0|b8028b2a12c133bf|7662385ef1917a39
+gen k4 s0 n6 a0 seed2|0|c1ea3ee00bbe9f3a|3464dcc0f8e5f194
+gen k4 s0 n6 a0 seed3|0|6a8a54a3100777da|aab8d4f2b5f16413
+gen k4 s0 n6 a1 seed1|0|fa58247d25121ffc|31deded1f3645677
+gen k4 s0 n6 a1 seed2|0|e5444208db19d2aa|bcf0a04fa3e6d794
+gen k4 s0 n6 a1 seed3|0|f346aad98e73bf61|211129459470bfa9
+gen k4 s0 n6 a2 seed1|0|d3eec6f7eef0a777|f88af7c97918d980
+gen k4 s0 n6 a2 seed2|0|b64dcac2313a0575|e27a214f933608b9
+gen k4 s0 n6 a2 seed3|0|c3f2906c304849ab|28a66933af5d6ef4
+gen k4 s0 n6 a3 seed1|0|e710788f0f11f4a1|7760bfe2b1883b2c
+gen k4 s0 n6 a3 seed2|0|6abe703621b98a8c|0a1e14859c8ceb79
+gen k4 s0 n6 a3 seed3|0|04da58895949e4f3|5d0c212145d799af
+gen k4 s0 n6 a4 seed1|0|3349b20a9c9185bd|63fdbeb4ca54b2f3
+gen k4 s0 n6 a4 seed2|0|a3c3fd7024a9c6f6|32e84214282ac41a
+gen k4 s0 n6 a4 seed3|0|15aef2f485b0f4f0|4a01c4bca830d330
+gen k4 s0 n8 a0 seed1|0|d92a05d6db3ed5dc|194bc56f12ab6c10
+gen k4 s0 n8 a0 seed2|0|1931d2c657f273a8|9d6bd8560ea6c159
+gen k4 s0 n8 a0 seed3|0|666550b9c2905fb7|dfa06e465066004b
+gen k4 s0 n8 a1 seed1|0|157770a4ee1bdbe4|601ac6f09ba37bd4
+gen k4 s0 n8 a1 seed2|0|123590579e9f49b1|0d58ab510c59272a
+gen k4 s0 n8 a1 seed3|0|ac29a2411c17b925|708ef6c626e33a33
+gen k4 s0 n8 a2 seed1|0|2b7f613a26ee44ee|1577aa286066c583
+gen k4 s0 n8 a2 seed2|0|6c6b9fdef9d768b1|9a63f0c7e9b910cb
+gen k4 s0 n8 a2 seed3|0|7dbf470f6359a391|a6d0811b1f4de3e3
+gen k4 s0 n8 a3 seed1|0|ad4a8f459d5eb99e|e007b296910b3135
+gen k4 s0 n8 a3 seed2|0|8253d14c65aca48c|2390907d38df148d
+gen k4 s0 n8 a3 seed3|0|8f7edbe337b0ec0f|dc3e1ffc657952a4
+gen k4 s0 n8 a4 seed1|0|a5e501ba4b94a355|14181285b6400c94
+gen k4 s0 n8 a4 seed2|0|783f40f95fd01411|062a59111ed6a934
+gen k4 s0 n8 a4 seed3|0|375ac6f128327576|5f2483454a084a74
+gen k4 s0 n12 a0 seed1|0|9e9e56f95e8133c3|dde9c4e98988e796
+gen k4 s0 n12 a0 seed2|0|b238b34be32dd581|475ee41c89c6563c
+gen k4 s0 n12 a0 seed3|0|e7d100cf557a1877|082c8b41dff30c2c
+gen k4 s0 n12 a1 seed1|0|a229ed6bb5bd98ff|4e2e0449c6d8dd0c
+gen k4 s0 n12 a1 seed2|0|5cd3c0198d982ad6|042ab55cb04d0ef0
+gen k4 s0 n12 a1 seed3|0|43eddef86d57ab7d|7ac33ac7da263ec1
+gen k4 s0 n12 a2 seed1|0|cf5feb8481403216|b825845730bfbfd7
+gen k4 s0 n12 a2 seed2|0|75b296a5d5376ad6|735220689fb795eb
+gen k4 s0 n12 a2 seed3|0|f78a837155d4c6ac|42da5e5f1b49ee3f
+gen k4 s0 n12 a3 seed1|0|9973e92cce065cdd|5c75919f3557a57a
+gen k4 s0 n12 a3 seed2|0|014bf436d9e1ec87|3c042408b7b2a2ad
+gen k4 s0 n12 a3 seed3|0|d7f5ddb5a25ffd54|9deb4d7af51b6a6d
+gen k4 s0 n12 a4 seed1|0|13b6849554de5666|b843f0053455c81b
+gen k4 s0 n12 a4 seed2|0|f75133ad22bbb6fe|ae5e34f989c4f72c
+gen k4 s0 n12 a4 seed3|0|fd7454793ee2168f|085785899ab7a640
+classic k4 s0 seed1|0|2b7f613a26ee44ee|baa1dc46b16b458c
+perchord k4 s0 seed1|0|2b7f613a26ee44ee|7650c4c03a63dbc4
+classic k4 s0 seed2|0|6c6b9fdef9d768b1|a4ff3948d168b6a3
+perchord k4 s0 seed2|0|6c6b9fdef9d768b1|2192082f07a0858c
+classic k4 s0 seed3|0|7dbf470f6359a391|f1b07be14a7c232f
+perchord k4 s0 seed3|0|7dbf470f6359a391|44f492e65461d7ed
+anchor4 k4 s0 seed1|0|45f5e06eb5b5e0d9|4f30ef46b848e12d
+anchor1 k4 s0 seed1|0|1f4c3da2d573b13f|bcc316abdd06af35
+anchor4 k4 s0 seed2|0|8509aed180da432d|3670a782cb165901
+anchor1 k4 s0 seed2|0|93a08d6ef66b5b42|f2b3dfac8d23cb47
+anchor4 k4 s0 seed3|0|37ccef8acadce784|03fc376157f256ab
+anchor1 k4 s0 seed3|0|4e171e651a20400a|4aec3bcd66af3991
+preset0 k4 s0|0|ee508d7b5bbf1c37|01b4baa01c0b4fe4
+preset1 k4 s0|0|8e1cc2798de0f403|25a926c3b7a2a62b
+preset2 k4 s0|0|776d762aa36a7943|88f45c911a1dfd4b
+preset3 k4 s0|0|296c38c41692e2bd|6546ab5acae84907
+preset4 k4 s0|0|b3065c63727ac7a1|0cca9e90e745a924
+preset5 k4 s0|0|1bbdfd9704a93fa3|0517c2aa977f8e6b
+preset6 k4 s0|0|9b2109b9d44e041b|edf6d1104083c318
+gen k5 s0 n1 a0 seed1|0|d90bbcd6af23681c|14ec46eca7b6dff7
+gen k5 s0 n1 a0 seed2|0|6ece976f78f82f71|06ddd68ace84c8d8
+gen k5 s0 n1 a0 seed3|0|6ece976f78f82f71|cf99a2ec8071244d
+gen k5 s0 n1 a1 seed1|0|d90bbcd6af23681c|14ec46eca7b6dff7
+gen k5 s0 n1 a1 seed2|0|6ece976f78f82f71|06ddd68ace84c8d8
+gen k5 s0 n1 a1 seed3|0|6ece976f78f82f71|cf99a2ec8071244d
+gen k5 s0 n1 a2 seed1|0|6ece976f78f82f71|4019770b8c8e7cbb
+gen k5 s0 n1 a2 seed2|0|6ece976f78f82f71|06ddd68ace84c8d8
+gen k5 s0 n1 a2 seed3|0|6ece976f78f82f71|cf99a2ec8071244d
+gen k5 s0 n1 a3 seed1|0|6ece976f78f82f71|4019770b8c8e7cbb
+gen k5 s0 n1 a3 seed2|0|6ece976f78f82f71|06ddd68ace84c8d8
+gen k5 s0 n1 a3 seed3|0|6ece976f78f82f71|cf99a2ec8071244d
+gen k5 s0 n1 a4 seed1|0|6ece976f78f82f71|4019770b8c8e7cbb
+gen k5 s0 n1 a4 seed2|0|6ece976f78f82f71|06ddd68ace84c8d8
+gen k5 s0 n1 a4 seed3|0|6ece976f78f82f71|cf99a2ec8071244d
+gen k5 s0 n2 a0 seed1|0|9a2a99f0dd5f0226|435daa8ac25e3944
+gen k5 s0 n2 a0 seed2|0|11b4c0c29e722bdf|fa4081dfe937c03f
+gen k5 s0 n2 a0 seed3|0|5c02f3997a04f948|daae5d68626ac902
+gen k5 s0 n2 a1 seed1|0|e3e0a6ef5d70bb74|dd37d1085c85fc5e
+gen k5 s0 n2 a1 seed2|0|11b4c0c29e722bdf|fa4081dfe937c03f
+gen k5 s0 n2 a1 seed3|0|6f41521a9a7dc351|785cbfcd6457a79b
+gen k5 s0 n2 a2 seed1|0|e3e0a6ef5d70bb74|dd37d1085c85fc5e
+gen k5 s0 n2 a2 seed2|0|a38214a27743382f|16b62ec5b4b0ae80
+gen k5 s0 n2 a2 seed3|0|22de5f12453fc0a2|acc1835147ffcde1
+gen k5 s0 n2 a3 seed1|0|e3e0a6ef5d70bb74|dd37d1085c85fc5e
+gen k5 s0 n2 a3 seed2|0|a38214a27743382f|16b62ec5b4b0ae80
+gen k5 s0 n2 a3 seed3|0|5c02f3997a04f948|daae5d68626ac902
+gen k5 s0 n2 a4 seed1|0|f2df84ff7eccbc13|6a302d3a3d5aef33
+gen k5 s0 n2 a4 seed2|0|a38214a27743382f|16b62ec5b4b0ae80
+gen k5 s0 n2 a4 seed3|0|6f41521a9a7dc351|785cbfcd6457a79b
+gen k5 s0 n3 a0 seed1|0|d43b65198d6516ba|65eb1515fb3b3aaf
+gen k5 s0 n3 a0 seed2|0|c657c47fbb91e217|cf17544ee65faac2
+gen k5 s0 n3 a0 seed3|0|aac3515aedf769c8|1bc06e62ebfa46fa
+gen k5 s0 n3 a1 seed1|0|b41b9e2e7a6d5f61|f3719ef76b2f79bd
+gen k5 s0 n3 a1 seed2|0|2e9994b79a960cc9|1cebf606abc50eb1
+gen k5 s0 n3 a1 seed3|0|0fb2aab13dd7719c|f38016d90a9e2e17
+gen k5 s0 n3 a2 seed1|0|b41b9e2e7a6d5f61|f3719ef76b2f79bd
+gen k5 s0 n3 a2 seed2|0|3094e9e6f1bd1ac2|9e29ad91888cc048
+gen k5 s0 n3 a2 seed3|0|c657c47fbb91e217|e0944ab40f36add3
+gen k5 s0 n3 a3 seed1|0|b41b9e2e7a6d5f61|f3719ef76b2f79bd
+gen k5 s0 n3 a3 seed2|0|6cc7cce2cb826702|04d22bf7750b0204
+gen k5 s0 n3 a3 seed3|0|8f766c1c369da8ae|263a96a6bc1746b0
+gen k5 s0 n3 a4 seed1|0|ac86d7c7484191d2|68ca1be3018faadb
+gen k5 s0 n3 a4 seed2|0|6cc7cce2cb826702|04d22bf7750b0204
+gen k5 s0 n3 a4 seed3|0|4d2db4a1d611c893|ec9e578b0be1693d
+gen k5 s0 n4 a0 seed1|0|780965e6366006a2|0534aa53538980a9
+gen k5 s0 n4 a0 seed2|0|6b98fdb3456d36b8|2cf81519eae3e121
+gen k5 s0 n4 a0 seed3|0|4383f7fd960eb3b6|ffa42dc82784fe9a
+gen k5 s0 n4 a1 seed1|0|795edd30cf6cf181|11df53fe026e25dc
+gen k5 s0 n4 a1 seed2|0|13a9400043a4cf60|5664bc7355bf93df
+gen k5 s0 n4 a1 seed3|0|25c23bc46927c11a|efcedc7c8845ca8c
+gen k5 s0 n4 a2 seed1|0|2a7112a6321dd95b|86d1e95f02dbba9f
+gen k5 s0 n4 a2 seed2|0|462d15f82f6f6f45|d7a8750a55e92b87
+gen k5 s0 n4 a2 seed3|0|1ca8e6b49fb41dd5|23be751cf0792224
+gen k5 s0 n4 a3 seed1|0|1e4a5f2d3fa41159|9817475f0ca02b51
+gen k5 s0 n4 a3 seed2|0|13a9400043a4cf60|5664bc7355bf93df
+gen k5 s0 n4 a3 seed3|0|10cac1eb3f475d41|06b84e878b5a1c11
+gen k5 s0 n4 a4 seed1|0|20d1f7fadc9662b0|706981dbfcbf9a82
+gen k5 s0 n4 a4 seed2|0|824f3dd6c19583f4|32e155d6ed5bfb8e
+gen k5 s0 n4 a4 seed3|0|93a41b4d3c132f5c|f813064646111db9
+gen k5 s0 n5 a0 seed1|0|1a1abdada1125415|7f834c73000d7e49
+gen k5 s0 n5 a0 seed2|0|56690939c8e45fe8|bfd6042876f1b7a7
+gen k5 s0 n5 a0 seed3|0|c2ef7214764bdd4a|d01cc33f170f69dd
+gen k5 s0 n5 a1 seed1|0|868464e4b90d68c7|360f41de3bc9f6d5
+gen k5 s0 n5 a1 seed2|0|888dc239520f748e|683d0ec0635ee7cc
+gen k5 s0 n5 a1 seed3|0|342ec9acd7876973|2e0d22b8adaaa985
+gen k5 s0 n5 a2 seed1|0|2a30f7d542dfb15f|0e879df40d37757a
+gen k5 s0 n5 a2 seed2|0|7ed6e9d6a86c0f91|f2d714b9256cd19f
+gen k5 s0 n5 a2 seed3|0|0ac292c74109b248|b5d1635af58a23d3
+gen k5 s0 n5 a3 seed1|0|50a92c33a41c07a6|41811aefa900d086
+gen k5 s0 n5 a3 seed2|0|ff9751800bc9278d|23e8e65c90600edb
+gen k5 s0 n5 a3 seed3|0|0b8481f9d644dfb5|ab1c9e28abe97352
+gen k5 s0 n5 a4 seed1|0|3dce87ff466636a7|00cdacdd718c72fe
+gen k5 s0 n5 a4 seed2|0|2e0ec5648222bd62|9dbd78ffc5e1e49b
+gen k5 s0 n5 a4 seed3|0|a393973d91e4f557|2b66890b3c153f59
+gen k5 s0 n6 a0 seed1|0|a7774aaa0ddc7a2f|cd06cd4a21da00a5
+gen k5 s0 n6 a0 seed2|0|d79e333b28735d2e|bac677837a7003ca
+gen k5 s0 n6 a0 seed3|0|8ce444b158233e44|522cbd522895673b
+gen k5 s0 n6 a1 seed1|0|c91a81a443088c84|866c8f79d230103b
+gen k5 s0 n6 a1 seed2|0|e4eee0bfe23711b5|11b8a9875a842beb
+gen k5 s0 n6 a1 seed3|0|fb104006235eaa8d|4ee0f155edfde925
+gen k5 s0 n6 a2 seed1|0|c18a6d88b08391ff|acc58a71013a0ce6
+gen k5 s0 n6 a2 seed2|0|abb022b496f9fea1|2f4a50f6e3facd1d
+gen k5 s0 n6 a2 seed3|0|36cb0ab2fa32d765|ce7b640336722795
+gen k5 s0 n6 a3 seed1|0|0d454c41735bd8fb|37c14a30bedba3d5
+gen k5 s0 n6 a3 seed2|0|5695d534c34dd2cf|08fba2f3f2451f45
+gen k5 s0 n6 a3 seed3|0|5b36590740a25bef|89fa0d6ccd7a78af
+gen k5 s0 n6 a4 seed1|0|2ce0fabdea9baf51|7283a6897ce31dab
+gen k5 s0 n6 a4 seed2|0|df42a23b24edb545|6fe94dda99b98ad8
+gen k5 s0 n6 a4 seed3|0|4eeacab4bf8fbf44|82f153763751465c
+gen k5 s0 n8 a0 seed1|0|002b2e0b263613ea|296d608dd984d06f
+gen k5 s0 n8 a0 seed2|0|6f2c03bd646ba704|161fe85c8e8f446a
+gen k5 s0 n8 a0 seed3|0|674689f34cb7b307|6bf7440280afad1c
+gen k5 s0 n8 a1 seed1|0|15cc934cb3c95401|746c72cf5af590ee
+gen k5 s0 n8 a1 seed2|0|6a6dec89c3329325|86ab48436400a461
+gen k5 s0 n8 a1 seed3|0|d868350debcf653b|a28e0aa2e8f6e5df
+gen k5 s0 n8 a2 seed1|0|5140453738b0d712|a144a03cadd58ba7
+gen k5 s0 n8 a2 seed2|0|332ea1c71078cf25|6d19cb41e5b8a5fe
+gen k5 s0 n8 a2 seed3|0|fa1ba802a3003a8d|2805e12f647d4358
+gen k5 s0 n8 a3 seed1|0|78d7d156b162256a|45b3c87e8435ddba
+gen k5 s0 n8 a3 seed2|0|7108327f0c0ef752|52cadbe5d9be46ef
+gen k5 s0 n8 a3 seed3|0|2e4bde8be92c6bc5|2fb4977b38df7505
+gen k5 s0 n8 a4 seed1|0|8fbf4a82b77aa7f5|cea5d154e34e50ee
+gen k5 s0 n8 a4 seed2|0|00e69f7574ab7135|1a60cf19a2d07690
+gen k5 s0 n8 a4 seed3|0|a86a7272409ec864|7deab64112f56cc4
+gen k5 s0 n12 a0 seed1|0|8d9108f9c95e0439|7404c1bd07da05f8
+gen k5 s0 n12 a0 seed2|0|1c059f8b400c0783|043e9c5e4a129bc2
+gen k5 s0 n12 a0 seed3|0|173c5194a0c7bded|4be69dce076648d6
+gen k5 s0 n12 a1 seed1|0|6cc3f575419a97ad|f07c09b7848d8bc0
+gen k5 s0 n12 a1 seed2|0|92f5e08d330ec642|1c9aa9b124306e54
+gen k5 s0 n12 a1 seed3|0|8f6da26586ca52e5|fe4ae1fff484e079
+gen k5 s0 n12 a2 seed1|0|626ef30a93283cd4|ce4f8679b449e114
+gen k5 s0 n12 a2 seed2|0|135001046d44bc39|e3d0f01b005d9b1a
+gen k5 s0 n12 a2 seed3|0|8e0568c4c75d625e|e336eb23d947b9ba
+gen k5 s0 n12 a3 seed1|0|9bc92b7838bb2b2f|bc19b37832aac287
+gen k5 s0 n12 a3 seed2|0|ce632587eab8ce0d|3c8fb128b662fc63
+gen k5 s0 n12 a3 seed3|0|e969b98b4d2b2408|6b1587bfbbf0e99d
+gen k5 s0 n12 a4 seed1|0|41cfd568c0f53b0a|8718356387e2ccaf
+gen k5 s0 n12 a4 seed2|0|e66ea32eb84da016|bfd249ac3cd9e5e3
+gen k5 s0 n12 a4 seed3|0|60d3f6feeee87ebb|2d8398ee86274b71
+classic k5 s0 seed1|0|5140453738b0d712|92947bb954a563c6
+perchord k5 s0 seed1|0|5140453738b0d712|bf364921a861e5e3
+classic k5 s0 seed2|0|332ea1c71078cf25|3c7a83cec8eb4f35
+perchord k5 s0 seed2|0|332ea1c71078cf25|0ce767610ea5ebb7
+classic k5 s0 seed3|0|fa1ba802a3003a8d|976ac5c6fa340950
+perchord k5 s0 seed3|0|fa1ba802a3003a8d|fbaf6794b4f46454
+anchor4 k5 s0 seed1|0|13cd8aac0faa35b5|865bfb51670e245e
+anchor1 k5 s0 seed1|0|2acbc784e2e96b73|d55fc84baf6a2875
+anchor4 k5 s0 seed2|0|ee04acd0a87bf44d|f99f1c41f246f6e5
+anchor1 k5 s0 seed2|0|3ae2a0c42d446fee|cf738bcc40ce0c60
+anchor4 k5 s0 seed3|0|0ecfb6923a4e5d16|9e517498c720b58b
+anchor1 k5 s0 seed3|0|350e5a9c6e6b72ef|4bec03e3f419c981
+preset0 k5 s0|0|efd74d40eadc5369|01f96751de0e99e3
+preset1 k5 s0|0|2a72522a4ab5101d|fc697792e1f206a7
+preset2 k5 s0|0|49fa1ccded2c8edd|7316c91cdadf4487
+preset3 k5 s0|0|aac3515aedf769c8|bf850f220e8632cf
+preset4 k5 s0|0|f442c95f02aafd62|fdff9543565a0ad6
+preset5 k5 s0|0|6860e93dfaac271d|3dd6a9189dde15a7
+preset6 k5 s0|0|81a852bdb3829d71|293a62ecf3748f16
+gen k6 s0 n1 a0 seed1|0|8913a037b9a6cead|5bcc34bf92897367
+gen k6 s0 n1 a0 seed2|0|d803b7365f5fe790|a55cd4ab25e97c60
+gen k6 s0 n1 a0 seed3|0|d803b7365f5fe790|167990bf6b43b7bd
+gen k6 s0 n1 a1 seed1|0|8913a037b9a6cead|5bcc34bf92897367
+gen k6 s0 n1 a1 seed2|0|d803b7365f5fe790|a55cd4ab25e97c60
+gen k6 s0 n1 a1 seed3|0|d803b7365f5fe790|167990bf6b43b7bd
+gen k6 s0 n1 a2 seed1|0|d803b7365f5fe790|a55cd5ab25e97e13
+gen k6 s0 n1 a2 seed2|0|d803b7365f5fe790|a55cd4ab25e97c60
+gen k6 s0 n1 a2 seed3|0|d803b7365f5fe790|167990bf6b43b7bd
+gen k6 s0 n1 a3 seed1|0|d803b7365f5fe790|a55cd5ab25e97e13
+gen k6 s0 n1 a3 seed2|0|d803b7365f5fe790|a55cd4ab25e97c60
+gen k6 s0 n1 a3 seed3|0|d803b7365f5fe790|167990bf6b43b7bd
+gen k6 s0 n1 a4 seed1|0|d803b7365f5fe790|a55cd5ab25e97e13
+gen k6 s0 n1 a4 seed2|0|d803b7365f5fe790|a55cd4ab25e97c60
+gen k6 s0 n1 a4 seed3|0|d803b7365f5fe790|167990bf6b43b7bd
+gen k6 s0 n2 a0 seed1|0|4664dea5f931ce90|6dc248fa382fc07a
+gen k6 s0 n2 a0 seed2|0|0c32a9d6cf2ed163|23e25fe2001eebf1
+gen k6 s0 n2 a0 seed3|0|5cc61080b3743b94|c4e0d402336d2910
+gen k6 s0 n2 a1 seed1|0|d4ea5d2ad00bdf68|dda7eeea203eab48
+gen k6 s0 n2 a1 seed2|0|0c32a9d6cf2ed163|23e25fe2001eebf1
+gen k6 s0 n2 a1 seed3|0|d3de32d5f7867105|d0df5541be84368f
+gen k6 s0 n2 a2 seed1|0|d4ea5d2ad00bdf68|dda7eeea203eab48
+gen k6 s0 n2 a2 seed2|0|2eddc189ff33e1cb|625bf17184135a34
+gen k6 s0 n2 a2 seed3|0|088a6d90ee6a7296|e073bff8771f75b9
+gen k6 s0 n2 a3 seed1|0|d4ea5d2ad00bdf68|dda7eeea203eab48
+gen k6 s0 n2 a3 seed2|0|2eddc189ff33e1cb|625bf17184135a34
+gen k6 s0 n2 a3 seed3|0|5cc61080b3743b94|c4e0d402336d2910
+gen k6 s0 n2 a4 seed1|0|27d0d5308b361f49|9abdb8e4267c7e7f
+gen k6 s0 n2 a4 seed2|0|2eddc189ff33e1cb|625bf17184135a34
+gen k6 s0 n2 a4 seed3|0|d3de32d5f7867105|d0df5541be84368f
+gen k6 s0 n3 a0 seed1|0|4542ce3d86ee5803|30cc257ad84b193d
+gen k6 s0 n3 a0 seed2|0|68d9a3eb25b80fbe|d1c7e1669b9f78ba
+gen k6 s0 n3 a0 seed3|0|fcc5293538bbe2b3|8e4b07444a2fa5e4
+gen k6 s0 n3 a1 seed1|0|eefffb83b75c7ea8|377e4e3d48094b97
+gen k6 s0 n3 a1 seed2|0|e0e1e85cd7b9c13a|16163ba076f47c7b
+gen k6 s0 n3 a1 seed3|0|0f2eb8b8f7b91bdb|b4108d83f865ddfb
+gen k6 s0 n3 a2 seed1|0|eefffb83b75c7ea8|377e4e3d48094b97
+gen k6 s0 n3 a2 seed2|0|19e98cec7ffef6db|8a99967653051da8
+gen k6 s0 n3 a2 seed3|0|68d9a3eb25b80fbe|3885a8d591d15f38
+gen k6 s0 n3 a3 seed1|0|eefffb83b75c7ea8|377e4e3d48094b97
+gen k6 s0 n3 a3 seed2|0|367f1c8cb49abd8f|7966b44372d2217b
+gen k6 s0 n3 a3 seed3|0|d7d028ff5eaa6a4f|205cd7b5bbc86ff0
+gen k6 s0 n3 a4 seed1|0|99e9888aea7f86f7|ce6e2d083e5efe2a
+gen k6 s0 n3 a4 seed2|0|367f1c8cb49abd8f|7966b44372d2217b
+gen k6 s0 n3 a4 seed3|0|09b17b450d03269a|dba10e005f7a8281
+gen k6 s0 n4 a0 seed1|0|6753c63523569b3a|b030d12a9e6ffdc5
+gen k6 s0 n4 a0 seed2|0|230801f2a5c9198a|66d708999bcdfc4f
+gen k6 s0 n4 a0 seed3|0|f622e19a5cdb1fae|524a63a9bac5ee5c
+gen k6 s0 n4 a1 seed1|0|1827f66bda21e5fb|2827b2d57d55337e
+gen k6 s0 n4 a1 seed2|0|b21fe98ef7e61d48|ac87df0d0a8c4d10
+gen k6 s0 n4 a1 seed3|0|838b7b60693800d8|8a134f251103b522
+gen k6 s0 n4 a2 seed1|0|226b197bad3817ad|ccdbd612351e4013
+gen k6 s0 n4 a2 seed2|0|1707215663f702af|fd140082efce80f2
+gen k6 s0 n4 a2 seed3|0|b8cadc8b6f9de0df|dd816d2f0d28adca
+gen k6 s0 n4 a3 seed1|0|88e42e8bc0ef4e07|236d0c126622a61d
+gen k6 s0 n4 a3 seed2|0|b21fe98ef7e61d48|ac87df0d0a8c4d10
+gen k6 s0 n4 a3 seed3|0|1d99d103c1863f73|bbdd1575de7f2d05
+gen k6 s0 n4 a4 seed1|0|3ee1c82c330076b4|ebc9eb3df03e3305
+gen k6 s0 n4 a4 seed2|0|611c93fe3da2a454|df63202bd2403657
+gen k6 s0 n4 a4 seed3|0|9d1ed9631e6f76ac|c4e874c550fb37e6
+gen k6 s0 n5 a0 seed1|0|a16565ecf42758f0|f032c2cea52b6c79
+gen k6 s0 n5 a0 seed2|0|550d6f7c4dc6bc8f|164fb3aa1f921f80
+gen k6 s0 n5 a0 seed3|0|8b487933289ed233|abcf6b37204086de
+gen k6 s0 n5 a1 seed1|0|8f57fddcbb41513a|b015739752f68299
+gen k6 s0 n5 a1 seed2|0|a7f7aa6737e085c7|9d1ad85cc52758a8
+gen k6 s0 n5 a1 seed3|0|5cb95a30b61255c6|6a4da1898581f169
+gen k6 s0 n5 a2 seed1|0|5b1d56cc6ee839ac|6c83be7d65be2bec
+gen k6 s0 n5 a2 seed2|0|7b92537cd5c9a796|10faa1861fe7a4df
+gen k6 s0 n5 a2 seed3|0|42dd3691f2d8ac22|8a427dc506e1d523
+gen k6 s0 n5 a3 seed1|0|ce1e2548b80cfda6|688814c89de054b7
+gen k6 s0 n5 a3 seed2|0|391b56f1fcfb2b24|0d82025d3f04811d
+gen k6 s0 n5 a3 seed3|0|acdfa3094a340074|e3aef58ed2d436ef
+gen k6 s0 n5 a4 seed1|0|4711c6a26b032f84|325bf0939c3913de
+gen k6 s0 n5 a4 seed2|0|3bdd9f6ced283cb7|e181f0c4caf382c9
+gen k6 s0 n5 a4 seed3|0|fc12d8bc01ef3d39|abbd23dcce2d5092
+gen k6 s0 n6 a0 seed1|0|90f243154f43d883|12953b3f4057686e
+gen k6 s0 n6 a0 seed2|0|adea4c621b1a286e|120742c306c1985a
+gen k6 s0 n6 a0 seed3|0|a767084811dfa866|f044ebf3aaf4b48b
+gen k6 s0 n6 a1 seed1|0|201195f099248400|f11318da751679b3
+gen k6 s0 n6 a1 seed2|0|4967279db1abf104|91c0ec616eb6d328
+gen k6 s0 n6 a1 seed3|0|b621f7eefa225465|00427c3c62fadf49
+gen k6 s0 n6 a2 seed1|0|6d248a03a3b557db|c8a82e287834ed90
+gen k6 s0 n6 a2 seed2|0|c355d92054a1eb91|b113480304026378
+gen k6 s0 n6 a2 seed3|0|629e6171c7f902df|6a23b4c67deff340
+gen k6 s0 n6 a3 seed1|0|a49e1de3203de051|a7ed92bab549cd75
+gen k6 s0 n6 a3 seed2|0|dbf0ac5b81f3ee22|0a5f2b78b8410d0f
+gen k6 s0 n6 a3 seed3|0|010279af3b652663|e43058ac7d7c252e
+gen k6 s0 n6 a4 seed1|0|d0c142768b5b63c9|0858190492c00159
+gen k6 s0 n6 a4 seed2|0|ee7a4df001952b84|afaa29014ad5bfa0
+gen k6 s0 n6 a4 seed3|0|62e369d6d93e0de0|277da213059bfc56
+gen k6 s0 n8 a0 seed1|0|739cc091980a05b4|4f117574762a2a16
+gen k6 s0 n8 a0 seed2|0|c0f9721a2dfaded8|b7b3435f5b8d5ed7
+gen k6 s0 n8 a0 seed3|0|76b9e90852ef2ff7|d55cc5c11651bb68
+gen k6 s0 n8 a1 seed1|0|4c8af867ac856056|f5e4de22c9ebb37d
+gen k6 s0 n8 a1 seed2|0|9abb40ed6b642b01|00de7dd6badecb5b
+gen k6 s0 n8 a1 seed3|0|b4c5528aad419c3d|a6e29eae8644e5cf
+gen k6 s0 n8 a2 seed1|0|4d58198152ec385a|168b9313f70d10e5
+gen k6 s0 n8 a2 seed2|0|a5f706aa4506bbf5|1e4b726620732133
+gen k6 s0 n8 a2 seed3|0|2500a2e9510c90c9|823b8ed4842a985b
+gen k6 s0 n8 a3 seed1|0|e1e07b74e329c252|4e23c2acc9a7fff1
+gen k6 s0 n8 a3 seed2|0|706a0e08b8a004e4|17f6462d3d92f6b3
+gen k6 s0 n8 a3 seed3|0|5006c4363d4fd487|eb3864ad2e26e3ab
+gen k6 s0 n8 a4 seed1|0|3c4246a71ce61e7d|18452fc9ade16767
+gen k6 s0 n8 a4 seed2|0|3af34a537ba14fcd|9036ae05be5d929c
+gen k6 s0 n8 a4 seed3|0|f88a188b42aa9fc2|4b80af2d4c6b3b4a
+gen k6 s0 n12 a0 seed1|0|75408f40224aaca3|8fa79a4e39581a6a
+gen k6 s0 n12 a0 seed2|0|672cc9ef8ee60bf9|9f273372de0c5359
+gen k6 s0 n12 a0 seed3|0|67df2de3cf0c016b|bebeb9cd90922347
+gen k6 s0 n12 a1 seed1|0|21a1a36528af00f3|6815aa2c32977bb5
+gen k6 s0 n12 a1 seed2|0|8206c919381a2812|a3e2068cf84f9df2
+gen k6 s0 n12 a1 seed3|0|a330e5cd950cd321|7c759a58ccbc3eda
+gen k6 s0 n12 a2 seed1|0|860848a826240fe2|887f699b9c7809cf
+gen k6 s0 n12 a2 seed2|0|fe296cced0bc6f7c|cad815df9657916b
+gen k6 s0 n12 a2 seed3|0|be7fd49a00015fc8|b7a43ae4230165ce
+gen k6 s0 n12 a3 seed1|0|3a4007422c8b3a45|c13c4474616a53e9
+gen k6 s0 n12 a3 seed2|0|c890b74a39e397c3|ab950d02e8d4380f
+gen k6 s0 n12 a3 seed3|0|a102f853ef67969c|9ba3f007ebbf472d
+gen k6 s0 n12 a4 seed1|0|2f9ee4a457666302|ced8bf7a94fb8fc8
+gen k6 s0 n12 a4 seed2|0|fbbed8db484b963a|b473de52c79bfc7f
+gen k6 s0 n12 a4 seed3|0|9bd090d65644cc5f|0e4bfe7594282ae8
+classic k6 s0 seed1|0|4d58198152ec385a|a488ec18760b11b7
+perchord k6 s0 seed1|0|4d58198152ec385a|241be56c6bfb52ab
+classic k6 s0 seed2|0|a5f706aa4506bbf5|411695151be9da69
+perchord k6 s0 seed2|0|a5f706aa4506bbf5|cbec98a2459702bb
+classic k6 s0 seed3|0|2500a2e9510c90c9|79fca554503ffb3e
+perchord k6 s0 seed3|0|2500a2e9510c90c9|d6d36d09f0514d0a
+anchor4 k6 s0 seed1|0|eb8c8ba6735bf40d|193f963236c14573
+anchor1 k6 s0 seed1|0|63f1902232b025fb|e7739665c3511f64
+anchor4 k6 s0 seed2|0|310d9569d726614d|c8f337acd7a4cdac
+anchor1 k6 s0 seed2|0|a9715bd9bb7f67aa|92fbe9f5a9cdb3ab
+anchor4 k6 s0 seed3|0|7492f02c81b3bcec|f32c535f951d7adc
+anchor1 k6 s0 seed3|0|ba7f8463d12d3ce8|2f7cbeaad854ae4c
+preset0 k6 s0|0|3ce1aa141bd539cf|80d26cef033dd348
+preset1 k6 s0|0|df314636e0c1bd5b|5f8e1535b216b92f
+preset2 k6 s0|0|d5b525c3f7c19e3b|c989df3f9b24501b
+preset3 k6 s0|0|fcc5293538bbe2b3|1a5c9112f4dbc433
+preset4 k6 s0|0|a07a20809262a0df|03a5b39d99154df8
+preset5 k6 s0|0|48c8f5db8731e19b|4e01cd6e0eededbf
+preset6 k6 s0|0|23c9f9fcd944b317|aa7a8fc282b862d5
+gen k7 s0 n1 a0 seed1|0|4e67a9c20b7d45d2|11081aafd81c722b
+gen k7 s0 n1 a0 seed2|0|e42a845ad5520d27|e585aa1656a09cc4
+gen k7 s0 n1 a0 seed3|0|e42a845ad5520d27|cbb576afb0d6b681
+gen k7 s0 n1 a1 seed1|0|4e67a9c20b7d45d2|11081aafd81c722b
+gen k7 s0 n1 a1 seed2|0|e42a845ad5520d27|e585aa1656a09cc4
+gen k7 s0 n1 a1 seed3|0|e42a845ad5520d27|cbb576afb0d6b681
+gen k7 s0 n1 a2 seed1|0|e42a845ad5520d27|497b0d03726825d2
+gen k7 s0 n1 a2 seed2|0|e42a845ad5520d27|e585aa1656a09cc4
+gen k7 s0 n1 a2 seed3|0|e42a845ad5520d27|cbb576afb0d6b681
+gen k7 s0 n1 a3 seed1|0|e42a845ad5520d27|497b0d03726825d2
+gen k7 s0 n1 a3 seed2|0|e42a845ad5520d27|e585aa1656a09cc4
+gen k7 s0 n1 a3 seed3|0|e42a845ad5520d27|cbb576afb0d6b681
+gen k7 s0 n1 a4 seed1|0|e42a845ad5520d27|497b0d03726825d2
+gen k7 s0 n1 a4 seed2|0|e42a845ad5520d27|e585aa1656a09cc4
+gen k7 s0 n1 a4 seed3|0|e42a845ad5520d27|cbb576afb0d6b681
+gen k7 s0 n2 a0 seed1|0|bdb4e91e6512028a|6ddafd6f4f1a9f50
+gen k7 s0 n2 a0 seed2|0|3b41f82f6f47a177|0ad2424ffb95b533
+gen k7 s0 n2 a0 seed3|0|ca97aafbd2f822c8|c5345810414aa5a6
+gen k7 s0 n2 a1 seed1|0|52755e51b663e4f4|fb9a182b3369af5e
+gen k7 s0 n2 a1 seed2|0|3b41f82f6f47a177|0ad2424ffb95b533
+gen k7 s0 n2 a1 seed3|0|086a55cf821041f9|c0445df4003cbbb1
+gen k7 s0 n2 a2 seed1|0|52755e51b663e4f4|fb9a182b3369af5e
+gen k7 s0 n2 a2 seed2|0|1216cc04d03661af|47907d6c13a7fb34
+gen k7 s0 n2 a2 seed3|0|917316749e32ea22|28eb85dbcc1f3f31
+gen k7 s0 n2 a3 seed1|0|52755e51b663e4f4|fb9a182b3369af5e
+gen k7 s0 n2 a3 seed2|0|1216cc04d03661af|47907d6c13a7fb34
+gen k7 s0 n2 a3 seed3|0|ca97aafbd2f822c8|c5345810414aa5a6
+gen k7 s0 n2 a4 seed1|0|677924a120e5c0c7|cbe067fff7abdf33
+gen k7 s0 n2 a4 seed2|0|1216cc04d03661af|47907d6c13a7fb34
+gen k7 s0 n2 a4 seed3|0|086a55cf821041f9|c0445df4003cbbb1
+gen k7 s0 n3 a0 seed1|0|3503dac458e27f3c|5ddde1cd2fc72165
+gen k7 s0 n3 a0 seed2|0|ce1dce1cbe6f90f9|10d445ac387abca2
+gen k7 s0 n3 a0 seed3|0|2fda6bc92dda9546|30577fcd093e2682
+gen k7 s0 n3 a1 seed1|0|52ae73ff299486a7|68c7ad932b6f2413
+gen k7 s0 n3 a1 seed2|0|d94a981b762d20ab|e4be7154b3c8c462
+gen k7 s0 n3 a1 seed3|0|45f9d2fb6dec9e32|211b1dc3982dc073
+gen k7 s0 n3 a2 seed1|0|52ae73ff299486a7|68c7ad932b6f2413
+gen k7 s0 n3 a2 seed2|0|385af383f49ac9a4|e7efd8feccdc52db
+gen k7 s0 n3 a2 seed3|0|ce1dce1cbe6f90f9|1b659f3aee8c6e92
+gen k7 s0 n3 a3 seed1|0|52ae73ff299486a7|68c7ad932b6f2413
+gen k7 s0 n3 a3 seed2|0|0b2f52f62c5647c0|329e338b578fe9bc
+gen k7 s0 n3 a3 seed3|0|c12bf6a847e31848|98277443e7d68fa2
+gen k7 s0 n3 a4 seed1|0|329d2aae951d2adc|6a7f9a78095a4969
+gen k7 s0 n3 a4 seed2|0|0b2f52f62c5647c0|329e338b578fe9bc
+gen k7 s0 n3 a4 seed3|0|64df94785ee41551|407b83a30e9bd755
+gen k7 s0 n4 a0 seed1|0|c90e4afe37673c1a|c9dce42007a58ca1
+gen k7 s0 n4 a0 seed2|0|adb81f2f194c17f8|5ee2d6616e94e712
+gen k7 s0 n4 a0 seed3|0|ed7916d075b4d112|4e40d92feb534316
+gen k7 s0 n4 a1 seed1|0|3129d1ce4bf65e89|6d7ad30da3a812c4
+gen k7 s0 n4 a1 seed2|0|a82d3a67b02e517c|9dc1a0ee4d330424
+gen k7 s0 n4 a1 seed3|0|c69a229ddcb0a112|587ee26dba380b34
+gen k7 s0 n4 a2 seed1|0|9c72ae07ba89f383|a7f6f047a202ebf8
+gen k7 s0 n4 a2 seed2|0|6ddd3b8a544c1699|156cd28f7f650767
+gen k7 s0 n4 a2 seed3|0|5ec808307392ff15|555316744c997880
+gen k7 s0 n4 a3 seed1|0|904bfa8ec8102b81|48bc3f476c168743
+gen k7 s0 n4 a3 seed2|0|a82d3a67b02e517c|9dc1a0ee4d330424
+gen k7 s0 n4 a3 seed3|0|d5cd69d1f3bf9b89|4fe7bdf456875bd1
+gen k7 s0 n4 a4 seed1|0|c36ac7ee3cc44734|c95f0756da9feec2
+gen k7 s0 n4 a4 seed2|0|6b07ab6d5be9bd40|128f9eac0d4a31b9
+gen k7 s0 n4 a4 seed3|0|8d4dd66f30393344|cd7d35008963026c
+gen k7 s0 n5 a0 seed1|0|5f512a28168735af|4fb0ff41255ac665
+gen k7 s0 n5 a0 seed2|0|18bab9b148a72ca2|0fb29e10fd3ad68c
+gen k7 s0 n5 a0 seed3|0|f3d8af838c093668|a2ce5066688a87c4
+gen k7 s0 n5 a1 seed1|0|71d2376ecc7dd6cd|e9123d3074d94d74
+gen k7 s0 n5 a1 seed2|0|ca001b1ab0e2712c|afb10f4e86950200
+gen k7 s0 n5 a1 seed3|0|81422660bac5b959|655aa6fec62bd1e1
+gen k7 s0 n5 a2 seed1|0|2272bdf777c0c639|5daadaf94510a9ab
+gen k7 s0 n5 a2 seed2|0|eded6c4ee1a7e627|283cb282dcd9eeec
+gen k7 s0 n5 a2 seed3|0|e3e42d1ba05a9338|740b394b6c29831a
+gen k7 s0 n5 a3 seed1|0|8cce7a21144f9e02|93fdc256b06e1590
+gen k7 s0 n5 a3 seed2|0|cc416e26575e0f27|f6e5fdeca33c5d6d
+gen k7 s0 n5 a3 seed3|0|a0ab8a1ecbb2dc0b|dcfa1be063725eca
+gen k7 s0 n5 a4 seed1|0|99f474e9253da3e1|b97ac75569238de7
+gen k7 s0 n5 a4 seed2|0|ffa5ad1ecff57790|7186d4ed33fdbcef
+gen k7 s0 n5 a4 seed3|0|cd1182b9e14d6163|98adbeb260a78c50
+gen k7 s0 n6 a0 seed1|0|dfcea839f1b0140f|5f0b0875fbf14923
+gen k7 s0 n6 a0 seed2|0|d24d5e1c293e4c9e|4b6aef057a001477
+gen k7 s0 n6 a0 seed3|0|0039fda22703c060|abb5abd3fbd46afb
+gen k7 s0 n6 a1 seed1|0|8cbc87c8e82c1a1c|4e8e56f01236ee43
+gen k7 s0 n6 a1 seed2|0|bbbafddd5b3caf83|f454bdd38ad6bc14
+gen k7 s0 n6 a1 seed3|0|15135fecff405651|6ad712b03ae281b5
+gen k7 s0 n6 a2 seed1|0|551b0e9ea1d96383|00e9e3d7514889b7
+gen k7 s0 n6 a2 seed2|0|ad810b9757040d35|88b3cdfa44f3abae
+gen k7 s0 n6 a2 seed3|0|979bef72752e5aa9|ec562c894e3ee2ce
+gen k7 s0 n6 a3 seed1|0|12d6e2b0a38ee0af|c1dc08acc1c61297
+gen k7 s0 n6 a3 seed2|0|b6b2de09435aef91|424004697a443f38
+gen k7 s0 n6 a3 seed3|0|9c8f86b6415a63af|fff12a38972f955c
+gen k7 s0 n6 a4 seed1|0|07b6e0b45f76064d|b3e5fb8fc1d7a969
+gen k7 s0 n6 a4 seed2|0|6a1328b73ee18fff|21dfced1bebedc2c
+gen k7 s0 n6 a4 seed3|0|09d78f977c4a678c|5748668f35b38488
+gen k7 s0 n8 a0 seed1|0|9fbc1c12edf599b2|852e3d1a61304edd
+gen k7 s0 n8 a0 seed2|0|97db908da1ff28f0|2cc5439946becc73
+gen k7 s0 n8 a0 seed3|0|9c0ce1d047271f4b|1df7f141e3ffce50
+gen k7 s0 n8 a1 seed1|0|f01a3649012334ff|4bce59a04511dff3
+gen k7 s0 n8 a1 seed2|0|b5a91de9f76561c9|72df3731d1d317f2
+gen k7 s0 n8 a1 seed3|0|f0eecbceb69aa607|2d7cec182b8bb364
+gen k7 s0 n8 a2 seed1|0|9063cb9c8be7ae8a|c6d217b9e44c29ff
+gen k7 s0 n8 a2 seed2|0|199142f2b794f89d|9e1fdf2ad53686a9
+gen k7 s0 n8 a2 seed3|0|a0f20496fab3b82d|25b566debe23f2d9
+gen k7 s0 n8 a3 seed1|0|e861cdb706b451fe|10e6ad6480ad9af9
+gen k7 s0 n8 a3 seed2|0|8ae8a5419955ccb2|7b6f0f4cfe4d50d8
+gen k7 s0 n8 a3 seed3|0|03ed645797aeaf51|fc27b348699fa9fb
+gen k7 s0 n8 a4 seed1|0|446086222db1674d|6140f6059cd736cf
+gen k7 s0 n8 a4 seed2|0|39f26b859c214b85|ab621edfb9e2eb4d
+gen k7 s0 n8 a4 seed3|0|d153bcb6a1ffe3b4|27e7d4187dcabf18
+gen k7 s0 n12 a0 seed1|0|ade6e1a4e0f71d65|5971767fac111b44
+gen k7 s0 n12 a0 seed2|0|74aac68f69fed2a3|d7814f2f65039bde
+gen k7 s0 n12 a0 seed3|0|b1498167bba1082d|30126e18f341c7c3
+gen k7 s0 n12 a1 seed1|0|52c4c2dd49adb05d|e7a6247a4f7471a5
+gen k7 s0 n12 a1 seed2|0|c990ee013f29996a|c4eed037b4cbf921
+gen k7 s0 n12 a1 seed3|0|30a1848e32bd0629|04c471f6c6c11c34
+gen k7 s0 n12 a2 seed1|0|d8660a087e455adc|726fee5f2e48f29f
+gen k7 s0 n12 a2 seed2|0|60959ed57c5e2ce3|30cf506f1902d66a
+gen k7 s0 n12 a2 seed3|0|20a09079a2ddf1e2|0b7de15ad2329c65
+gen k7 s0 n12 a3 seed1|0|2ee05992f6d09a4b|b896af3a66de900e
+gen k7 s0 n12 a3 seed2|0|94e3642abc77e6e9|32909dcc13a53e9c
+gen k7 s0 n12 a3 seed3|0|bf15552fece2498c|d8df082ed44734e4
+gen k7 s0 n12 a4 seed1|0|40a7d80322af62fe|f872e00c3ae7cc61
+gen k7 s0 n12 a4 seed2|0|3a60a19e2e24bbaa|36674269b7f9f8cc
+gen k7 s0 n12 a4 seed3|0|61f5bad8983b69ff|c32882ef4192a08f
+classic k7 s0 seed1|0|9063cb9c8be7ae8a|3991d5522a5569f0
+perchord k7 s0 seed1|0|9063cb9c8be7ae8a|0fcec36bbee536ab
+classic k7 s0 seed2|0|199142f2b794f89d|34ce34f70ebaa05a
+perchord k7 s0 seed2|0|199142f2b794f89d|1f1c20d8ffe9bc6b
+classic k7 s0 seed3|0|a0f20496fab3b82d|c649f5e14a96b37a
+perchord k7 s0 seed3|0|a0f20496fab3b82d|ca85a82dc4805718
+anchor4 k7 s0 seed1|0|d25c6ce15688e8a5|a40c5f4338f011e6
+anchor1 k7 s0 seed1|0|2565c2a77737848f|88ec9e897c4dfb1a
+anchor4 k7 s0 seed2|0|10fdcf406f8af04d|80b477099808fe92
+anchor1 k7 s0 seed2|0|73ff1ba507c265f6|bfa7584942c32131
+anchor4 k7 s0 seed3|0|3abc1e20437de312|6b89e58dbf4c522e
+anchor1 k7 s0 seed3|0|c223e6e062286eb9|823ac392f3ad4c6d
+preset0 k7 s0|0|01e95f8e70658eb5|9126ffa7e3f3fd32
+preset1 k7 s0|0|3f50213784cc15f1|dd80da962170fdbf
+preset2 k7 s0|0|f3765a06220b5f61|bdc64759089bf616
+preset3 k7 s0|0|2fda6bc92dda9546|40a19a6ab527790b
+preset4 k7 s0|0|ae5298978b8a7804|05e38c032577b34d
+preset5 k7 s0|0|cd526e3799cb6271|41d05ca3696b78ab
+preset6 k7 s0|0|94e4b2f733a0617d|8b7e3ac7497ec717
+gen k8 s0 n1 a0 seed1|0|539625c8333bf0b3|3add3ff943d7d113
+gen k8 s0 n1 a0 seed2|0|a2863cc6d8f50996|232e016511c81b37
+gen k8 s0 n1 a0 seed3|0|a2863cc6d8f50996|80224bf96b120019
+gen k8 s0 n1 a1 seed1|0|539625c8333bf0b3|3add3ff943d7d113
+gen k8 s0 n1 a1 seed2|0|a2863cc6d8f50996|232e016511c81b37
+gen k8 s0 n1 a1 seed3|0|a2863cc6d8f50996|80224bf96b120019
+gen k8 s0 n1 a2 seed1|0|a2863cc6d8f50996|c5235d4974b366f9
+gen k8 s0 n1 a2 seed2|0|a2863cc6d8f50996|232e016511c81b37
+gen k8 s0 n1 a2 seed3|0|a2863cc6d8f50996|80224bf96b120019
+gen k8 s0 n1 a3 seed1|0|a2863cc6d8f50996|c5235d4974b366f9
+gen k8 s0 n1 a3 seed2|0|a2863cc6d8f50996|232e016511c81b37
+gen k8 s0 n1 a3 seed3|0|a2863cc6d8f50996|80224bf96b120019
+gen k8 s0 n1 a4 seed1|0|a2863cc6d8f50996|c5235d4974b366f9
+gen k8 s0 n1 a4 seed2|0|a2863cc6d8f50996|232e016511c81b37
+gen k8 s0 n1 a4 seed3|0|a2863cc6d8f50996|80224bf96b120019
+gen k8 s0 n2 a0 seed1|0|fec3729c36bc80f0|be6e6d82f032ad0c
+gen k8 s0 n2 a0 seed2|0|c4913dcd0cb983c3|6e8ef9f5907bde83
+gen k8 s0 n2 a0 seed3|0|c5ab369747757c0c|895f5d1ef1a40478
+gen k8 s0 n2 a1 seed1|0|3dcd83416409b9e0|cef21ce0322db650
+gen k8 s0 n2 a1 seed2|0|c4913dcd0cb983c3|6e8ef9f5907bde83
+gen k8 s0 n2 a1 seed3|0|122f0c99fce85c55|69b348c3b1cca3d9
+gen k8 s0 n2 a2 seed1|0|3dcd83416409b9e0|cef21ce0322db650
+gen k8 s0 n2 a2 seed2|0|97c0e7a09331bc43|c0da8b83430f9e50
+gen k8 s0 n2 a2 seed3|0|716f93a7826bb30e|ebfaa12fb1af7846
+gen k8 s0 n2 a3 seed1|0|3dcd83416409b9e0|cef21ce0322db650
+gen k8 s0 n2 a3 seed2|0|97c0e7a09331bc43|c0da8b83430f9e50
+gen k8 s0 n2 a3 seed3|0|c5ab369747757c0c|895f5d1ef1a40478
+gen k8 s0 n2 a4 seed1|0|3b8d62a201f8b571|6b0be881d8b551cf
+gen k8 s0 n2 a4 seed2|0|97c0e7a09331bc43|c0da8b83430f9e50
+gen k8 s0 n2 a4 seed3|0|122f0c99fce85c55|69b348c3b1cca3d9
+gen k8 s0 n3 a0 seed1|0|3d5ddc76b621f15d|4175629bf7ad5509
+gen k8 s0 n3 a0 seed2|0|64ea858d00653320|014ade430abcc0ae
+gen k8 s0 n3 a0 seed3|0|1b9cb6581699f209|12d7a67014d6ac50
+gen k8 s0 n3 a1 seed1|0|e85bc0b7f6afe4c6|1d0ab4c62496690b
+gen k8 s0 n3 a1 seed2|0|6ae74f1eb5cb97d4|e7e223fc7604250c
+gen k8 s0 n3 a1 seed3|0|0943d6304869a531|ba861fa93d4f42f7
+gen k8 s0 n3 a2 seed1|0|e85bc0b7f6afe4c6|1d0ab4c62496690b
+gen k8 s0 n3 a2 seed2|0|15fa6e8e5aac1a3d|fe90137489ade0a0
+gen k8 s0 n3 a2 seed3|0|64ea858d00653320|248c2fb6051000b8
+gen k8 s0 n3 a3 seed1|0|e85bc0b7f6afe4c6|1d0ab4c62496690b
+gen k8 s0 n3 a3 seed2|0|ba122203f3eeb505|8e6400751fd8f990
+gen k8 s0 n3 a3 seed3|0|ff1622574827ab49|580bc2679d6ffeb8
+gen k8 s0 n3 a4 seed1|0|69734c1c2c693ed1|25cc85225d31002a
+gen k8 s0 n3 a4 seed2|0|ba122203f3eeb505|8e6400751fd8f990
+gen k8 s0 n3 a4 seed3|0|70428d1092a5e3a0|1063114c71f484a1
+gen k8 s0 n4 a0 seed1|0|a1e6551fadd4d39a|01eb21f8a1b7ddb9
+gen k8 s0 n4 a0 seed2|0|e88ffb1aa3a44be6|67ff4eaa887c5e6a
+gen k8 s0 n4 a0 seed3|0|496cc774e46e476a|d9d700f05260556c
+gen k8 s0 n4 a1 seed1|0|3a1e052556bb3ca7|04cd866886437492
+gen k8 s0 n4 a1 seed2|0|37222c42776b8ca4|286228c36cbd77fc
+gen k8 s0 n4 a1 seed3|0|c404d76876c01e5c|af4506726fdbb056
+gen k8 s0 n4 a2 seed1|0|cb24834a54da2691|e51ecc1ceac46ed3
+gen k8 s0 n4 a2 seed2|0|4ce321e3e1868c5f|d04d54ca2ef53f51
+gen k8 s0 n4 a2 seed3|0|999fe41bfdeb3303|f5602b2e1dea70f2
+gen k8 s0 n4 a3 seed1|0|d74b36c34753ee93|8a78f226a5da0dcd
+gen k8 s0 n4 a3 seed2|0|37222c42776b8ca4|286228c36cbd77fc
+gen k8 s0 n4 a3 seed3|0|2793040c452a5997|d6bb590f638a7035
+gen k8 s0 n4 a4 seed1|0|117d6b927156ebc0|f84ae60e39c741d8
+gen k8 s0 n4 a4 seed2|0|ef8aaf5e01bb3a68|8cf548f1d2b9c7c6
+gen k8 s0 n4 a4 seed3|0|084566b11c99807c|2e22147973e4b011
+gen k8 s0 n5 a0 seed1|0|ba0b1534d3517e2e|655642e8a15101b1
+gen k8 s0 n5 a0 seed2|0|790722f75313c6b9|714dd6571c1e8a6c
+gen k8 s0 n5 a0 seed3|0|3e6214a8c67c3e41|418e144082aad576
+gen k8 s0 n5 a1 seed1|0|560e11a11cdcf2cc|8fe6081d4e1f750e
+gen k8 s0 n5 a1 seed2|0|9e0071d54e681245|e6482a71de00feb0
+gen k8 s0 n5 a1 seed3|0|fc700573e4ed4e6c|526c77ba06184265
+gen k8 s0 n5 a2 seed1|0|581f03e77303ddea|f8a8ca32d0620718
+gen k8 s0 n5 a2 seed2|0|66b99584d9c00e24|4f3ac18afdc3aef0
+gen k8 s0 n5 a2 seed3|0|811ec58907739332|2ad60fc0bb2d7b3c
+gen k8 s0 n5 a3 seed1|0|b7f8cc7076ed67c6|d2d9a93c6673444d
+gen k8 s0 n5 a3 seed2|0|3de829a81c6534be|66c9f50e8d2498af
+gen k8 s0 n5 a3 seed3|0|f8788053bf4343ba|9a2024a6c243f5d7
+gen k8 s0 n5 a4 seed1|0|441373bd6f1ed3c2|84ed59cd92928b3d
+gen k8 s0 n5 a4 seed2|0|4fe99a88ba915fc5|3c8951a2651bdec1
+gen k8 s0 n5 a4 seed3|0|f865ff8f483fd085|e0611780a002eac2
+gen k8 s0 n6 a0 seed1|0|df1f201fab93ef3f|e2a84571b04d8087
+gen k8 s0 n6 a0 seed2|0|9a2e8909161efe0e|00500fd67cee82ee
+gen k8 s0 n6 a0 seed3|0|4e567307ce9394ee|bc561669e998885b
+gen k8 s0 n6 a1 seed1|0|f633020a9e358c5c|fcbd6a9cac333e30
+gen k8 s0 n6 a1 seed2|0|a7c085c6f9642ab6|c3fe1bc8c7d7c9b4
+gen k8 s0 n6 a1 seed3|0|9924b601bf7ac0f9|545b5e654f0a3959
+gen k8 s0 n6 a2 seed1|0|d684818507e09313|26910a17b2c0047a
+gen k8 s0 n6 a2 seed2|0|15664d8f21695375|61845cefe7152001
+gen k8 s0 n6 a2 seed3|0|79a731adea164057|5671edd20294f874
+gen k8 s0 n6 a3 seed1|0|82e737d20165ed55|a1e663f30e657ad2
+gen k8 s0 n6 a3 seed2|0|31adc0f84dc705e8|3ebce22684550edc
+gen k8 s0 n6 a3 seed3|0|4ce0221bacee03f7|bf7678cde4ae1393
+gen k8 s0 n6 a4 seed1|0|972fc98765cac771|ab55967b8f7df052
+gen k8 s0 n6 a4 seed2|0|a824b73c03857006|40c9fecd76329858
+gen k8 s0 n6 a4 seed3|0|c47c76d719e5ed18|26431e5adc62d0c6
+gen k8 s0 n8 a0 seed1|0|d73adf51ac8fe97c|d3745a20cd2dbe6e
+gen k8 s0 n8 a0 seed2|0|b918af417e45b79c|9ee36f5d1937f16b
+gen k8 s0 n8 a0 seed3|0|3fbaf31327890443|2f85efa45530795b
+gen k8 s0 n8 a1 seed1|0|dc0ab5fd83e6841c|74ce5168d159cd1d
+gen k8 s0 n8 a1 seed2|0|9bb88df53970b7cd|14bcb03cdd24d4e0
+gen k8 s0 n8 a1 seed3|0|599d7526e0ce248d|836fbf9b6734c10d
+gen k8 s0 n8 a2 seed1|0|990db9c80bf6a58a|070c3344571207a6
+gen k8 s0 n8 a2 seed2|0|9345bd877a233625|15a13715f3e200f6
+gen k8 s0 n8 a2 seed3|0|776533ef7c5cf471|318728992cc421ff
+gen k8 s0 n8 a3 seed1|0|5b0001eab82444aa|abaa5573efa3b881
+gen k8 s0 n8 a3 seed2|0|8f224867d2fc16d8|c71fad5b0df4b1b5
+gen k8 s0 n8 a3 seed3|0|88d564416dce3aef|79c55dcd26b9ed13
+gen k8 s0 n8 a4 seed1|0|082356627d24fde5|4949c40d9758b166
+gen k8 s0 n8 a4 seed2|0|fad1458f42d38081|40c40a2a3b2c7d87
+gen k8 s0 n8 a4 seed3|0|507f93c3f729da7e|72315d332efb842a
+gen k8 s0 n12 a0 seed1|0|eedb397067cb3a0b|d082c3326e2b7be2
+gen k8 s0 n12 a0 seed2|0|d1fe6c6aa4e08b05|1c15e7917598d2fe
+gen k8 s0 n12 a0 seed3|0|2e2522cb4f79a947|b90cb9f42ad6f564
+gen k8 s0 n12 a1 seed1|0|9bd3543ca3100987|ff65d55b49e88d86
+gen k8 s0 n12 a1 seed2|0|f011a807d4b2354a|72ac5ece20d7297e
+gen k8 s0 n12 a1 seed3|0|c254b1c09a8d0225|d15248bfbec969bf
+gen k8 s0 n12 a2 seed1|0|d70a9fe1fe0d15f6|39c3fd3c9739be68
+gen k8 s0 n12 a2 seed2|0|b2683d41c599a0fa|dfb0d28f2344bdd6
+gen k8 s0 n12 a2 seed3|0|5e7f09804a940458|39f9f86da704cf24
+gen k8 s0 n12 a3 seed1|0|728997cc78b7202d|0ad56494c4ffa27b
+gen k8 s0 n12 a3 seed2|0|6110a0cc547457c3|31c83d41b7827d25
+gen k8 s0 n12 a3 seed3|0|4832a4a96b1a581c|925ed05f9099b0da
+gen k8 s0 n12 a4 seed1|0|b1450ff566e67c36|b873bd62f9f8ff87
+gen k8 s0 n12 a4 seed2|0|c23d7d8d0cf62b1e|e8e0e61560f969a1
+gen k8 s0 n12 a4 seed3|0|7fd28e38ea224f37|a6c55bd97354a5b0
+classic k8 s0 seed1|0|990db9c80bf6a58a|2620b84c0eb3fdfd
+perchord k8 s0 seed1|0|990db9c80bf6a58a|7381a52a385e619b
+classic k8 s0 seed2|0|9345bd877a233625|194c913d8ea076a7
+perchord k8 s0 seed2|0|9345bd877a233625|0efa2f90f309737f
+classic k8 s0 seed3|0|776533ef7c5cf471|c19e9f09433daae0
+perchord k8 s0 seed3|0|776533ef7c5cf471|69588b3078e5d24a
+anchor4 k8 s0 seed1|0|6f3d86e6bc607c45|5ba96e3b7a1ad689
+anchor1 k8 s0 seed1|0|f9134595d8d2837f|51bb232712b36f70
+anchor4 k8 s0 seed2|0|8c46ae28d0f7efe1|d29c976fbd9e8418
+anchor1 k8 s0 seed2|0|73a771712d0e8272|7234798eebb617f3
+anchor4 k8 s0 seed3|0|e32c47134f8ccec8|81586a8e9512eb8d
+anchor1 k8 s0 seed3|0|e1cbb153d3598b02|85ee0959cd95d03c
+preset0 k8 s0|0|8dae6bcfad5c85ef|ea6253e0bc1d6f83
+preset1 k8 s0|0|cc7d869cef94077b|a189088b8dacb3ff
+preset2 k8 s0|0|f8158f219f02b91b|64f67df33abba7c9
+preset3 k8 s0|0|1b9cb6581699f209|13f22d1f02c94855
+preset4 k8 s0|0|6e7a735a3ff5afb9|594ccfa91c16be84
+preset5 k8 s0|0|43439bc5293518a3|8ceae9678283848b
+preset6 k8 s0|0|d70a76b3817a44af|0825aa93b002dc0d
+gen k9 s0 n1 a0 seed1|0|18ea2f52851267d8|f6ca1443d0ac4ff2
+gen k9 s0 n1 a0 seed2|0|c9fa1853df594ef5|a263a99e57505321
+gen k9 s0 n1 a0 seed3|0|c9fa1853df594ef5|921c9085667b84e5
+gen k9 s0 n1 a1 seed1|0|18ea2f52851267d8|f6ca1443d0ac4ff2
+gen k9 s0 n1 a1 seed2|0|c9fa1853df594ef5|a263a99e57505321
+gen k9 s0 n1 a1 seed3|0|c9fa1853df594ef5|921c9085667b84e5
+gen k9 s0 n1 a2 seed1|0|c9fa1853df594ef5|31faf7801ae5f99a
+gen k9 s0 n1 a2 seed2|0|c9fa1853df594ef5|a263a99e57505321
+gen k9 s0 n1 a2 seed3|0|c9fa1853df594ef5|921c9085667b84e5
+gen k9 s0 n1 a3 seed1|0|c9fa1853df594ef5|31faf7801ae5f99a
+gen k9 s0 n1 a3 seed2|0|c9fa1853df594ef5|a263a99e57505321
+gen k9 s0 n1 a3 seed3|0|c9fa1853df594ef5|921c9085667b84e5
+gen k9 s0 n1 a4 seed1|0|c9fa1853df594ef5|31faf7801ae5f99a
+gen k9 s0 n1 a4 seed2|0|c9fa1853df594ef5|a263a99e57505321
+gen k9 s0 n1 a4 seed3|0|c9fa1853df594ef5|921c9085667b84e5
+gen k9 s0 n2 a0 seed1|0|3161ba98efefa3ce|bb61f391214eeefa
+gen k9 s0 n2 a0 seed2|0|d37e2dbd3f9ebcaf|c0a9686d7141f8cf
+gen k9 s0 n2 a0 seed3|0|8d682cdc31ee9328|ba781bfefd691e1a
+gen k9 s0 n2 a1 seed1|0|1545e032155a5554|86b1be9335821bfc
+gen k9 s0 n2 a1 seed2|0|d37e2dbd3f9ebcaf|c0a9686d7141f8cf
+gen k9 s0 n2 a1 seed3|0|9a87a31e092c6d45|b3720eccc92ca64b
+gen k9 s0 n2 a2 seed1|0|1545e032155a5554|86b1be9335821bfc
+gen k9 s0 n2 a2 seed2|0|d4e74de52f2cd20f|fd08a24494d18eda
+gen k9 s0 n2 a2 seed3|0|54439854fd295a82|fb17f304e31d051c
+gen k9 s0 n2 a3 seed1|0|1545e032155a5554|86b1be9335821bfc
+gen k9 s0 n2 a3 seed2|0|d4e74de52f2cd20f|fd08a24494d18eda
+gen k9 s0 n2 a3 seed3|0|8d682cdc31ee9328|ba781bfefd691e1a
+gen k9 s0 n2 a4 seed1|0|f9b271efa81a66cb|614b2d6e72822987
+gen k9 s0 n2 a4 seed2|0|d4e74de52f2cd20f|fd08a24494d18eda
+gen k9 s0 n2 a4 seed3|0|9a87a31e092c6d45|b3720eccc92ca64b
+gen k9 s0 n3 a0 seed1|0|6a5f045e7ad3cffe|282596a0385ca1ad
+gen k9 s0 n3 a0 seed2|0|0754cb1f8bc5570b|e9a4302bbd56e527
+gen k9 s0 n3 a0 seed3|0|6577c33afdcfeba0|9c46768f7e288c4a
+gen k9 s0 n3 a1 seed1|0|dc740f2be14c166d|280d523c31b20daf
+gen k9 s0 n3 a1 seed2|0|d6a379f0424e9661|40f9642a109796ad
+gen k9 s0 n3 a1 seed3|0|1718929792da0ecc|04d50c317e973e57
+gen k9 s0 n3 a2 seed1|0|dc740f2be14c166d|280d523c31b20daf
+gen k9 s0 n3 a2 seed2|0|5644e21e317e6fee|e55f09236aee9334
+gen k9 s0 n3 a2 seed3|0|0754cb1f8bc5570b|6bcd219051cb534e
+gen k9 s0 n3 a3 seed1|0|dc740f2be14c166d|280d523c31b20daf
+gen k9 s0 n3 a3 seed2|0|0abdaddfe40d462e|6667dd90cb246780
+gen k9 s0 n3 a3 seed3|0|81c4db32409a4d8e|d34cbf667d0d9156
+gen k9 s0 n3 a4 seed1|0|08ceeccfa8e3c08e|08a59b3401aee282
+gen k9 s0 n3 a4 seed2|0|0abdaddfe40d462e|6667dd90cb246780
+gen k9 s0 n3 a4 seed3|0|53c06fd18e95d713|f208c2e93e06c5fd
+gen k9 s0 n4 a0 seed1|0|844dde0a67eda006|7b2e6316602728a0
+gen k9 s0 n4 a0 seed2|0|9fa86850cdffb390|6794c33c9eb873e2
+gen k9 s0 n4 a0 seed3|0|c01f4db93e398346|abe5e9e5ad52762a
+gen k9 s0 n4 a1 seed1|0|0cdaf3810e13bd95|4af6b771e7a45c0b
+gen k9 s0 n4 a1 seed2|0|317e0a6c8473a8d4|a8ab1795664aa428
+gen k9 s0 n4 a1 seed3|0|47efada42e6c529e|fbfe467cc9c694ec
+gen k9 s0 n4 a2 seed1|0|5e20e548b11388b7|fee01083d65b76df
+gen k9 s0 n4 a2 seed2|0|da5c7288d9a8cb45|52808bf6cbf2fd27
+gen k9 s0 n4 a2 seed3|0|50b8515228469aad|2fb047f814b0069c
+gen k9 s0 n4 a3 seed1|0|f7a7d0389d5c525d|cc4f4b95caca87a1
+gen k9 s0 n4 a3 seed2|0|317e0a6c8473a8d4|a8ab1795664aa428
+gen k9 s0 n4 a3 seed3|0|5c9ff05ec3d86b05|ed79aa8e419a5631
+gen k9 s0 n4 a4 seed1|0|b4fe21061324b7c4|5dae955248e49ba2
+gen k9 s0 n4 a4 seed2|0|1478d9da9d5f45c0|81276038822fa3d2
+gen k9 s0 n4 a4 seed3|0|8828475ce6b2df40|7794cb157f1bd6d1
+gen k9 s0 n5 a0 seed1|0|6ca5822be86f3ba9|083a68d1561db7c0
+gen k9 s0 n5 a0 seed2|0|4eac9b091315296c|11fea243b24e2acc
+gen k9 s0 n5 a0 seed3|0|de4b015d570657ae|cf4ec3085850ff9e
+gen k9 s0 n5 a1 seed1|0|092b79ef7a017ef3|e91c56279ea059f8
+gen k9 s0 n5 a1 seed2|0|97999f5f384655fe|defe6250f5d5feef
+gen k9 s0 n5 a1 seed3|0|20cfaba51a31e993|74feed9dfd045525
+gen k9 s0 n5 a2 seed1|0|8ba595bb2a808693|74ce99d16878f682
+gen k9 s0 n5 a2 seed2|0|d254dd6771e637d9|5391f96b7058aa77
+gen k9 s0 n5 a2 seed3|0|112dbd50e0ff7e5c|0a7a2310c1c18e5f
+gen k9 s0 n5 a3 seed1|0|d93a91f53a704fee|c96d5e631672a799
+gen k9 s0 n5 a3 seed2|0|95b9e62fef6a43fd|09277100d076d8c9
+gen k9 s0 n5 a3 seed3|0|d27e8a9924991d5d|ce4877eda5799d27
+gen k9 s0 n5 a4 seed1|0|779a0591269b7c6b|bd6464edbec602da
+gen k9 s0 n5 a4 seed2|0|3f95083fc338027a|063e80e924efe4c7
+gen k9 s0 n5 a4 seed3|0|1d511b38542719c3|58463b50f6413a4e
+gen k9 s0 n6 a0 seed1|0|3d30a344d55d9c53|934f93cea4874f17
+gen k9 s0 n6 a0 seed2|0|0e21c11cb9c065d2|04c3304810c50db3
+gen k9 s0 n6 a0 seed3|0|636b936e1158ee10|6571be14cd1f819b
+gen k9 s0 n6 a1 seed1|0|d0b65c22ceb3ab44|22452e1b4600184b
+gen k9 s0 n6 a1 seed2|0|694d0c9b03bc5f29|cde904cfbbb85b01
+gen k9 s0 n6 a1 seed3|0|6ff0202338b77d31|7bab38c4ba6b51d5
+gen k9 s0 n6 a2 seed1|0|81cf8b43e5dee3f7|ccee9eb50b0eb237
+gen k9 s0 n6 a2 seed2|0|86c400e5416e8ff1|d98c0c21cc3045ee
+gen k9 s0 n6 a2 seed3|0|60974d1ce684af41|15d6dcb37be0fdcf
+gen k9 s0 n6 a3 seed1|0|629f41ac4dfdf9d3|469202069e23dc78
+gen k9 s0 n6 a3 seed2|0|61e0c5b1a054dfdb|fcdc03ee7be03388
+gen k9 s0 n6 a3 seed3|0|e40a653918573d5f|5c6597f4d33c6f07
+gen k9 s0 n6 a4 seed1|0|3958f79401394179|8f802af4435a7990
+gen k9 s0 n6 a4 seed2|0|70a14431966b87f9|9de40753cb8d32c9
+gen k9 s0 n6 a4 seed3|0|84eaca62cfd431e8|6fa400426021c604
+gen k9 s0 n8 a0 seed1|0|ab8dfcac8bb55eb6|2c5a38f1893a157e
+gen k9 s0 n8 a0 seed2|0|25d2c8a889007ca0|f3174af150f08f87
+gen k9 s0 n8 a0 seed3|0|631e5366f964ddd3|af8fcf2412dde108
+gen k9 s0 n8 a1 seed1|0|ef39730d18f5e859|e54e39155a42f892
+gen k9 s0 n8 a1 seed2|0|0b29fe78cb6669d1|c3a45588acef561f
+gen k9 s0 n8 a1 seed3|0|e6ec2bc670ab0173|dff4ba9d66a6df45
+gen k9 s0 n8 a2 seed1|0|41d0ed60edd4c646|46999f6cc253bf66
+gen k9 s0 n8 a2 seed2|0|f2264081cc344831|657797e697db32d8
+gen k9 s0 n8 a2 seed3|0|442fa22c86f40805|3e452cf39ef410c3
+gen k9 s0 n8 a3 seed1|0|77eef6f4f4a0a08e|a8edc6d982fc153d
+gen k9 s0 n8 a3 seed2|0|d713516cfa5c3c1a|b2ff551c5cf0d3c7
+gen k9 s0 n8 a3 seed3|0|3d682019f6e488ed|b7e74ee012b87e81
+gen k9 s0 n8 a4 seed1|0|b0e5afbad604ed59|672a3ccd67d5176a
+gen k9 s0 n8 a4 seed2|0|672a03a4dfec88b9|697e4b0002811eb5
+gen k9 s0 n8 a4 seed3|0|774d4b2d74a36db0|4dd42bc2a2d1bdc0
+gen k9 s0 n12 a0 seed1|0|f8f9453bfe16aa2d|8fdb99cb79c75365
+gen k9 s0 n12 a0 seed2|0|24d9919ba33500eb|1b42f3c971e5b10e
+gen k9 s0 n12 a0 seed3|0|735c1f25fd8a5345|8bbb81fa78c4b984
+gen k9 s0 n12 a1 seed1|0|c065c98257298ae1|4ee604391b4aee96
+gen k9 s0 n12 a1 seed2|0|41e33442b0c8adc2|b18e2a9c22313a27
+gen k9 s0 n12 a1 seed3|0|d6edb2ce1b52246d|e2d7a458ad70a4f9
+gen k9 s0 n12 a2 seed1|0|356ee897b0bebd30|7ae9fa7710c3515f
+gen k9 s0 n12 a2 seed2|0|6bb7297b5c492695|6f576a16514782ca
+gen k9 s0 n12 a2 seed3|0|8587db57880e842a|52285b5a467b4c92
+gen k9 s0 n12 a3 seed1|0|49853712527e0cfb|4a91b79081ff71a6
+gen k9 s0 n12 a3 seed2|0|8d9e2c2f95755d35|f2e275c91f09ba59
+gen k9 s0 n12 a3 seed3|0|fc858bc930d6f42c|d0ea6dd1f6c9b076
+gen k9 s0 n12 a4 seed1|0|456f2562930295ae|0f0a35f555063763
+gen k9 s0 n12 a4 seed2|0|890a375ebf8675ba|d6c70ccd7880be9c
+gen k9 s0 n12 a4 seed3|0|39a6f4ceb19dc28f|b94e4047278ba900
+classic k9 s0 seed1|0|41d0ed60edd4c646|d878218e5dd4e781
+perchord k9 s0 seed1|0|41d0ed60edd4c646|de1fa55f54793453
+classic k9 s0 seed2|0|f2264081cc344831|0bc0ea5916a3fc0c
+perchord k9 s0 seed2|0|f2264081cc344831|3bb077e3cbd210ec
+classic k9 s0 seed3|0|442fa22c86f40805|3bfefcfdf1975bf4
+perchord k9 s0 seed3|0|442fa22c86f40805|7d88824b01c0de6f
+anchor4 k9 s0 seed1|0|619982c10d16855d|5f25fa310d81d395
+anchor1 k9 s0 seed1|0|19de6e4fc5350dff|25b1e7f55f59ff73
+anchor4 k9 s0 seed2|0|a8a0f0edcd9e1e1d|aebfc6f3dcedc766
+anchor1 k9 s0 seed2|0|b5fc28b4b960e09e|2963e99ec55cbde9
+anchor4 k9 s0 seed3|0|f4344a4ed70db8ae|580db30afabf841d
+anchor1 k9 s0 seed3|0|44b2dc401a6ee1ff|225a97303ed4ffb7
+preset0 k9 s0|0|5b3f016fa82c469d|c5cc1f999a022dab
+preset1 k9 s0|0|9670ea12ed135869|3945632c2a6e8ca3
+preset2 k9 s0|0|3ba19944862f9179|26828ae8067b5e65
+preset3 k9 s0|0|6577c33afdcfeba0|74b6d9c995382256
+preset4 k9 s0|0|0f80d3ac2100948e|44d73144feaaecce
+preset5 k9 s0|0|5eecd26f572d6d51|8d8a396667346de7
+preset6 k9 s0|0|8858368927202d4d|412afa0a867502ad
+gen k10 s0 n1 a0 seed1|0|c8f212b38f95ce69|3be95c7508b3d008
+gen k10 s0 n1 a0 seed2|0|332f381ac5c10714|acc63053231cfa1b
+gen k10 s0 n1 a0 seed3|0|332f381ac5c10714|1c8085d163db1dd5
+gen k10 s0 n1 a1 seed1|0|c8f212b38f95ce69|3be95c7508b3d008
+gen k10 s0 n1 a1 seed2|0|332f381ac5c10714|acc63053231cfa1b
+gen k10 s0 n1 a1 seed3|0|332f381ac5c10714|1c8085d163db1dd5
+gen k10 s0 n1 a2 seed1|0|332f381ac5c10714|a7a23d45aba6130d
+gen k10 s0 n1 a2 seed2|0|332f381ac5c10714|acc63053231cfa1b
+gen k10 s0 n1 a2 seed3|0|332f381ac5c10714|1c8085d163db1dd5
+gen k10 s0 n1 a3 seed1|0|332f381ac5c10714|a7a23d45aba6130d
+gen k10 s0 n1 a3 seed2|0|332f381ac5c10714|acc63053231cfa1b
+gen k10 s0 n1 a3 seed3|0|332f381ac5c10714|1c8085d163db1dd5
+gen k10 s0 n1 a4 seed1|0|332f381ac5c10714|a7a23d45aba6130d
+gen k10 s0 n1 a4 seed2|0|332f381ac5c10714|acc63053231cfa1b
+gen k10 s0 n1 a4 seed3|0|332f381ac5c10714|1c8085d163db1dd5
+gen k10 s0 n2 a0 seed1|0|03bf45f5c2151694|e9032a6c79e3d27c
+gen k10 s0 n2 a0 seed2|0|ee1e7539dd8ef95b|dab82b59b6e48d8d
+gen k10 s0 n2 a0 seed3|0|c4a421b189ab9c7c|0c00dc5b7845f7f4
+gen k10 s0 n2 a1 seed1|0|3cc66e5ba63fda50|6fedaabbd5c6b762
+gen k10 s0 n2 a1 seed2|0|ee1e7539dd8ef95b|dab82b59b6e48d8d
+gen k10 s0 n2 a1 seed3|0|41d92c4616f55bd9|3105ed0f3b9fbb8f
+gen k10 s0 n2 a2 seed1|0|3cc66e5ba63fda50|6fedaabbd5c6b762
+gen k10 s0 n2 a2 seed2|0|96b9d2bad567dcb3|baa83e23512929ba
+gen k10 s0 n2 a2 seed3|0|70687ec1c4a1d37e|af6d8051f2a28a36
+gen k10 s0 n2 a3 seed1|0|3cc66e5ba63fda50|6fedaabbd5c6b762
+gen k10 s0 n2 a3 seed2|0|96b9d2bad567dcb3|baa83e23512929ba
+gen k10 s0 n2 a3 seed3|0|c4a421b189ab9c7c|0c00dc5b7845f7f4
+gen k10 s0 n2 a4 seed1|0|95b1cea0aa8ff565|507c893bd280f99b
+gen k10 s0 n2 a4 seed2|0|96b9d2bad567dcb3|baa83e23512929ba
+gen k10 s0 n2 a4 seed3|0|41d92c4616f55bd9|3105ed0f3b9fbb8f
+gen k10 s0 n3 a0 seed1|0|1332237abe3e7c8b|da217967f8651261
+gen k10 s0 n3 a0 seed2|0|cc563a59f879df62|170deba0137a06ac
+gen k10 s0 n3 a0 seed3|0|3142ff1ec7aef7c3|4b6ace75c314e68c
+gen k10 s0 n3 a1 seed1|0|b94e4fc6f68b29e8|e28129d72fe02a4f
+gen k10 s0 n3 a1 seed2|0|1d945d03ad5a448a|f7a53e7044fb75de
+gen k10 s0 n3 a1 seed3|0|e4b883b68eaa5913|46e4ac2ea6382c4e
+gen k10 s0 n3 a2 seed1|0|b94e4fc6f68b29e8|e28129d72fe02a4f
+gen k10 s0 n3 a2 seed2|0|621b14f2c2520cb7|59baff84406d62c8
+gen k10 s0 n3 a2 seed3|0|cc563a59f879df62|01de0bd7d43570c8
+gen k10 s0 n3 a3 seed1|0|b94e4fc6f68b29e8|e28129d72fe02a4f
+gen k10 s0 n3 a3 seed2|0|00cd70cff3c968cf|8c4969f77ba99efc
+gen k10 s0 n3 a3 seed3|0|d4b001b2f3729057|4a1c9a238b18a670
+gen k10 s0 n3 a4 seed1|0|67d6ddc821cc457f|c8ed2f7521cc754d
+gen k10 s0 n3 a4 seed2|0|00cd70cff3c968cf|8c4969f77ba99efc
+gen k10 s0 n3 a4 seed3|0|893b70b533550012|b57656461946f285
+gen k10 s0 n4 a0 seed1|0|21df770ac23b980a|3e6f42b6c1a16411
+gen k10 s0 n4 a0 seed2|0|0038dbd441c09c26|6d60c60f6d9cac9e
+gen k10 s0 n4 a0 seed3|0|51095b548947c1f2|758929e608216294
+gen k10 s0 n4 a1 seed1|0|4bd7c90e59179557|dd7ee97edee2a96b
+gen k10 s0 n4 a1 seed2|0|cd75b09a1f653a88|0901fb86229acc7f
+gen k10 s0 n4 a1 seed3|0|584654e69e646e4c|ffe3adccdb5fe142
+gen k10 s0 n4 a2 seed1|0|561aec1e2c2dc709|031a56c449e0b6bf
+gen k10 s0 n4 a2 seed2|0|6a5764d0a8d99113|79e41354189599b2
+gen k10 s0 n4 a2 seed3|0|b148c4d59c078343|c3ae20b1971bf5d2
+gen k10 s0 n4 a3 seed1|0|62419f971ea78f0b|4556d32f3ebe23cd
+gen k10 s0 n4 a3 seed2|0|cd75b09a1f653a88|0901fb86229acc7f
+gen k10 s0 n4 a3 seed3|0|b0bdf067295dabb7|506cc5dfaf1b9dfd
+gen k10 s0 n4 a4 seed1|0|77e4705303311244|cb4591463d235ad8
+gen k10 s0 n4 a4 seed2|0|9fb046a91d3ea724|d297384b8f7acd7e
+gen k10 s0 n4 a4 seed3|0|f44c04cf25559524|d9557ec8ebb4418d
+gen k10 s0 n5 a0 seed1|0|d16a1b1954593050|6b8a0bd134277b48
+gen k10 s0 n5 a0 seed2|0|20b758e278aecc83|576f4c984cac52fc
+gen k10 s0 n5 a0 seed3|0|0dee56eda3537f07|820648105338bdb0
+gen k10 s0 n5 a1 seed1|0|e8758c5e07400372|5c8c5de249eb6727
+gen k10 s0 n5 a1 seed2|0|e1879726ae71d233|b581192d6c23cc5d
+gen k10 s0 n5 a1 seed3|0|b87ac0032d88564a|2d11fb973ba7f924
+gen k10 s0 n5 a2 seed1|0|33eb6dce47d21430|a12e809eea4a162e
+gen k10 s0 n5 a2 seed2|0|e53695a604fd4cea|e9506691aab555c0
+gen k10 s0 n5 a2 seed3|0|3db22fa182a6afe2|8e29295054891603
+gen k10 s0 n5 a3 seed1|0|9c9fcea72fb1e21e|ee216f68b39065b6
+gen k10 s0 n5 a3 seed2|0|3e7768b6497df750|03c67df9664af85f
+gen k10 s0 n5 a3 seed3|0|100f0868797ea638|6f191fa2b0f68294
+gen k10 s0 n5 a4 seed1|0|204ddda4444b8ee8|dde6e0c034e46328
+gen k10 s0 n5 a4 seed2|0|980da9a3421dce17|e3c0f162a73eb951
+gen k10 s0 n5 a4 seed3|0|b05354c085b4c511|0718ea5d539801c4
+gen k10 s0 n6 a0 seed1|0|3e18642cfd902ec7|dbb7aa25bdd0a56b
+gen k10 s0 n6 a0 seed2|0|0c259e2aa02b8196|451d57113088eb79
+gen k10 s0 n6 a0 seed3|0|0d34e9402bc1fd6e|50dab7e584b10b66
+gen k10 s0 n6 a1 seed1|0|b1891e48f446391c|72243045b54f76a3
+gen k10 s0 n6 a1 seed2|0|071eb231d26e1808|b8d6ab357aae5f0a
+gen k10 s0 n6 a1 seed3|0|c811e76a215308fd|a4bbbd6d06362366
+gen k10 s0 n6 a2 seed1|0|35b466eaf6735927|5166cfb9b76430e3
+gen k10 s0 n6 a2 seed2|0|fcf3d28a3a57a901|5f9077dee81c2057
+gen k10 s0 n6 a2 seed3|0|ca064e171473227f|fe2c7309bbb87cb7
+gen k10 s0 n6 a3 seed1|0|4c2ff2065788e5b5|463009e50919516c
+gen k10 s0 n6 a3 seed2|0|c0807772de1981a6|6b457811ac88eec8
+gen k10 s0 n6 a3 seed3|0|2eaadd68f4ae3f07|e70cbeda0f5f2c16
+gen k10 s0 n6 a4 seed1|0|3b7b5132f6416a25|cbf2863450737226
+gen k10 s0 n6 a4 seed2|0|d73bcdde25e7358c|1ff393a235bafa98
+gen k10 s0 n6 a4 seed3|0|d185042ea28820a0|946ba9c1496c35e3
+gen k10 s0 n8 a0 seed1|0|71db7796f5ecc138|9b35e429d914f320
+gen k10 s0 n8 a0 seed2|0|b99b5f0f4845f4f8|6ad5d45d2da10345
+gen k10 s0 n8 a0 seed3|0|aeb8be639cc8f823|62fcc960ed31e65a
+gen k10 s0 n8 a1 seed1|0|c221deb73d8ebdce|f449a1158109c598
+gen k10 s0 n8 a1 seed2|0|eb20539e01718409|0525de43d37f0c66
+gen k10 s0 n8 a1 seed3|0|8aa84ecff42d53a9|82d87ef0366df0e1
+gen k10 s0 n8 a2 seed1|0|5164b9595d4a7b5e|262d456c6763afcb
+gen k10 s0 n8 a2 seed2|0|6f6211725120f1e9|299ecf125708dcf0
+gen k10 s0 n8 a2 seed3|0|b755f42f81bc37f9|4511426ff5ec939b
+gen k10 s0 n8 a3 seed1|0|d1ee6cc40daeef12|fcbf4eadf522eac5
+gen k10 s0 n8 a3 seed2|0|9457aa873264f0b4|1df55e70d80ec863
+gen k10 s0 n8 a3 seed3|0|f141007a5d01a2e3|6746409bc93b36d6
+gen k10 s0 n8 a4 seed1|0|516cd84e015390e1|dffecaed06a59505
+gen k10 s0 n8 a4 seed2|0|437c7b6f419bb8bd|588091d37a69147b
+gen k10 s0 n8 a4 seed3|0|8d93faddd4ec1fee|c1106ce698255832
+gen k10 s0 n12 a0 seed1|0|87954d98b7507f97|aaaf79c228e817cd
+gen k10 s0 n12 a0 seed2|0|43ec8aa9023ad7c5|b8940c01bcd61b5a
+gen k10 s0 n12 a0 seed3|0|5e31f2ef5b4d97fb|1bb4240ef40e7c6c
+gen k10 s0 n12 a1 seed1|0|b53c55e07346318b|7185c61c6db3da1c
+gen k10 s0 n12 a1 seed2|0|da3040869fc55ace|eda1937e2012bb5e
+gen k10 s0 n12 a1 seed3|0|84a7bdf31de27ba1|2a1c84eb93ca31ef
+gen k10 s0 n12 a2 seed1|0|889054a9b9d51d7e|875e4616998f02dc
+gen k10 s0 n12 a2 seed2|0|f67bff1615bd9d1c|d2da24f1e4303371
+gen k10 s0 n12 a2 seed3|0|629db32f8ef2101c|317b8e7b4f0527dc
+gen k10 s0 n12 a3 seed1|0|ed7f43fcf14b7d99|fd6961e7d584be65
+gen k10 s0 n12 a3 seed2|0|90b0f6689d5a876f|fca043faa937c6a8
+gen k10 s0 n12 a3 seed3|0|00ee2779835eec98|c977853c7de8e6cc
+gen k10 s0 n12 a4 seed1|0|0a0abf79ad35089a|a8dbdceb36963bf8
+gen k10 s0 n12 a4 seed2|0|e9e7ea96483acff6|ced1b8970c463440
+gen k10 s0 n12 a4 seed3|0|09ac9b7ec591d7f3|286548b980bd1ba2
+classic k10 s0 seed1|0|5164b9595d4a7b5e|e7f00d42de8bc65f
+perchord k10 s0 seed1|0|5164b9595d4a7b5e|65d008336471784b
+classic k10 s0 seed2|0|6f6211725120f1e9|785fc3b30e090515
+perchord k10 s0 seed2|0|6f6211725120f1e9|f761586caadd7525
+classic k10 s0 seed3|0|b755f42f81bc37f9|293abcbcc9f8818c
+perchord k10 s0 seed3|0|b755f42f81bc37f9|59bb13914b13e0c1
+anchor4 k10 s0 seed1|0|958f605b8634c079|be9fb94076175e11
+anchor1 k10 s0 seed1|0|b4751484ee440ac3|a2fe22b6dfb30f7b
+anchor4 k10 s0 seed2|0|a80df9e01622f081|4e06ad7f3f375647
+anchor1 k10 s0 seed2|0|6a157dd3b144ec76|cbafd64687a9243b
+anchor4 k10 s0 seed3|0|d91782a39d371068|3811cbae27f03e4d
+anchor1 k10 s0 seed3|0|db34f81a85cc1c40|bbad48f822e69a40
+preset0 k10 s0|0|119b553f542fdf93|0e25bcb345f8b00c
+preset1 k10 s0|0|642642fadeb45827|a8527f6898b2fddf
+preset2 k10 s0|0|8aee0115456baed7|90449769b16c7299
+preset3 k10 s0|0|3142ff1ec7aef7c3|f7e2ef67d3f2754c
+preset4 k10 s0|0|5e4b9b81f25574af|9c550dd5c2b6eb38
+preset5 k10 s0|0|d7cc863126be69cf|a3de74150815d64b
+preset6 k10 s0|0|77d7d699ba623a7b|5c17920b2b90fef4
+gen k11 s0 n1 a0 seed1|0|8e441c3de168df8e|bc582dae0779ebd6
+gen k11 s0 n1 a0 seed2|0|3f54053f3bafc6ab|b79ff584536019d5
+gen k11 s0 n1 a0 seed3|0|3f54053f3bafc6ab|38085339aad308b1
+gen k11 s0 n1 a1 seed1|0|8e441c3de168df8e|bc582dae0779ebd6
+gen k11 s0 n1 a1 seed2|0|3f54053f3bafc6ab|b79ff584536019d5
+gen k11 s0 n1 a1 seed3|0|3f54053f3bafc6ab|38085339aad308b1
+gen k11 s0 n1 a2 seed1|0|3f54053f3bafc6ab|0e149d7e9bb432da
+gen k11 s0 n1 a2 seed2|0|3f54053f3bafc6ab|b79ff584536019d5
+gen k11 s0 n1 a2 seed3|0|3f54053f3bafc6ab|38085339aad308b1
+gen k11 s0 n1 a3 seed1|0|3f54053f3bafc6ab|0e149d7e9bb432da
+gen k11 s0 n1 a3 seed2|0|3f54053f3bafc6ab|b79ff584536019d5
+gen k11 s0 n1 a3 seed3|0|3f54053f3bafc6ab|38085339aad308b1
+gen k11 s0 n1 a4 seed1|0|3f54053f3bafc6ab|0e149d7e9bb432da
+gen k11 s0 n1 a4 seed2|0|3f54053f3bafc6ab|b79ff584536019d5
+gen k11 s0 n1 a4 seed3|0|3f54053f3bafc6ab|38085339aad308b1
+gen k11 s0 n2 a0 seed1|0|7b0f506e2df54a8e|d2fd8ec57a4bef4a
+gen k11 s0 n2 a0 seed2|0|f299773fef087447|49ec4dc5ec349f7b
+gen k11 s0 n2 a0 seed3|0|5d0a087f37ced8d8|a3c0c2ba1b6ac252
+gen k11 s0 n2 a1 seed1|0|e4e7bbd51b3a9b04|65190482e47f0a10
+gen k11 s0 n2 a1 seed2|0|f299773fef087447|49ec4dc5ec349f7b
+gen k11 s0 n2 a1 seed3|0|9adab352e6e39209|5f92a88b2196ca87
+gen k11 s0 n2 a2 seed1|0|e4e7bbd51b3a9b04|65190482e47f0a10
+gen k11 s0 n2 a2 seed2|0|a4892988350d17bf|fd0f59330ff8dd76
+gen k11 s0 n2 a2 seed3|0|23e373f803063a32|7bc456ca8cf64b70
+gen k11 s0 n2 a3 seed1|0|e4e7bbd51b3a9b04|65190482e47f0a10
+gen k11 s0 n2 a3 seed2|0|a4892988350d17bf|fd0f59330ff8dd76
+gen k11 s0 n2 a3 seed3|0|5d0a087f37ced8d8|a3c0c2ba1b6ac252
+gen k11 s0 n2 a4 seed1|0|f3e699e53c969ba3|b7eff36b75cab193
+gen k11 s0 n2 a4 seed2|0|a4892988350d17bf|fd0f59330ff8dd76
+gen k11 s0 n2 a4 seed3|0|9adab352e6e39209|5f92a88b2196ca87
+gen k11 s0 n3 a0 seed1|0|4f209e538d2288b4|61ecd5394334da55
+gen k11 s0 n3 a0 seed2|0|7dc9d2dd8e24ab8d|134cd194b13f165b
+gen k11 s0 n3 a0 seed3|0|606510541641dfda|081d67aa2dfaea92
+gen k11 s0 n3 a1 seed1|0|9fa30e828400dddf|15627b096081e1a5
+gen k11 s0 n3 a1 seed2|0|44053fd5129e426f|6bcc2407effd0781
+gen k11 s0 n3 a1 seed3|0|432aee068023a65e|1da6c7b9abe92392
+gen k11 s0 n3 a2 seed1|0|9fa30e828400dddf|15627b096081e1a5
+gen k11 s0 n3 a2 seed2|0|ccb9e9dc33ddc470|02f252df894f2b38
+gen k11 s0 n3 a2 seed3|0|7dc9d2dd8e24ab8d|86c18c31e422e16a
+gen k11 s0 n3 a3 seed1|0|9fa30e828400dddf|15627b096081e1a5
+gen k11 s0 n3 a3 seed2|0|5823ed7986c29ef8|c9fab7b2058f3cfc
+gen k11 s0 n3 a3 seed3|0|558aed0087261314|5037166cd83deab2
+gen k11 s0 n3 a4 seed1|0|4cb9ee3dc95d3454|ab150caf918ac659
+gen k11 s0 n3 a4 seed2|0|5823ed7986c29ef8|c9fab7b2058f3cfc
+gen k11 s0 n3 a4 seed3|0|518b10d5e868d4f5|b917354fc9c855a5
+gen k11 s0 n4 a0 seed1|0|3572e6f0fc1ffe86|319426851241f9f0
+gen k11 s0 n4 a0 seed2|0|22a738d1815ff8d4|435202df5d139382
+gen k11 s0 n4 a0 seed3|0|ac22f676214f0146|6fceb085dd051fae
+gen k11 s0 n4 a1 seed1|0|9a8521978e476e09|b5a86da3e71e2d3b
+gen k11 s0 n4 a1 seed2|0|f9b8bd2630719a50|625cd0a19d169c4d
+gen k11 s0 n4 a1 seed3|0|c9f076b163228462|3770cbf2a010bf6c
+gen k11 s0 n4 a2 seed1|0|c4a5b326a14c04bb|24dfd88fb47a2204
+gen k11 s0 n4 a2 seed2|0|acc668c8fce88bad|4f5d1cc770f9fe07
+gen k11 s0 n4 a2 seed3|0|b86a136a4b34c029|c902ed3f27d34c30
+gen k11 s0 n4 a3 seed1|0|b87effadaed23cb9|68b6360e3abf4575
+gen k11 s0 n4 a3 seed2|0|f9b8bd2630719a50|625cd0a19d169c4d
+gen k11 s0 n4 a3 seed3|0|150901d204eb3b59|3bcd9faa2dfc6441
+gen k11 s0 n4 a4 seed1|0|bb06987b4bc48e10|5caf41cd522f08ae
+gen k11 s0 n4 a4 seed2|0|335880bffe573bbc|bec94eb8bb53f7a2
+gen k11 s0 n4 a4 seed3|0|45680f44f68850b0|1aaa763ef9bf1b82
+gen k11 s0 n5 a0 seed1|0|be808b616460f763|8dc00ee9ab572dd5
+gen k11 s0 n5 a0 seed2|0|4ef77c932a0219be|e331bae41944c13a
+gen k11 s0 n5 a0 seed3|0|562671d014ccda44|cce6bb087985efb0
+gen k11 s0 n5 a1 seed1|0|049aecee9bd674b1|727ebb9fd4302b7c
+gen k11 s0 n5 a1 seed2|0|6927eabd8885c91c|d1e04120b3bc37e6
+gen k11 s0 n5 a1 seed3|0|14b47e4d4dca8f19|0ecd48621d593a34
+gen k11 s0 n5 a2 seed1|0|0ecfc041a05e1919|0d9cb97706377f10
+gen k11 s0 n5 a2 seed2|0|8a481e79ff8bb867|9984b520adbf3dc4
+gen k11 s0 n5 a2 seed3|0|b959b193b2820a78|89bbee69703ae6c7
+gen k11 s0 n5 a3 seed1|0|46213c0cb910705a|6fef7cce9183536d
+gen k11 s0 n5 a3 seed2|0|fdd25e1ead097cff|d82fedd1e273f005
+gen k11 s0 n5 a3 seed3|0|9463bfc1d7158d43|1f2508125c647623
+gen k11 s0 n5 a4 seed1|0|505ac8bcba163e21|0b4127d98fa104e3
+gen k11 s0 n5 a4 seed2|0|c4262b18e86bc18c|e362c789c8ab27ef
+gen k11 s0 n5 a4 seed3|0|6eb6d05c02ab8133|cc6f38de090820ba
+gen k11 s0 n6 a0 seed1|0|c01880ace348f3ab|b4f7542ae7c106fb
+gen k11 s0 n6 a0 seed2|0|87578f9ea26c998a|2c219a2fdcc85153
+gen k11 s0 n6 a0 seed3|0|ea9c773e19053784|abbc83db680d6624
+gen k11 s0 n6 a1 seed1|0|3fa94c76958b75c4|2bb27c78c8659520
+gen k11 s0 n6 a1 seed2|0|09c36ceeaddb7f83|825778bd88645346
+gen k11 s0 n6 a1 seed3|0|fa35144e7c2b33fd|d1f6eba5d6e89395
+gen k11 s0 n6 a2 seed1|0|8359a81bdabedc7b|4b7c70087909a14b
+gen k11 s0 n6 a2 seed2|0|e6dc18be435940c5|f48c197e2d923176
+gen k11 s0 n6 a2 seed3|0|2fc98d1c13215735|90a590f51093fa57
+gen k11 s0 n6 a3 seed1|0|c325ed6f83003bd7|57174c5ef311508a
+gen k11 s0 n6 a3 seed2|0|808f8863332ccfa9|81b0a4b66005e320
+gen k11 s0 n6 a3 seed3|0|f716aeb39ab7d89f|27aa01e8993b4efc
+gen k11 s0 n6 a4 seed1|0|4332d3f43fa07375|8900d6cdf1af7fa0
+gen k11 s0 n6 a4 seed2|0|7779090af625f37f|56389a597a6d2d27
+gen k11 s0 n6 a4 seed3|0|b5899d447bbf97dc|b9d4efdb39f23277
+gen k11 s0 n8 a0 seed1|0|5d55f1ba6521e186|3ebb5bf9b6e445f4
+gen k11 s0 n8 a0 seed2|0|3d5d6c72b40b836c|f1e87cb5de8c328f
+gen k11 s0 n8 a0 seed3|0|dc6fa145ca37df23|b183876e17fc46bc
+gen k11 s0 n8 a1 seed1|0|4d0fc99f87e343a3|b15dbedb04a25c78
+gen k11 s0 n8 a1 seed2|0|092ef84a9279c485|0d223995845e5c54
+gen k11 s0 n8 a1 seed3|0|b597490d91e648db|018aa99392c8e276
+gen k11 s0 n8 a2 seed1|0|b7b6f2c26f437f12|01c474eaa408c6cc
+gen k11 s0 n8 a2 seed2|0|b4cb339dae1b551d|10221545a5875cfa
+gen k11 s0 n8 a2 seed3|0|065ec8e833c7a135|4e87de7029f67741
+gen k11 s0 n8 a3 seed1|0|21be76287eb0558e|fa86273947109d0b
+gen k11 s0 n8 a3 seed2|0|221306ad694501fe|1dabdcf46fa123e1
+gen k11 s0 n8 a3 seed3|0|3f026c2cee12294d|99e9f8f979712c13
+gen k11 s0 n8 a4 seed1|0|6e1a77cd4e7c6e81|12e111c0f098e165
+gen k11 s0 n8 a4 seed2|0|e3d9aa9bfc618e15|46070caaf5aa95b9
+gen k11 s0 n8 a4 seed3|0|d9223746ba1af4d0|d05a7266f516dd16
+gen k11 s0 n12 a0 seed1|0|e8cf3da5f74c854d|e78b44eef8009513
+gen k11 s0 n12 a0 seed2|0|cf6d71525d46409f|a93ae2be24b1fe7b
+gen k11 s0 n12 a0 seed3|0|652a03275197f215|680064bd71f15e9c
+gen k11 s0 n12 a1 seed1|0|4635b296ff29ec59|25884d763fe878fb
+gen k11 s0 n12 a1 seed2|0|73aeddeafb0d723e|f86121e1ce3a563d
+gen k11 s0 n12 a1 seed3|0|d969fb8fb2c070a9|6a64e9533e1f33b4
+gen k11 s0 n12 a2 seed1|0|498de0d5e4a203ec|2b13d0d6a09c876f
+gen k11 s0 n12 a2 seed2|0|9ff9955ebfb43ee7|083c3b996201434b
+gen k11 s0 n12 a2 seed3|0|70022476ad7b2eca|71a8b165c40bf6ee
+gen k11 s0 n12 a3 seed1|0|0d7a153dec4dc2b3|017b004bd6370588
+gen k11 s0 n12 a3 seed2|0|82d29f50a4fc0075|ba717ed7ff8eac24
+gen k11 s0 n12 a3 seed3|0|231939c898b06660|e64234231506df8e
+gen k11 s0 n12 a4 seed1|0|ff8777d39ccf17c2|8955452a87fd4a7c
+gen k11 s0 n12 a4 seed2|0|f0046c0ca3d435fa|dde082eba159cd55
+gen k11 s0 n12 a4 seed3|0|69f9c199737fb3bb|da2cd255f0f5d7f8
+classic k11 s0 seed1|0|b7b6f2c26f437f12|30c84f15005cc624
+perchord k11 s0 seed1|0|b7b6f2c26f437f12|d7c2017fbf7a1117
+classic k11 s0 seed2|0|b4cb339dae1b551d|4e36193950f5b015
+perchord k11 s0 seed2|0|b4cb339dae1b551d|4715d75dc43548e9
+classic k11 s0 seed3|0|065ec8e833c7a135|32429b6df40fa7b6
+perchord k11 s0 seed3|0|065ec8e833c7a135|67e30ed34d1f42bd
+anchor4 k11 s0 seed1|0|93e7824321bc2311|b8e1f264bb4d6c16
+anchor1 k11 s0 seed1|0|b5a3b20dc8fc655b|dfe4c138421509bb
+anchor4 k11 s0 seed2|0|d8ee573cf55eab5d|3cc504e5801d1345
+anchor1 k11 s0 seed2|0|4c4b247508bf1baa|4e5b52541dd71e39
+anchor4 k11 s0 seed3|0|10381fcf98a56c22|a73e07b5f7239448
+anchor1 k11 s0 seed3|0|dbf60f50148213ad|5c27e73309ee131c
+preset0 k11 s0|0|ea42090a416749ed|f951edb285006802
+preset1 k11 s0|0|486ab0a60b183629|1191fbcf55175f8c
+preset2 k11 s0|0|9e605eff45f018e1|aefc9715c4d7ea6d
+preset3 k11 s0|0|606510541641dfda|d8e16165f3cef7a2
+preset4 k11 s0|0|31bd8107783e62b4|9652aca5a31ef65e
+preset5 k11 s0|0|904a4878e4fb0179|e52e7c96f4b56b1f
+preset6 k11 s0|0|25166c105d8b96ad|4afc37fe3be53ae6
+gen k0 s1 n1 a0 seed1|0|059977a892907752|f877235c3891244f
+gen k0 s1 n1 a0 seed2|0|bec6b40e6e74c8e0|bf1312957e08fdb3
+gen k0 s1 n1 a0 seed3|0|bec6b40e6e74c8e0|41da8752de0fc1c3
+gen k0 s1 n1 a1 seed1|0|059977a892907752|f877235c3891244f
+gen k0 s1 n1 a1 seed2|0|bec6b40e6e74c8e0|bf1312957e08fdb3
+gen k0 s1 n1 a1 seed3|0|bec6b40e6e74c8e0|41da8752de0fc1c3
+gen k0 s1 n1 a2 seed1|0|bec6b40e6e74c8e0|bf1311957e08fc00
+gen k0 s1 n1 a2 seed2|0|bec6b40e6e74c8e0|bf1312957e08fdb3
+gen k0 s1 n1 a2 seed3|0|bec6b40e6e74c8e0|41da8752de0fc1c3
+gen k0 s1 n1 a3 seed1|0|bec6b40e6e74c8e0|bf1311957e08fc00
+gen k0 s1 n1 a3 seed2|0|bec6b40e6e74c8e0|bf1312957e08fdb3
+gen k0 s1 n1 a3 seed3|0|bec6b40e6e74c8e0|41da8752de0fc1c3
+gen k0 s1 n1 a4 seed1|0|bec6b40e6e74c8e0|bf1311957e08fc00
+gen k0 s1 n1 a4 seed2|0|bec6b40e6e74c8e0|bf1312957e08fdb3
+gen k0 s1 n1 a4 seed3|0|bec6b40e6e74c8e0|41da8752de0fc1c3
+gen k0 s1 n2 a0 seed1|0|47ecb0284949e1ef|e9611e549c393be5
+gen k0 s1 n2 a0 seed2|0|c41473df578121a4|aea0511fb1206ebe
+gen k0 s1 n2 a0 seed3|0|02a35b2086987f4e|7ade53fb2b1a84b5
+gen k0 s1 n2 a1 seed1|0|02a35b2086987f4e|355f94fe50e52c7d
+gen k0 s1 n2 a1 seed2|0|c41473df578121a4|aea0511fb1206ebe
+gen k0 s1 n2 a1 seed3|0|02a35b2086987f4e|7ade53fb2b1a84b5
+gen k0 s1 n2 a2 seed1|0|02a35b2086987f4e|355f94fe50e52c7d
+gen k0 s1 n2 a2 seed2|0|02a35b2086987f4e|3868f08683faca9c
+gen k0 s1 n2 a2 seed3|0|02a35b2086987f4e|7ade53fb2b1a84b5
+gen k0 s1 n2 a3 seed1|0|02a35b2086987f4e|355f94fe50e52c7d
+gen k0 s1 n2 a3 seed2|0|d459bc6c83d74f8d|74128af225677a66
+gen k0 s1 n2 a3 seed3|0|02a35b2086987f4e|7ade53fb2b1a84b5
+gen k0 s1 n2 a4 seed1|0|da84f43a1bc2eb79|f8f97512051aeb49
+gen k0 s1 n2 a4 seed2|0|d459bc6c83d74f8d|74128af225677a66
+gen k0 s1 n2 a4 seed3|0|ef61170d695e2771|c959b9be1f74e026
+gen k0 s1 n3 a0 seed1|0|e8f47e63401316fd|880e8fbef45b5aa7
+gen k0 s1 n3 a0 seed2|0|7df29421cbc92345|f9a6fa2e9eeb341e
+gen k0 s1 n3 a0 seed3|0|e46ba931df80599f|c7a056525e79c6a0
+gen k0 s1 n3 a1 seed1|0|83090604a145a1eb|27d11cb7c8edcb79
+gen k0 s1 n3 a1 seed2|0|72ca2b1a371e216e|d480a7cd55b43065
+gen k0 s1 n3 a1 seed3|0|44823f098e07190c|81b208a3077c942a
+gen k0 s1 n3 a2 seed1|0|c97ab0be6dc5d63c|fbd0801faf8e7a5c
+gen k0 s1 n3 a2 seed2|0|9cbf4b9171ee8191|8942a5851247eb9d
+gen k0 s1 n3 a2 seed3|0|5dacb6adb634aa2c|a7e9f2048ed2e25c
+gen k0 s1 n3 a3 seed1|0|c97ab0be6dc5d63c|fbd0801faf8e7a5c
+gen k0 s1 n3 a3 seed2|0|7371c8236962e548|8d4ba0bbdad759b3
+gen k0 s1 n3 a3 seed3|0|44823f098e07190c|81b208a3077c942a
+gen k0 s1 n3 a4 seed1|0|b2a354dc058cd046|5b24007d9db44ef1
+gen k0 s1 n3 a4 seed2|0|7371c8236962e548|8d4ba0bbdad759b3
+gen k0 s1 n3 a4 seed3|0|78039da8b38ab846|17b8320606a522f5
+gen k0 s1 n4 a0 seed1|0|652ada2612138667|70c0683ce08a60c9
+gen k0 s1 n4 a0 seed2|0|5e3c70c95f9196cb|491793140c3af3eb
+gen k0 s1 n4 a0 seed3|0|e1e3cf4b30c3412f|17e63df7f3e8ddac
+gen k0 s1 n4 a1 seed1|0|52aaff170bd04071|312d53cac0c674e6
+gen k0 s1 n4 a1 seed2|0|5215bd506d17cec9|3643873b32c62620
+gen k0 s1 n4 a1 seed3|0|bacaa5bdecedb56a|e31e80c9e9f07462
+gen k0 s1 n4 a2 seed1|0|feec0a4a012fbd2f|80584acfd42901cd
+gen k0 s1 n4 a2 seed2|0|01adfd1ddb873a9c|8072fb3f66608b48
+gen k0 s1 n4 a2 seed3|0|ce0a6e5bc29557dc|986d5b99f84f4ec7
+gen k0 s1 n4 a3 seed1|0|7f815cb20105d1c5|1dca9ebf14291aa3
+gen k0 s1 n4 a3 seed2|0|5215bd506d17cec9|3643873b32c62620
+gen k0 s1 n4 a3 seed3|0|d4e0990c9bb95b64|026d052ea29bc219
+gen k0 s1 n4 a4 seed1|0|dd1698a3c3de524e|75e8524c791dd2f8
+gen k0 s1 n4 a4 seed2|0|83e1f538b57f0fbb|c36ff02e743c971c
+gen k0 s1 n4 a4 seed3|0|e3d276b187d64b1c|48a995b4d134be93
+gen k0 s1 n5 a0 seed1|0|93d2dc804aaf3eef|c094163ffeb507e2
+gen k0 s1 n5 a0 seed2|0|aac1665bf0dcad2e|573fbb7f44202981
+gen k0 s1 n5 a0 seed3|0|401fffc4c8b8d6af|e1b480d08d9ebae9
+gen k0 s1 n5 a1 seed1|0|531bd64560011496|5bedb46de0775b8b
+gen k0 s1 n5 a1 seed2|0|5f202ab3e2f0698a|e3c5ce18675712fb
+gen k0 s1 n5 a1 seed3|0|f9f4bf13a6a3e3ee|7b24ca830767f5d0
+gen k0 s1 n5 a2 seed1|0|7a3de9c2915386c7|9f5743acf99701a3
+gen k0 s1 n5 a2 seed2|0|0f4e82f8d93095a4|c81d9f2b6846c5f9
+gen k0 s1 n5 a2 seed3|0|9351c5ff416348f5|6d156e933dcb4e2f
+gen k0 s1 n5 a3 seed1|0|def8790a3ffc47ac|e1217281ea8e9be5
+gen k0 s1 n5 a3 seed2|0|c25ced4db020776b|b0d7949d8b42bd59
+gen k0 s1 n5 a3 seed3|0|22141010ec2875ae|4d1dcac2301fd2b2
+gen k0 s1 n5 a4 seed1|0|7a3de9c2915386c7|9f5743acf99701a3
+gen k0 s1 n5 a4 seed2|0|fe7348a16c4ca341|afe2baf4d34d97f6
+gen k0 s1 n5 a4 seed3|0|182273e4c19d7af8|210a822aa07541e5
+gen k0 s1 n6 a0 seed1|0|134aaf86206d4372|c257be53d8cd5805
+gen k0 s1 n6 a0 seed2|0|0802f647c77f2863|4a84d11a0a45ee75
+gen k0 s1 n6 a0 seed3|0|be6f44f4c8579ae2|e2a01242a9f5c1e9
+gen k0 s1 n6 a1 seed1|0|98e2336d4ef24040|8d7d3a4d61786b45
+gen k0 s1 n6 a1 seed2|0|7e1eab8203f158c5|3408ae082215f56b
+gen k0 s1 n6 a1 seed3|0|250f7be40d786592|b3194c4e15d02864
+gen k0 s1 n6 a2 seed1|0|51f60d91e8c4a4e9|cb8e2cecb57579fc
+gen k0 s1 n6 a2 seed2|0|7e1eab8203f158c5|3408ae082215f56b
+gen k0 s1 n6 a2 seed3|0|05c7e3c94f0a7801|da3c23522ab3f0c1
+gen k0 s1 n6 a3 seed1|0|43e6fb7b52980ff3|dbdf911822dd6a44
+gen k0 s1 n6 a3 seed2|0|969ebbed4015db1f|4f683ad108a2353d
+gen k0 s1 n6 a3 seed3|0|a7d029b908ebb7a1|cda3d0881ee23005
+gen k0 s1 n6 a4 seed1|0|f1a41e13b9caf798|096f53d23bd5b807
+gen k0 s1 n6 a4 seed2|0|32950b274fae41c8|f4f01db6a474cc70
+gen k0 s1 n6 a4 seed3|0|832499833efad0a4|ae8dd1348d9870b5
+gen k0 s1 n8 a0 seed1|0|87fb30cd6b2d1c8c|200d877918224a8d
+gen k0 s1 n8 a0 seed2|0|582d7edb8340b007|bf0c451cf824f261
+gen k0 s1 n8 a0 seed3|0|4527cd93485d8a2e|1f91a8f18ae9344a
+gen k0 s1 n8 a1 seed1|0|faa241ba0658e6d8|ef13b73166b9f1f6
+gen k0 s1 n8 a1 seed2|0|d3edfb9950e17aeb|0f80fcc94b002899
+gen k0 s1 n8 a1 seed3|0|b7a3ab76b1e8bb66|7b24eb9f52038d8c
+gen k0 s1 n8 a2 seed1|0|492a48cc1b285e85|53197e153ae288e6
+gen k0 s1 n8 a2 seed2|0|f15ba89e2626373c|3fe80f3b9705bc6b
+gen k0 s1 n8 a2 seed3|0|e57d75cb5dfb62ee|9087ddfb81a6eb18
+gen k0 s1 n8 a3 seed1|0|0cb1da269dde8b91|29dee9ce0a85b968
+gen k0 s1 n8 a3 seed2|0|ed143429b16e26a3|612ac9bd6946519d
+gen k0 s1 n8 a3 seed3|0|b9e2c5b142e5c38b|fd6908c1bc4557a9
+gen k0 s1 n8 a4 seed1|0|831ea00170a4553c|1c0e6543558fb6f1
+gen k0 s1 n8 a4 seed2|0|9e34e2a70511e40a|bbb19e4021a4a6cd
+gen k0 s1 n8 a4 seed3|0|0bf82083d4ed6941|fcde86d662b224de
+gen k0 s1 n12 a0 seed1|0|2f7f2d8322b28862|cf5994758c0908dd
+gen k0 s1 n12 a0 seed2|0|dd3a922bd6ce792d|49994c24ec400353
+gen k0 s1 n12 a0 seed3|0|1e17c3e688eab38a|583b7e29634d3754
+gen k0 s1 n12 a1 seed1|0|d5502d9d456d3c62|b1f5c1d13f8b155e
+gen k0 s1 n12 a1 seed2|0|987d58ef21aa5e29|6534f0050fc766f5
+gen k0 s1 n12 a1 seed3|0|ecf022044ac1b7bc|9b415f3d0bdc0610
+gen k0 s1 n12 a2 seed1|0|48b64f95548e8ab3|b75a9c83226c11ab
+gen k0 s1 n12 a2 seed2|0|1eab3caf00e5a5d4|df8703e7a5ec8da5
+gen k0 s1 n12 a2 seed3|0|9ef3a751bc470482|490567d80571e6f2
+gen k0 s1 n12 a3 seed1|0|ceff66e7ff418084|0c19152829af8896
+gen k0 s1 n12 a3 seed2|0|60d0731cff9b5bbe|a76b5ffa46532fb3
+gen k0 s1 n12 a3 seed3|0|c041fd6356b4b4bd|737754048c66064c
+gen k0 s1 n12 a4 seed1|0|28c638add84cb679|269b5c7bf6e1eb83
+gen k0 s1 n12 a4 seed2|0|865fdaf8ad5b6119|eb07467536f5f3af
+gen k0 s1 n12 a4 seed3|0|5ddfd9d4e57448a0|185f7df015f49d2d
+classic k0 s1 seed1|0|492a48cc1b285e85|7818d09b37b84ade
+perchord k0 s1 seed1|0|492a48cc1b285e85|7193c23d3f596a89
+classic k0 s1 seed2|0|f15ba89e2626373c|d4d84935930cdb80
+perchord k0 s1 seed2|0|f15ba89e2626373c|57871414ee143f76
+classic k0 s1 seed3|0|e57d75cb5dfb62ee|3aa0b251f71e159c
+perchord k0 s1 seed3|0|e57d75cb5dfb62ee|9faf7801658e0e9d
+anchor4 k0 s1 seed1|0|2b0d22181ba95d9f|e52f3fbe11999bfc
+anchor1 k0 s1 seed1|0|37b023fdbc6e80c8|30602b7b25e74371
+anchor4 k0 s1 seed2|0|8a501d994aaed0ae|ae241a9ab463b235
+anchor1 k0 s1 seed2|0|d05fbffe4431cc73|4664e823481c5a71
+anchor4 k0 s1 seed3|0|a64302452e54c8e4|58173abc3533a161
+anchor1 k0 s1 seed3|0|5c04e3643d2f5680|4ce78c6d825a3a6d
+preset0 k0 s1|0|80cc3abee4774efc|d01d2b1cde46dd0f
+preset1 k0 s1|0|b806cee81f5c61d0|a739a46c17c766e6
+preset2 k0 s1|0|6c6b01cd4f711f84|34d7daba71b9cf00
+preset3 k0 s1|0|e46ba931df80599f|4ad809f02a79af41
+preset4 k0 s1|0|ed99e5181b1fcf30|091203d63c3b4523
+preset5 k0 s1|0|88879bc6eb0fd104|4c37f2e399c13d1f
+preset6 k0 s1|0|4c5deb2419f6579b|6d9e24069c78bc45
+gen k1 s1 n1 a0 seed1|0|11c044cd08829ce9|d24b1e2884177dcf
+gen k1 s1 n1 a0 seed2|0|589308672c9e4b5b|9f76c97ba48b97b1
+gen k1 s1 n1 a0 seed3|0|589308672c9e4b5b|679dbbc9f195fd7e
+gen k1 s1 n1 a1 seed1|0|11c044cd08829ce9|d24b1e2884177dcf
+gen k1 s1 n1 a1 seed2|0|589308672c9e4b5b|9f76c97ba48b97b1
+gen k1 s1 n1 a1 seed3|0|589308672c9e4b5b|679dbbc9f195fd7e
+gen k1 s1 n1 a2 seed1|0|589308672c9e4b5b|6ecebdb729755090
+gen k1 s1 n1 a2 seed2|0|589308672c9e4b5b|9f76c97ba48b97b1
+gen k1 s1 n1 a2 seed3|0|589308672c9e4b5b|679dbbc9f195fd7e
+gen k1 s1 n1 a3 seed1|0|589308672c9e4b5b|6ecebdb729755090
+gen k1 s1 n1 a3 seed2|0|589308672c9e4b5b|9f76c97ba48b97b1
+gen k1 s1 n1 a3 seed3|0|589308672c9e4b5b|679dbbc9f195fd7e
+gen k1 s1 n1 a4 seed1|0|589308672c9e4b5b|6ecebdb729755090
+gen k1 s1 n1 a4 seed2|0|589308672c9e4b5b|9f76c97ba48b97b1
+gen k1 s1 n1 a4 seed3|0|589308672c9e4b5b|679dbbc9f195fd7e
+gen k1 s1 n2 a0 seed1|0|7c5cd321d3bb382b|0522d405ed7e99dd
+gen k1 s1 n2 a0 seed2|0|0751c207e865b3b0|62b5efa1b00d87e2
+gen k1 s1 n2 a0 seed3|0|e327a0ad2bc7d33a|1dc256fd3d914b21
+gen k1 s1 n2 a1 seed1|0|e327a0ad2bc7d33a|9233b1698da98db3
+gen k1 s1 n2 a1 seed2|0|0751c207e865b3b0|62b5efa1b00d87e2
+gen k1 s1 n2 a1 seed3|0|e327a0ad2bc7d33a|1dc256fd3d914b21
+gen k1 s1 n2 a2 seed1|0|e327a0ad2bc7d33a|9233b1698da98db3
+gen k1 s1 n2 a2 seed2|0|e327a0ad2bc7d33a|2ba2f2dc4bf9e890
+gen k1 s1 n2 a2 seed3|0|e327a0ad2bc7d33a|1dc256fd3d914b21
+gen k1 s1 n2 a3 seed1|0|e327a0ad2bc7d33a|9233b1698da98db3
+gen k1 s1 n2 a3 seed2|0|2a7b71f8dab2cb99|e8c4e669beadf20a
+gen k1 s1 n2 a3 seed3|0|e327a0ad2bc7d33a|1dc256fd3d914b21
+gen k1 s1 n2 a4 seed1|0|849f32fc712be4ad|ae17a49139086e91
+gen k1 s1 n2 a4 seed2|0|2a7b71f8dab2cb99|e8c4e669beadf20a
+gen k1 s1 n2 a4 seed3|0|2f8a93b58105d5e9|0cdae68e0f748c21
+gen k1 s1 n3 a0 seed1|0|8920a77a38049b48|628aad81a9c914bf
+gen k1 s1 n3 a0 seed2|0|51d91620ff684920|5107edf7f960b702
+gen k1 s1 n3 a0 seed3|0|18b48199caa3107a|32d39c33598ee2e2
+gen k1 s1 n3 a1 seed1|0|1b6d5b282d47ca80|61b3ada9901b8cad
+gen k1 s1 n3 a1 seed2|0|06c2879b001373ed|76f8427493992a7c
+gen k1 s1 n3 a1 seed3|0|71a21613ab6ccd19|d026a704b63d3342
+gen k1 s1 n3 a2 seed1|0|6eb3d033d23207d3|2e25bae8f3dd5586
+gen k1 s1 n3 a2 seed2|0|46e441b006efb6ce|69a4c9bd3150b410
+gen k1 s1 n3 a2 seed3|0|04d038aca6a4a4cf|82aab2971d86f69a
+gen k1 s1 n3 a3 seed1|0|6eb3d033d23207d3|2e25bae8f3dd5586
+gen k1 s1 n3 a3 seed2|0|3f7f32e1e29d3607|6e0df6008b6cff4e
+gen k1 s1 n3 a3 seed3|0|71a21613ab6ccd19|d026a704b63d3342
+gen k1 s1 n3 a4 seed1|0|7ff98c4bc85cba9f|d9661ea11bfca85d
+gen k1 s1 n3 a4 seed2|0|3f7f32e1e29d3607|6e0df6008b6cff4e
+gen k1 s1 n3 a4 seed3|0|c10cd54b4e9dd1d5|faa0d2c09bea9799
+gen k1 s1 n4 a0 seed1|0|4b72be5d478ff99b|ba6d65b5a378b25d
+gen k1 s1 n4 a0 seed2|0|316bde6ec41726d3|e932d55530ff118d
+gen k1 s1 n4 a0 seed3|0|4804ae94d0462f47|c108a248da7b9592
+gen k1 s1 n4 a1 seed1|0|d3a264b3215207bf|f584159f64832e20
+gen k1 s1 n4 a1 seed2|0|25452af5d19d5ed1|3ada8406a3c6e0e0
+gen k1 s1 n4 a1 seed3|0|dc2cbd8c28c5f188|af9e0e1fbc983aed
+gen k1 s1 n4 a2 seed1|0|559b2ba87d07dbc3|6b002cc683114d87
+gen k1 s1 n4 a2 seed2|0|05c572848431885e|6b1479b23cf4bee4
+gen k1 s1 n4 a2 seed3|0|fd58d30d9e5f4640|8d1707755917bf2f
+gen k1 s1 n4 a3 seed1|0|8cfa5d0a05a01df9|2003052d4a087fdc
+gen k1 s1 n4 a3 seed2|0|25452af5d19d5ed1|3ada8406a3c6e0e0
+gen k1 s1 n4 a3 seed3|0|8f0987b49b753c9e|13bffc9c373f6359
+gen k1 s1 n4 a4 seed1|0|4fb90b8005fc6e8e|ea92196cc4f148f6
+gen k1 s1 n4 a4 seed2|0|8fab318419268a3f|9ed1f4c6dd97f48b
+gen k1 s1 n4 a4 seed3|0|10f4e036f5d69b22|6da769f7eb9154fb
+gen k1 s1 n5 a0 seed1|0|fc481725da1fccaa|d7de0d8c7210adbb
+gen k1 s1 n5 a0 seed2|0|1f17f89778354c31|8c27b9e33dc4a646
+gen k1 s1 n5 a0 seed3|0|745768dd91d327a4|1d033fef024d8c79
+gen k1 s1 n5 a1 seed1|0|83093dd99eb7852b|35d0b68dc41d3edb
+gen k1 s1 n5 a1 seed2|0|e977f448c9503c95|1669b3b42ac4af4e
+gen k1 s1 n5 a1 seed3|0|51b7336842016645|0d3086320ceb2616
+gen k1 s1 n5 a2 seed1|0|2b105894ab8b293e|515287b6f095b6b1
+gen k1 s1 n5 a2 seed2|0|b6b2af28841a205b|8008a421506b5885
+gen k1 s1 n5 a2 seed3|0|ad5800784a912f17|cf677ae90899e547
+gen k1 s1 n5 a3 seed1|0|37e635c0b689c23c|62af994131b4f930
+gen k1 s1 n5 a3 seed2|0|c536e345ca0404b4|c9c1e36825e7a344
+gen k1 s1 n5 a3 seed3|0|7fa035839117d56d|0dd2df41e7e0b302
+gen k1 s1 n5 a4 seed1|0|2b105894ab8b293e|515287b6f095b6b1
+gen k1 s1 n5 a4 seed2|0|57149c25d01a6170|9d33f857694addc5
+gen k1 s1 n5 a4 seed3|0|554e16373d07d902|5faf7e6fbb1babb9
+gen k1 s1 n6 a0 seed1|0|8c6dee350d531cfa|65c33417448a7d72
+gen k1 s1 n6 a0 seed2|0|8187be1bd6037495|a558282af3110257
+gen k1 s1 n6 a0 seed3|0|e6cbfaa0c22075c0|5aa9577a77b3ea16
+gen k1 s1 n6 a1 seed1|0|2cba9056a828a014|c170d9061feff448
+gen k1 s1 n6 a1 seed2|0|847ccd8a75638757|f56801a68838bb2e
+gen k1 s1 n6 a1 seed3|0|8fdb3a6004700436|1d599d3d7cd1ddfa
+gen k1 s1 n6 a2 seed1|0|6e6ee51c347e9545|59c8619748f246e9
+gen k1 s1 n6 a2 seed2|0|847ccd8a75638757|f56801a68838bb2e
+gen k1 s1 n6 a2 seed3|0|f933963a1df6b0c7|af6206211e768fed
+gen k1 s1 n6 a3 seed1|0|404628fc25902fbf|7ffb2d40c0301419
+gen k1 s1 n6 a3 seed2|0|9ac7dcc213eb793e|9e6ab275b4608790
+gen k1 s1 n6 a3 seed3|0|6f0a81b1b3231d09|a9e76fe38ebc7f44
+gen k1 s1 n6 a4 seed1|0|112464191a5c78a4|5d09fac419834766
+gen k1 s1 n6 a4 seed2|0|cc9845826419a1f1|d0709f25adec4f35
+gen k1 s1 n6 a4 seed3|0|d045c619959f81cc|14d0eb3a44704e71
+gen k1 s1 n8 a0 seed1|0|a91a89a3352592e4|30be410770d220b3
+gen k1 s1 n8 a0 seed2|0|919cd28f6fd71c17|0c729532d8f4c114
+gen k1 s1 n8 a0 seed3|0|022c7441e0050f5e|9c14ade998d29c1b
+gen k1 s1 n8 a1 seed1|0|9aca6db808dfcea0|98fa006c2f33b973
+gen k1 s1 n8 a1 seed2|0|37ecfaedac7025d1|43469c112d69125a
+gen k1 s1 n8 a1 seed3|0|a4cad5e379147350|ecc52f138641c785
+gen k1 s1 n8 a2 seed1|0|fd3845cff6148345|5c483b864566cc5d
+gen k1 s1 n8 a2 seed2|0|3a353078003a23ae|1c429523ecca83c1
+gen k1 s1 n8 a2 seed3|0|6ab27fa84d7becf1|94246165d100b92e
+gen k1 s1 n8 a3 seed1|0|b0d25f7041c2f9c6|bcd2aa71d3a6389b
+gen k1 s1 n8 a3 seed2|0|633ba4e64557242f|5a4dbd85e74d416c
+gen k1 s1 n8 a3 seed3|0|6b10f270c9ba2779|35774a9b089fa340
+gen k1 s1 n8 a4 seed1|0|9e58e4242c066e68|1f2e52bf8190e32e
+gen k1 s1 n8 a4 seed2|0|6abef9292d948b46|fdce97924585d613
+gen k1 s1 n8 a4 seed3|0|53e69402fa34444d|9de41584b5931c7d
+gen k1 s1 n12 a0 seed1|0|6f8855cd0ba03c40|5c0c22fa072cfc69
+gen k1 s1 n12 a0 seed2|0|56819a5d194a2c29|e1daee52ebbecd5d
+gen k1 s1 n12 a0 seed3|0|0e4579361957a7fa|1d36886dcc90947b
+gen k1 s1 n12 a1 seed1|0|95aa44dbf4d54141|3a82d0d185bc289f
+gen k1 s1 n12 a1 seed2|0|cdb72e335683b9d6|1cf62a6023438c04
+gen k1 s1 n12 a1 seed3|0|584716ad68f15592|1aa4e5555e16002b
+gen k1 s1 n12 a2 seed1|0|bf717dc683bea751|4c7f4bb21c5a2e68
+gen k1 s1 n12 a2 seed2|0|c2fe5b45935f702b|087b1b7d2a3cf203
+gen k1 s1 n12 a2 seed3|0|7643b7af36c8650e|53ed21dee7267cfe
+gen k1 s1 n12 a3 seed1|0|d5a01442f3920f02|f6ce039a0bf6f2f2
+gen k1 s1 n12 a3 seed2|0|454da299abc2c924|7b0429b00aeb43b1
+gen k1 s1 n12 a3 seed3|0|29a6e32e5f19ec36|e8a5b4751f6c4497
+gen k1 s1 n12 a4 seed1|0|96d2f601eb742a17|bcee729f5f89af1f
+gen k1 s1 n12 a4 seed2|0|ce9e40a00633d02c|780b2b67bdaabdac
+gen k1 s1 n12 a4 seed3|0|4524d3569c6d34fe|5f0efdc4d117ffef
+classic k1 s1 seed1|0|fd3845cff6148345|d5233cdc3691aa4b
+perchord k1 s1 seed1|0|fd3845cff6148345|224d67a016f357c1
+classic k1 s1 seed2|0|3a353078003a23ae|58140b42ca7f5d30
+perchord k1 s1 seed2|0|3a353078003a23ae|72df5f5e60a81c20
+classic k1 s1 seed3|0|6ab27fa84d7becf1|62b60a741d5d329b
+perchord k1 s1 seed3|0|6ab27fa84d7becf1|3bf208613635d3c9
+anchor4 k1 s1 seed1|0|d17539597d607a08|d3f30b772fe7bced
+anchor1 k1 s1 seed1|0|072afb3254086e54|78891e8bb4a9b60d
+anchor4 k1 s1 seed2|0|cd2dfd666644984b|b5db76c2828f0116
+anchor1 k1 s1 seed2|0|6e1d5430ce2adb25|3e41210c5a7f6d0c
+anchor4 k1 s1 seed3|0|ae4bad1c60495f5a|fa2f455d9a0829b1
+anchor1 k1 s1 seed3|0|87fef8775b51f07a|cfafe6c53465ae79
+preset0 k1 s1|0|bc8b0d2cb7a502a0|b6de57ba43876b67
+preset1 k1 s1|0|5712763fce2aaa34|fd9ff276d26d4ac8
+preset2 k1 s1|0|374acbc4dff7a818|cb6d8de35962ca6f
+preset3 k1 s1|0|18b48199caa3107a|b020f572b6bd5651
+preset4 k1 s1|0|23a8ad9cb4863cff|24ae1ae36634004b
+preset5 k1 s1|0|27a1d9ce253811dc|85d1155b40c6cc07
+preset6 k1 s1|0|7e4a6afd72688d19|031e6ba10aeaf364
+gen k2 s1 n1 a0 seed1|0|7af56493eeea5508|09d52494e7c64e3a
+gen k2 s1 n1 a0 seed2|0|c1c8282e1306037a|e53027dbf1b6b599
+gen k2 s1 n1 a0 seed3|0|c1c8282e1306037a|60d068ede1ec0ecc
+gen k2 s1 n1 a1 seed1|0|7af56493eeea5508|09d52494e7c64e3a
+gen k2 s1 n1 a1 seed2|0|c1c8282e1306037a|e53027dbf1b6b599
+gen k2 s1 n1 a1 seed3|0|c1c8282e1306037a|60d068ede1ec0ecc
+gen k2 s1 n1 a2 seed1|0|c1c8282e1306037a|efcb1b94d902c595
+gen k2 s1 n1 a2 seed2|0|c1c8282e1306037a|e53027dbf1b6b599
+gen k2 s1 n1 a2 seed3|0|c1c8282e1306037a|60d068ede1ec0ecc
+gen k2 s1 n1 a3 seed1|0|c1c8282e1306037a|efcb1b94d902c595
+gen k2 s1 n1 a3 seed2|0|c1c8282e1306037a|e53027dbf1b6b599
+gen k2 s1 n1 a3 seed3|0|c1c8282e1306037a|60d068ede1ec0ecc
+gen k2 s1 n1 a4 seed1|0|c1c8282e1306037a|efcb1b94d902c595
+gen k2 s1 n1 a4 seed2|0|c1c8282e1306037a|e53027dbf1b6b599
+gen k2 s1 n1 a4 seed3|0|c1c8282e1306037a|60d068ede1ec0ecc
+gen k2 s1 n2 a0 seed1|0|6707f9aaf8b39987|0f019f807bdc3a01
+gen k2 s1 n2 a0 seed2|0|b89b710f784b8414|e0a043d2f2f536f1
+gen k2 s1 n2 a0 seed3|0|b96b2c5ed42ed746|767b4fa79de65759
+gen k2 s1 n2 a1 seed1|0|b96b2c5ed42ed746|fc8a3c4aab56c28d
+gen k2 s1 n2 a1 seed2|0|b89b710f784b8414|e0a043d2f2f536f1
+gen k2 s1 n2 a1 seed3|0|b96b2c5ed42ed746|767b4fa79de65759
+gen k2 s1 n2 a2 seed1|0|b96b2c5ed42ed746|fc8a3c4aab56c28d
+gen k2 s1 n2 a2 seed2|0|b96b2c5ed42ed746|d99c85a277890278
+gen k2 s1 n2 a2 seed3|0|b96b2c5ed42ed746|767b4fa79de65759
+gen k2 s1 n2 a3 seed1|0|b96b2c5ed42ed746|fc8a3c4aab56c28d
+gen k2 s1 n2 a3 seed2|0|8b218daad16da785|e3668b12a81f3f9e
+gen k2 s1 n2 a3 seed3|0|b96b2c5ed42ed746|767b4fa79de65759
+gen k2 s1 n2 a4 seed1|0|bbe111caf7f89899|77dc35f54a3704c5
+gen k2 s1 n2 a4 seed2|0|8b218daad16da785|e3668b12a81f3f9e
+gen k2 s1 n2 a4 seed3|0|ca9e4c5efc58e4a5|a3701f1d258e9c75
+gen k2 s1 n3 a0 seed1|0|c1e302c44d456c2f|aeb890dcda10653f
+gen k2 s1 n3 a0 seed2|0|6a96842698c84a2f|2ac7a886e20aab9c
+gen k2 s1 n3 a0 seed3|0|041d6f16851113d5|98d144734c56acfc
+gen k2 s1 n3 a1 seed1|0|2ede03bd1dbc7ff9|cf54bc61d19130ae
+gen k2 s1 n3 a1 seed2|0|4e68baeee1f65d04|3144ab425bcd29c7
+gen k2 s1 n3 a1 seed3|0|d5c2ae17f5b3d116|6bf0a4008a8fa79e
+gen k2 s1 n3 a2 seed1|0|ad32ad78c85ba20a|05a4ade3b91d01f1
+gen k2 s1 n3 a2 seed2|0|1c92f389fda2b2bb|d8b6fe3cdfdef4b4
+gen k2 s1 n3 a2 seed3|0|9fc56467d3ba9d9a|27380ddd5fabde64
+gen k2 s1 n3 a3 seed1|0|ad32ad78c85ba20a|05a4ade3b91d01f1
+gen k2 s1 n3 a3 seed2|0|1b3ec47de1a4504a|f5e908fbf12d15e4
+gen k2 s1 n3 a3 seed3|0|d5c2ae17f5b3d116|6bf0a4008a8fa79e
+gen k2 s1 n3 a4 seed1|0|5adea4ab3ae4e064|8520f66590dc2b82
+gen k2 s1 n3 a4 seed2|0|1b3ec47de1a4504a|f5e908fbf12d15e4
+gen k2 s1 n3 a4 seed3|0|180865048bd87d78|18e5ec1d535f0343
+gen k2 s1 n4 a0 seed1|0|8be77fb165cee993|c9b06d6ee13770f4
+gen k2 s1 n4 a0 seed2|0|e6ff01be2f50dd47|a1d28e1d7ddf28d0
+gen k2 s1 n4 a0 seed3|0|7de6a1129473c133|20a75d5850b37fcf
+gen k2 s1 n4 a1 seed1|0|a5c072b4a2995f69|a190fd38c6637621
+gen k2 s1 n4 a1 seed2|0|8087ecae1b9d0ced|782a8315e1ce7c34
+gen k2 s1 n4 a1 seed3|0|a440813b73e56f5a|d28de486bef3d56e
+gen k2 s1 n4 a2 seed1|0|0fe5a2e6c5140613|6d1fac853d8add82
+gen k2 s1 n4 a2 seed2|0|343b3b7310b58888|d798b9393f859d4c
+gen k2 s1 n4 a2 seed3|0|abe644a8902fed74|96b029abdd6f0ad1
+gen k2 s1 n4 a3 seed1|0|16112f5dedc817e9|19a686306bb7fa59
+gen k2 s1 n4 a3 seed2|0|8087ecae1b9d0ced|782a8315e1ce7c34
+gen k2 s1 n4 a3 seed3|0|35582d8f8db9f590|514f8974c9c1f651
+gen k2 s1 n4 a4 seed1|0|36de9df1c3023f22|5e5747b95b3c6974
+gen k2 s1 n4 a4 seed2|0|583ea5049140f1af|8d4b928cba75d120
+gen k2 s1 n4 a4 seed3|0|90d994e37d5f9b88|39cda0d437ef5e4f
+gen k2 s1 n5 a0 seed1|0|4618225271757e69|7f0061971559131b
+gen k2 s1 n5 a0 seed2|0|2ad2d5233e9435d8|4f606d94c3f5413e
+gen k2 s1 n5 a0 seed3|0|4799c35baeca54c9|a8f75031f6169dd9
+gen k2 s1 n5 a1 seed1|0|e2aada525857ed28|502150150311d0af
+gen k2 s1 n5 a1 seed2|0|7ced45da13bd2ca4|83bc9ee5c04205e2
+gen k2 s1 n5 a1 seed3|0|3f5368a8503110ec|c1ffe3d9201c7ce2
+gen k2 s1 n5 a2 seed1|0|0c58173ac7ae79a9|c1dcbcead3e3dc5d
+gen k2 s1 n5 a2 seed2|0|08aef70b6cf21be2|23a75b41130248c7
+gen k2 s1 n5 a2 seed3|0|5366961c86ce194d|e779e19683d7689f
+gen k2 s1 n5 a3 seed1|0|de812fb384f6a3cc|5557bb6e38c22e1b
+gen k2 s1 n5 a3 seed2|0|329ec6bf7444489d|72c70f2918db1b20
+gen k2 s1 n5 a3 seed3|0|b815b93e73ac74fc|f7c8778d7fe7cc5b
+gen k2 s1 n5 a4 seed1|0|0c58173ac7ae79a9|c1dcbcead3e3dc5d
+gen k2 s1 n5 a4 seed2|0|debb1c95fb74de3f|b5657fa25777ed03
+gen k2 s1 n5 a4 seed3|0|545e49f03dd3fd50|8dc9954e64ddb871
+gen k2 s1 n6 a0 seed1|0|02cf32aaa170962e|f1c4e0eda6ae2bf8
+gen k2 s1 n6 a0 seed2|0|a20629aec2ee523f|6d3556d6b90da9fe
+gen k2 s1 n6 a0 seed3|0|8f7a35e48e023db6|91b38a79731a10a2
+gen k2 s1 n6 a1 seed1|0|e68d8200eed2b910|b2da7acf3c0b4765
+gen k2 s1 n6 a1 seed2|0|2b956c49a47aec21|b8e76ebd9ea9b63e
+gen k2 s1 n6 a1 seed3|0|1ea131f1805ab072|8d7af487c5c79cd8
+gen k2 s1 n6 a2 seed1|0|20f02a61be841c4d|306084eb01067a2b
+gen k2 s1 n6 a2 seed2|0|2b956c49a47aec21|b8e76ebd9ea9b63e
+gen k2 s1 n6 a2 seed3|0|adf1d444c0843b29|cf064eb62fbc3346
+gen k2 s1 n6 a3 seed1|0|6d4d137aa41d4aff|78d18309019720d7
+gen k2 s1 n6 a3 seed2|0|8aebf43a2e08551d|be9ae6e78333baaf
+gen k2 s1 n6 a3 seed3|0|99692a8264196365|b71faea6b8452912
+gen k2 s1 n6 a4 seed1|0|273622f148c29770|70eaeca2aaa4dc97
+gen k2 s1 n6 a4 seed2|0|46d391336f34e0c6|d80254f31c8ede07
+gen k2 s1 n6 a4 seed3|0|3ba6a028db2146e0|65fed7a1b9414a0c
+gen k2 s1 n8 a0 seed1|0|47aa57be04791a44|5a1dc82167488ac6
+gen k2 s1 n8 a0 seed2|0|30f4f8818814b57f|d0639438bcf86972
+gen k2 s1 n8 a0 seed3|0|4d9663ffba43e27e|791c49521a43447c
+gen k2 s1 n8 a1 seed1|0|c515b11a92332628|302cb9179e4ba672
+gen k2 s1 n8 a1 seed2|0|65bad349a4c84c37|e956b561fce7c942
+gen k2 s1 n8 a1 seed3|0|6aa9c726289e6f3a|59b8ce44c5009d9f
+gen k2 s1 n8 a2 seed1|0|eb97d4a95af933dd|cfdd7d297979cf95
+gen k2 s1 n8 a2 seed2|0|2ec10d01adcdd310|3b2f3a4ab41557ad
+gen k2 s1 n8 a2 seed3|0|074a09f58b300a10|3abd69cab83a385d
+gen k2 s1 n8 a3 seed1|0|f639f4f9d8cb6ea7|f16baef0930d0d23
+gen k2 s1 n8 a3 seed2|0|63e1fa1cbdcfd81f|b5e798e846110db8
+gen k2 s1 n8 a3 seed3|0|eeeb9de106714b8b|212a7d0b010b8c36
+gen k2 s1 n8 a4 seed1|0|649defa5ab5e8684|059bcff95ef3db64
+gen k2 s1 n8 a4 seed2|0|962a2b091aaa712e|b77a27a384ff5d09
+gen k2 s1 n8 a4 seed3|0|63fad3059de8041d|da8c391699307d80
+gen k2 s1 n12 a0 seed1|0|5f16b907860a58ca|59c5b7231fd569d9
+gen k2 s1 n12 a0 seed2|0|eee50efc15d13281|a044eb6b1a665888
+gen k2 s1 n12 a0 seed3|0|fdef86714fc7e962|88a9e27ed827adaf
+gen k2 s1 n12 a1 seed1|0|c933b914401cfb5c|1cf8577d07017e18
+gen k2 s1 n12 a1 seed2|0|68a1b2062698e577|a8a6923f812de41a
+gen k2 s1 n12 a1 seed3|0|a2a8ad8077e48758|25606d3fff596d63
+gen k2 s1 n12 a2 seed1|0|a1baa641d09a63d7|1616aa7e133dffa4
+gen k2 s1 n12 a2 seed2|0|f2c1ddf9f972ff7e|f32e69f770953791
+gen k2 s1 n12 a2 seed3|0|34b55f8c797a5efa|ed053c0481f27648
+gen k2 s1 n12 a3 seed1|0|2c03484d81fb7ee8|28886072ba5aa9d8
+gen k2 s1 n12 a3 seed2|0|714442a76ccde942|f62cc39012dd4c1b
+gen k2 s1 n12 a3 seed3|0|6709e5a615765a73|5cb2a0d4c95f0423
+gen k2 s1 n12 a4 seed1|0|65b8f38671a49211|5c4d21c19b71dd43
+gen k2 s1 n12 a4 seed2|0|365952b748626bff|fad5e7d9eb9cd940
+gen k2 s1 n12 a4 seed3|0|b794a19551340788|0a23cdd33c825783
+classic k2 s1 seed1|0|eb97d4a95af933dd|1e3863c3985a6020
+perchord k2 s1 seed1|0|eb97d4a95af933dd|5a11fd5af518e1cf
+classic k2 s1 seed2|0|2ec10d01adcdd310|c8b513b456b0436e
+perchord k2 s1 seed2|0|2ec10d01adcdd310|f87a220f6e68d679
+classic k2 s1 seed3|0|074a09f58b300a10|a9aac59de681bb31
+perchord k2 s1 seed3|0|074a09f58b300a10|49abf1a5e69656d3
+anchor4 k2 s1 seed1|0|9a98d644d17cd65d|3ce98ed8de3716cc
+anchor1 k2 s1 seed1|0|961253561ba385c4|3b64a29a4f843873
+anchor4 k2 s1 seed2|0|5c9eaf3d88b73a4c|bdf7e0ed0574ccb4
+anchor1 k2 s1 seed2|0|0897c4cc10578b47|f200d8895a61426a
+anchor4 k2 s1 seed3|0|d0a858af8ce664cc|1037c375512ff6fb
+anchor1 k2 s1 seed3|0|8dc81912fb3b9100|50fa82d08bd98c73
+preset0 k2 s1|0|b1f89b40b63bf540|cb467bb69170c2a3
+preset1 k2 s1|0|d3432794b7642138|8d25c667b6845eba
+preset2 k2 s1|0|38cf61128267a390|2e09e74e9e078fbb
+preset3 k2 s1|0|041d6f16851113d5|c622851f46c314cb
+preset4 k2 s1|0|58b44bd088bdac46|fdd40291069209b3
+preset5 k2 s1|0|800c60ada2aa3e5c|7ddcb7265459eae3
+preset6 k2 s1|0|878c7a01a7226bf7|e8c015685339dcf5
+gen k3 s1 n1 a0 seed1|0|871a31b864d9149f|c01cdfd61c8890e9
+gen k3 s1 n1 a0 seed2|0|5b947c86d12f85f5|1fbb3496c56beebf
+gen k3 s1 n1 a0 seed3|0|5b947c86d12f85f5|89c00ce838f16c76
+gen k3 s1 n1 a1 seed1|0|871a31b864d9149f|c01cdfd61c8890e9
+gen k3 s1 n1 a1 seed2|0|5b947c86d12f85f5|1fbb3496c56beebf
+gen k3 s1 n1 a1 seed3|0|5b947c86d12f85f5|89c00ce838f16c76
+gen k3 s1 n1 a2 seed1|0|5b947c86d12f85f5|22c5bbe6dc9f915b
+gen k3 s1 n1 a2 seed2|0|5b947c86d12f85f5|1fbb3496c56beebf
+gen k3 s1 n1 a2 seed3|0|5b947c86d12f85f5|89c00ce838f16c76
+gen k3 s1 n1 a3 seed1|0|5b947c86d12f85f5|22c5bbe6dc9f915b
+gen k3 s1 n1 a3 seed2|0|5b947c86d12f85f5|1fbb3496c56beebf
+gen k3 s1 n1 a3 seed3|0|5b947c86d12f85f5|89c00ce838f16c76
+gen k3 s1 n1 a4 seed1|0|5b947c86d12f85f5|22c5bbe6dc9f915b
+gen k3 s1 n1 a4 seed2|0|5b947c86d12f85f5|1fbb3496c56beebf
+gen k3 s1 n1 a4 seed3|0|5b947c86d12f85f5|89c00ce838f16c76
+gen k3 s1 n2 a0 seed1|0|9b781ca48324efc3|698264afabff4891
+gen k3 s1 n2 a0 seed2|0|7b93a42fb50aaf98|a5e5aea480278348
+gen k3 s1 n2 a0 seed3|0|a5d1fd8709093712|1bc756511f3447e9
+gen k3 s1 n2 a1 seed1|0|a5d1fd8709093712|33e710981fc55085
+gen k3 s1 n2 a1 seed2|0|7b93a42fb50aaf98|a5e5aea480278348
+gen k3 s1 n2 a1 seed3|0|a5d1fd8709093712|1bc756511f3447e9
+gen k3 s1 n2 a2 seed1|0|a5d1fd8709093712|33e710981fc55085
+gen k3 s1 n2 a2 seed2|0|a5d1fd8709093712|200082d3c8b096f6
+gen k3 s1 n2 a2 seed3|0|a5d1fd8709093712|1bc756511f3447e9
+gen k3 s1 n2 a3 seed1|0|a5d1fd8709093712|33e710981fc55085
+gen k3 s1 n2 a3 seed2|0|ed25ced2b7f42f71|646c90e57511b2f8
+gen k3 s1 n2 a3 seed3|0|a5d1fd8709093712|1bc756511f3447e9
+gen k3 s1 n2 a4 seed1|0|9c72287b6babf2d5|ec8585aaee2d67e5
+gen k3 s1 n2 a4 seed2|0|ed25ced2b7f42f71|646c90e57511b2f8
+gen k3 s1 n2 a4 seed3|0|16aa54a2a3ab9efd|76f2eaf8dd539625
+gen k3 s1 n3 a0 seed1|0|366abd45fea5df32|2127ecfd1204ae7b
+gen k3 s1 n3 a0 seed2|0|5e670eb8a6e65072|47a17b014a86ecd9
+gen k3 s1 n3 a0 seed3|0|978ba33fdbab8918|5b39cd97b17fd96a
+gen k3 s1 n3 a1 seed1|0|d309cbc60894e0e6|18d448b5a4442789
+gen k3 s1 n3 a1 seed2|0|c94ae624ed9e644b|aff2a0e986d3ac59
+gen k3 s1 n3 a1 seed3|0|bf5bb2c443b131d3|da03c900d977d148
+gen k3 s1 n3 a2 seed1|0|2e8238113cfa5b59|028c9d54a1165681
+gen k3 s1 n3 a2 seed2|0|e05ec3137351d758|60d25a179a6ef4bf
+gen k3 s1 n3 a2 seed3|0|9729dca2c5bcc72d|d50b76048e5b7b7e
+gen k3 s1 n3 a3 seed1|0|2e8238113cfa5b59|028c9d54a1165681
+gen k3 s1 n3 a3 seed2|0|a0dff04da4ab5561|c72b7dc6ed99daff
+gen k3 s1 n3 a3 seed3|0|bf5bb2c443b131d3|da03c900d977d148
+gen k3 s1 n3 a4 seed1|0|332c8a56d80b5f05|a75174a1ba0b6fb9
+gen k3 s1 n3 a4 seed2|0|a0dff04da4ab5561|c72b7dc6ed99daff
+gen k3 s1 n3 a4 seed3|0|b35e716b18c251cf|ed57f234b6fd0767
+gen k3 s1 n4 a0 seed1|0|e8c488aef0511557|c10310c4946d7e5f
+gen k3 s1 n4 a0 seed2|0|2bcd4e306fd8349f|bc4376e88b9f20a6
+gen k3 s1 n4 a0 seed3|0|c57a8edaf7fea93b|638de1b043aa6094
+gen k3 s1 n4 a1 seed1|0|3813656d33dc0afb|e40ea16707cd3330
+gen k3 s1 n4 a1 seed2|0|c55439205c20fe45|1ed7742f522fab54
+gen k3 s1 n4 a1 seed3|0|fbee434a5c540294|d1d3d0f89e21d140
+gen k3 s1 n4 a2 seed1|0|440bdc0c67f5d667|b632dcbc8c245a10
+gen k3 s1 n4 a2 seed2|0|bf3f14128014da4e|adfe2a4f478d0454
+gen k3 s1 n4 a2 seed3|0|da68c9bce80bb200|775d0ebda81c20d5
+gen k3 s1 n4 a3 seed1|0|dcf6e5e1439a4fa5|92271faf69962583
+gen k3 s1 n4 a3 seed2|0|c55439205c20fe45|1ed7742f522fab54
+gen k3 s1 n4 a3 seed3|0|58e3062719d8d7ae|6d5a38f0bf0a6b91
+gen k3 s1 n4 a4 seed1|0|e2db3dc4f7394b7a|0092ca659101ede6
+gen k3 s1 n4 a4 seed2|0|bfbba66007e0f593|00cbc6a5921f6dbc
+gen k3 s1 n4 a4 seed3|0|e943e4bb798224da|1ae074d0eb82b58b
+gen k3 s1 n5 a0 seed1|0|c45e1373697b349c|95b4f9845db43c73
+gen k3 s1 n5 a0 seed2|0|1c25187033844943|e6431f4cd5bb2cfd
+gen k3 s1 n5 a0 seed3|0|de9247f385a434ee|d8b97e832f5e4a81
+gen k3 s1 n5 a1 seed1|0|acf2436d8d33edf5|1cdc863bdabb28a2
+gen k3 s1 n5 a1 seed2|0|e4c3d4c95ac39e17|2c61310d8dae7e5f
+gen k3 s1 n5 a1 seed3|0|4c6793e74146de23|b689a2fbf2768134
+gen k3 s1 n5 a2 seed1|0|9a34cb9c34615af0|ff8c431311ab50ba
+gen k3 s1 n5 a2 seed2|0|c8b0d4b8af4cedb1|03a0922809fe903e
+gen k3 s1 n5 a2 seed3|0|0fe952c3fa9b443b|56457d1965dcb1af
+gen k3 s1 n5 a3 seed1|0|ba31a143b3321904|66a89994ef723edc
+gen k3 s1 n5 a3 seed2|0|4abd9b1424949bb6|77b74abc1b3cfc58
+gen k3 s1 n5 a3 seed3|0|3d9a67340687696b|1623e2f70992f3ee
+gen k3 s1 n5 a4 seed1|0|9a34cb9c34615af0|ff8c431311ab50ba
+gen k3 s1 n5 a4 seed2|0|00b5b601e1cb867e|fff0d64e3214f80b
+gen k3 s1 n5 a4 seed3|0|93e85a8c4da11ff6|544e2a2ddb0aab65
+gen k3 s1 n6 a0 seed1|0|3231cdab9edc6b36|44ec3a9a807ec512
+gen k3 s1 n6 a0 seed2|0|d67b621edc716835|3b3a9545bb31f426
+gen k3 s1 n6 a0 seed3|0|55f9e18933049900|dd7e108c36c6fa04
+gen k3 s1 n6 a1 seed1|0|b93bdc6719a19e6c|333c4890ce1125af
+gen k3 s1 n6 a1 seed2|0|ddbb02f1d8a1119f|dbdc9f4569067c36
+gen k3 s1 n6 a1 seed3|0|7b9d36b7ad2f18ce|ba0cc49b62dec3f3
+gen k3 s1 n6 a2 seed1|0|d0aa8b9c525cfef1|4ad5e2860580001d
+gen k3 s1 n6 a2 seed2|0|ddbb02f1d8a1119f|dbdc9f4569067c36
+gen k3 s1 n6 a2 seed3|0|6b8e42cd3785fdf3|4d9af6bce8021b68
+gen k3 s1 n6 a3 seed1|0|95cb56536c6889c3|3295c59cfb3abdb3
+gen k3 s1 n6 a3 seed2|0|49fe415b86a93154|9f749bc7e3494ee7
+gen k3 s1 n6 a3 seed3|0|e1790295805fa6cd|d5008cbff2e37ac5
+gen k3 s1 n6 a4 seed1|0|c757c8a702e5b53c|d2823cad5b171503
+gen k3 s1 n6 a4 seed2|0|251aa424186dba4f|039e98b8e59b0bee
+gen k3 s1 n6 a4 seed3|0|af59628bb08eadd8|caca69645400303d
+gen k3 s1 n8 a0 seed1|0|d4096087a39e10cc|b622512b7029943b
+gen k3 s1 n8 a0 seed2|0|60b24413fca281b7|6041c9b750c72a76
+gen k3 s1 n8 a0 seed3|0|437c90a670d750f6|86092a7d8587b2e6
+gen k3 s1 n8 a1 seed1|0|9cabfbe50e160060|d55f8e1a5d351c18
+gen k3 s1 n8 a1 seed2|0|84bfe301bbb510c9|4ea15da43641bb75
+gen k3 s1 n8 a1 seed3|0|2effed6643644db8|b99857bf7aa81897
+gen k3 s1 n8 a2 seed1|0|f72c67b4e3fd7d15|ebb5d03e3c5573d9
+gen k3 s1 n8 a2 seed2|0|44c9f30a96590086|f203dc9d6f864c8a
+gen k3 s1 n8 a2 seed3|0|caf6fc0152f72afb|7b6f583fcf64b80d
+gen k3 s1 n8 a3 seed1|0|766af9a71c28c7f0|265778e1dee358d5
+gen k3 s1 n8 a3 seed2|0|94651dfde2c95313|190cf3a7409fb43c
+gen k3 s1 n8 a3 seed3|0|03ee657921bdda05|e8de56caf0c22d64
+gen k3 s1 n8 a4 seed1|0|d43dd0b6e9dfec48|20335331df218615
+gen k3 s1 n8 a4 seed2|0|a71d72fc373c6eaa|0a60ebf7599ff153
+gen k3 s1 n8 a4 seed3|0|8ca2dd41437c60e1|e43a01a81ab356a2
+gen k3 s1 n12 a0 seed1|0|196bfca535473a5c|e371370e1573f453
+gen k3 s1 n12 a0 seed2|0|7d1fcb01f0a2b445|4219cee03693ece3
+gen k3 s1 n12 a0 seed3|0|9399a92d6f18c122|5590b5181252583e
+gen k3 s1 n12 a1 seed1|0|71a0bb4732334e6f|d7d1bd7a8c642d8e
+gen k3 s1 n12 a1 seed2|0|8d3596261c9fe9b4|29ee13e01e69c5a0
+gen k3 s1 n12 a1 seed3|0|97456d78c990136a|eadc9368f6b6d085
+gen k3 s1 n12 a2 seed1|0|c65db61342ebd209|0083a4e54c534948
+gen k3 s1 n12 a2 seed2|0|36273c98160768bd|d2e8c85b5e5c8443
+gen k3 s1 n12 a2 seed3|0|102da9ab5825e186|b4459f7843d13c4f
+gen k3 s1 n12 a3 seed1|0|408fbef4da449542|a3c3b7e0ca68ceae
+gen k3 s1 n12 a3 seed2|0|23f9b7bf7d26f274|4b4c45c0ddee3470
+gen k3 s1 n12 a3 seed3|0|da91793d19f5b3bc|f5bb2b7fd937a436
+gen k3 s1 n12 a4 seed1|0|aa27ebf5aa5f328b|4259f7963a515971
+gen k3 s1 n12 a4 seed2|0|07ad6db50cc9c492|57680c362f83c6b0
+gen k3 s1 n12 a4 seed3|0|5f01e0bd25ae017a|95ffcc364b8d5ebc
+classic k3 s1 seed1|0|f72c67b4e3fd7d15|c80bd78f809bd8be
+perchord k3 s1 seed1|0|f72c67b4e3fd7d15|645797d9feb27fc3
+classic k3 s1 seed2|0|44c9f30a96590086|cce8f223d2db546e
+perchord k3 s1 seed2|0|44c9f30a96590086|9fac440a0d072285
+classic k3 s1 seed3|0|caf6fc0152f72afb|a9bd635366fbc389
+perchord k3 s1 seed3|0|caf6fc0152f72afb|206c9ffc64335923
+anchor4 k3 s1 seed1|0|6b4ced5a67e7044e|1055b5ae3ac449a9
+anchor1 k3 s1 seed1|0|3cf9a013072be7d0|cc972f60e84d6a6f
+anchor4 k3 s1 seed2|0|ced4f3d54dfc1a99|66e58f55bf7febf8
+anchor1 k3 s1 seed2|0|b0b7be1dbb54587d|233b4c2e1a4b87e2
+anchor4 k3 s1 seed3|0|4a28f8068da33a96|f46bd5bce69edb6e
+anchor1 k3 s1 seed3|0|91c3d643c540f34e|b0367617f11a9227
+preset0 k3 s1|0|31685923e822c354|698b1d74820c4ea3
+preset1 k3 s1|0|2130e7c339c503dc|7c1c704993247c4a
+preset2 k3 s1|0|35c47624ef87547c|e060f915c734ae4c
+preset3 k3 s1|0|978ba33fdbab8918|ea4ff9bef1aec627
+preset4 k3 s1|0|8cd85734f55c815d|95e866360b6f13a3
+preset5 k3 s1|0|bc9c5be48d96442c|d471101529e0c2d3
+preset6 k3 s1|0|d70c5a55356e5ce9|123ed743333d99b5
+gen k4 s1 n1 a0 seed1|0|f04f517f4b40ccbe|978b0651846bdb35
+gen k4 s1 n1 a0 seed2|0|c4c99c4db7973e14|fbde1ec753b7eca4
+gen k4 s1 n1 a0 seed3|0|c4c99c4db7973e14|bf34f6c7315a3158
+gen k4 s1 n1 a1 seed1|0|f04f517f4b40ccbe|978b0651846bdb35
+gen k4 s1 n1 a1 seed2|0|c4c99c4db7973e14|fbde1ec753b7eca4
+gen k4 s1 n1 a1 seed3|0|c4c99c4db7973e14|bf34f6c7315a3158
+gen k4 s1 n1 a2 seed1|0|c4c99c4db7973e14|fbde1fc753b7ee57
+gen k4 s1 n1 a2 seed2|0|c4c99c4db7973e14|fbde1ec753b7eca4
+gen k4 s1 n1 a2 seed3|0|c4c99c4db7973e14|bf34f6c7315a3158
+gen k4 s1 n1 a3 seed1|0|c4c99c4db7973e14|fbde1fc753b7ee57
+gen k4 s1 n1 a3 seed2|0|c4c99c4db7973e14|fbde1ec753b7eca4
+gen k4 s1 n1 a3 seed3|0|c4c99c4db7973e14|bf34f6c7315a3158
+gen k4 s1 n1 a4 seed1|0|c4c99c4db7973e14|fbde1fc753b7ee57
+gen k4 s1 n1 a4 seed2|0|c4c99c4db7973e14|fbde1ec753b7eca4
+gen k4 s1 n1 a4 seed3|0|c4c99c4db7973e14|bf34f6c7315a3158
+gen k4 s1 n2 a0 seed1|0|29d87b8b57aa09e7|57f7b81043a1b6c5
+gen k4 s1 n2 a0 seed2|0|7b6bf2efd741f474|8183e746ea3ec0d4
+gen k4 s1 n2 a0 seed3|0|09764810afe62a06|edc343777756d431
+gen k4 s1 n2 a1 seed1|0|09764810afe62a06|8f376299d5f9b359
+gen k4 s1 n2 a1 seed2|0|7b6bf2efd741f474|8183e746ea3ec0d4
+gen k4 s1 n2 a1 seed3|0|09764810afe62a06|edc343777756d431
+gen k4 s1 n2 a2 seed1|0|09764810afe62a06|8f376299d5f9b359
+gen k4 s1 n2 a2 seed2|0|09764810afe62a06|212e145779daaac6
+gen k4 s1 n2 a2 seed3|0|09764810afe62a06|edc343777756d431
+gen k4 s1 n2 a3 seed1|0|09764810afe62a06|8f376299d5f9b359
+gen k4 s1 n2 a3 seed2|0|db2aa95cad219445|cb0a0e9d455f9f88
+gen k4 s1 n2 a3 seed3|0|09764810afe62a06|edc343777756d431
+gen k4 s1 n2 a4 seed1|0|0bec2d7cd3afeb59|2b77ef4552dd5465
+gen k4 s1 n2 a4 seed2|0|db2aa95cad219445|cb0a0e9d455f9f88
+gen k4 s1 n2 a4 seed3|0|f63403fd92abd229|f1c6630a68b10341
+gen k4 s1 n3 a0 seed1|0|fde475198086d829|7f6732be0498ced5
+gen k4 s1 n3 a0 seed2|0|888d49e8469365e1|4ce7d83cfd9867a4
+gen k4 s1 n3 a0 seed3|0|94b3fd61390d2de3|27308260030d8724
+gen k4 s1 n3 a1 seed1|0|fd67501dd1d5bf9f|c2c3912c05acaed5
+gen k4 s1 n3 a1 seed2|0|575dbd1d5b18a9ba|57118668ef2d78d2
+gen k4 s1 n3 a1 seed3|0|0f38c9b5d0e17c6c|19980af5d9b12168
+gen k4 s1 n3 a2 seed1|0|af1066cf5f6da01c|48c046caa6802f71
+gen k4 s1 n3 a2 seed2|0|ccfc50b042d46285|5421f77572f244f9
+gen k4 s1 n3 a2 seed3|0|574f9efb66364b90|d27b8f168089f2ac
+gen k4 s1 n3 a3 seed1|0|af1066cf5f6da01c|48c046caa6802f71
+gen k4 s1 n3 a3 seed2|0|acd424faa53f5954|1785b9a40829b394
+gen k4 s1 n3 a3 seed3|0|0f38c9b5d0e17c6c|19980af5d9b12168
+gen k4 s1 n3 a4 seed1|0|8c23dec1485ada82|a301116119652851
+gen k4 s1 n3 a4 seed2|0|acd424faa53f5954|1785b9a40829b394
+gen k4 s1 n3 a4 seed3|0|bc1f9732e9d51d46|851536830642c272
+gen k4 s1 n4 a0 seed1|0|25220a0cfa3df3d3|d73570e65070d033
+gen k4 s1 n4 a0 seed2|0|561973f626eb29af|a9d1fc3e63d90237
+gen k4 s1 n4 a0 seed3|0|0259559ad089ba53|c832c8cbfa9f6f5e
+gen k4 s1 n4 a1 seed1|0|9e66fcc04acfa6d1|c9168f03c3f40526
+gen k4 s1 n4 a1 seed2|0|efa25ee613375955|de79d7a98c47deeb
+gen k4 s1 n4 a1 seed3|0|d83bfde6513a13ee|4b935f2968ef5573
+gen k4 s1 n4 a2 seed1|0|8d8fd3746cdb1833|ff8359a374400a5e
+gen k4 s1 n4 a2 seed2|0|c893e6c0d168b1dc|8b645d2b11cd98bc
+gen k4 s1 n4 a2 seed3|0|7995849820928d44|ea18617e6f12e13c
+gen k4 s1 n4 a3 seed1|0|398de7d5495772c1|08d9f3c0e6b6cacf
+gen k4 s1 n4 a3 seed2|0|efa25ee613375955|de79d7a98c47deeb
+gen k4 s1 n4 a3 seed3|0|02a9a64f8c130ad8|560e122756370245
+gen k4 s1 n4 a4 seed1|0|ed5a50bcf3c60dba|16e3059f8b354378
+gen k4 s1 n4 a4 seed2|0|f646775ccf472e2f|a45745a0af4d953b
+gen k4 s1 n4 a4 seed3|0|a8534589b90bbf84|02d5e6cd553bbaab
+gen k4 s1 n5 a0 seed1|0|c7743946d060301b|807d63d448e222cd
+gen k4 s1 n5 a0 seed2|0|c85ea69002678f7a|06a4f89971fbc9af
+gen k4 s1 n5 a0 seed3|0|a871f10d0b000563|656c908064328790
+gen k4 s1 n5 a1 seed1|0|e3bddc6b78f712e6|12d2cba0e4ec76ca
+gen k4 s1 n5 a1 seed2|0|169ca61a97c28c5e|777edf6ca17ac050
+gen k4 s1 n5 a1 seed3|0|7822a768cba4ec3a|214f681bc8c8be98
+gen k4 s1 n5 a2 seed1|0|796d1b357bf7326f|66e1727233ee16be
+gen k4 s1 n5 a2 seed2|0|79477b9e5013d750|c032678aa110e23b
+gen k4 s1 n5 a2 seed3|0|bebf95c8683bef75|4c1fd29cd74af04f
+gen k4 s1 n5 a3 seed1|0|023779c5d59f0480|0ee7e3b4c2bcfa89
+gen k4 s1 n5 a3 seed2|0|231dd11da091ba1f|bf86d0fe9472579e
+gen k4 s1 n5 a3 seed3|0|2b82ed291b2b271a|baac0292a94395ec
+gen k4 s1 n5 a4 seed1|0|796d1b357bf7326f|66e1727233ee16be
+gen k4 s1 n5 a4 seed2|0|2fc9b97b3bba402d|a8d94c4996a162ba
+gen k4 s1 n5 a4 seed3|0|1fbf9aea16a60cd8|37f43c6f36a8744d
+gen k4 s1 n6 a0 seed1|0|bf80925337594abe|129afee06eae5cc8
+gen k4 s1 n6 a0 seed2|0|33628825ded8e6ab|d3ae188a0dc8f5d7
+gen k4 s1 n6 a0 seed3|0|e3ca3153c4d6543a|e732ea1670e25faa
+gen k4 s1 n6 a1 seed1|0|797eaa3f0fc97754|21ab5fa6770bc9b3
+gen k4 s1 n6 a1 seed2|0|a86e629e88defadd|8d1a2e69a72bb1f2
+gen k4 s1 n6 a1 seed3|0|d2c2547e022aa83e|9c2dc1dd402867ac
+gen k4 s1 n6 a2 seed1|0|652bc648581f9911|325423e97f102999
+gen k4 s1 n6 a2 seed2|0|a86e629e88defadd|8d1a2e69a72bb1f2
+gen k4 s1 n6 a2 seed3|0|356f3a4df566a979|83fabc7b1f935c16
+gen k4 s1 n6 a3 seed1|0|d2181233539180bf|aa56527b5f693c27
+gen k4 s1 n6 a3 seed2|0|a067575187874eaf|f95b28f9358dbe43
+gen k4 s1 n6 a3 seed3|0|84fa197e3b79df8d|321bada8aec50d16
+gen k4 s1 n6 a4 seed1|0|36ecec32df74c420|e79778c43ad344a5
+gen k4 s1 n6 a4 seed2|0|71adce52a2b914f8|c923bdefb6413ef5
+gen k4 s1 n6 a4 seed3|0|d87efeeb0e71f66c|c84495fac53c3595
+gen k4 s1 n8 a0 seed1|0|801d84ee60491ea4|8494dafead390e4f
+gen k4 s1 n8 a0 seed2|0|8b148cdc16d77433|5c362c951c865d95
+gen k4 s1 n8 a0 seed3|0|c5c3575b8c3aca02|2ee6df57b9e56cff
+gen k4 s1 n8 a1 seed1|0|44f8030b7a93534c|ca341d1df2011228
+gen k4 s1 n8 a1 seed2|0|72d44c848533ea47|6d0a5853345a5730
+gen k4 s1 n8 a1 seed3|0|915197f27ab1f9c2|d72cb28118f4abfb
+gen k4 s1 n8 a2 seed1|0|f2079523f10b2871|21cd47697eada2f5
+gen k4 s1 n8 a2 seed2|0|47701c7956504ed8|5d3ae45de809e2fb
+gen k4 s1 n8 a2 seed3|0|5aae953739353912|d9dc81775c37de54
+gen k4 s1 n8 a3 seed1|0|bd4c2e8cb0ffc3bd|2b98b6d7f1479ed1
+gen k4 s1 n8 a3 seed2|0|0e0a04b809bc7cab|f74eac72885423ee
+gen k4 s1 n8 a3 seed3|0|174be303d3752d87|8a9c341a11e13dee
+gen k4 s1 n8 a4 seed1|0|90db3fd1b1ec1ad8|108e0019011f10ad
+gen k4 s1 n8 a4 seed2|0|ac01959a537fac3a|a4df95ac51529719
+gen k4 s1 n8 a4 seed3|0|e187a1c69175a679|e3dbe732c50a15c8
+gen k4 s1 n12 a0 seed1|0|6a2b287066c01606|4763639f425682d7
+gen k4 s1 n12 a0 seed2|0|ab82688833574f45|14e2244a3d3ecad3
+gen k4 s1 n12 a0 seed3|0|eaa163ed35ece5ce|d67bab036fd8ea3f
+gen k4 s1 n12 a1 seed1|0|47c3a61f20a2d25a|98458c82358289f5
+gen k4 s1 n12 a1 seed2|0|fd6096165efd4075|464cb0c135ae19ee
+gen k4 s1 n12 a1 seed3|0|42391c3597bdd358|cf383fe84ef41cc6
+gen k4 s1 n12 a2 seed1|0|bada0b3f0a6d7417|1a007f0c36b56d96
+gen k4 s1 n12 a2 seed2|0|037beb6a0fbb0c3c|b86ccffa386b7045
+gen k4 s1 n12 a2 seed3|0|e5165b84ec65cd22|fcd629a3b235ed72
+gen k4 s1 n12 a3 seed1|0|fa24c74808583070|695b2bc8fe8a96f9
+gen k4 s1 n12 a3 seed2|0|1129792017bc5d5e|ccbb49fa955505b8
+gen k4 s1 n12 a3 seed3|0|043a6dedf7509825|62d8353169f8f281
+gen k4 s1 n12 a4 seed1|0|6a2dc63e62d2fe19|aa79882d073a05c7
+gen k4 s1 n12 a4 seed2|0|f85bdb07c94b49c1|f817a41445ac689f
+gen k4 s1 n12 a4 seed3|0|01ba097042eab7a4|4a5bd96addb690c8
+classic k4 s1 seed1|0|f2079523f10b2871|ec5ba4828c31d642
+perchord k4 s1 seed1|0|f2079523f10b2871|bb6c6b89ef342597
+classic k4 s1 seed2|0|47701c7956504ed8|dcb5f17e1b579e80
+perchord k4 s1 seed2|0|47701c7956504ed8|5712c1d06a1ab73a
+classic k4 s1 seed3|0|5aae953739353912|a19a2f91db26c3d4
+perchord k4 s1 seed3|0|5aae953739353912|bc6251882c913e33
+anchor4 k4 s1 seed1|0|86cbedadacab7a43|68f9df9c530888a7
+anchor1 k4 s1 seed1|0|ab3a0dbe0f7ac730|02648f4991f384d3
+anchor4 k4 s1 seed2|0|bd1238351c2d8b4a|b9f094110e706326
+anchor1 k4 s1 seed2|0|32cabc43146bf5eb|558d1aa6b568d753
+anchor4 k4 s1 seed3|0|28893923c8593c34|46292bac11e8cf93
+anchor1 k4 s1 seed3|0|8ca55c7d22359724|0ef9836fd0c9748d
+preset0 k4 s1|0|48d1b33a5a5cd788|29376ee31ae9f2df
+preset1 k4 s1|0|61a0538727c83a2c|228542debcb50a86
+preset2 k4 s1|0|c5f51ceb97105688|9f22f2c940437c0a
+preset3 k4 s1|0|94b3fd61390d2de3|f4a73bbca66aba8b
+preset4 k4 s1|0|9e944c026c979274|ee9fa5db1c56a683
+preset5 k4 s1|0|e30cac5317ccfe20|e480176a294fe2ba
+preset6 k4 s1|0|9b2109b9d44e041b|edf6d1104083c318
+gen k5 s1 n1 a0 seed1|0|fc761ea3c132f255|08afaafa15523b58
+gen k5 s1 n1 a0 seed2|0|27fbd3d554dc80ff|68c295f1bf2809b8
+gen k5 s1 n1 a0 seed3|0|27fbd3d554dc80ff|1ac677f192fa5116
+gen k5 s1 n1 a1 seed1|0|fc761ea3c132f255|08afaafa15523b58
+gen k5 s1 n1 a1 seed2|0|27fbd3d554dc80ff|68c295f1bf2809b8
+gen k5 s1 n1 a1 seed3|0|27fbd3d554dc80ff|1ac677f192fa5116
+gen k5 s1 n1 a2 seed1|0|27fbd3d554dc80ff|68c296f1bf280b6b
+gen k5 s1 n1 a2 seed2|0|27fbd3d554dc80ff|68c295f1bf2809b8
+gen k5 s1 n1 a2 seed3|0|27fbd3d554dc80ff|1ac677f192fa5116
+gen k5 s1 n1 a3 seed1|0|27fbd3d554dc80ff|68c296f1bf280b6b
+gen k5 s1 n1 a3 seed2|0|27fbd3d554dc80ff|68c295f1bf2809b8
+gen k5 s1 n1 a3 seed3|0|27fbd3d554dc80ff|1ac677f192fa5116
+gen k5 s1 n1 a4 seed1|0|27fbd3d554dc80ff|68c296f1bf280b6b
+gen k5 s1 n1 a4 seed2|0|27fbd3d554dc80ff|68c295f1bf2809b8
+gen k5 s1 n1 a4 seed3|0|27fbd3d554dc80ff|1ac677f192fa5116
+gen k5 s1 n2 a0 seed1|0|88daead770b74f4b|839ef6c1310284ba
+gen k5 s1 n2 a0 seed2|0|d46d79fca7302aa4|09b4f5ef407e938c
+gen k5 s1 n2 a0 seed3|0|d53d354c03137dd6|f70ea952c260378d
+gen k5 s1 n2 a1 seed1|0|d53d354c03137dd6|1f3fc4f06fa188c1
+gen k5 s1 n2 a1 seed2|0|d46d79fca7302aa4|09b4f5ef407e938c
+gen k5 s1 n2 a1 seed3|0|d53d354c03137dd6|f70ea952c260378d
+gen k5 s1 n2 a2 seed1|0|d53d354c03137dd6|1f3fc4f06fa188c1
+gen k5 s1 n2 a2 seed2|0|d53d354c03137dd6|bea81e0a41eab8d6
+gen k5 s1 n2 a2 seed3|0|d53d354c03137dd6|f70ea952c260378d
+gen k5 s1 n2 a3 seed1|0|d53d354c03137dd6|1f3fc4f06fa188c1
+gen k5 s1 n2 a3 seed2|0|a6f19698004ee815|bcd015cf0b5325b0
+gen k5 s1 n2 a3 seed3|0|d53d354c03137dd6|f70ea952c260378d
+gen k5 s1 n2 a4 seed1|0|41a3dcd2649e89e5|ce6d1cbe4cf9c9f9
+gen k5 s1 n2 a4 seed2|0|a6f19698004ee815|bcd015cf0b5325b0
+gen k5 s1 n2 a4 seed3|0|ec8f3d8b74787b21|da4ddb703d4796b9
+gen k5 s1 n3 a0 seed1|0|4cbd2fdc2c6d4a14|84b73a6f960510c4
+gen k5 s1 n3 a0 seed2|0|83ada8c0e6cccd90|42e1745894a67b0a
+gen k5 s1 n3 a0 seed3|0|4a891439b20794ea|44d392b22377a5b3
+gen k5 s1 n3 a1 seed1|0|22112e49e849a4e8|6ae38016f7797974
+gen k5 s1 n3 a1 seed2|0|dc4c52989704b125|ef90adfecbe327d3
+gen k5 s1 n3 a1 seed3|0|5a4c92c9c9732319|4277346d5ec2db64
+gen k5 s1 n3 a2 seed1|0|7b73dcde28054037|9d14a1a6c55ba609
+gen k5 s1 n3 a2 seed2|0|ad2dc001b7288e96|8bf53ea898a859e8
+gen k5 s1 n3 a2 seed3|0|5df5f151c0710937|6d626f88730b68a2
+gen k5 s1 n3 a3 seed1|0|7b73dcde28054037|9d14a1a6c55ba609
+gen k5 s1 n3 a3 seed2|0|a9b6e34c1ed3e9c7|3cdc68dab37445b9
+gen k5 s1 n3 a3 seed3|0|5a4c92c9c9732319|4277346d5ec2db64
+gen k5 s1 n3 a4 seed1|0|89776f68dbd6de5b|a2d8e7622dd73245
+gen k5 s1 n3 a4 seed2|0|a9b6e34c1ed3e9c7|3cdc68dab37445b9
+gen k5 s1 n3 a4 seed3|0|d34f46eb47e38c05|d45680058c5ea4d8
+gen k5 s1 n4 a0 seed1|0|e85ba1281bb1a76f|f139a2e454316145
+gen k5 s1 n4 a0 seed2|0|0dd58a58e7eb56fb|99b90ae48fea6452
+gen k5 s1 n4 a0 seed3|0|cfa56b365d1b9887|f0bb422c1e9ea48d
+gen k5 s1 n4 a1 seed1|0|5f5be5eb0dfc0313|8588f4cf5e07b287
+gen k5 s1 n4 a1 seed2|0|01aed6dff5718ef9|c27d4a38ed05eb05
+gen k5 s1 n4 a1 seed3|0|78b7f6fa76ab21f4|03814fe0d632f197
+gen k5 s1 n4 a2 seed1|0|ff7e42ab849a165b|b734e76946aa1d8c
+gen k5 s1 n4 a2 seed2|0|d7624e778ff05ea2|fea0aee38403752c
+gen k5 s1 n4 a2 seed3|0|99e40c7bec4476ac|ef54091eaa60bee2
+gen k5 s1 n4 a3 seed1|0|e1b4db67eff3ae41|8e3d8156adc4564f
+gen k5 s1 n4 a3 seed2|0|01aed6dff5718ef9|c27d4a38ed05eb05
+gen k5 s1 n4 a3 seed3|0|6a093ead5dc5b86a|8753d8d4781a1ea9
+gen k5 s1 n4 a4 seed1|0|fb8b82d8520ed45a|83d4246ee81989ed
+gen k5 s1 n4 a4 seed2|0|e467afe2037d8087|8a7932a6a47a50e3
+gen k5 s1 n4 a4 seed3|0|bbf952de61c1316a|851533bd25fe7aa3
+gen k5 s1 n5 a0 seed1|0|dc563c93209ef33a|4f37783be44356f0
+gen k5 s1 n5 a0 seed2|0|0fa4d217160be3ad|0203e827b87eaf8d
+gen k5 s1 n5 a0 seed3|0|30b151dad082c1ec|e3d3b716105f9a2a
+gen k5 s1 n5 a1 seed1|0|b6a652841d245a37|41f1fd92409d8058
+gen k5 s1 n5 a1 seed2|0|fd227e6f58a5d841|f562eb6566622650
+gen k5 s1 n5 a1 seed3|0|3f7c31812172ec25|9ab21504d68cbce6
+gen k5 s1 n5 a2 seed1|0|10db30e70519786a|efcabeaa0b157f08
+gen k5 s1 n5 a2 seed2|0|d56e51212d1035c7|854b17664e44bb9e
+gen k5 s1 n5 a2 seed3|0|fee9a85822c115ef|937cc68244bf684e
+gen k5 s1 n5 a3 seed1|0|c0f44bbd037326ac|b53ad43fcdb2acb5
+gen k5 s1 n5 a3 seed2|0|beeabdf33047bfec|5a48fc97598566aa
+gen k5 s1 n5 a3 seed3|0|162475d9aa069d69|fb1fe38997382b03
+gen k5 s1 n5 a4 seed1|0|10db30e70519786a|efcabeaa0b157f08
+gen k5 s1 n5 a4 seed2|0|d66ad4a676518d80|5ea87584716f4420
+gen k5 s1 n5 a4 seed3|0|65c06661935b1042|c5a32900e2d18249
+gen k5 s1 n6 a0 seed1|0|6505f8d38c775b6a|e64417629bf4dbf2
+gen k5 s1 n6 a0 seed2|0|9667e5f7f9f3ea1d|e7d4230b4ab89f1e
+gen k5 s1 n6 a0 seed3|0|3e8de9aca05b0c28|5bb1be129881ea48
+gen k5 s1 n6 a1 seed1|0|62cc588f42ccfaac|e800bfe84443e92e
+gen k5 s1 n6 a1 seed2|0|5cdab958880f5f17|8f819bbc5a3b25ba
+gen k5 s1 n6 a1 seed3|0|d0764a8a5b0d8896|3f40c5ca0c230c52
+gen k5 s1 n6 a2 seed1|0|7c67dcb345e84d99|d6872083ddd3c81a
+gen k5 s1 n6 a2 seed2|0|5cdab958880f5f17|8f819bbc5a3b25ba
+gen k5 s1 n6 a2 seed3|0|a0e8c7b06975a72f|2969260f0f3c03c4
+gen k5 s1 n6 a3 seed1|0|405d817c5c0e0757|4b7f83171d30298b
+gen k5 s1 n6 a3 seed2|0|21ea7fefeb4aecbe|f61e4b3e2b2c8073
+gen k5 s1 n6 a3 seed3|0|3067543cfcef8f29|a3670bdf208e0f53
+gen k5 s1 n6 a4 seed1|0|02e4726001f3b848|2b0ab4194a49cb02
+gen k5 s1 n6 a4 seed2|0|88c49119c03aaa8d|9fd8a5be69454b8e
+gen k5 s1 n6 a4 seed3|0|061324e8873bb098|5caa357c643668d9
+gen k5 s1 n8 a0 seed1|0|befcf0c27a7de14c|126d958314ffb6d9
+gen k5 s1 n8 a0 seed2|0|ffdf31be165dcfdf|3af959fb464728eb
+gen k5 s1 n8 a0 seed3|0|2884890b868eae96|7fb20b84f01d05f6
+gen k5 s1 n8 a1 seed1|0|04c34429b1178614|dd1ca7f1a257d179
+gen k5 s1 n8 a1 seed2|0|047c7d178ebc3c61|89887b1a27f17520
+gen k5 s1 n8 a1 seed3|0|688cf05dc481ed84|3599a0a919b58a93
+gen k5 s1 n8 a2 seed1|0|b124cc31ccc94f71|392c2ed25eade5d1
+gen k5 s1 n8 a2 seed2|0|601e56e63644c676|85c7a7763ec7b97d
+gen k5 s1 n8 a2 seed3|0|60f4e8f66dffbd89|67cd3a30c4f10e41
+gen k5 s1 n8 a3 seed1|0|e1e2bc239044561a|cc2cee84a418b469
+gen k5 s1 n8 a3 seed2|0|e4e5f789c49b6d8b|097f94f3653321c9
+gen k5 s1 n8 a3 seed3|0|1d672d331c57f225|72aa8a4ed222c640
+gen k5 s1 n8 a4 seed1|0|0ac908fb7cb1ba74|960de0dd9e1d80e9
+gen k5 s1 n8 a4 seed2|0|bf38b3ac283009c6|de991f926d846bef
+gen k5 s1 n8 a4 seed3|0|aaa5d903caaceb19|d93ebabec3ea5e57
+gen k5 s1 n12 a0 seed1|0|0aebe7df80aea250|ec4d34025af1a39a
+gen k5 s1 n12 a0 seed2|0|df7e0b9d444c6a9d|429191e21d9d7278
+gen k5 s1 n12 a0 seed3|0|9f4e0f44a09b8986|a3bd7d74e2f8ee3c
+gen k5 s1 n12 a1 seed1|0|b7b1c8ec35e32005|a2c47201f656e6ba
+gen k5 s1 n12 a1 seed2|0|560c5bd1df68f19e|40ec0b9ae0f81fc7
+gen k5 s1 n12 a1 seed3|0|ced23a6f157b710e|d386ea5dcc9fac07
+gen k5 s1 n12 a2 seed1|0|71aa1fc1c21ee921|86c98877cb520b57
+gen k5 s1 n12 a2 seed2|0|bd91c0d56ec76bd7|057daf999237ad40
+gen k5 s1 n12 a2 seed3|0|68ef5d26eb342e9a|eb16597de4a319fb
+gen k5 s1 n12 a3 seed1|0|7e53c7f8f4034fa2|a5f02af6276d46c5
+gen k5 s1 n12 a3 seed2|0|9255782036c7345c|4296a56f074f0419
+gen k5 s1 n12 a3 seed3|0|a07f5d1d38458b62|3bff0d98e9e978e6
+gen k5 s1 n12 a4 seed1|0|8eebb05ddb3f699f|21214d9e2b08fa5a
+gen k5 s1 n12 a4 seed2|0|5c5d8d0f920d43a8|43c74b07c0359602
+gen k5 s1 n12 a4 seed3|0|3fbf8cadf9c98d76|5fe61865f73b2b94
+classic k5 s1 seed1|0|b124cc31ccc94f71|e476695124696f15
+perchord k5 s1 seed1|0|b124cc31ccc94f71|9053f100fed5cddf
+classic k5 s1 seed2|0|601e56e63644c676|be7aa3acbb44bbbe
+perchord k5 s1 seed2|0|601e56e63644c676|5f04a1a3b928bf83
+classic k5 s1 seed3|0|60f4e8f66dffbd89|0c4bdb2ec341acaf
+perchord k5 s1 seed3|0|60f4e8f66dffbd89|964091ebfef6238b
+anchor4 k5 s1 seed1|0|2a63c7a300129504|fa2f769ca4a7ea47
+anchor1 k5 s1 seed1|0|f5b6d267fc10f4bc|e4fe930eb3c5f57f
+anchor4 k5 s1 seed2|0|1b21cab76d81f207|6e90fd4c803f0065
+anchor1 k5 s1 seed2|0|cf847b643f361e59|196ada72fd790b75
+anchor4 k5 s1 seed3|0|b0f13d25036d615e|f94d356c923e6eed
+anchor1 k5 s1 seed3|0|52be7bcaff39b742|e37028a3cdf5ee89
+preset0 k5 s1|0|4a95bb7fe735ae90|be99f85486726eb8
+preset1 k5 s1|0|0acb432f0ecf2e84|f5abdf399894a780
+preset2 k5 s1|0|ed7a251e7ff34150|096d11bd55e67978
+preset3 k5 s1|0|4a891439b20794ea|53fbcf828101de4f
+preset4 k5 s1|0|955b1367d2ea2bff|d7316297427fe0f3
+preset5 k5 s1|0|5a17fdca94cb6acc|3478fb575a901ca0
+preset6 k5 s1|0|81a852bdb3829d71|293a62ecf3748f16
+gen k6 s1 n1 a0 seed1|0|65ab3e6aa79aaa74|9f4520a280994171
+gen k6 s1 n1 a0 seed2|0|9130f39c3b44391e|8a8a8fb0b910f004
+gen k6 s1 n1 a0 seed3|0|9130f39c3b44391e|2b3b7bb083133a0c
+gen k6 s1 n1 a1 seed1|0|65ab3e6aa79aaa74|9f4520a280994171
+gen k6 s1 n1 a1 seed2|0|9130f39c3b44391e|8a8a8fb0b910f004
+gen k6 s1 n1 a1 seed3|0|9130f39c3b44391e|2b3b7bb083133a0c
+gen k6 s1 n1 a2 seed1|0|9130f39c3b44391e|8a8a90b0b910f1b7
+gen k6 s1 n1 a2 seed2|0|9130f39c3b44391e|8a8a8fb0b910f004
+gen k6 s1 n1 a2 seed3|0|9130f39c3b44391e|2b3b7bb083133a0c
+gen k6 s1 n1 a3 seed1|0|9130f39c3b44391e|8a8a90b0b910f1b7
+gen k6 s1 n1 a3 seed2|0|9130f39c3b44391e|8a8a8fb0b910f004
+gen k6 s1 n1 a3 seed3|0|9130f39c3b44391e|2b3b7bb083133a0c
+gen k6 s1 n1 a4 seed1|0|9130f39c3b44391e|8a8a90b0b910f1b7
+gen k6 s1 n1 a4 seed2|0|9130f39c3b44391e|8a8a8fb0b910f004
+gen k6 s1 n1 a4 seed3|0|9130f39c3b44391e|2b3b7bb083133a0c
+gen k6 s1 n2 a0 seed1|0|f3cb2c68e9d5172f|bcfb83b4d7ab2a29
+gen k6 s1 n2 a0 seed2|0|d9eb9c3364e0b238|703788718c58850c
+gen k6 s1 n2 a0 seed3|0|6098e2338b042772|d81d6979f320a8e5
+gen k6 s1 n2 a1 seed1|0|6098e2338b042772|65134dde5cee227d
+gen k6 s1 n2 a1 seed2|0|d9eb9c3364e0b238|703788718c58850c
+gen k6 s1 n2 a1 seed3|0|6098e2338b042772|d81d6979f320a8e5
+gen k6 s1 n2 a2 seed1|0|6098e2338b042772|65134dde5cee227d
+gen k6 s1 n2 a2 seed2|0|6098e2338b042772|1d72134afdaf3ef6
+gen k6 s1 n2 a2 seed3|0|6098e2338b042772|d81d6979f320a8e5
+gen k6 s1 n2 a3 seed1|0|6098e2338b042772|65134dde5cee227d
+gen k6 s1 n2 a3 seed2|0|a7ecb37f39ef1fd1|274e57dafbf534e8
+gen k6 s1 n2 a3 seed3|0|6098e2338b042772|d81d6979f320a8e5
+gen k6 s1 n2 a4 seed1|0|ed464b0dafe23279|4c6384c44c8315f8
+gen k6 s1 n2 a4 seed2|0|a7ecb37f39ef1fd1|274e57dafbf534e8
+gen k6 s1 n2 a4 seed3|0|fc0585a1b445e485|df3e880860876385
+gen k6 s1 n3 a0 seed1|0|9584903e5b5e4fdb|392998c5f1d636c4
+gen k6 s1 n3 a0 seed2|0|1d7e4b662ebcd2a7|e61bbf07a08c289c
+gen k6 s1 n3 a0 seed3|0|b70736561b09024d|b393ebf8385cf3c4
+gen k6 s1 n3 a1 seed1|0|5460fb363f2d2409|a240494ee5ae459d
+gen k6 s1 n3 a1 seed2|0|56771ad3952629cc|6287baaf1d3e05bd
+gen k6 s1 n3 a1 seed3|0|2b6dff87061dd9c2|575d147394605330
+gen k6 s1 n3 a2 seed1|0|e5d82873b1adba4e|317f61d7a81630b9
+gen k6 s1 n3 a2 seed2|0|108d0843123a53db|b026c1a99aa727b8
+gen k6 s1 n3 a2 seed3|0|a0e53ecd7ec2181a|3275c49f63d9cfac
+gen k6 s1 n3 a3 seed1|0|e5d82873b1adba4e|317f61d7a81630b9
+gen k6 s1 n3 a3 seed2|0|af03df7c19d19a3a|ddb0df65e7952347
+gen k6 s1 n3 a3 seed3|0|2b6dff87061dd9c2|575d147394605330
+gen k6 s1 n3 a4 seed1|0|1f3af43b4ad3f4b0|d316a69481d3392c
+gen k6 s1 n3 a4 seed2|0|af03df7c19d19a3a|ddb0df65e7952347
+gen k6 s1 n3 a4 seed3|0|31b51b29b2fe9c88|97f0f85103f6763e
+gen k6 s1 n4 a0 seed1|0|f863b216d7abcec3|60fc4c291d941a7d
+gen k6 s1 n4 a0 seed2|0|a71d602f0558602b|af26c44c316ac086
+gen k6 s1 n4 a0 seed3|0|b2d3b3f2caf5329f|58dccbb0d9b30eb5
+gen k6 s1 n4 a1 seed1|0|d356761688e3a845|65ee66f76c49d53f
+gen k6 s1 n4 a1 seed2|0|9af6acb612de9829|2879164c76263a84
+gen k6 s1 n4 a1 seed3|0|16b4cb45825d310a|e6eeb13796d44a83
+gen k6 s1 n4 a2 seed1|0|72e82ada5fe190ab|f6115ec8af9843a2
+gen k6 s1 n4 a2 seed2|0|7d1e4d3d8771f12c|18cd8f171038b7f4
+gen k6 s1 n4 a2 seed3|0|36972944215b8108|6d3cf3047e6a3060
+gen k6 s1 n4 a3 seed1|0|23eb1eac6b56f831|cedb38c011c58e34
+gen k6 s1 n4 a3 seed2|0|9af6acb612de9829|2879164c76263a84
+gen k6 s1 n4 a3 seed3|0|20543d6ba0800960|ab3bd91fc49e4ca9
+gen k6 s1 n4 a4 seed1|0|eebefadfc09b101a|47770f9a916757d7
+gen k6 s1 n4 a4 seed2|0|ac666afab1a49c9b|ebaa1f8155d1e1dd
+gen k6 s1 n4 a4 seed3|0|c8f68e777fa378c8|f8583de7a9fd6633
+gen k6 s1 n5 a0 seed1|0|4a5f29442dd18d71|e6c207a2a6cf0b1a
+gen k6 s1 n5 a0 seed2|0|5a9501039cb8126c|014175219d2255c6
+gen k6 s1 n5 a0 seed3|0|6cd4b0f804f26dc9|a6b73a91548ce845
+gen k6 s1 n5 a1 seed1|0|719490ec16f85bb4|809a81d4e8df2d1e
+gen k6 s1 n5 a1 seed2|0|06edc2874ec0b420|95bfa3a95f7aa49e
+gen k6 s1 n5 a1 seed3|0|93886a5e3aa92d84|21d72909b8683504
+gen k6 s1 n5 a2 seed1|0|df82ff380875d3d5|dc04056d93f8bc60
+gen k6 s1 n5 a2 seed2|0|3510575da448b986|194389c25b001cd2
+gen k6 s1 n5 a2 seed3|0|cfa806ccb7d71209|e9fb8c4c9414c4d3
+gen k6 s1 n5 a3 seed1|0|fa2fbf79bdeeda88|94384b13bddce965
+gen k6 s1 n5 a3 seed2|0|03433f84db2dcc6d|34939bd2e6e291b7
+gen k6 s1 n5 a3 seed3|0|f1e7b5cf29886a48|e1b6267cc45fcadb
+gen k6 s1 n5 a4 seed1|0|df82ff380875d3d5|dc04056d93f8bc60
+gen k6 s1 n5 a4 seed2|0|de63354174a20177|08553ac17d620fb2
+gen k6 s1 n5 a4 seed3|0|aadde5f87beb00c4|246371fdc98f8469
+gen k6 s1 n6 a0 seed1|0|811f4e218465266a|c46c509ba088e0d4
+gen k6 s1 n6 a0 seed2|0|ce2095a811e090ef|0464934fe99a0ed5
+gen k6 s1 n6 a0 seed3|0|c80c79ecdcd85c96|dba5c88dbdf2f71a
+gen k6 s1 n6 a1 seed1|0|d0b2f51b37752cd4|c83ffeb41ade542d
+gen k6 s1 n6 a1 seed2|0|10bbae4ac0bccf09|a5abefe834151c94
+gen k6 s1 n6 a1 seed3|0|ef42c8f36cec40b2|ad23908d70aa553c
+gen k6 s1 n6 a2 seed1|0|7ba2c6dddeeae5d5|79766d6ea8adeed4
+gen k6 s1 n6 a2 seed2|0|10bbae4ac0bccf09|a5abefe834151c94
+gen k6 s1 n6 a2 seed3|0|71d6e8787049a521|83988c87ac0787a9
+gen k6 s1 n6 a3 seed1|0|63548e4c4983decb|61108e4f9d80fc9b
+gen k6 s1 n6 a3 seed2|0|bd111693032e6319|1344a6e5e7520955
+gen k6 s1 n6 a3 seed3|0|0e39a356ac75aab5|afd8825031148317
+gen k6 s1 n6 a4 seed1|0|5b565a3d4310de18|c53101e65b82fbc9
+gen k6 s1 n6 a4 seed2|0|b420408fc32d5bce|3a1b360fcf998bea
+gen k6 s1 n6 a4 seed3|0|f85c92d606a2da6c|ff6ceac959751bed
+gen k6 s1 n8 a0 seed1|0|1535bcc268513e28|f4965a0db6a5f36d
+gen k6 s1 n8 a0 seed2|0|2f32bb30bd88d343|876f7a8e74130795
+gen k6 s1 n8 a0 seed3|0|9fb24aa4e912e416|cdb47a60485be8d4
+gen k6 s1 n8 a1 seed1|0|09d43f6634e67b40|db6e870ef59c5b41
+gen k6 s1 n8 a1 seed2|0|13cff7f637d6248b|b83865875301fea0
+gen k6 s1 n8 a1 seed3|0|dd148b043b584446|b398695030c54c5f
+gen k6 s1 n8 a2 seed1|0|0881f0b6cd07736d|596292dab239ceb1
+gen k6 s1 n8 a2 seed2|0|d06a53c66281840c|d2e807ceb4184f00
+gen k6 s1 n8 a2 seed3|0|43cb65107ed0d0b0|4b9d28129656cca0
+gen k6 s1 n8 a3 seed1|0|0183f52700d66b07|3d75e261a8abb7a5
+gen k6 s1 n8 a3 seed2|0|8447053691dec7ab|92a59b3df1a255fe
+gen k6 s1 n8 a3 seed3|0|d6604afaa8792657|556292ae339d64fe
+gen k6 s1 n8 a4 seed1|0|9fd7b2fe25dd844c|4fbf2e7f5cc0f0d3
+gen k6 s1 n8 a4 seed2|0|7725b01d178d87de|3904e0ef834f4e30
+gen k6 s1 n8 a4 seed3|0|d9d4debb0b9b5ee9|cdb05f18575e2e92
+gen k6 s1 n12 a0 seed1|0|6f100c5dd923e2be|e2b554a35f1f68f0
+gen k6 s1 n12 a0 seed2|0|95b4ff95f020b22d|dd2fc9c823f5f96d
+gen k6 s1 n12 a0 seed3|0|54eb01b03565fb32|72cd70c1782b238f
+gen k6 s1 n12 a1 seed1|0|78b496bc00ea5a30|4054c31cef3105a9
+gen k6 s1 n12 a1 seed2|0|dba1d1903addb477|76b85490e832ed98
+gen k6 s1 n12 a1 seed3|0|6dd26a9418026b10|ffb9194881277cc2
+gen k6 s1 n12 a2 seed1|0|112f5acc0bafe5a3|e6386808b033a295
+gen k6 s1 n12 a2 seed2|0|3ee634042895938a|69e66101be74421a
+gen k6 s1 n12 a2 seed3|0|3425fd3d47dd1cb2|969439c9dc1dac88
+gen k6 s1 n12 a3 seed1|0|f3c00dd79bcc09bc|e56b64d89fb4bb34
+gen k6 s1 n12 a3 seed2|0|e29f8e590e01f996|29744a621421fdd3
+gen k6 s1 n12 a3 seed3|0|adc26b70724a4dff|965e6cd5d08601e7
+gen k6 s1 n12 a4 seed1|0|3ad462ec24e3e241|71b9e82433230735
+gen k6 s1 n12 a4 seed2|0|6133ab2941d4936b|b7188bca4c982089
+gen k6 s1 n12 a4 seed3|0|4ad4f21da625bf50|f47217de5c83c062
+classic k6 s1 seed1|0|0881f0b6cd07736d|8479c5c18509a4b1
+perchord k6 s1 seed1|0|0881f0b6cd07736d|e24a77e160421eb5
+classic k6 s1 seed2|0|d06a53c66281840c|752787138b2ba7ec
+perchord k6 s1 seed2|0|d06a53c66281840c|3222982fec47d907
+classic k6 s1 seed3|0|43cb65107ed0d0b0|6c63589d8bb8bb2d
+perchord k6 s1 seed3|0|43cb65107ed0d0b0|b4bdd868590c19d7
+anchor4 k6 s1 seed1|0|16ec6274f6a2c691|269eb6659c3786c2
+anchor1 k6 s1 seed1|0|d0d777a1d9629dd0|776de19ec3d2db7b
+anchor4 k6 s1 seed2|0|2e4b83399bae791c|e9be4d91b80f5f5d
+anchor1 k6 s1 seed2|0|c434fd420e39f353|3f3aef8606b8961a
+anchor4 k6 s1 seed3|0|ceea34c2553fd8bc|9ff2d0612a75fe34
+anchor1 k6 s1 seed3|0|8d1970ee56b714a4|be31dbbc895f2a7f
+preset0 k6 s1|0|0ecfa4a985e870d0|599286c1b0dfcf72
+preset1 k6 s1|0|873544041289a7b8|caafb486eab5298f
+preset2 k6 s1|0|839825cfd1204af8|fea64057a62a488e
+preset3 k6 s1|0|b70736561b09024d|c0017ec2b6f5b493
+preset4 k6 s1|0|413ec0786c809cc6|75ec36b9661236f3
+preset5 k6 s1|0|8bc0cda9d3c524ec|ca3ba090f64f7122
+preset6 k6 s1|0|23c9f9fcd944b317|aa7a8fc282b862d5
+gen k7 s1 n1 a0 seed1|0|71d00b8f1d896a0b|3b85ef2892e6dd81
+gen k7 s1 n1 a0 seed2|0|2afd47f4f96dbb99|9e2eca3952fddc40
+gen k7 s1 n1 a0 seed3|0|2afd47f4f96dbb99|8bafc79e34be0317
+gen k7 s1 n1 a1 seed1|0|71d00b8f1d896a0b|3b85ef2892e6dd81
+gen k7 s1 n1 a1 seed2|0|2afd47f4f96dbb99|9e2eca3952fddc40
+gen k7 s1 n1 a1 seed3|0|2afd47f4f96dbb99|8bafc79e34be0317
+gen k7 s1 n1 a2 seed1|0|2afd47f4f96dbb99|5c30e7b5a5bdeed3
+gen k7 s1 n1 a2 seed2|0|2afd47f4f96dbb99|9e2eca3952fddc40
+gen k7 s1 n1 a2 seed3|0|2afd47f4f96dbb99|8bafc79e34be0317
+gen k7 s1 n1 a3 seed1|0|2afd47f4f96dbb99|5c30e7b5a5bdeed3
+gen k7 s1 n1 a3 seed2|0|2afd47f4f96dbb99|9e2eca3952fddc40
+gen k7 s1 n1 a3 seed3|0|2afd47f4f96dbb99|8bafc79e34be0317
+gen k7 s1 n1 a4 seed1|0|2afd47f4f96dbb99|5c30e7b5a5bdeed3
+gen k7 s1 n1 a4 seed2|0|2afd47f4f96dbb99|9e2eca3952fddc40
+gen k7 s1 n1 a4 seed3|0|2afd47f4f96dbb99|8bafc79e34be0317
+gen k7 s1 n2 a0 seed1|0|5d41899f24518093|0618e9eca58369eb
+gen k7 s1 n2 a0 seed2|0|fdfab1697805a03c|ba7f6d22196eecd8
+gen k7 s1 n2 a0 seed3|0|8c05068a50a9d5ce|dab918c802bfa835
+gen k7 s1 n2 a1 seed1|0|8c05068a50a9d5ce|3ac45bebf5ed22c5
+gen k7 s1 n2 a1 seed2|0|fdfab1697805a03c|ba7f6d22196eecd8
+gen k7 s1 n2 a1 seed3|0|8c05068a50a9d5ce|dab918c802bfa835
+gen k7 s1 n2 a2 seed1|0|8c05068a50a9d5ce|3ac45bebf5ed22c5
+gen k7 s1 n2 a2 seed2|0|8c05068a50a9d5ce|f338e36f12819292
+gen k7 s1 n2 a2 seed3|0|8c05068a50a9d5ce|dab918c802bfa835
+gen k7 s1 n2 a3 seed1|0|8c05068a50a9d5ce|3ac45bebf5ed22c5
+gen k7 s1 n2 a3 seed2|0|5db967d64de5400d|e8135fa8cde2feb0
+gen k7 s1 n2 a3 seed3|0|8c05068a50a9d5ce|dab918c802bfa835
+gen k7 s1 n2 a4 seed1|0|a345156b94f99d8d|3c9326f167d9bf35
+gen k7 s1 n2 a4 seed2|0|5db967d64de5400d|e8135fa8cde2feb0
+gen k7 s1 n2 a4 seed3|0|78c2c277336f7df1|e6da5a87a3357aec
+gen k7 s1 n3 a0 seed1|0|e2e5f5cc5ea1bc4a|afce5814831b68c7
+gen k7 s1 n3 a0 seed2|0|354a7de4167b3ff6|7ea8518b2610094d
+gen k7 s1 n3 a0 seed3|0|898620d3db8508f4|3dd43fa4c3bdf04f
+gen k7 s1 n3 a1 seed1|0|bb94406dec57d166|aa7333f5e81ef7b9
+gen k7 s1 n3 a1 seed2|0|49ae187d67545d33|12e575e8f3f8097f
+gen k7 s1 n3 a1 seed3|0|5d393ed3863c02d7|7d7da36338acefbc
+gen k7 s1 n3 a2 seed1|0|c9c612919b59474d|151cad0cc4f46529
+gen k7 s1 n3 a2 seed2|0|bab1fe61a73b8918|0e634e64a0b93898
+gen k7 s1 n3 a2 seed3|0|8914cb87b182104d|3bce7fc10759ae2e
+gen k7 s1 n3 a3 seed1|0|c9c612919b59474d|151cad0cc4f46529
+gen k7 s1 n3 a3 seed2|0|00a5b2cdbf764b21|29913ddfb2d63627
+gen k7 s1 n3 a3 seed3|0|5d393ed3863c02d7|7d7da36338acefbc
+gen k7 s1 n3 a4 seed1|0|10717005e29fcabd|4d2be9513039d5d5
+gen k7 s1 n3 a4 seed2|0|00a5b2cdbf764b21|29913ddfb2d63627
+gen k7 s1 n3 a4 seed3|0|189802214a27bd6b|2682d1670376a908
+gen k7 s1 n4 a0 seed1|0|ac41db32cf0c5b5b|33c92dc901fe4a99
+gen k7 s1 n4 a0 seed2|0|9fb2ef156ced8467|768596ceffcce23e
+gen k7 s1 n4 a0 seed3|0|6c98b0d912c5a2d3|b58382d2ac28bd8d
+gen k7 s1 n4 a1 seed1|0|f1f690fcea303faf|5b30ce5126595994
+gen k7 s1 n4 a1 seed2|0|3939da0559364e0d|811565549049be4e
+gen k7 s1 n4 a1 seed3|0|c1beba55b06528c8|0e81f94190c0488f
+gen k7 s1 n4 a2 seed1|0|ddad8824d2922baf|1439c9db8d983e5c
+gen k7 s1 n4 a2 seed2|0|946f4e0ac6db2eca|d867f53d435faa24
+gen k7 s1 n4 a2 seed3|0|9f34fe5a48671468|5588a08c50c4122a
+gen k7 s1 n4 a3 seed1|0|2171f95490fb609d|1f8b66d216729ee9
+gen k7 s1 n4 a3 seed2|0|3939da0559364e0d|811565549049be4e
+gen k7 s1 n4 a3 seed3|0|3eb9b0bf96e67102|2b3a518b4b675245
+gen k7 s1 n4 a4 seed1|0|8758133bcc10659e|4294567846aaea5f
+gen k7 s1 n4 a4 seed2|0|3e96c5d32366f81b|896756e3a2c5fc58
+gen k7 s1 n4 a4 seed3|0|00debdfe26242d6a|1ea686c506ff7fd3
+gen k7 s1 n5 a0 seed1|0|bd39eb7ca8474fc0|bc98aa7769363404
+gen k7 s1 n5 a0 seed2|0|224f57048d41d327|9807be6d4de43aa4
+gen k7 s1 n5 a0 seed3|0|1b746ea21887a202|a846dc69e1da0c28
+gen k7 s1 n5 a1 seed1|0|6ddbc651ced0f7bd|8ff5b6a7f982d6d4
+gen k7 s1 n5 a1 seed2|0|902e67358c955f0b|d9368f44b5b4320e
+gen k7 s1 n5 a1 seed3|0|d7cfc973e4fec40f|e6808e43b846b54a
+gen k7 s1 n5 a2 seed1|0|d3dd20f43cdc49b8|da9b2c6b66abf5f3
+gen k7 s1 n5 a2 seed2|0|598b6ec06e663a15|0dae924ba89b6c92
+gen k7 s1 n5 a2 seed3|0|60cc9218581dc457|2487a13bc83d3b5b
+gen k7 s1 n5 a3 seed1|0|151b78839a5f2adc|0ebc462f7255e194
+gen k7 s1 n5 a3 seed2|0|9878e241267b0492|d3b45de6e15f7c4e
+gen k7 s1 n5 a3 seed3|0|421056920dd0999b|7c4f0346cd20153a
+gen k7 s1 n5 a4 seed1|0|d3dd20f43cdc49b8|da9b2c6b66abf5f3
+gen k7 s1 n5 a4 seed2|0|d742d98558fd262e|42373538d7f4abd5
+gen k7 s1 n5 a4 seed3|0|c5867f5031f6986a|9ceebd36ac2c3b05
+gen k7 s1 n6 a0 seed1|0|7d411b546904e466|883bc2f60f8dd66e
+gen k7 s1 n6 a0 seed2|0|5aa470a139932e55|edbe70dd5262c65b
+gen k7 s1 n6 a0 seed3|0|db7f6ee6e1361718|8bb99404e961d7dc
+gen k7 s1 n6 a1 seed1|0|f940dacd43e036cc|47407858a8cf0091
+gen k7 s1 n6 a1 seed2|0|61e4117435c2d7bf|6881f70e011e5c98
+gen k7 s1 n6 a1 seed3|0|ed8388098050c7ba|01704dc9be8b4ffe
+gen k7 s1 n6 a2 seed1|0|f25015c4995ecd6d|64106a76223ecf49
+gen k7 s1 n6 a2 seed2|0|61e4117435c2d7bf|6881f70e011e5c98
+gen k7 s1 n6 a2 seed3|0|cbbee3e33d15b53f|f0fd5b1119a18a7d
+gen k7 s1 n6 a3 seed1|0|8411d2f9343e3e63|fe41c976b7aaae9e
+gen k7 s1 n6 a3 seed2|0|990ccd540ba99100|5487a58c8db9c4f0
+gen k7 s1 n6 a3 seed3|0|75c8c78e7e35d711|fee78fff679067d3
+gen k7 s1 n6 a4 seed1|0|bddcf291ab31bda8|d9fe2b4d8582d087
+gen k7 s1 n6 a4 seed2|0|edf20aad583b9d53|94a1269a5cd70106
+gen k7 s1 n6 a4 seed3|0|05ef0748f65ebca0|419ecc8f0c8f7417
+gen k7 s1 n8 a0 seed1|0|53c071763de3f584|4205408db9e8bb5a
+gen k7 s1 n8 a0 seed2|0|c277368a146e1a13|d61b6d504aa86f5b
+gen k7 s1 n8 a0 seed3|0|d962540819f926d2|0b68b423cd830896
+gen k7 s1 n8 a1 seed1|0|c78842435ef6e204|b01b9703c73d7400
+gen k7 s1 n8 a1 seed2|0|08050addf19ebc69|8c16f0630a7679c8
+gen k7 s1 n8 a1 seed3|0|dc34d0fca5f00ef4|34861f04d1a10fef
+gen k7 s1 n8 a2 seed1|0|a2b1527691530909|c6fdc80c3b1686ef
+gen k7 s1 n8 a2 seed2|0|8e2eda22b261ca6e|448a3186e32fd7f2
+gen k7 s1 n8 a2 seed3|0|9eb385956228de5b|eff40d56bad2607a
+gen k7 s1 n8 a3 seed1|0|6f5072cb161122d0|f1130f0ed22b3420
+gen k7 s1 n8 a3 seed2|0|792b69c67f582617|ad22fe07efbcc6c0
+gen k7 s1 n8 a3 seed3|0|250b0c019aee1199|53fb0eb9ce21bdc1
+gen k7 s1 n8 a4 seed1|0|98c75825bbe6cbdc|4aee6e8041e16bc8
+gen k7 s1 n8 a4 seed2|0|f66d21441d86be22|8e4871e1d8af9944
+gen k7 s1 n8 a4 seed3|0|44aee5da43387d81|03c190715ce2be26
+gen k7 s1 n12 a0 seed1|0|8808a2866b4482ac|3eb052f0e80ad22f
+gen k7 s1 n12 a0 seed2|0|cc99a5362c6a1a45|89546ca39689f8eb
+gen k7 s1 n12 a0 seed3|0|790265b4aef00cd2|5048c3378fb949d7
+gen k7 s1 n12 a1 seed1|0|9f5ad6748e5a01ef|118e498b30655f99
+gen k7 s1 n12 a1 seed2|0|1c0540d86b0e3da0|3959c6def6ad0703
+gen k7 s1 n12 a1 seed3|0|b746965414f96246|d5a5ccc722221950
+gen k7 s1 n12 a2 seed1|0|8daf24d1e1e6c209|82a868d77e95d836
+gen k7 s1 n12 a2 seed2|0|3abcfab993cf4e65|e7f235bc1fe4fa4a
+gen k7 s1 n12 a2 seed3|0|6e3133d4af95ab26|93a9e93117a57e09
+gen k7 s1 n12 a3 seed1|0|cb2736d5c7441e8a|4e42e72e2e6a3a9f
+gen k7 s1 n12 a3 seed2|0|e8cd473b23586eac|2b7cf95334e935de
+gen k7 s1 n12 a3 seed3|0|ac838655300426e4|982f7e5ca6b5065f
+gen k7 s1 n12 a4 seed1|0|4389e8de5e2b78fb|08df8e9484021767
+gen k7 s1 n12 a4 seed2|0|8e26631f9a97948e|35340db5c87dc616
+gen k7 s1 n12 a4 seed3|0|7bcc57d891d30432|cf3699091eb24172
+classic k7 s1 seed1|0|a2b1527691530909|0397e6ba9ad760bb
+perchord k7 s1 seed1|0|a2b1527691530909|442ff76672b454fb
+classic k7 s1 seed2|0|8e2eda22b261ca6e|65a3eb3e4324e92f
+perchord k7 s1 seed2|0|8e2eda22b261ca6e|0153bb2fa7978e86
+classic k7 s1 seed3|0|9eb385956228de5b|d25daa372a6a2f05
+perchord k7 s1 seed3|0|9eb385956228de5b|33080ea411048a41
+anchor4 k7 s1 seed1|0|7764cd12dfbc6436|2fe071487039de5e
+anchor1 k7 s1 seed1|0|b881b94e1168e1b8|f24dc7734b5a0ab3
+anchor4 k7 s1 seed2|0|1cec50dff8874a81|03876e2293e522e7
+anchor1 k7 s1 seed2|0|9919879a6313714d|c4edd0705e065861
+anchor4 k7 s1 seed3|0|8f09697211967fae|55fdb9fb19af5d24
+anchor1 k7 s1 seed3|0|b88c77ce2fbfbfd6|61399ddd9a2e1a27
+preset0 k7 s1|0|70440216a0a92bf8|fafee31b0f1a8d28
+preset1 k7 s1|0|16e481131f1b5a60|a2ea4518834e834f
+preset2 k7 s1|0|22096a93171e7580|6c3c6441cf632918
+preset3 k7 s1|0|898620d3db8508f4|7fadb994898e752a
+preset4 k7 s1|0|5683a78572b0a835|cfb17b760021ab2c
+preset5 k7 s1|0|9b57193b6e6ca540|eedfa3c63f416383
+preset6 k7 s1|0|94e4b2f733a0617d|8b7e3ac7497ec717
+gen k8 s1 n1 a0 seed1|0|302dc3fb212fcc7a|d09b001fde3a3e1f
+gen k8 s1 n1 a0 seed2|0|e95b0060fd141e08|a42a8141157f52ff
+gen k8 s1 n1 a0 seed3|0|e95b0060fd141e08|6dbbd51ab11a9beb
+gen k8 s1 n1 a1 seed1|0|302dc3fb212fcc7a|d09b001fde3a3e1f
+gen k8 s1 n1 a1 seed2|0|e95b0060fd141e08|a42a8141157f52ff
+gen k8 s1 n1 a1 seed3|0|e95b0060fd141e08|6dbbd51ab11a9beb
+gen k8 s1 n1 a2 seed1|0|e95b0060fd141e08|a42a8041157f514c
+gen k8 s1 n1 a2 seed2|0|e95b0060fd141e08|a42a8141157f52ff
+gen k8 s1 n1 a2 seed3|0|e95b0060fd141e08|6dbbd51ab11a9beb
+gen k8 s1 n1 a3 seed1|0|e95b0060fd141e08|a42a8041157f514c
+gen k8 s1 n1 a3 seed2|0|e95b0060fd141e08|a42a8141157f52ff
+gen k8 s1 n1 a3 seed3|0|e95b0060fd141e08|6dbbd51ab11a9beb
+gen k8 s1 n1 a4 seed1|0|e95b0060fd141e08|a42a8041157f514c
+gen k8 s1 n1 a4 seed2|0|e95b0060fd141e08|a42a8141157f52ff
+gen k8 s1 n1 a4 seed3|0|e95b0060fd141e08|6dbbd51ab11a9beb
+gen k8 s1 n2 a0 seed1|0|b69bae4948cb878f|76ab983bd6154075
+gen k8 s1 n2 a0 seed2|0|9cba1e13c3d3bc98|3d82392613a5cc4c
+gen k8 s1 n2 a0 seed3|0|11ad222613a1ca62|c85ef3e7c48d5a99
+gen k8 s1 n2 a1 seed1|0|11ad222613a1ca62|38b8db4a2d5a9abd
+gen k8 s1 n2 a1 seed2|0|9cba1e13c3d3bc98|3d82392613a5cc4c
+gen k8 s1 n2 a1 seed3|0|11ad222613a1ca62|c85ef3e7c48d5a99
+gen k8 s1 n2 a2 seed1|0|11ad222613a1ca62|38b8db4a2d5a9abd
+gen k8 s1 n2 a2 seed2|0|11ad222613a1ca62|38b8da4a2d5a990a
+gen k8 s1 n2 a2 seed3|0|11ad222613a1ca62|c85ef3e7c48d5a99
+gen k8 s1 n2 a3 seed1|0|11ad222613a1ca62|38b8db4a2d5a9abd
+gen k8 s1 n2 a3 seed2|0|5902f371c29028c1|df55f04c39c74db4
+gen k8 s1 n2 a3 seed3|0|11ad222613a1ca62|c85ef3e7c48d5a99
+gen k8 s1 n2 a4 seed1|0|9e5c8b0038833b69|c96baf8f55a5abdc
+gen k8 s1 n2 a4 seed2|0|5902f371c29028c1|df55f04c39c74db4
+gen k8 s1 n2 a4 seed3|0|82877941ae47984d|d95ed41446196c0b
+gen k8 s1 n3 a0 seed1|0|3dcfeb14404b37d9|383135054ce02750
+gen k8 s1 n3 a0 seed2|0|eb8ecd4171962d95|e363da2d2f6251e0
+gen k8 s1 n3 a0 seed3|0|5207e251854d63ef|89958d6402fd7ccb
+gen k8 s1 n3 a1 seed1|0|d976d6ecfe3844df|ca8e0a5251bf4139
+gen k8 s1 n3 a1 seed2|0|3e7da50246ada7da|07dbc70a9182821b
+gen k8 s1 n3 a1 seed3|0|4dc3e4bdcf6dad18|ed5f6351653dc628
+gen k8 s1 n3 a2 seed1|0|77b41a714b65294c|0e333e1ea373dccf
+gen k8 s1 n3 a2 seed2|0|54e0f10161613015|4aab60ed76388025
+gen k8 s1 n3 a2 seed3|0|d210799fee56a5c0|855c0e2f03172374
+gen k8 s1 n3 a3 seed1|0|77b41a714b65294c|0e333e1ea373dccf
+gen k8 s1 n3 a3 seed2|0|f20aa0404b1b2ecc|790e305c76184ab8
+gen k8 s1 n3 a3 seed3|0|4dc3e4bdcf6dad18|ed5f6351653dc628
+gen k8 s1 n3 a4 seed1|0|e684885f01a0fef2|33a698b7a6079199
+gen k8 s1 n3 a4 seed2|0|f20aa0404b1b2ecc|790e305c76184ab8
+gen k8 s1 n3 a4 seed3|0|0b1f886452ef8126|2e1ab7f9e97b74e2
+gen k8 s1 n4 a0 seed1|0|07cea9dae2fbd5df|815f156594c711c2
+gen k8 s1 n4 a0 seed2|0|057ca4e20c2bd657|84f2a5873f84a7ae
+gen k8 s1 n4 a0 seed3|0|fdacff1fa55e631b|b31a42f394bd176d
+gen k8 s1 n4 a1 seed1|0|0f5dd819804158e5|5947307a019f72b2
+gen k8 s1 n4 a1 seed2|0|9f038fd1f8749ffd|1a20bf85427ee136
+gen k8 s1 n4 a1 seed3|0|f9aa6360faa6c82a|79e01daf6e9b3e1a
+gen k8 s1 n4 a2 seed1|0|43d13a7eda55cd77|eaeb0183209c36f5
+gen k8 s1 n4 a2 seed2|0|48d2000405079950|04f6b6adf67c3fa0
+gen k8 s1 n4 a2 seed3|0|85e57670f4fe6054|32318585828a3254
+gen k8 s1 n4 a3 seed1|0|fe71a694b930022d|7f840b9127f867e9
+gen k8 s1 n4 a3 seed2|0|9f038fd1f8749ffd|1a20bf85427ee136
+gen k8 s1 n4 a3 seed3|0|98392b78b325b12c|629080814e0b840d
+gen k8 s1 n4 a4 seed1|0|30cadd025a60583e|bd62250ce4a1d640
+gen k8 s1 n4 a4 seed2|0|65e67c1bd7223b47|f60597657189b486
+gen k8 s1 n4 a4 seed3|0|be712c0210280b64|01ed0e89b49dc94b
+gen k8 s1 n5 a0 seed1|0|fe5868d16afd835f|fb797475c7aa546c
+gen k8 s1 n5 a0 seed2|0|b927cab88a24eafe|2862f2439af5dc1b
+gen k8 s1 n5 a0 seed3|0|9a0f6c1aaffeae3f|b846cec629fb40b9
+gen k8 s1 n5 a1 seed1|0|a6842697b493fb02|ab03f97bb3dda3ab
+gen k8 s1 n5 a1 seed2|0|40d0816dbdceeaf2|da8d3d35307bbf1e
+gen k8 s1 n5 a1 seed3|0|8b8839ed5393123e|8696278d44267192
+gen k8 s1 n5 a2 seed1|0|4a5f3e5245fb4aa3|9ce1f48b50a2d8b5
+gen k8 s1 n5 a2 seed2|0|3c0c941705ad0a54|ee458a1170de21a2
+gen k8 s1 n5 a2 seed3|0|97a78abdab3a08d1|7a8127a032277b83
+gen k8 s1 n5 a3 seed1|0|c1179392e3557430|9b1284a9589d8dfa
+gen k8 s1 n5 a3 seed2|0|f96e3dc2b51e4333|04894019ad19e0e8
+gen k8 s1 n5 a3 seed3|0|1767d51ab288849a|3df9ca48fb50e916
+gen k8 s1 n5 a4 seed1|0|4a5f3e5245fb4aa3|9ce1f48b50a2d8b5
+gen k8 s1 n5 a4 seed2|0|32707cf9cf49fbd9|1416a984b92730e7
+gen k8 s1 n5 a4 seed3|0|7337acee342807bc|58c2cb5ef327d545
+gen k8 s1 n6 a0 seed1|0|817ebfbe352f8a5e|c125d3d74640c562
+gen k8 s1 n6 a0 seed2|0|617f932be1b9748b|e7bab3752cb39791
+gen k8 s1 n6 a0 seed3|0|d6461a05741ee8da|85fab864c2dea902
+gen k8 s1 n6 a1 seed1|0|2c1a6345f9cf6cbc|780cceaada93caa3
+gen k8 s1 n6 a1 seed2|0|2bb20649a8facd0d|3ca8f51b862cd80f
+gen k8 s1 n6 a1 seed3|0|84959f8b1c17b5de|2f8a126f073e1585
+gen k8 s1 n6 a2 seed1|0|bb7dbae24d2ca0c1|372a75495f5cb671
+gen k8 s1 n6 a2 seed2|0|2bb20649a8facd0d|3ca8f51b862cd80f
+gen k8 s1 n6 a2 seed3|0|7205eafca014ed45|8eff815a4c2c83d1
+gen k8 s1 n6 a3 seed1|0|afb216c7fdb5f2bf|01d6e0a004f476a4
+gen k8 s1 n6 a3 seed2|0|9e9ffd3a727a37f3|a4bfc2bf32429fd6
+gen k8 s1 n6 a3 seed3|0|7513264fa89ae205|da3f75abac53ba97
+gen k8 s1 n6 a4 seed1|0|142564acc65405f0|4f22216e1879c51c
+gen k8 s1 n6 a4 seed2|0|94faad235c9a79ac|bc8956f92a1c57fe
+gen k8 s1 n6 a4 seed3|0|f259818d30eeac94|183ffa749089ba0c
+gen k8 s1 n8 a0 seed1|0|03db8bc46c60b5d8|2fbeb1cb8be26e1c
+gen k8 s1 n8 a0 seed2|0|01304b214050a51f|1f9331efd5550186
+gen k8 s1 n8 a0 seed3|0|f35baf50f6faaa0a|0c0b0c59a19cbdc0
+gen k8 s1 n8 a1 seed1|0|87cc3f37badcc138|cf02a0c8621f7d52
+gen k8 s1 n8 a1 seed2|0|d0ba203f924c6ac7|3feb688ea88faf75
+gen k8 s1 n8 a1 seed3|0|edef413b508ecd92|56c56eb3f2b6c36b
+gen k8 s1 n8 a2 seed1|0|38e2fb21271ba005|00172f6fc13b9f73
+gen k8 s1 n8 a2 seed2|0|bbd7d05d02864208|5b7cf6b56324f519
+gen k8 s1 n8 a2 seed3|0|4623972973ca08ea|532103c8fa88518b
+gen k8 s1 n8 a3 seed1|0|0bb9f37d2d49f775|fc25efaba33b4a55
+gen k8 s1 n8 a3 seed2|0|cdd6e7542341beef|5ab1ad3675b62ba2
+gen k8 s1 n8 a3 seed3|0|1fafa1103ad6312f|f5d5efbffb55d404
+gen k8 s1 n8 a4 seed1|0|71ae43d4abbf353c|91778e663d294b2a
+gen k8 s1 n8 a4 seed2|0|3b03cfbd46ce0c2a|27a12d0c5b60d3ca
+gen k8 s1 n8 a4 seed3|0|298f6d083f5e98f1|9a31d757e53c0d20
+gen k8 s1 n12 a0 seed1|0|e65cbe0e337fa686|df9f5caef2b55b40
+gen k8 s1 n12 a0 seed2|0|d1b3008c65a78f9d|d232c5f848988d36
+gen k8 s1 n12 a0 seed3|0|25a07d8862151d46|036b24f03f253b6b
+gen k8 s1 n12 a1 seed1|0|c71f6adc257ccc4a|351301474f46c841
+gen k8 s1 n12 a1 seed2|0|be21c4ac3da1dde9|2baa5f4fbed337d6
+gen k8 s1 n12 a1 seed3|0|f156a74d34a4b18c|ed3678976bdfe99a
+gen k8 s1 n12 a2 seed1|0|56215a50c7bdd767|21544c7d86580466
+gen k8 s1 n12 a2 seed2|0|2a6e17147a1083a0|4e9454acd7e667ef
+gen k8 s1 n12 a2 seed3|0|2964fccb8cd82d26|3881549665ff1751
+gen k8 s1 n12 a3 seed1|0|9924b23a0a15fd88|3dfa8646a2cc9ffd
+gen k8 s1 n12 a3 seed2|0|ff9694252a3c5752|74132f051eadda76
+gen k8 s1 n12 a3 seed3|0|38149e027bbf4ccd|1af24c40189e28d2
+gen k8 s1 n12 a4 seed1|0|575faf864c6830dd|24e3557f9b2079d6
+gen k8 s1 n12 a4 seed2|0|c2d44803f2cd897d|97dd7a878744be10
+gen k8 s1 n12 a4 seed3|0|587cad1cefbcd6f0|937e6ab79dbe6cb0
+classic k8 s1 seed1|0|38e2fb21271ba005|ac94c27229da2f6f
+perchord k8 s1 seed1|0|38e2fb21271ba005|0aca0e8de2300960
+classic k8 s1 seed2|0|bbd7d05d02864208|3ba4bf3b35d2176f
+perchord k8 s1 seed2|0|bbd7d05d02864208|e596fbeb5b4eb3bf
+classic k8 s1 seed3|0|4623972973ca08ea|6d10fa5ba98e21cc
+perchord k8 s1 seed3|0|4623972973ca08ea|a56a2a94ce9ff3ea
+anchor4 k8 s1 seed1|0|dbde1e73886793ab|bf544307080f3dcf
+anchor1 k8 s1 seed1|0|581ae09faf3be704|c4c1481903b7eb50
+anchor4 k8 s1 seed2|0|7fdb980663305f0a|5e03ea9cedaff6f5
+anchor1 k8 s1 seed2|0|c238befa8188dad3|6f1a8619ad50800e
+anchor4 k8 s1 seed3|0|9da1d4073f2aafd0|7d5b5c85b12a0bcc
+anchor1 k8 s1 seed3|0|47f483d87a300704|2562cc236e045a65
+preset0 k8 s1|0|d3bd7e43e61ea778|f693ecc5f69992ea
+preset1 k8 s1|0|dc2c2d0389d5c5d4|63c6b0b8dcd57006
+preset2 k8 s1|0|3244c0347b7b0440|bfcb8909cc9bead2
+preset3 k8 s1|0|5207e251854d63ef|f83aa42f1b815454
+preset4 k8 s1|0|240276957a9b0ec4|2c6972eaadeadae3
+preset5 k8 s1|0|93a9ab1cf0ceba98|e22148e5a7dfe2e2
+preset6 k8 s1|0|d70a76b3817a44af|0825aa93b002dc0d
+gen k9 s1 n1 a0 seed1|0|3c52911f971e8c11|58b0b6393787308f
+gen k9 s1 n1 a0 seed2|0|832754b9bb3da083|8d4241742a3bbaf1
+gen k9 s1 n1 a0 seed3|0|832754b9bb3da083|5cc8422fb5c5d8ab
+gen k9 s1 n1 a1 seed1|0|3c52911f971e8c11|58b0b6393787308f
+gen k9 s1 n1 a1 seed2|0|832754b9bb3da083|8d4241742a3bbaf1
+gen k9 s1 n1 a1 seed3|0|832754b9bb3da083|5cc8422fb5c5d8ab
+gen k9 s1 n1 a2 seed1|0|832754b9bb3da083|8d4240742a3bb93e
+gen k9 s1 n1 a2 seed2|0|832754b9bb3da083|8d4241742a3bbaf1
+gen k9 s1 n1 a2 seed3|0|832754b9bb3da083|5cc8422fb5c5d8ab
+gen k9 s1 n1 a3 seed1|0|832754b9bb3da083|8d4240742a3bb93e
+gen k9 s1 n1 a3 seed2|0|832754b9bb3da083|8d4241742a3bbaf1
+gen k9 s1 n1 a3 seed3|0|832754b9bb3da083|5cc8422fb5c5d8ab
+gen k9 s1 n1 a4 seed1|0|832754b9bb3da083|8d4240742a3bb93e
+gen k9 s1 n1 a4 seed2|0|832754b9bb3da083|8d4241742a3bbaf1
+gen k9 s1 n1 a4 seed3|0|832754b9bb3da083|5cc8422fb5c5d8ab
+gen k9 s1 n2 a0 seed1|0|0f9d355618b9bdbf|3057e5ab4a2e9e83
+gen k9 s1 n2 a0 seed2|0|8bc4f90d26f0fd74|bced4c135e68c30a
+gen k9 s1 n2 a0 seed3|0|e68010264dc9808e|4efd5e4529fb875d
+gen k9 s1 n2 a1 seed1|0|e68010264dc9808e|c74987435f1bca71
+gen k9 s1 n2 a1 seed2|0|8bc4f90d26f0fd74|bced4c135e68c30a
+gen k9 s1 n2 a1 seed3|0|e68010264dc9808e|4efd5e4529fb875d
+gen k9 s1 n2 a2 seed1|0|e68010264dc9808e|c74987435f1bca71
+gen k9 s1 n2 a2 seed2|0|e68010264dc9808e|330dc4598f0a5618
+gen k9 s1 n2 a2 seed3|0|e68010264dc9808e|4efd5e4529fb875d
+gen k9 s1 n2 a3 seed1|0|e68010264dc9808e|c74987435f1bca71
+gen k9 s1 n2 a3 seed2|0|b83671724b0850cd|a42aa44c4b69e14a
+gen k9 s1 n2 a3 seed3|0|e68010264dc9808e|4efd5e4529fb875d
+gen k9 s1 n2 a4 seed1|0|be63a93fe2f752b9|ef47e560afde5816
+gen k9 s1 n2 a4 seed2|0|b83671724b0850cd|a42aa44c4b69e14a
+gen k9 s1 n2 a4 seed3|0|cd20e3d3e7579ec5|70ee8fc9ae1c3d88
+gen k9 s1 n3 a0 seed1|0|c809760392bfe1f8|d3be150aa8dc6367
+gen k9 s1 n3 a0 seed2|0|e2bdcafd045bd1c8|6795fb4bb60734f4
+gen k9 s1 n3 a0 seed3|0|a9993675cf969922|21725dd4e155bc1a
+gen k9 s1 n3 a1 seed1|0|96e12bfa567e521c|fbc4efb087c50045
+gen k9 s1 n3 a1 seed2|0|4e71d782de189679|66fa0e73ca3678f0
+gen k9 s1 n3 a1 seed3|0|9a909d00b40c9eed|52beac9593a84a12
+gen k9 s1 n3 a2 seed1|0|e0c4d0accc91aad3|210e63219e239311
+gen k9 s1 n3 a2 seed2|0|a2bb1f7da5ef1e1a|6fc2c2745e6a3aff
+gen k9 s1 n3 a2 seed3|0|491162e38dcbdabb|5e67b6fed3f735aa
+gen k9 s1 n3 a3 seed1|0|e0c4d0accc91aad3|210e63219e239311
+gen k9 s1 n3 a3 seed2|0|9dd933a43015912b|da07e9bfe40e89a0
+gen k9 s1 n3 a3 seed3|0|9a909d00b40c9eed|52beac9593a84a12
+gen k9 s1 n3 a4 seed1|0|44d4a0a2eaef3a3f|f51d5f87a9043e31
+gen k9 s1 n3 a4 seed2|0|9dd933a43015912b|da07e9bfe40e89a0
+gen k9 s1 n3 a4 seed3|0|ed6c0a7a7c23957d|29d7e67f4521407d
+gen k9 s1 n4 a0 seed1|0|cc633da16e2aff5f|f069e53af1dfada8
+gen k9 s1 n4 a0 seed2|0|e041479f7a281cb7|721e62eeb284b4b4
+gen k9 s1 n4 a0 seed3|0|2616a0b409b6249b|edd0d1f69cbe89ba
+gen k9 s1 n4 a1 seed1|0|019d0e723e4e982b|37aaabd116d10590
+gen k9 s1 n4 a1 seed2|0|79c8328f6670e65d|ad619e3da5034756
+gen k9 s1 n4 a1 seed3|0|2cf09543e1e9cf68|6bd9f9d5a91b02a4
+gen k9 s1 n4 a2 seed1|0|2d21288b9c21aff7|c14fe9b75e599fa9
+gen k9 s1 n4 a2 seed2|0|b501ba85936d1f82|e330e4a4b7481c98
+gen k9 s1 n4 a2 seed3|0|3bde15dfa4b233a0|dc5cc4fa2ac9f10a
+gen k9 s1 n4 a3 seed1|0|bd2d484eec5c8f85|f435ee20068ec5d7
+gen k9 s1 n4 a3 seed2|0|79c8328f6670e65d|ad619e3da5034756
+gen k9 s1 n4 a3 seed3|0|d3a55d1711653796|016e5efc6a710659
+gen k9 s1 n4 a4 seed1|0|37a7a5bea81176da|c8b6a2214938699a
+gen k9 s1 n4 a4 seed2|0|86e512dab8c136ab|0aa1bc0a311edb3c
+gen k9 s1 n4 a4 seed3|0|62987db419112116|318aa7fe52dd92e5
+gen k9 s1 n5 a0 seed1|0|a7bde901fbdc5596|c10ff0dd53410d0d
+gen k9 s1 n5 a0 seed2|0|77882231331d27a9|98abbda422318cc4
+gen k9 s1 n5 a0 seed3|0|b3d567e45099bff4|0ad0bc8ec6633f34
+gen k9 s1 n5 a1 seed1|0|a9944da1084a3aa3|dcb21d26fd520a9b
+gen k9 s1 n5 a1 seed2|0|35025eefa71052e5|c5a4225d87c48400
+gen k9 s1 n5 a1 seed3|0|a95e04e99db0fcd5|1901aa7a1c15078e
+gen k9 s1 n5 a2 seed1|0|5e1ea9ee97b907b6|da205f7b010b494b
+gen k9 s1 n5 a2 seed2|0|6af5a29a17394f33|988ec151a61a7821
+gen k9 s1 n5 a2 seed3|0|c41d0066579e8313|854fd94eac3d871f
+gen k9 s1 n5 a3 seed1|0|47fcf0c612d3c0d4|306f9ef10a7bca7c
+gen k9 s1 n5 a3 seed2|0|af5231848a4401ac|762c3e4d62d4890c
+gen k9 s1 n5 a3 seed3|0|16d0964baecd2e89|d366a71bac24af80
+gen k9 s1 n5 a4 seed1|0|5e1ea9ee97b907b6|da205f7b010b494b
+gen k9 s1 n5 a4 seed2|0|6120fe4ba99708a8|e38dccec4612b2b5
+gen k9 s1 n5 a4 seed3|0|c258264aab840ade|3b11afe239ca442f
+gen k9 s1 n6 a0 seed1|0|16e63f059755379a|4a15704c1645fdab
+gen k9 s1 n6 a0 seed2|0|da4f4338fe88d815|bc1468e377791266
+gen k9 s1 n6 a0 seed3|0|a0831111a239f868|4a87bedeaa29c778
+gen k9 s1 n6 a1 seed1|0|cb2cc23b1da2352c|36f0e9402672b6cb
+gen k9 s1 n6 a1 seed2|0|187d230da4a2473f|8fcc9407770aeadb
+gen k9 s1 n6 a1 seed3|0|edd386a20dc73eae|29904bcb9ef77c41
+gen k9 s1 n6 a2 seed1|0|0811e5a1c6f85e19|55bc24552d4487ee
+gen k9 s1 n6 a2 seed2|0|187d230da4a2473f|8fcc9407770aeadb
+gen k9 s1 n6 a2 seed3|0|a42a0d1eabe981e7|33bf7bfb7f147386
+gen k9 s1 n6 a3 seed1|0|d4d14acf16398ebf|90896cc9978ccb32
+gen k9 s1 n6 a3 seed2|0|75e93d5f4ea344ea|c2de3ac0d03d3e5e
+gen k9 s1 n6 a3 seed3|0|e363ad04c75a3b99|0c850e14747063d9
+gen k9 s1 n6 a4 seed1|0|0572cf49da557dc8|5f8cde3231afd233
+gen k9 s1 n6 a4 seed2|0|ec44edf0c9652e91|0f886f4c9dba2bd2
+gen k9 s1 n6 a4 seed3|0|1e17adbf3c86888c|838dda838d8523a4
+gen k9 s1 n8 a0 seed1|0|39fea138184e3494|c64b7ecaeaf755d6
+gen k9 s1 n8 a0 seed2|0|e44f9b6187d5923b|f4e2348807593c2b
+gen k9 s1 n8 a0 seed3|0|b6939f302cfa2aca|e101ff8d700931d5
+gen k9 s1 n8 a1 seed1|0|4aa327c56ceb2464|95c8edafeb89037a
+gen k9 s1 n8 a1 seed2|0|ba3da5cc8dc61ae1|0e0180495796580d
+gen k9 s1 n8 a1 seed3|0|20989220ae244af8|122210ae8d0c4137
+gen k9 s1 n8 a2 seed1|0|12520e797cfa4091|674c48138cd82b19
+gen k9 s1 n8 a2 seed2|0|554f847ec7c8fec6|bc2dd0f8f119700d
+gen k9 s1 n8 a2 seed3|0|b7534f39e68314d9|3bfef82347a22bbd
+gen k9 s1 n8 a3 seed1|0|da28fb3aad169cce|97cf65fdd3518458
+gen k9 s1 n8 a3 seed2|0|432a97d695ef094f|2c3caf0e6f6f3a62
+gen k9 s1 n8 a3 seed3|0|785febacd5145931|7c01a02fc41f4661
+gen k9 s1 n8 a4 seed1|0|49b44ba442f8908c|0b3c71aa6bfbdc27
+gen k9 s1 n8 a4 seed2|0|7172932de241e29e|3cfd42713eb597b7
+gen k9 s1 n8 a4 seed3|0|7e150687e2e473dd|996da9c40713f5bc
+gen k9 s1 n12 a0 seed1|0|2b3739243d93bcb8|f9f2880c0396d229
+gen k9 s1 n12 a0 seed2|0|fb1c837caa4ced79|fcbba94154209350
+gen k9 s1 n12 a0 seed3|0|f291854e679835fe|7140f8d1a1f598fe
+gen k9 s1 n12 a1 seed1|0|bbccf21215b10c55|2ce5d82ab50e86a1
+gen k9 s1 n12 a1 seed2|0|3e7c30db055a390e|4cbb5345a3a67966
+gen k9 s1 n12 a1 seed3|0|03afe6cc7fb0ccea|96fb4647bb3c4286
+gen k9 s1 n12 a2 seed1|0|e16c6990a8d68491|e4a7face8e207a8c
+gen k9 s1 n12 a2 seed2|0|a7ccf0e852624c2f|c9f78ed059651c35
+gen k9 s1 n12 a2 seed3|0|f0d18091684c54fe|9e95df26046a1c02
+gen k9 s1 n12 a3 seed1|0|0213b513fabf3bf2|52340e4cdb2584b4
+gen k9 s1 n12 a3 seed2|0|4fa2b23baafebfd0|43fadefa81c54db5
+gen k9 s1 n12 a3 seed3|0|99ff63d9fe995a42|dfe1a4fa00130531
+gen k9 s1 n12 a4 seed1|0|1a854b87f21eab7f|fcbaa131fe14d8bd
+gen k9 s1 n12 a4 seed2|0|d471e55fce0d24f8|759146e7f7ae4857
+gen k9 s1 n12 a4 seed3|0|2befa5778ca4ca4a|12ba36d6fc1d6afe
+classic k9 s1 seed1|0|12520e797cfa4091|547d5d544513db14
+perchord k9 s1 seed1|0|12520e797cfa4091|f0867857ac306988
+classic k9 s1 seed2|0|554f847ec7c8fec6|477ff9a934b49417
+perchord k9 s1 seed2|0|554f847ec7c8fec6|b615e91a333e80d7
+classic k9 s1 seed3|0|b7534f39e68314d9|45ee7f6be610d839
+perchord k9 s1 seed3|0|b7534f39e68314d9|3525f97437f596b8
+anchor4 k9 s1 seed1|0|5e4ffd6a52a3d9c8|df13c91db96770fd
+anchor1 k9 s1 seed1|0|2dbc6ffe21711ee0|23b638fc78fd1302
+anchor4 k9 s1 seed2|0|851c7d31485a4f07|22ee17987289acb2
+anchor1 k9 s1 seed2|0|6f34ef6181a8ad65|f54a805b7aea2cee
+anchor4 k9 s1 seed3|0|5dd170559ecabff6|d060533c92d3414e
+anchor1 k9 s1 seed3|0|8ccae5a50182e6ea|9631b755aa57b249
+preset0 k9 s1|0|c117d597241e8f5c|edc71959aa79562c
+preset1 k9 s1|0|6491d8065b2354d0|aa555b0579ea65e8
+preset2 k9 s1|0|b45755428a295f54|081d8d0874c7ba82
+preset3 k9 s1|0|a9993675cf969922|4bd51df244e907ad
+preset4 k9 s1|0|9b7c12f7419d3393|9a8cd095f333aa6b
+preset5 k9 s1|0|9fe612c9d2908a88|af408c11d5b2cbf0
+preset6 k9 s1|0|8858368927202d4d|412afa0a867502ad
+gen k10 s1 n1 a0 seed1|0|a587b0e67d864430|9038fd5de38d99c7
+gen k10 s1 n1 a0 seed2|0|ec5c7480a1a558a2|64dbff5dcafa157f
+gen k10 s1 n1 a0 seed3|0|ec5c7480a1a558a2|0e67c1def9d064af
+gen k10 s1 n1 a1 seed1|0|a587b0e67d864430|9038fd5de38d99c7
+gen k10 s1 n1 a1 seed2|0|ec5c7480a1a558a2|64dbff5dcafa157f
+gen k10 s1 n1 a1 seed3|0|ec5c7480a1a558a2|0e67c1def9d064af
+gen k10 s1 n1 a2 seed1|0|ec5c7480a1a558a2|d682d01805ddedf0
+gen k10 s1 n1 a2 seed2|0|ec5c7480a1a558a2|64dbff5dcafa157f
+gen k10 s1 n1 a2 seed3|0|ec5c7480a1a558a2|0e67c1def9d064af
+gen k10 s1 n1 a3 seed1|0|ec5c7480a1a558a2|d682d01805ddedf0
+gen k10 s1 n1 a3 seed2|0|ec5c7480a1a558a2|64dbff5dcafa157f
+gen k10 s1 n1 a3 seed3|0|ec5c7480a1a558a2|0e67c1def9d064af
+gen k10 s1 n1 a4 seed1|0|ec5c7480a1a558a2|d682d01805ddedf0
+gen k10 s1 n1 a4 seed2|0|ec5c7480a1a558a2|64dbff5dcafa157f
+gen k10 s1 n1 a4 seed3|0|ec5c7480a1a558a2|0e67c1def9d064af
+gen k10 s1 n2 a0 seed1|0|064e2c5dcff70983|1176e26268a1b151
+gen k10 s1 n2 a0 seed2|0|bbd56796733d7430|b74a54ebccc366ba
+gen k10 s1 n2 a0 seed3|0|f3093fb6efd77782|57ebb6e349ec0239
+gen k10 s1 n2 a1 seed1|0|f3093fb6efd77782|d2a86a357ab7fbef
+gen k10 s1 n2 a1 seed2|0|bbd56796733d7430|b74a54ebccc366ba
+gen k10 s1 n2 a1 seed3|0|f3093fb6efd77782|57ebb6e349ec0239
+gen k10 s1 n2 a2 seed1|0|f3093fb6efd77782|d2a86a357ab7fbef
+gen k10 s1 n2 a2 seed2|0|f3093fb6efd77782|d2a869357ab7fa3c
+gen k10 s1 n2 a2 seed3|0|f3093fb6efd77782|57ebb6e349ec0239
+gen k10 s1 n2 a3 seed1|0|f3093fb6efd77782|d2a86a357ab7fbef
+gen k10 s1 n2 a3 seed2|0|3a5d11029ec26fe1|9ea1ef355d3c7596
+gen k10 s1 n2 a3 seed3|0|f3093fb6efd77782|57ebb6e349ec0239
+gen k10 s1 n2 a4 seed1|0|bf171e58c3de441d|f3d3a73a8994a341
+gen k10 s1 n2 a4 seed2|0|3a5d11029ec26fe1|9ea1ef355d3c7596
+gen k10 s1 n2 a4 seed3|0|6a007f11d3b4cf59|a093a50f7d738e32
+gen k10 s1 n3 a0 seed1|0|d6e1fcf97791f34f|bccb4a609b349407
+gen k10 s1 n3 a0 seed2|0|ad9e70f3aff5ff57|91a9244a5b6d95d2
+gen k10 s1 n3 a0 seed3|0|47255be39c3ec8fd|604cff6354449634
+gen k10 s1 n3 a1 seed1|0|5a81fac5ade02b9d|ff98ee2fbb64dcd9
+gen k10 s1 n3 a1 seed2|0|d007603be58e77fc|6f44016a148f6bd1
+gen k10 s1 n3 a1 seed3|0|36a704bc0ac33c0e|2b7b46a230891134
+gen k10 s1 n3 a2 seed1|0|fe5135f1fb19aa62|639cfcd986ddbb90
+gen k10 s1 n3 a2 seed2|0|bf7b45d5c66c6eef|ac9650d057a3da61
+gen k10 s1 n3 a2 seed3|0|4fd17c6032f0cd2e|e24ec18e58eab2f4
+gen k10 s1 n3 a3 seed1|0|fe5135f1fb19aa62|639cfcd986ddbb90
+gen k10 s1 n3 a3 seed2|0|46cb9ed83cbe4fea|a3c3e7d81f4164ea
+gen k10 s1 n3 a3 seed3|0|36a704bc0ac33c0e|2b7b46a230891134
+gen k10 s1 n3 a4 seed1|0|e9eb59129d5a2e94|044808c3559a4774
+gen k10 s1 n3 a4 seed2|0|46cb9ed83cbe4fea|a3c3e7d81f4164ea
+gen k10 s1 n3 a4 seed3|0|789dbad90efb50c8|0d4aeb15aa7331cd
+gen k10 s1 n4 a0 seed1|0|f0ebdbac34bff36b|da4467ee280473db
+gen k10 s1 n4 a0 seed2|0|b9a54752b7e0dbef|f4b4db9d0c294241
+gen k10 s1 n4 a0 seed3|0|089e71721965f51b|e045e7c056b73400
+gen k10 s1 n4 a1 seed1|0|0b9994a6514e4a69|542b7a8ee839022e
+gen k10 s1 n4 a1 seed2|0|532c3242a429a595|88de5bac852d36f0
+gen k10 s1 n4 a1 seed3|0|dc1d46634c24e5be|a60c1e471cea6082
+gen k10 s1 n4 a2 seed1|0|b637fadf8449a9e7|7b07969189886723
+gen k10 s1 n4 a2 seed2|0|00d112f1314978c0|2d242377ead779c4
+gen k10 s1 n4 a2 seed3|0|9542eed579443084|1dde237617401a90
+gen k10 s1 n4 a3 seed1|0|6d05d1a312fcfbd5|d505f715eb676d85
+gen k10 s1 n4 a3 seed2|0|532c3242a429a595|88de5bac852d36f0
+gen k10 s1 n4 a3 seed3|0|45fad557d0292744|7b4ef9dcafaceab2
+gen k10 s1 n4 a4 seed1|0|0699b787c45e7812|7040801310f3c9f8
+gen k10 s1 n4 a4 seed2|0|03bea11b9b5cb78f|a5a8beba8d975a44
+gen k10 s1 n4 a4 seed3|0|6e8d533ac1888cc4|cc41c39801c7bf87
+gen k10 s1 n5 a0 seed1|0|05880d41b31cf825|5f42763e21b5def0
+gen k10 s1 n5 a0 seed2|0|4d0ee11e084757b8|567cb810859b65ff
+gen k10 s1 n5 a0 seed3|0|b17437744c5bb49d|eaa3e9cb15e844e9
+gen k10 s1 n5 a1 seed1|0|3a3477a1db9828e8|6ddb9f059652b01f
+gen k10 s1 n5 a1 seed2|0|89a2c6b4c00dd84c|1fa6000c7eb678f8
+gen k10 s1 n5 a1 seed3|0|ece5b334611ef748|5ffa67a9864c0dcd
+gen k10 s1 n5 a2 seed1|0|6e53a2746c5a7369|c0bbf38bc8853461
+gen k10 s1 n5 a2 seed2|0|c80c50657faa3852|cca0dc444ffc7db4
+gen k10 s1 n5 a2 seed3|0|c81f036274f98521|0dd6fa0ca435ee9f
+gen k10 s1 n5 a3 seed1|0|61ec299151e6b448|18fb7f763f848d49
+gen k10 s1 n5 a3 seed2|0|9a368b13904834e9|2a3d6713f8ecd36c
+gen k10 s1 n5 a3 seed3|0|c989e5250fa9ff1c|d7b342b6c583b8b2
+gen k10 s1 n5 a4 seed1|0|6e53a2746c5a7369|c0bbf38bc8853461
+gen k10 s1 n5 a4 seed2|0|b88607410c1f4e3b|da303c37a0c4963b
+gen k10 s1 n5 a4 seed3|0|358dc72f04e7806c|2c2fba0a54a3d531
+gen k10 s1 n6 a0 seed1|0|a52c09a65e2fda7a|48daf4c6d61b0082
+gen k10 s1 n6 a0 seed2|0|fc7f3641f1912937|365f1168ef813099
+gen k10 s1 n6 a0 seed3|0|54b7ec69eb32b652|8ec002f381929622
+gen k10 s1 n6 a1 seed1|0|500d0a3b058022a0|09dc2ddfa0b3d209
+gen k10 s1 n6 a1 seed2|0|9300df39f534eb29|0c2e1b4e442ed1c8
+gen k10 s1 n6 a1 seed3|0|e74d985f876859fe|139d447ae18cd765
+gen k10 s1 n6 a2 seed1|0|0dee7e751f1cdc9d|ff66204f3c27e061
+gen k10 s1 n6 a2 seed2|0|9300df39f534eb29|0c2e1b4e442ed1c8
+gen k10 s1 n6 a2 seed3|0|7d9861bf4aa0f945|dd0939c51e207f30
+gen k10 s1 n6 a3 seed1|0|1bd378d269130bcb|7b00f25aa61ea254
+gen k10 s1 n6 a3 seed2|0|f567cf6bd8b9505d|69d7977aa1aa90dd
+gen k10 s1 n6 a3 seed3|0|31f689572bf64371|94488cae76e34122
+gen k10 s1 n6 a4 seed1|0|25f8bdb29f79b638|b37a15e3c034d9fb
+gen k10 s1 n6 a4 seed2|0|5a967080925bdede|72f7876d623b4aec
+gen k10 s1 n6 a4 seed3|0|1019d09c6350566c|6babf8390afb722d
+gen k10 s1 n8 a0 seed1|0|a6c3f5ead55bce18|1dbc7f152bbd6847
+gen k10 s1 n8 a0 seed2|0|164d8085b1e2a31f|e1f920342ddbce35
+gen k10 s1 n8 a0 seed3|0|b6f1d0d7c22b60ba|41ba1ee9d178b051
+gen k10 s1 n8 a1 seed1|0|2b2c8c44a12ff418|8c282d96d22fa9d2
+gen k10 s1 n8 a1 seed2|0|505cb27ab1076e9f|27864f278667e976
+gen k10 s1 n8 a1 seed3|0|3e45b5ec15697ada|9a5205c9a0bda09e
+gen k10 s1 n8 a2 seed1|0|d188ce7b776cd585|43476d9a80a12c4d
+gen k10 s1 n8 a2 seed2|0|6870951b0b51d8f8|34dac974a74165ae
+gen k10 s1 n8 a2 seed3|0|c81ec91290243230|de03a9cd84b625a0
+gen k10 s1 n8 a3 seed1|0|4b7034467fdf9b07|7045a042c7bf8468
+gen k10 s1 n8 a3 seed2|0|0bb26418e6b58d27|cd43e5f088d62aec
+gen k10 s1 n8 a3 seed3|0|0dda937701c73b73|a87b462fb57f15a9
+gen k10 s1 n8 a4 seed1|0|f531dd600905b11c|6cb2198a676c4c8f
+gen k10 s1 n8 a4 seed2|0|bffc1a23d1c386f6|6a371584c01870b9
+gen k10 s1 n8 a4 seed3|0|d3393f63c25fef49|89fc7e20db476452
+gen k10 s1 n12 a0 seed1|0|d7b7b4bc3905fef6|fe2ec0e3cba9d86b
+gen k10 s1 n12 a0 seed2|0|5f2da093759e15c9|174ba22ea6468d92
+gen k10 s1 n12 a0 seed3|0|409abcaf796dbc52|37ef486fb6150003
+gen k10 s1 n12 a1 seed1|0|eee54c68fd594a54|9a96db5c243a67a9
+gen k10 s1 n12 a1 seed2|0|fb83e16e90bba76b|41c6472faaf097f0
+gen k10 s1 n12 a1 seed3|0|cf82846065811fd8|05a053e14fb4cb88
+gen k10 s1 n12 a2 seed1|0|1f13d4b9373aa2cb|f34045356170a6e5
+gen k10 s1 n12 a2 seed2|0|cfe9873dfc7cbf8e|dfaf09e44a1dd7a4
+gen k10 s1 n12 a2 seed3|0|f32e8f827d8caf2e|0739428f80681c41
+gen k10 s1 n12 a3 seed1|0|dd753d2811a9ad74|12ed479c9eed04dc
+gen k10 s1 n12 a3 seed2|0|3b41ebc8353d1d2e|55eb77dd09f78b1b
+gen k10 s1 n12 a3 seed3|0|9c329d88c9cb9fab|977254896a224bc6
+gen k10 s1 n12 a4 seed1|0|4631bd3179449629|0d9f3dadd23c8494
+gen k10 s1 n12 a4 seed2|0|9ca7c93fca291577|2b57dd681598c801
+gen k10 s1 n12 a4 seed3|0|28927bfafa8777d4|c1fd29c5e9b5f199
+classic k10 s1 seed1|0|d188ce7b776cd585|ead0ebffd75e4c80
+perchord k10 s1 seed1|0|d188ce7b776cd585|a7729281574aac5a
+classic k10 s1 seed2|0|6870951b0b51d8f8|bded5f8eb1cccb38
+perchord k10 s1 seed2|0|6870951b0b51d8f8|3a88cca30dd5806c
+classic k10 s1 seed3|0|c81ec91290243230|4d77da3a0c9ff2bd
+perchord k10 s1 seed3|0|c81ec91290243230|f1166483f104e726
+anchor4 k10 s1 seed1|0|24539d849e5c31b5|7e580f51e79bbe44
+anchor1 k10 s1 seed1|0|91a7cd6831a47048|a4bc09adf415f518
+anchor4 k10 s1 seed2|0|a20c4846b2f242fc|620f3102cedbe850
+anchor1 k10 s1 seed2|0|ae7b986041e4a61b|c9944c0d73e0698f
+anchor4 k10 s1 seed3|0|9c6e50a1c18151ec|110c331110c831a4
+anchor1 k10 s1 seed3|0|563b7c842f653a40|faad38fbeefe5cb9
+preset0 k10 s1|0|b68563ab22b581fc|d6864e7256ea1bc0
+preset1 k10 s1|0|0dcbb8c45ab7b084|e45454392b823b06
+preset2 k10 s1|0|7cfbeadaf7985e8c|2f8c25b4688a725c
+preset3 k10 s1|0|47255be39c3ec8fd|d6229221fd115d3d
+preset4 k10 s1|0|8b3d3d567dda0386|2088c9b1c6b523c2
+preset5 k10 s1|0|f85299a950061d08|d3c765ce75f55eca
+preset6 k10 s1|0|77d7d699ba623a7b|5c17920b2b90fef4
+gen k11 s1 n1 a0 seed1|0|b1ae7e0af37869c7|a513e3a842b37cc7
+gen k11 s1 n1 a0 seed2|0|8628c8d95fcedb1d|fbf446864e64aad9
+gen k11 s1 n1 a0 seed3|0|8628c8d95fcedb1d|eabb18c2dc265a37
+gen k11 s1 n1 a1 seed1|0|b1ae7e0af37869c7|a513e3a842b37cc7
+gen k11 s1 n1 a1 seed2|0|8628c8d95fcedb1d|fbf446864e64aad9
+gen k11 s1 n1 a1 seed3|0|8628c8d95fcedb1d|eabb18c2dc265a37
+gen k11 s1 n1 a2 seed1|0|8628c8d95fcedb1d|fbf445864e64a926
+gen k11 s1 n1 a2 seed2|0|8628c8d95fcedb1d|fbf446864e64aad9
+gen k11 s1 n1 a2 seed3|0|8628c8d95fcedb1d|eabb18c2dc265a37
+gen k11 s1 n1 a3 seed1|0|8628c8d95fcedb1d|fbf445864e64a926
+gen k11 s1 n1 a3 seed2|0|8628c8d95fcedb1d|fbf446864e64aad9
+gen k11 s1 n1 a3 seed3|0|8628c8d95fcedb1d|eabb18c2dc265a37
+gen k11 s1 n1 a4 seed1|0|8628c8d95fcedb1d|fbf445864e64a926
+gen k11 s1 n1 a4 seed2|0|8628c8d95fcedb1d|fbf446864e64aad9
+gen k11 s1 n1 a4 seed3|0|8628c8d95fcedb1d|eabb18c2dc265a37
+gen k11 s1 n2 a0 seed1|0|392a6cc2e98f3357|273d234114022bc9
+gen k11 s1 n2 a0 seed2|0|b5523079f7c6730c|06b19891cfbcf266
+gen k11 s1 n2 a0 seed3|0|f3e117bb26ddd0b6|e81977878c3de2c5
+gen k11 s1 n2 a1 seed1|0|f3e117bb26ddd0b6|00ba6f74b57f1ab3
+gen k11 s1 n2 a1 seed2|0|b5523079f7c6730c|06b19891cfbcf266
+gen k11 s1 n2 a1 seed3|0|f3e117bb26ddd0b6|e81977878c3de2c5
+gen k11 s1 n2 a2 seed1|0|f3e117bb26ddd0b6|00ba6f74b57f1ab3
+gen k11 s1 n2 a2 seed2|0|f3e117bb26ddd0b6|00ba6e74b57f1900
+gen k11 s1 n2 a2 seed3|0|f3e117bb26ddd0b6|e81977878c3de2c5
+gen k11 s1 n2 a3 seed1|0|f3e117bb26ddd0b6|00ba6f74b57f1ab3
+gen k11 s1 n2 a3 seed2|0|c5977907241ca0f5|ed444b34ac6c33ea
+gen k11 s1 n2 a3 seed3|0|f3e117bb26ddd0b6|e81977878c3de2c5
+gen k11 s1 n2 a4 seed1|0|cbc2b0d4bc083ce1|86813c0331932802
+gen k11 s1 n2 a4 seed2|0|c5977907241ca0f5|ed444b34ac6c33ea
+gen k11 s1 n2 a4 seed3|0|e09ed3a809a378d9|0f96168234ceced5
+gen k11 s1 n3 a0 seed1|0|0426e858c619c8aa|4f444866f93d2f8f
+gen k11 s1 n3 a0 seed2|0|560879211db8de52|d634bea63618dd5e
+gen k11 s1 n3 a0 seed3|0|8f2d0da8527e16f8|daa658e1a9e703ea
+gen k11 s1 n3 a1 seed1|0|6c8ea7583dcf94aa|858221d3daf8defd
+gen k11 s1 n3 a1 seed2|0|c9c008c8d71ffdeb|e62406b0b16ea837
+gen k11 s1 n3 a1 seed3|0|52c69e4f7502925b|5cdbb1f49629433e
+gen k11 s1 n3 a2 seed1|0|42df953de3e47bb9|379aee9733ef64e9
+gen k11 s1 n3 a2 seed2|0|418e5fbc967d0cfc|2e7030ad07621fef
+gen k11 s1 n3 a2 seed3|0|cee522275e7396a1|89ec2fb78035ef4e
+gen k11 s1 n3 a3 seed1|0|42df953de3e47bb9|379aee9733ef64e9
+gen k11 s1 n3 a3 seed2|0|580c3b3b3b4e6059|bfa4b7a2198f9fae
+gen k11 s1 n3 a3 seed3|0|52c69e4f7502925b|5cdbb1f49629433e
+gen k11 s1 n3 a4 seed1|0|86d8fb3767531b6d|3dd7ea8cdb846c9d
+gen k11 s1 n3 a4 seed2|0|580c3b3b3b4e6059|bfa4b7a2198f9fae
+gen k11 s1 n3 a4 seed3|0|37ffe6341b2240af|dffa78979f092775
+gen k11 s1 n4 a0 seed1|0|257336ba1535fe37|8a22e47360137319
+gen k11 s1 n4 a0 seed2|0|2c40cc867b90cab7|f27a8f8d8846d251
+gen k11 s1 n4 a0 seed3|0|74cd80d1e8e1b343|2b8ad93014d9dc22
+gen k11 s1 n4 a1 seed1|0|d0731c45fed2eb8b|f93e7df1f25f148c
+gen k11 s1 n4 a1 seed2|0|c5c7b77667d9945d|35307574994593e4
+gen k11 s1 n4 a1 seed3|0|5013a1621cd12708|0a0b6bb2c1eb31cb
+gen k11 s1 n4 a2 seed1|0|8722fa84248a4a83|e7d8fbccff71003d
+gen k11 s1 n4 a2 seed2|0|6210b8d56c7778de|0bb253357bd2f594
+gen k11 s1 n4 a2 seed3|0|09d23f94ed8ef4c8|26756c6093754e93
+gen k11 s1 n4 a3 seed1|0|ebdc3fc29e2aa169|8be3addd538c9159
+gen k11 s1 n4 a3 seed2|0|c5c7b77667d9945d|35307574994593e4
+gen k11 s1 n4 a3 seed3|0|e148cebf54dba222|ae65a32c211226ad
+gen k11 s1 n4 a4 seed1|0|518c1c6780a2d76a|1fcf57f3c05650fe
+gen k11 s1 n4 a4 seed2|0|5bacbefc9db13feb|42e778a38840c598
+gen k11 s1 n4 a4 seed3|0|79adaaf787854d8e|151d780258d8b283
+gen k11 s1 n5 a0 seed1|0|af769feb98be2948|6c43fd3c0a3796e8
+gen k11 s1 n5 a0 seed2|0|4065cd48e1fe4eeb|8ddb980df0fe4c1b
+gen k11 s1 n5 a0 seed3|0|76abba5c11a42d5a|f1f749ed9f151ce9
+gen k11 s1 n5 a1 seed1|0|cd28acfd89f40425|a32e39280478b127
+gen k11 s1 n5 a1 seed2|0|cf8c69acf7cc7da7|55e1d8f9def97b15
+gen k11 s1 n5 a1 seed3|0|23cf36bc1422d2f7|4ba060e9192e074c
+gen k11 s1 n5 a2 seed1|0|b859e183cff20620|07bfff0659107eb7
+gen k11 s1 n5 a2 seed2|0|8afb32eed626a3e9|d50e53b7d5a0c4eb
+gen k11 s1 n5 a2 seed3|0|1cca6d190cb6727f|2addac5ce449e9d7
+gen k11 s1 n5 a3 seed1|0|42ff35f096ef28c8|7150ef38d24e0b65
+gen k11 s1 n5 a3 seed2|0|3c48d34e879ffbda|c07d26a3228e28b9
+gen k11 s1 n5 a3 seed3|0|393511bcc6d316a7|3233649ef9576bec
+gen k11 s1 n5 a4 seed1|0|b859e183cff20620|07bfff0659107eb7
+gen k11 s1 n5 a4 seed2|0|c9b9e5983cbc88e2|6033a3b02ada5513
+gen k11 s1 n5 a4 seed3|0|aae2ebb7aaccd0fa|fb559336ed07465d
+gen k11 s1 n6 a0 seed1|0|cf47a20da46cc3aa|47cd5bb3c4b3e550
+gen k11 s1 n6 a0 seed2|0|a920bb6e133e27fd|41d64f6a4234646f
+gen k11 s1 n6 a0 seed3|0|800aa3c6acceb22c|402e8ac2e9c20c54
+gen k11 s1 n6 a1 seed1|0|f9ae3d4fc4845a0c|0d09504446c3639e
+gen k11 s1 n6 a1 seed2|0|60e4ee6165e0f97f|003a7070e02391db
+gen k11 s1 n6 a1 seed3|0|070f2299b0f9533a|363a552b66d614ca
+gen k11 s1 n6 a2 seed1|0|21600489aa0ca699|cb30cd787a7b89cd
+gen k11 s1 n6 a2 seed2|0|60e4ee6165e0f97f|003a7070e02391db
+gen k11 s1 n6 a2 seed3|0|a9db75733383ea5f|c501bd65e7a598d9
+gen k11 s1 n6 a3 seed1|0|3651acb706429237|815323f9756ecabe
+gen k11 s1 n6 a3 seed2|0|f5073b249308c414|bd883c7dcad2b274
+gen k11 s1 n6 a3 seed3|0|9f849503466753b9|f36ac282bce09ded
+gen k11 s1 n6 a4 seed1|0|b34373c65a8d4e0c|7b5f82999490d494
+gen k11 s1 n6 a4 seed2|0|1f38dd1e6591c277|0df12575ac55004e
+gen k11 s1 n6 a4 seed3|0|ef8bab3d39475570|e7f9438f5c98ee9c
+gen k11 s1 n8 a0 seed1|0|9173471a941e18d0|3d52658cfb05cff5
+gen k11 s1 n8 a0 seed2|0|468cc26692a93d67|b2d1ab52ba9491bf
+gen k11 s1 n8 a0 seed3|0|5dedceea8c7cdf1a|e1c916b35470fb71
+gen k11 s1 n8 a1 seed1|0|bbca74be0d105068|a7d9e650597bf809
+gen k11 s1 n8 a1 seed2|0|874137b420e89491|bad807c13e995909
+gen k11 s1 n8 a1 seed3|0|a8c386c70d60fa00|ec3983ba4d4f56ea
+gen k11 s1 n8 a2 seed1|0|0ebd1336d95da41d|4098a908cb9b67b7
+gen k11 s1 n8 a2 seed2|0|cda3a20fb3959836|fa2c424b26f8a00e
+gen k11 s1 n8 a2 seed3|0|8476c49fd63f7a0b|abae2c5d1a5db483
+gen k11 s1 n8 a3 seed1|0|59b88dd124d52464|97c79aef69518134
+gen k11 s1 n8 a3 seed2|0|58d4f6686fcc5da3|6d01139fb2a644ac
+gen k11 s1 n8 a3 seed3|0|d19a06d0be6cb855|f3b3057677048be1
+gen k11 s1 n8 a4 seed1|0|a5b58745bb9958d0|bacddab8f8e217dd
+gen k11 s1 n8 a4 seed2|0|4e6d148876e92a1a|af1d2e7eed9477d3
+gen k11 s1 n8 a4 seed3|0|be563136fb412e9d|742c0f48f94004c1
+gen k11 s1 n12 a0 seed1|0|1ae5e7a816b5b068|94c9f74ff0d219c8
+gen k11 s1 n12 a0 seed2|0|9f4b3534ee8b324d|e76989937a72a940
+gen k11 s1 n12 a0 seed3|0|8c00d5f5368c4bd2|a31f69ad839a1d6e
+gen k11 s1 n12 a1 seed1|0|5c4357aa5916a77b|1c98646befb3be6d
+gen k11 s1 n12 a1 seed2|0|ed4ea3e80cb34398|c71241d8fbef9e87
+gen k11 s1 n12 a1 seed3|0|1383fc413ed42322|e1ab9046a39c910a
+gen k11 s1 n12 a2 seed1|0|7fe6dbf69c9596e5|f28f53538f137714
+gen k11 s1 n12 a2 seed2|0|253370423a7e481d|4c41d2477e1ca072
+gen k11 s1 n12 a2 seed3|0|5262592c8ff35c62|d605fd06a93d0876
+gen k11 s1 n12 a3 seed1|0|9bdd3ef427221396|30450bb5491839b1
+gen k11 s1 n12 a3 seed2|0|2d6f7c5a9bb79518|7b1dbbafbe9e1267
+gen k11 s1 n12 a3 seed3|0|5ed3e736fa7828f0|8d031119eae67c70
+gen k11 s1 n12 a4 seed1|0|fbb53691cb68500b|9f6b889883f9835c
+gen k11 s1 n12 a4 seed2|0|cf48781d1d68e702|9aa7de5a5e417654
+gen k11 s1 n12 a4 seed3|0|1ff4c2c4389597ca|691663f8e9fd4459
+classic k11 s1 seed1|0|0ebd1336d95da41d|1ddaa17bb4d29dc8
+perchord k11 s1 seed1|0|0ebd1336d95da41d|6526ff4a4e82aeb0
+classic k11 s1 seed2|0|cda3a20fb3959836|7065fb9dbd0b2472
+perchord k11 s1 seed2|0|cda3a20fb3959836|c1b818720859c839
+classic k11 s1 seed3|0|8476c49fd63f7a0b|f45bbe5676838116
+perchord k11 s1 seed3|0|8476c49fd63f7a0b|508d2e9cf2438510
+anchor4 k11 s1 seed1|0|9898a6739066ca2e|dba95ee0af9ba356
+anchor1 k11 s1 seed1|0|2d5f44ca9eba27fc|f65e311fa6da8ba5
+anchor4 k11 s1 seed2|0|f2d9092045f9f641|28a7226ab8ff2eee
+anchor1 k11 s1 seed2|0|dd9a7dd8ce231089|e7a13eb923d1e768
+anchor4 k11 s1 seed3|0|358dc79c5bda4bb6|5111bc4d266f73ea
+anchor1 k11 s1 seed3|0|c17e61b6b0e5babe|30449366856fdb05
+preset0 k11 s1|0|4de685bce8294d40|484d4803f1c51036
+preset1 k11 s1|0|c2582e620877bdf8|415604339f9a08c4
+preset2 k11 s1|0|578c66795ec672d8|9c7a5df27a16e172
+preset3 k11 s1|0|8f2d0da8527e16f8|fa439c44716b3061
+preset4 k11 s1|0|c68577b81db0db85|d7e77b0dc38e555b
+preset5 k11 s1|0|3c26bba9747c80e0|85b124616796d226
+preset6 k11 s1|0|25166c105d8b96ad|4afc37fe3be53ae6
