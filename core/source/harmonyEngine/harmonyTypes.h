@@ -107,7 +107,17 @@ struct GeneratorParams {
     uint8_t adventurousness = 2;       // 0..4 (harmonic choices only)
     uint32_t seed = 1;                 // deterministic
     Anchors anchors;                   // none by default: unchanged generation
+    // Closing cadence. kEndingAuto (default) lets the generator choose from the scale, level and loop seam,
+    // exactly as before. A specific value forces that kind of ending; it is ignored when the final position
+    // is anchored or the progression has a single chord. A forced cadence may repeat the previous chord's
+    // root when no other tail of that kind is available (it avoids the repeat when it can).
+    uint8_t ending = 0xFF;
 };
+// Closing cadence kinds (GeneratorParams::ending). The meaning is per scale (see GenScale in harmonyProgression.cpp):
+// Authentic V-I (or the scale's strongest closing chord), Plagal IV-I, Modal (bVII-I, bII-i ... the scale's own
+// signature), Half (open on the dominant-side chord), Deceptive (V-vi style), Soft (a continuation, not a close).
+enum Ending : uint8_t { EndingAuthentic = 0, EndingPlagal, EndingModal, EndingHalf, EndingDeceptive, EndingSoft, kEndingCount };
+constexpr uint8_t kEndingAuto = 0xFF;
 
 // Scoring profile. Classic = the Task 05 weights (kept for before/after comparison and the
 // Python cross-check). Musical = conventional-voicing profile added after hands-on testing:

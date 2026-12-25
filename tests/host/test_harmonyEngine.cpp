@@ -24,6 +24,11 @@ static bool sameChord(const Chord& a, const Chord& b) {
     return a.rootPc == b.rootPc && a.quality == b.quality && a.ext == b.ext && a.function == b.function;
 }
 
+static bool sameChordsP(const Progression& a, const Progression& b) {
+    if (a.length != b.length) return false;
+    for (uint8_t i = 0; i < a.length; ++i) if (!sameChord(a.chords[i], b.chords[i])) return false;
+    return true;
+}
 static bool checkVoicing(const Result& r, const VoicingParams& vp) {
     for (uint8_t p = 0; p < kMaxPositions; ++p) {
         if (!(r.progression.usedMask & (1u << p))) continue;
@@ -755,6 +760,112 @@ int main() {
                 Result pr; Request prq = mk(7, static_cast<Scale>(sc), 4, 2, 1); CHECK(generatePreset(pi, prq, ws, pr) == Status::Ok && checkVoicing(pr, prq.voicing));
             }
         }
+    }
+
+    // ---- selectable cadences (GeneratorParams::ending)
+    {
+        CHECK(kEndingCount == 6 && kEndingAuto == 0xFF);
+        // intended closing tails per scale (degree codes: 0..6 scale degrees, 7 = borrowed bVII), mirrored from the design
+        struct Cad { Scale sc; uint8_t pen[6]; uint8_t last[6][3]; uint8_t nLast[6]; };   // pen 255 = not fixed
+        // order: Authentic, Plagal, Modal, Half, Deceptive, Soft ; last[] lists the allowed final degrees
+        static const Cad cad[] = {
+            {Scale::Major,         {4, 3, 255, 255, 4, 255}, {{0}, {0}, {0}, {4}, {5}, {3, 5, 1}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::NaturalMinor,  {4, 3, 255, 255, 4, 255}, {{0}, {0}, {0}, {4}, {5}, {3, 5, 2}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::Dorian,        {4, 3, 255, 255, 4, 255}, {{0}, {0}, {0}, {3}, {2}, {3, 6, 2}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::Mixolydian,    {4, 3, 255, 255, 6, 255}, {{0}, {0}, {0}, {6}, {5}, {3, 5, 6}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::Lydian,        {4, 1, 255, 255, 4, 255}, {{0}, {0}, {0}, {4}, {5}, {1, 5, 2}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::Phrygian,      {6, 3, 255, 255, 1, 255}, {{0}, {0}, {0}, {6}, {5}, {3, 5, 1}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::HarmonicMinor, {4, 3, 255, 255, 4, 255}, {{0}, {0}, {0}, {4}, {5}, {3, 5, 3}}, {1, 1, 1, 1, 1, 3}},
+            {Scale::MelodicMinor,  {4, 3, 255, 255, 4, 255}, {{0}, {0}, {0}, {4}, {3}, {3, 1, 3}}, {1, 1, 1, 1, 1, 3}},
+        };
+        auto relOf = [](Scale sc, uint8_t deg) -> uint8_t { return deg == 7 ? 10 : scaleInterval(sc, deg); };
+        long runs = 0;
+        for (const Cad& cd : cad)
+            for (uint8_t kind = 0; kind < kEndingCount; ++kind)
+                for (uint8_t key : {0, 3, 7, 10})
+                    for (uint8_t len : {2, 3, 4, 6, 8, 12})
+                        for (uint8_t adv = 0; adv < 5; ++adv)
+                            for (uint32_t seed = 1; seed <= 6; ++seed) {
+                                GeneratorParams g; g.key = {key, cd.sc}; g.length = len; g.adventurousness = adv; g.seed = seed; g.ending = kind;
+                                Progression p; Status st = generateProgression(g, p); ++runs;
+                                CHECK(st == Status::Ok);
+                                if (st != Status::Ok) continue;
+                                const Chord& lc = p.chords[len - 1];
+                                bool lastOk = false;
+                                for (uint8_t j = 0; j < cd.nLast[kind]; ++j) lastOk |= lc.relRoot == relOf(cd.sc, cd.last[kind][j]);
+                                CHECK(lastOk);
+                                // fixed penultimate chords (Authentic, Plagal, Deceptive) hold at level 1 where no substitutions exist
+                                if (adv == 0 && len >= 3 && cd.pen[kind] != 255 && kind != EndingModal)
+                                    CHECK(p.chords[len - 2].relRoot == relOf(cd.sc, cd.pen[kind]));
+                                Progression p2; CHECK(generateProgression(g, p2) == Status::Ok && sameChordsP(p, p2));
+                            }
+        printf("cadence selection: %ld forced-ending generations across 8 scales x 6 kinds checked\n", runs);
+        // the kinds produce different endings from the same harmonic start (C Major, level 1, 6 chords, seed 1)
+        {
+            int distinct = 0; uint8_t seenLast[6] = {}, seenPen[6] = {};
+            for (uint8_t kind = 0; kind < kEndingCount; ++kind) {
+                GeneratorParams g; g.key = {0, Scale::Major}; g.length = 6; g.adventurousness = 0; g.seed = 1; g.ending = kind;
+                Progression p; CHECK(generateProgression(g, p) == Status::Ok);
+                seenLast[kind] = p.chords[5].relRoot; seenPen[kind] = p.chords[4].relRoot;
+            }
+            for (uint8_t a = 0; a < 6; ++a) { bool dup = false; for (uint8_t b = 0; b < a; ++b) dup |= seenLast[a] == seenLast[b] && seenPen[a] == seenPen[b]; distinct += !dup; }
+            CHECK(distinct >= 5);
+        }
+        // Automatic is unchanged: identical to leaving the field at its default
+        { GeneratorParams a, b; a.key = b.key = {2, Scale::Dorian}; a.length = b.length = 8; a.seed = b.seed = 5; b.ending = kEndingAuto;
+          Progression pa, pb; CHECK(generateProgression(a, pa) == Status::Ok && generateProgression(b, pb) == Status::Ok && sameChordsP(pa, pb)); }
+        // invalid choice
+        { GeneratorParams g; g.key = {0, Scale::Major}; g.length = 4; g.ending = kEndingCount; Progression p;
+          CHECK(generateProgression(g, p) == Status::InvalidParam); }
+        // an anchored final position wins; a single chord ignores the setting
+        { GeneratorParams g; g.key = {0, Scale::Major}; g.length = 5; g.ending = EndingHalf; g.seed = 3;
+          g.anchors.mask = 1u << 4; g.anchors.chord[4] = makeDiatonic(g.key, 0, false);
+          Progression p; CHECK(generateProgression(g, p) == Status::Ok && p.chords[4].relRoot == 0 && p.chords[4].quality == Quality::Major);
+          GeneratorParams h; h.key = {0, Scale::Major}; h.length = 1; h.ending = EndingPlagal; Progression q; CHECK(generateProgression(h, q) == Status::Ok && q.length == 1); }
+        // repeated root: a forced cadence is honoured even when the previous chord already sits on its target
+        { GeneratorParams g; g.key = {0, Scale::Major}; g.length = 3; g.ending = EndingAuthentic; g.seed = 2;
+          g.anchors.mask = 1u << 1; g.anchors.chord[1] = makeDiatonic(g.key, 0, false);     // previous chord is the tonic
+          Progression p; CHECK(generateProgression(g, p) == Status::Ok);
+          CHECK(p.chords[2].relRoot == 0 && p.chords[1].relRoot == 0); }
+        // forced ending through the whole engine: voices and keeps the progression
+        { Request rq = mk(0, Scale::Dorian, 8, 2, 4); rq.generator.ending = EndingModal; Result r;
+          CHECK(generate(rq, ws, r) == Status::Ok && checkVoicing(r, rq.voicing) && r.progression.chords[7].relRoot == 0 && (r.progression.chords[6].relRoot == 10 || r.progression.chords[6].relRoot == 5)); }
+    }
+
+    // ---- Revoice: same harmony, new voicing
+    {
+        long same = 0, differ = 0, slashKept = 0, slashSeen = 0;
+        for (int sc = 0; sc < 8; ++sc)
+            for (uint32_t seed = 1; seed <= 25; ++seed) {
+                Request rq = mk(static_cast<uint8_t>(seed * 7 % 12), static_cast<Scale>(sc), 8, 3, seed);
+                rq.voicing.voicingSeed = seed;
+                Result base; CHECK(generate(rq, ws, base) == Status::Ok);
+                VoicingParams vp = rq.voicing; vp.voicingSeed = seed * 2654435761u + 17u;
+                Result rv; Status st = revoice(base.progression, vp, ws, rv);
+                CHECK(st == Status::Ok && checkVoicing(rv, vp));
+                if (st != Status::Ok) continue;
+                for (uint8_t i = 0; i < 8; ++i) {
+                    const Chord& a = base.progression.chords[i]; const Chord& b = rv.progression.chords[i];
+                    CHECK(a.rootPc == b.rootPc && a.quality == b.quality && a.ext == b.ext && a.bassPc == b.bassPc && a.function == b.function);
+                    if (a.bassPc != kNoBass) { ++slashSeen; if (rv.voicing[i].notes[0] % 12 == a.bassPc) ++slashKept; }
+                }
+                bool d = false; for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) d |= base.voicing[i].notes[v] != rv.voicing[i].notes[v];
+                (d ? differ : same)++;
+                // deterministic
+                Result rv2; CHECK(revoice(base.progression, vp, ws, rv2) == Status::Ok);
+                for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(rv.voicing[i].notes[v] == rv2.voicing[i].notes[v]);
+                // revoicing with the original parameters reproduces the original voicing exactly
+                Result rb; CHECK(revoice(base.progression, rq.voicing, ws, rb) == Status::Ok);
+                for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(rb.voicing[i].notes[v] == base.voicing[i].notes[v]);
+            }
+        printf("revoice: %ld of %ld progressions changed voicing; planned slash basses kept in the bass %ld / %ld\n", differ, differ + same, slashKept, slashSeen);
+        CHECK(differ * 10 >= (differ + same) * 9);
+        CHECK(slashKept == slashSeen && slashSeen > 0);
+        // presets can be revoiced; a changed range is applied; an impossible range fails cleanly
+        { Request rq = mk(0, Scale::Major, 4, 2, 1); Result pr; CHECK(generatePreset(0, rq, ws, pr) == Status::Ok);
+          VoicingParams vp = rq.voicing; vp.low = 48; vp.high = 72; Result rv; CHECK(revoice(pr.progression, vp, ws, rv) == Status::Ok && checkVoicing(rv, vp));
+          for (uint8_t i = 0; i < 4; ++i) CHECK(rv.voicing[i].notes[0] >= 48 && rv.voicing[i].notes[3] <= 72);
+          vp.low = 60; vp.high = 62; Result bad = rv; CHECK(revoice(pr.progression, vp, ws, bad) != Status::Ok && bad.status != Status::Ok && bad.progression.length == 0); }
     }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);

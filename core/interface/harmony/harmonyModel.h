@@ -17,6 +17,7 @@ struct Settings {
     bool fixedSeed = false;     // false: every Generate uses a new seed; true: reuse the last seed
     bool optimizeProgression = true;
     uint8_t scoring = 0;        // 0 = Musical, 1 = Classic
+    uint8_t cadence = 0;        // 0 = Auto, 1..6 = harmonyEngine::Ending + 1 (Generated source only; a preset keeps its own ending)
     // Harmonic anchors per position (harmonyConfig anchor options: 0 Auto, 1 Lock, 2.. = scale degree chords).
     // They constrain Generated progressions only; a preset's harmony is fixed.
     uint8_t anchor[harmonyEngine::kMaxPositions] = {};
@@ -30,6 +31,11 @@ Settings settingsFromConfig(const harmonyConfig::State& cfg);
 void initialize();
 bool setProjectIdentity(const char* path, const char* name);
 harmonyEngine::Status generate();
+// Revoice: keep every chord (including planned slash basses) and generate a different voicing with the current
+// range / freedom / scoring settings. Needs a generated progression; on failure the previous voicing is kept.
+harmonyEngine::Status revoice();
+uint32_t revoiceCount();           // revoices since the last Generate (0 = the voicing generated with the progression)
+harmonyEngine::Status lastRevoiceStatus();
 void clearProgression();       // Empty: removes all chords/notes; settings are kept
 void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
 // Lock the chord currently generated at `column` as that column's anchor (identity only: root, quality,

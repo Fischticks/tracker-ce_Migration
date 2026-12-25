@@ -18,4 +18,9 @@ Status generate(const Request& req, Workspace& ws, Result& out);
 // preset index: see harmonyPresets.h. Generator params contribute only the key.
 Status generatePreset(uint8_t presetIndex, const Request& req, Workspace& ws, Result& out);
 
+// Re-voice an existing progression. Chord identities, including a planned slash bass, are kept exactly; only the
+// voicing (spacing, inversions, bass line, register placement) changes with `vp` (typically a new voicingSeed).
+// No partial result: on failure `out` is cleared (status set) and the caller keeps its previous voicing.
+Status revoice(const Progression& prog, const VoicingParams& vp, Workspace& ws, Result& out);
+
 } // namespace harmonyEngine

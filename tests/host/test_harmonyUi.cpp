@@ -215,7 +215,7 @@ int main()
         int editable = 0;
         for (uint8_t i = 0; i < kFieldTotal; ++i)
             if (isEditable(i)) ++editable;
-        CHECK(editable == 13);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Chord(anchor) Voice
+        CHECK(editable == 14);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Chord(anchor) Voice
         struct Probe { uint8_t idx; int delta; };
         const Probe probes[] = {{hc::kLength, -4}, {hc::kKey, 3}, {hc::kScale, 1}, {hc::kAdventure, 1}, {hc::kFreedom, -1},
                                 {hc::kVariation, 1}, {hc::kOptimize, 1}, {hc::kScoring, 1}, {hc::kLow, 2}, {hc::kHigh, -1}};
@@ -426,6 +426,79 @@ int main()
         CHECK(harmonyModel::setSettings(sa) && harmonyModel::generate() == harmonyEngine::Status::Ok);
         CHECK(strncmp(harmonyModel::chordLabel(3), "V7", 2) == 0);
         CHECK(strcmp(harmonyModel::qualityLabel(3), "Dom7") == 0);
+    }
+
+    // --- Cadence field and Revoice ---------------------------------------------------------------------------
+    {
+        const hc::Field& cf = hc::field(hc::kCadence);
+        CHECK(hc::kGroups == 8 && hc::kFieldTotal == 24 && hc::kCadence == 21);
+        CHECK(strcmp(hc::group(7).title, "ENDING") == 0 && strcmp(cf.name, "Cadence") == 0 && cf.count == 7);
+        CHECK(strcmp(cf.values[0], "Auto") == 0 && strcmp(cf.values[1], "Authentic") == 0 && strcmp(cf.values[6], "Soft") == 0);
+        CHECK(hc::isEditable(hc::kCadence) && !hc::isEditable(22) && !hc::isEditable(23));
+        State c; c.focus = hc::kCadence;
+        CHECK(c.value[hc::kCadence] == 0);
+        for (uint8_t i = 1; i < 7; ++i) CHECK(changeValue(c, 1) && c.value[hc::kCadence] == i);
+        CHECK(!changeValue(c, 1) && c.value[hc::kCadence] == 6);
+        // every cadence reaches the engine as the matching ending; Auto leaves the choice to the generator
+        harmonyModel::setProjectIdentity("Projects", "Cadence");
+        for (uint8_t cad = 0; cad < 7; ++cad) {
+            State cs; cs.value[hc::kLength] = 5; cs.value[hc::kAdventure] = 0; cs.value[hc::kCadence] = cad;
+            harmonyModel::Settings st = harmonyModel::settingsFromConfig(cs);
+            CHECK(st.cadence == cad);
+            CHECK(harmonyModel::setSettings(st) && harmonyModel::generate() == harmonyEngine::Status::Ok);
+        }
+        { harmonyModel::Settings bad = harmonyModel::getSettings(); bad.cadence = 8; CHECK(!harmonyModel::setSettings(bad)); }
+        // a different cadence changes the ending of the same progression start (level 1, fixed seed)
+        State a; a.value[hc::kLength] = 5; a.value[hc::kAdventure] = 0; a.value[hc::kVariation] = 1;      // 6 chords
+        char pen[7][24], last[7][24];
+        for (uint8_t cad = 1; cad <= 2; ++cad) {
+            a.value[hc::kCadence] = cad; harmonyModel::setSettings(harmonyModel::settingsFromConfig(a));
+            CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+            snprintf(pen[cad], 24, "%s", harmonyModel::chordLabel(4)); snprintf(last[cad], 24, "%s", harmonyModel::chordLabel(5));
+        }
+        CHECK(strncmp(pen[1], "V", 1) == 0 && strncmp(pen[2], "IV", 2) == 0);       // Authentic V-I, Plagal IV-I
+        CHECK(last[1][0] == 'I' && last[2][0] == 'I');
+    }
+    {
+        using namespace harmonyModel;
+        setProjectIdentity("Projects", "Revoice");
+        CHECK(revoice() == harmonyEngine::Status::InvalidParam && revoiceCount() == 0);       // nothing to revoice yet
+        State c; c.value[hc::kLength] = 8; c.value[hc::kAdventure] = 3;
+        setSettings(settingsFromConfig(c));
+        CHECK(generate() == harmonyEngine::Status::Ok);
+        char labels[8][24]; uint8_t notes[8][4]; harmonyEngine::Chord chords[8];
+        auto snap = [&]() { for (uint8_t i = 0; i < 8; ++i) { snprintf(labels[i], 24, "%s", chordLabel(i)); for (uint8_t v = 0; v < 4; ++v) notes[i][v] = noteAt(i, v); } };
+        snap();
+        int changed = 0;
+        for (int n = 1; n <= 6; ++n) {
+            uint8_t before[8][4]; for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) before[i][v] = noteAt(i, v);
+            CHECK(revoice() == harmonyEngine::Status::Ok && revoiceCount() == static_cast<uint32_t>(n) && lastRevoiceStatus() == harmonyEngine::Status::Ok);
+            bool d = false;
+            for (uint8_t i = 0; i < 8; ++i) {
+                CHECK(strcmp(chordLabel(i), labels[i]) == 0);                              // harmony untouched
+                for (uint8_t v = 0; v < 4; ++v) d |= noteAt(i, v) != before[i][v];
+                for (uint8_t v = 0; v < 4; ++v) CHECK(noteAt(i, v) == noteGrid().notes[i][v] && noteAt(i, v) != 0);
+            }
+            changed += d;
+        }
+        CHECK(changed >= 5);
+        (void)chords; (void)notes;
+        // a new Generate restarts the revoice count; Clear and Init remove the progression and the option
+        CHECK(generate() == harmonyEngine::Status::Ok && revoiceCount() == 0);
+        CHECK(revoice() == harmonyEngine::Status::Ok && revoiceCount() == 1);
+        // an impossible range fails cleanly and keeps the previous voicing
+        uint8_t keep[8][4]; for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) keep[i][v] = noteAt(i, v);
+        Settings s = getSettings(); s.low = 60; s.high = 62; CHECK(setSettings(s));
+        CHECK(revoice() != harmonyEngine::Status::Ok && lastRevoiceStatus() != harmonyEngine::Status::Ok && revoiceCount() == 1);
+        for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(noteAt(i, v) == keep[i][v]);
+        s.low = 36; s.high = 84; CHECK(setSettings(s) && revoice() == harmonyEngine::Status::Ok && lastRevoiceStatus() == harmonyEngine::Status::Ok);
+        // presets can be revoiced and keep their chords
+        State pc; pc.value[hc::kSource] = 1; setSettings(settingsFromConfig(pc)); CHECK(generate() == harmonyEngine::Status::Ok);
+        char pl[4][24]; for (uint8_t i = 0; i < 4; ++i) snprintf(pl[i], 24, "%s", chordLabel(i));
+        CHECK(revoice() == harmonyEngine::Status::Ok);
+        for (uint8_t i = 0; i < 4; ++i) CHECK(strcmp(chordLabel(i), pl[i]) == 0);
+        clearProgression(); CHECK(revoice() == harmonyEngine::Status::InvalidParam);
+        initializeProgression(); CHECK(revoice() == harmonyEngine::Status::InvalidParam);
     }
 
     printf("%d checks, %d failures\n", checks, failures);

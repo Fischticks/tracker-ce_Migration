@@ -169,9 +169,11 @@ struct Gen {
     bool userAnchor[kMaxPositions];
     uint8_t n = 0;
     uint8_t endKind = EndHalf;
+    uint8_t forcedEnd = 0xFF;           // GeneratorParams::ending (0xFF = automatic)
+    uint8_t tailFirst = 0xFF;           // first position of a forced cadence tail (kept as written)
     uint8_t useCount[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // how often each degree (7 = bVII) is already in the progression
 
-    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), anchors(p.anchors) {
+    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), anchors(p.anchors), forcedEnd(p.ending) {
         n = target;
         for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = false; }
     }
@@ -354,7 +356,7 @@ struct Gen {
         if (r > 0) fillEnding(q, r);
         // positions with a degree but no chord yet are realised below
         for (uint8_t i = 1; i < n; ++i)           // never repeat a root unless the user anchored both
-            if (!(userAnchor[i] && userAnchor[i - 1]) && !userAnchor[i] && degs[i] == degs[i - 1] && degs[i] != kNoDegree)
+            if (!(userAnchor[i] && userAnchor[i - 1]) && !userAnchor[i] && i < tailFirst && degs[i] == degs[i - 1] && degs[i] != kNoDegree)
                 degs[i] = static_cast<uint8_t>((degs[i] + 3) % 7);
         realise();
     }
@@ -364,6 +366,24 @@ struct Gen {
         uint8_t degTmp[kMaxPositions];
         Tail tail{1, {0, 0, 0}};
         uint8_t tl = 1, g = 0;
+        if (forcedEnd != 0xFF) {
+            // User-selected cadence: keep the kind. Draw its variants a few times and prefer one that does not repeat
+            // the previous chord's root; if none avoids it, the repeat is accepted (the cadence stays valid).
+            const uint8_t prevRoot = rootOfPos(q);
+            for (uint8_t attempt = 0; attempt < 8; ++attempt) {
+                tail = tailFor(forcedEnd);
+                tl = tail.n < r ? tail.n : r;
+                g = static_cast<uint8_t>(r - tl);
+                if (g || degRoot(tail.deg[tail.n - tl]) != prevRoot) break;
+            }
+            const uint8_t* td = tail.deg + (tail.n - tl);
+            if (g) connect(prevRoot, degRoot(td[0]), g, degTmp);
+            for (uint8_t k = 0; k < g; ++k) { degs[q + 1 + k] = degTmp[k]; countUse(degTmp[k]); }
+            for (uint8_t k = 0; k < tl; ++k) { degs[q + 1 + g + k] = td[k]; countUse(td[k]); }
+            tailFirst = static_cast<uint8_t>(q + 1 + g);
+            endKind = forcedEnd;
+            return;
+        }
         uint8_t kind = chooseEndKind(firstPc);
         for (uint8_t attempt = 0; attempt <= kEndKinds; ++attempt) {
             tail = tailFor(kind);
@@ -588,6 +608,7 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
     if (!validateKey(p.key)) return Status::InvalidKey;
     if (p.length < 1 || p.length > kMaxPositions) return Status::InvalidLength;
     if (p.adventurousness > 4) return Status::InvalidParam;
+    if (p.ending != kEndingAuto && p.ending >= kEndingCount) return Status::InvalidParam;
     // anchors: inside the progression, valid chord identities
     if (p.anchors.mask >> p.length) {
         if (failedPosition)

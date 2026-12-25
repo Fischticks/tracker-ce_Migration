@@ -3,6 +3,8 @@
 //          (add -DHE_PREV to build against the previous engine copy: anchors/slash/personality features are compiled out)
 //   usage: harmonyMusic suite <outdir>     curated examples -> <outdir>/examples.txt and <outdir>/midi/*.mid
 //          harmonyMusic scales <outdir>    three examples per tonal collection (key C) -> examples.txt + midi/*.mid
+//          harmonyMusic cadences <outdir>  the same harmony start closed with each cadence (Auto + 6 kinds), several scales
+//          harmonyMusic revoice <outdir>   one progression re-voiced several times (chords identical, voicing changes)
 //          harmonyMusic stats [seeds]      aggregate diagnostics (not a measure of musical quality by themselves)
 // Nothing here has been listened to unless the report says so: MIDI files are provided for auditioning.
 #include <cstdio>
@@ -45,11 +47,13 @@ static void writeMidi(const char* path, const Result& r, int loops) {
     fwrite(th, 1, sizeof th, f); fwrite(t.data(), 1, t.size(), f); fclose(f);
 }
 
+static int g_ending = -1;     // -1 = automatic; 0..5 = forced cadence (cadences mode)
 static bool run(const Ex& e, Result& r, Status& st) {
     Request rq; rq.generator.key = {e.key, e.sc}; rq.generator.length = e.len; rq.generator.adventurousness = e.adv;
     rq.generator.seed = e.seed; rq.voicing.voiceLeadingFreedom = e.fr;
 #ifndef HE_PREV
     rq.voicing.voicingSeed = e.vseed;
+    if (g_ending >= 0) rq.generator.ending = (uint8_t)g_ending;
     if (e.spacing >= 0) rq.voicing.spacing = (uint8_t)e.spacing;
     if (e.bass >= 0) rq.voicing.bassStyle = (uint8_t)e.bass;
     for (int i = 0; i < e.len; ++i) if ((e.anchorMask >> i) & 1) {
@@ -134,6 +138,57 @@ int main(int argc, char** argv) {
         fclose(f);
         printf("wrote %zu examples\n", v.size());
         return 0;
+    }
+    if (argc >= 3 && !strcmp(argv[1], "cadences")) {
+        std::string dir = argv[2];
+        std::string cmd = "mkdir -p " + dir + "/midi"; if (system(cmd.c_str())) return 1;
+        FILE* f = fopen((dir + "/examples.txt").c_str(), "w"); if (!f) return 1;
+        static const char* kn[] = {"Auto", "Authentic", "Plagal", "Modal", "Half", "Deceptive", "Soft"};
+        struct Cx { Scale sc; uint32_t seed; };
+        static const Cx cx[] = {{Scale::Major, 5}, {Scale::NaturalMinor, 8}, {Scale::Dorian, 4}, {Scale::Phrygian, 2}, {Scale::HarmonicMinor, 6}, {Scale::Lydian, 3}};
+        static char titles[6 * 7][96]; static char files[6 * 7][64]; int n = 0;
+        for (const Cx& c : cx)
+            for (int k = 0; k < 7; ++k) {
+                g_ending = k - 1;
+                snprintf(titles[n], sizeof titles[n], "%s, cadence %s", scaleName(c.sc), kn[k]);
+                snprintf(files[n], sizeof files[n], "cad_%d_%s_s%u", (int)c.sc, kn[k], c.seed);
+                Ex e = {titles[n], 0, c.sc, 6, 1, 2, c.seed, c.seed, 0, {}, {}, -1, -1};
+                show(f, e, (dir + "/midi/" + files[n] + ".mid").c_str());
+                ++n;
+            }
+        g_ending = -1; fclose(f);
+        printf("wrote %d examples\n", n);
+        return 0;
+    }
+    if (argc >= 3 && !strcmp(argv[1], "revoice")) {
+        std::string dir = argv[2];
+        std::string cmd = "mkdir -p " + dir + "/midi"; if (system(cmd.c_str())) return 1;
+        FILE* f = fopen((dir + "/examples.txt").c_str(), "w"); if (!f) return 1;
+        struct Rx { Scale sc; uint8_t len, adv; uint32_t seed; };
+        static const Rx rx[] = {{Scale::Major, 8, 3, 21}, {Scale::Dorian, 4, 2, 11}, {Scale::NaturalMinor, 8, 3, 7}};
+        int n = 0;
+        for (const Rx& x : rx) {
+            Request rq; rq.generator.key = {0, x.sc}; rq.generator.length = x.len; rq.generator.adventurousness = x.adv; rq.generator.seed = x.seed;
+            rq.voicing.voicingSeed = x.seed; rq.voicing.voiceLeadingFreedom = 2;
+            Result base; if (generate(rq, ws, base) != Status::Ok) continue;
+            for (int k = 0; k < 4; ++k) {
+                Result r = base; VoicingParams vp = rq.voicing;
+                if (k) { vp.voicingSeed = x.seed * 2654435761u + (uint32_t)k * 40503u; if (revoice(base.progression, vp, ws, r) != Status::Ok) continue; }
+                char title[96]; snprintf(title, sizeof title, "%s, %u chords, %s", scaleName(x.sc), x.len, k ? "revoice" : "as generated");
+                fprintf(f, "%s #%d  [seed %u, voicing seed %u]\n", title, k, x.seed, vp.voicingSeed);
+                static const char* sp[] = {"Balanced","Close","Open","Split","Cluster"};
+                fprintf(f, "  character: spacing %s, bass %s\n", sp[r.diag.spacing], r.diag.bassStyle ? "Linear" : "Root");
+                for (int p = 0; p < r.progression.length; ++p) {
+                    char rn[24], cn[24]; romanName(r.progression.chords[p], r.progression.key, rn, 24); chordName(r.progression.chords[p], r.progression.key, cn, 24);
+                    const uint8_t* nn = r.voicing[p].notes;
+                    fprintf(f, "  %2d %-14s %-14s %s %s %s %s\n", p + 1, rn, cn, nm(nn[0]).c_str(), nm(nn[1]).c_str(), nm(nn[2]).c_str(), nm(nn[3]).c_str());
+                }
+                fprintf(f, "\n");
+                char path[256]; snprintf(path, sizeof path, "%s/midi/revoice_%d_%d.mid", dir.c_str(), (int)x.sc, k);
+                writeMidi(path, r, 2); ++n;
+            }
+        }
+        fclose(f); printf("wrote %d examples\n", n); return 0;
     }
     if (argc >= 3 && !strcmp(argv[1], "scales")) {
         std::string dir = argv[2];

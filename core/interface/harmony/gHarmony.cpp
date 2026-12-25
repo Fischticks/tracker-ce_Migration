@@ -228,6 +228,7 @@ void cHarmony::showFunctionLabels()
             text[1] = "Generate";
             text[2] = "Clear";
             text[3] = "Init";
+            text[4] = "Revoice";
             break;
         case screenConfig:
             text[0] = "Group -";
@@ -351,6 +352,24 @@ void cHarmony::refreshInfoLine()
                      sizeof(infoText),
                      "Generate failed (%s) - previous result kept",
                      harmonyEngine::statusName(harmonyModel::lastStatus()));
+        }
+        else if (harmonyModel::lastRevoiceStatus() != harmonyEngine::Status::Ok)
+        {
+            snprintf(infoText,
+                     sizeof(infoText),
+                     "Revoice failed (%s) - previous voicing kept",
+                     harmonyEngine::statusName(harmonyModel::lastRevoiceStatus()));
+        }
+        else if (harmonyModel::revoiceCount() > 0)
+        {
+            snprintf(infoText,
+                     sizeof(infoText),
+                     "%s  Pad: %s  Col %d: %s  Revoice %u",
+                     harmonyModel::statusLabel(),
+                     harmonyMode ? "Harmony" : "Default",
+                     cfg.column + 1,
+                     harmonyModel::chordLabel(cfg.column),
+                     static_cast<unsigned>(harmonyModel::revoiceCount()));
         }
         else
         {

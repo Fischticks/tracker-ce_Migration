@@ -32,6 +32,8 @@ struct State
     harmonyEngine::Status generationStatus = harmonyEngine::Status::InvalidParam;
     uint32_t nextSeed = 1;
     uint32_t usedSeed = 0;
+    uint32_t revoiceCount = 0;
+    harmonyEngine::Status revoiceStatus = harmonyEngine::Status::Ok;
     char projectPath[256] = {};
     char projectName[64] = {};
     bool projectIdentitySet = false;
@@ -63,6 +65,8 @@ bool& settingsDirty = S.settingsDirty;
 harmonyEngine::Status& generationStatus = S.generationStatus;
 uint32_t& nextSeed = S.nextSeed;
 uint32_t& usedSeed = S.usedSeed;
+uint32_t& revoices = S.revoiceCount;
+harmonyEngine::Status& revoiceStatus = S.revoiceStatus;
 char (&projectPath)[256] = S.projectPath;
 char (&projectName)[64] = S.projectName;
 bool& projectIdentitySet = S.projectIdentitySet;
@@ -70,7 +74,7 @@ bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high &&
            a.length == b.length && a.source == b.source && a.fixedSeed == b.fixedSeed &&
-           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring &&
+           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence &&
            memcmp(a.anchor, b.anchor, sizeof(a.anchor)) == 0;
 }
 bool columnUsed(uint8_t c) {
@@ -109,6 +113,7 @@ Settings settingsFromConfig(const harmonyConfig::State& cfg) {
     s.fixedSeed = cfg.value[harmonyConfig::kVariation] != 0;
     s.optimizeProgression = cfg.value[harmonyConfig::kOptimize] == 0;
     s.scoring = cfg.value[harmonyConfig::kScoring];
+    s.cadence = cfg.value[harmonyConfig::kCadence];
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions && i < harmonyConfig::kColumns; ++i)
         s.anchor[i] = cfg.anchor[i];
     return s;
@@ -132,6 +137,8 @@ void resetRuntime() {
     attempted = false;
     generationStatus = harmonyEngine::Status::InvalidParam;
     usedSeed = 0;
+    revoices = 0;
+    revoiceStatus = harmonyEngine::Status::Ok;
 }
 bool setProjectIdentity(const char* path, const char* name) {
     const char* safePath = path ? path : "";
@@ -173,6 +180,7 @@ harmonyEngine::Status generate() {
     if (currentSettings.fixedSeed && usedSeed != 0) seed = usedSeed;   // "Fixed": repeat the last seed
     else seed = nextSeed++;
     request.generator.seed = seed;
+    request.generator.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     request.voicing = harmonyEngine::VoicingParams();
     request.voicing.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
     request.voicing.low = currentSettings.low;
@@ -225,11 +233,41 @@ harmonyEngine::Status generate() {
     }
     progState = ProgressionState::Generated;
     progLength = currentResult.progression.length;
+    revoices = 0;
+    revoiceStatus = harmonyEngine::Status::Ok;
     generatedSettings = currentSettings;
     settingsDirty = false;
     generated = true;
     return status;
 }
+harmonyEngine::Status revoice() {
+    initialize();
+    if (!generated || progState != ProgressionState::Generated) return harmonyEngine::Status::InvalidParam;
+    harmonyEngine::VoicingParams vp;
+    vp.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
+    vp.low = currentSettings.low;
+    vp.high = currentSettings.high;
+    vp.optimizeProgression = currentSettings.optimizeProgression;
+    vp.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic : harmonyEngine::ScoreProfile::Musical;
+    // New seed => new voicing character and near-optimal variation; the harmony is untouched.
+    uint32_t vseed = usedSeed * 2654435761u + (revoices + 1u) * 40503u;
+    if (vseed == 0) vseed = 1;
+    vp.voicingSeed = vseed;
+    harmonyEngine::Result candidate;
+    const harmonyEngine::Status status = harmonyEngine::revoice(currentResult.progression, vp, workspace(), candidate);
+    revoiceStatus = status;
+    if (status != harmonyEngine::Status::Ok) return status;        // no partial result: the previous voicing is kept
+    ++revoices;
+    currentResult = candidate;
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        if (!(currentResult.progression.usedMask & (1u << c))) continue;
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v)
+            currentGrid.notes[c][v] = currentResult.voicing[c].notes[v];
+    }
+    return status;
+}
+uint32_t revoiceCount() { return revoices; }
+harmonyEngine::Status lastRevoiceStatus() { return revoiceStatus; }
 bool lockColumn(uint8_t c) {
     initialize();
     if (!generated || c >= harmonyEngine::kMaxPositions || !((currentResult.progression.usedMask >> c) & 1u)) return false;
@@ -263,7 +301,7 @@ Settings getSettings() { return currentSettings; }
 bool setSettings(const Settings& s) {
     if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
         s.low >= s.high || s.high > 127 || s.length < 1 || s.length > harmonyEngine::kMaxPositions ||
-        s.source > harmonyEngine::presetCount() || s.scoring > 1) return false;
+        s.source > harmonyEngine::presetCount() || s.scoring > 1 || s.cadence > harmonyEngine::kEndingCount) return false;
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
         if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
     currentSettings = s;

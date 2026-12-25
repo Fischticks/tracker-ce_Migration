@@ -177,6 +177,11 @@ void cHarmony::onFunction(uint8_t button)
                 harmonyModel::initializeProgression();
                 showScreen();
             }
+            else if (button == 4)
+            {
+                harmonyModel::revoice(); // same chords, new voicing; a failure keeps the previous voicing
+                showScreen();
+            }
             break;
 
         case screenConfig:

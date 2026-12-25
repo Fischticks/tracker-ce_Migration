@@ -15,6 +15,9 @@ const char* const kTxtSource[] = {"Generated","I-V-vi-IV","vi-IV-I-V","I-vi-IV-V
 const char* const kTxtVariation[] = {"New seed","Fixed seed"};
 const char* const kOptimization[] = {"Progression","Per chord"};
 const char* const kTxtScoring[] = {"Musical","Classic"};
+// Cadence 0 = Auto (the generator chooses); 1..6 = harmonyEngine::Ending 0..5 in this order (host-tested).
+const char* const kTxtCadence[] = {"Auto","Authentic","Plagal","Modal","Half","Deceptive","Soft"};
+const char* const kBlank[] = {""};
 const char* const kTxtLow[] = {"C2","G2","C3","E3"};
 const char* const kTxtHigh[] = {"C5","G5","C6"};
 const char* const kRow[] = {"1","2","3","4"};
@@ -29,7 +32,8 @@ const Group kGroupTable[kGroups] = {
     {"VOICE LEADING",{ED("Freedom",kTxtFreedom),ED("Optimize",kOptimization),ED("Scoring",kTxtScoring)}},
     {"PITCH RANGE",{ED("Low",kTxtLow),ED("High",kTxtHigh),{"Span",nullptr,0,Special::SelectedSpan}}},
     {"SELECTED CHORD",{{"Chord",nullptr,0,Special::SelectedChordName},{"Quality",nullptr,0,Special::SelectedChordQuality},{"Function",nullptr,0,Special::SelectedChordFunction}}},
-    {"SELECTED NOTE",{ED("Voice",kRow),{"Pitch",nullptr,0,Special::SelectedNotePitch},{"Role",nullptr,0,Special::SelectedNoteRole}}}
+    {"SELECTED NOTE",{ED("Voice",kRow),{"Pitch",nullptr,0,Special::SelectedNotePitch},{"Role",nullptr,0,Special::SelectedNoteRole}}},
+    {"ENDING",{ED("Cadence",kTxtCadence),RO("",kBlank),RO("",kBlank)}}
 };
 #undef ED
 #undef RO
