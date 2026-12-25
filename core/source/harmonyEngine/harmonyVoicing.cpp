@@ -372,7 +372,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         if (prog.usedMask & (1u << p)) order[nLayers++] = p;
     if (nLayers == 0) return fail(out, Status::InvalidLength, 0xFF);
     if (vp.low >= vp.high || vp.high > 127 || vp.voiceLeadingFreedom > 4 || vp.retainPerBucket < 1 ||
-        vp.retainPerBucket > 4)
+        vp.retainPerBucket > 4 || (vp.pinMask >> kMaxPositions) != 0)
         return fail(out, Status::InvalidParam, 0xFF);
     for (uint8_t l = 0; l < nLayers; ++l)
         if (!validateChord(prog.chords[order[l]])) return fail(out, Status::InvalidChord, order[l]);
@@ -401,6 +401,33 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         PosCtx x;
         initCtx(x, chord, vp.low, vp.high, w, vp.profile, vp.voicingSeed, pos, spacingIdx, bassIdx,
                 l == 0 || l + 1 == nLayers);
+
+        if ((vp.pinMask >> pos) & 1u) {
+            // Exact voicing lock: this layer holds exactly one candidate, the pinned notes. It must pass the same hard
+            // rules as a searched candidate.
+            const uint8_t* pn = vp.pinNotes[pos];
+            uint16_t have = 0;
+            bool ok = true;
+            for (int v = 0; v < kVoices && ok; ++v) {
+                if (pn[v] < vp.low || pn[v] > vp.high || !x.roles[pn[v] % 12] || (v > 0 && pn[v] <= pn[v - 1])) ok = false;
+                else have = static_cast<uint16_t>(have | (1u << (pn[v] % 12)));
+            }
+            if (!ok || (x.reqMask & ~have) || (x.bassPc != kNoBass && pn[0] % 12 != x.bassPc))
+                return fail(out, Status::ImpossiblePosition, pos);
+            Workspace::Cand c;
+            for (int v = 0; v < kVoices; ++v) c.n[v] = pn[v];
+            int16_t t[kTermCount];
+            c.own = ownTermsCtx(c.n, x, w, t);
+            ws.cand[l][0] = c;
+            ws.count[l] = 1;
+            out.voicing[pos].validCandidates = 1;
+            out.voicing[pos].retained = 1;
+            ++out.diag.validTotal;
+            ++out.diag.retainedTotal;
+            if (out.diag.maxRetained < 1) out.diag.maxRetained = 1;
+            enumWork = work;
+            continue;
+        }
 
         int n = 0;
         uint16_t seen = 0;

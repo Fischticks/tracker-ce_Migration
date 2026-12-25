@@ -121,12 +121,14 @@ void cHarmony::selectMode(harmonyPad::Mode mode)
 
 void cHarmony::applyConfigSettings()
 {
-    // Choosing "Lock" on the Chord field captures the chord currently generated at the selected position as
-    // that position's anchor; with nothing generated there the anchor stays Auto.
-    if (cfg.focus == harmonyConfig::kChord && cfg.anchor[cfg.column] == harmonyConfig::kAnchorLock &&
-        !harmonyModel::lockColumn(cfg.column))
+    // Choosing "Lock" on the Chord field captures the chord currently generated at the selected position (with its
+    // slash bass) as that position's anchor; "Lock + voicing" also captures its exact notes. With nothing generated
+    // there the anchor stays Auto.
+    if (cfg.focus == harmonyConfig::kChord && harmonyConfig::isLockOption(cfg.anchor[cfg.column]))
     {
-        cfg.anchor[cfg.column] = harmonyConfig::kAnchorAuto;
+        const bool withVoicing = cfg.anchor[cfg.column] == harmonyConfig::kAnchorLockVoicing;
+        if (!(withVoicing ? harmonyModel::lockColumnVoicing(cfg.column) : harmonyModel::lockColumn(cfg.column)))
+            cfg.anchor[cfg.column] = harmonyConfig::kAnchorAuto;
     }
     harmonyModel::setSettings(harmonyModel::settingsFromConfig(cfg));
 }

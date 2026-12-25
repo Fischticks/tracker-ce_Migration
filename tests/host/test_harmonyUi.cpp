@@ -340,6 +340,7 @@ int main()
         // Chord field: Auto -> Lock -> I -> I7 -> ii ... and back; stored per column
         c.focus = hc::kChord; c.column = 0;
         CHECK(changeValue(c, 1) && c.anchor[0] == hc::kAnchorLock);
+        CHECK(changeValue(c, 1) && c.anchor[0] == hc::kAnchorLockVoicing);
         CHECK(changeValue(c, 1) && c.anchor[0] == hc::kAnchorFirstDegree);
         CHECK(changeValue(c, 100) && c.anchor[0] == hc::kAnchorOptions - 1);
         CHECK(!changeValue(c, 1) && changeValue(c, -100) && c.anchor[0] == 0 && c.anchor[1] == 0);
@@ -499,6 +500,74 @@ int main()
         for (uint8_t i = 0; i < 4; ++i) CHECK(strcmp(chordLabel(i), pl[i]) == 0);
         clearProgression(); CHECK(revoice() == harmonyEngine::Status::InvalidParam);
         initializeProgression(); CHECK(revoice() == harmonyEngine::Status::InvalidParam);
+    }
+
+    // --- Workstream G: slash-bass-preserving Lock, exact-voicing Lock, preset-inactive Chord field --------------------
+    {
+        using namespace harmonyModel;
+        setProjectIdentity("Projects", "Locks");
+        // option layout
+        CHECK(hc::isLockOption(hc::kAnchorLock) && hc::isLockOption(hc::kAnchorLockVoicing) && !hc::isLockOption(hc::kAnchorAuto) && !hc::isLockOption(hc::kAnchorFirstDegree));
+        uint8_t dg, fl; CHECK(!hc::anchorStep(hc::kAnchorLockVoicing, dg, fl) && hc::anchorStep(hc::kAnchorFirstDegree, dg, fl) && dg == 0 && fl == 0);
+        CHECK(hc::anchorStep(hc::kAnchorOptions - 1, dg, fl) && dg == 6 && (fl & harmonyEngine::kStepSeventh));
+        // find a generated progression with a planned slash bass
+        State c; c.value[hc::kLength] = 7; c.value[hc::kAdventure] = 4;
+        int slashCol = -1;
+        for (int k = 0; k < 200 && slashCol < 0; ++k) {
+            setSettings(settingsFromConfig(c)); CHECK(generate() == harmonyEngine::Status::Ok);
+            for (uint8_t i = 0; i < 8 && slashCol < 0; ++i) if (strchr(chordLabel(i), '/')) slashCol = i;
+        }
+        CHECK(slashCol >= 0);
+        if (slashCol >= 0) {
+            const uint8_t col = static_cast<uint8_t>(slashCol);
+            char name[24]; snprintf(name, 24, "%s", chordLabel(col)); uint8_t notes[4]; for (uint8_t v = 0; v < 4; ++v) notes[v] = noteAt(col, v);
+            // chord Lock keeps the slash bass through new seeds; the voicing is free
+            CHECK(lockColumn(col)); c.anchor[col] = hc::kAnchorLock; CHECK(setSettings(settingsFromConfig(c)));
+            for (int k = 0; k < 10; ++k) { CHECK(generate() == harmonyEngine::Status::Ok); CHECK(strcmp(chordLabel(col), name) == 0 && strchr(chordLabel(col), '/')); }
+            // voicing Lock keeps the exact notes through Generate and Revoice, and shows "+v"
+            CHECK(generate() == harmonyEngine::Status::Ok);
+            CHECK(lockColumnVoicing(col)); for (uint8_t v = 0; v < 4; ++v) notes[v] = noteAt(col, v);
+            c.anchor[col] = hc::kAnchorLockVoicing; CHECK(setSettings(settingsFromConfig(c)));
+            char want[28]; snprintf(want, 28, "*%s+v", name); CHECK(strcmp(chordFieldLabel(col), want) == 0);
+            for (int k = 0; k < 10; ++k) {
+                CHECK(generate() == harmonyEngine::Status::Ok);
+                for (uint8_t v = 0; v < 4; ++v) CHECK(noteAt(col, v) == notes[v]);
+                CHECK(strcmp(chordLabel(col), name) == 0);
+                CHECK(revoice() == harmonyEngine::Status::Ok);
+                for (uint8_t v = 0; v < 4; ++v) CHECK(noteAt(col, v) == notes[v]);
+            }
+            // other columns do change on Revoice
+            bool moved = false; uint8_t before[8][4]; for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) before[i][v] = noteAt(i, v);
+            for (int k = 0; k < 6 && !moved; ++k) { CHECK(revoice() == harmonyEngine::Status::Ok); for (uint8_t i = 0; i < 8; ++i) if (i != col) for (uint8_t v = 0; v < 4; ++v) if (noteAt(i, v) != before[i][v]) moved = true; }
+            CHECK(moved);
+            // a chord Lock (not voicing) lets the voicing move again on Revoice
+            c.anchor[col] = hc::kAnchorLock; CHECK(setSettings(settingsFromConfig(c)));
+            bool voicingMoved = false;
+            for (int k = 0; k < 12 && !voicingMoved; ++k) { CHECK(revoice() == harmonyEngine::Status::Ok); for (uint8_t v = 0; v < 4; ++v) if (noteAt(col, v) != notes[v]) voicingMoved = true; }
+            CHECK(voicingMoved);
+            // a pinned voicing that no longer fits the range fails cleanly and keeps the previous result
+            c.anchor[col] = hc::kAnchorLockVoicing; CHECK(setSettings(settingsFromConfig(c)));
+            CHECK(generate() == harmonyEngine::Status::Ok);
+            uint8_t keep[8][4]; for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) keep[i][v] = noteAt(i, v);
+            Settings narrow = getSettings(); narrow.low = 72; narrow.high = 100;
+            CHECK(setSettings(narrow) && generate() == harmonyEngine::Status::ImpossiblePosition);
+            CHECK(revoice() == harmonyEngine::Status::ImpossiblePosition && lastRevoiceStatus() == harmonyEngine::Status::ImpossiblePosition);
+            for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(noteAt(i, v) == keep[i][v]);
+            // Project change forgets locks
+            setProjectIdentity("Projects", "Locks2"); CHECK(!lockColumnVoicing(0));
+        }
+        // an option with nothing captured behaves like Auto
+        { setProjectIdentity("Projects", "Locks3"); State d; d.anchor[2] = hc::kAnchorLockVoicing; setSettings(settingsFromConfig(d));
+          CHECK(generate() == harmonyEngine::Status::Ok); CHECK(strcmp(chordFieldLabel(2), "*(none)") == 0); }
+        // preset source: the Chord field is inactive (read-only, shows the generated chord, no "*")
+        { setProjectIdentity("Projects", "Locks4"); State d; d.anchor[1] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 5);
+          d.value[hc::kSource] = 1; d.focus = hc::kChord; d.column = 1;
+          CHECK(!hc::anchorsActive(d));
+          const uint8_t before = d.anchor[1];
+          CHECK(!changeValue(d, 1) && !changeValue(d, -1) && d.anchor[1] == before);
+          setSettings(settingsFromConfig(d)); CHECK(generate() == harmonyEngine::Status::Ok);
+          CHECK(strcmp(chordFieldLabel(1), chordLabel(1)) == 0 && chordFieldLabel(1)[0] != '*');
+          d.value[hc::kSource] = 0; CHECK(hc::anchorsActive(d) && changeValue(d, 1) && d.anchor[1] == before + 1); }
     }
 
     printf("%d checks, %d failures\n", checks, failures);

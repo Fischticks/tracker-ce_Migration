@@ -38,9 +38,12 @@ uint32_t revoiceCount();           // revoices since the last Generate (0 = the 
 harmonyEngine::Status lastRevoiceStatus();
 void clearProgression();       // Empty: removes all chords/notes; settings are kept
 void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
-// Lock the chord currently generated at `column` as that column's anchor (identity only: root, quality,
-// extensions; the voicing stays free). Returns false (and changes nothing) if no chord exists there.
+// Lock the chord currently generated at `column` as that column's anchor: root, quality, extensions and a planned
+// slash bass; the voicing stays free. Returns false (and changes nothing) if no chord exists there.
 bool lockColumn(uint8_t column);
+// Same, and also keep the exact four notes now sounding there: later Generate and Revoice calls reproduce them
+// (while the column's anchor option is "Lock + voicing").
+bool lockColumnVoicing(uint8_t column);
 // Text for the SELECTED CHORD > Chord field: the generated chord, or "*<chord>" when the column is anchored.
 const char* chordFieldLabel(uint8_t column);
 ProgressionState progressionState();

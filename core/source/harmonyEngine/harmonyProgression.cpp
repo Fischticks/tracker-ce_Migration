@@ -306,8 +306,7 @@ struct Gen {
         // 1. user anchors
         for (uint8_t i = 0; i < n; ++i) {
             if (!((anchors.mask >> i) & 1u)) continue;
-            seq[i] = anchors.chord[i];
-            seq[i].bassPc = kNoBass;
+            seq[i] = anchors.chord[i];          // identity, including a validated slash bass
             seq[i].scaleDegree = scaleDegreeOfPc(key, seq[i].rootPc);
             seq[i].relRoot = static_cast<uint8_t>((seq[i].rootPc + 12 - key.tonic) % 12);
             degs[i] = seq[i].scaleDegree;
@@ -617,8 +616,7 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
     }
     for (uint8_t i = 0; i < p.length; ++i) {
         if (!((p.anchors.mask >> i) & 1u)) continue;
-        Chord c = p.anchors.chord[i];
-        c.bassPc = kNoBass;
+        const Chord& c = p.anchors.chord[i];
         if (!validateChord(c)) { if (failedPosition) *failedPosition = i; return Status::InvalidAnchor; }
     }
     Gen g(p);

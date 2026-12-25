@@ -94,11 +94,12 @@ const char* statusName(Status s);
 
 // ------------------------------------------------------------------ params
 // Everything below is configuration. Defaults are PROVISIONAL (Task 05).
-// User harmonic anchors: fix the chord IDENTITY (root, quality, extensions) at chosen positions. They say
-// nothing about voicing; the engine still voices anchored positions. Positions without an anchor are generated.
+// User harmonic anchors: fix the chord IDENTITY (root, quality, extensions, and an optional slash bass) at chosen
+// positions. They say nothing about voicing; the engine still voices anchored positions. Positions without an
+// anchor are generated.
 struct Anchors {
     uint16_t mask = 0;                 // bit p set => position p is anchored
-    Chord chord[kMaxPositions];        // identity for each set bit (bassPc is ignored and cleared)
+    Chord chord[kMaxPositions];        // identity for each set bit. bassPc is honoured: kNoBass or a chord tone (else InvalidAnchor)
 };
 
 struct GeneratorParams {
@@ -162,6 +163,12 @@ struct VoicingParams {
     bool optimizeProgression = true;   // false => best own-cost per position (baseline)
     ScoreProfile profile = ScoreProfile::Musical;
     uint32_t voicingSeed = 0;          // 0 = canonical voicing; non-zero = seeded personality + near-optimal variation
+    // Voicing pins ("exact voicing lock"): bit p set => position p is voiced with exactly pinNotes[p] (ascending
+    // MIDI notes) instead of being searched; the optimizer still plans the neighbours around it. A pin must satisfy
+    // the same hard rules as any candidate (range, chord tones only, required tones present, planned slash bass
+    // lowest); otherwise the call fails with ImpossiblePosition at that position. Pins at unused positions are ignored.
+    uint16_t pinMask = 0;
+    uint8_t pinNotes[kMaxPositions][kVoices] = {};
     uint8_t spacing = kAuto;           // kAuto: derived from voicingSeed; otherwise a Spacing value (tests / diagnostics)
     uint8_t bassStyle = kAuto;         // kAuto: derived from voicingSeed; otherwise a BassStyle value
     bool loop = true;                  // Musical + optimizeProgression: also optimize the last->first transition

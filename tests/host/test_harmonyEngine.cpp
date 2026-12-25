@@ -590,9 +590,11 @@ int main() {
       // work limit with anchors: no partial result
       Request wl = anchorReq(0, Scale::Major, 12, 4, 2); setAnchor(wl, 0, 0, 0); setAnchor(wl, 11, 4, kStepSeventh); wl.voicing.maxWork = 800;
       CHECK(generate(wl, ws, r) == Status::WorkLimit); for (int p = 0; p < 12; ++p) CHECK(r.voicing[p].notes[3] == 0);
-      // a bass on an anchor is ignored (identity only)
+      // a slash bass on an anchor is kept (and voiced as the lowest note); one that is not a chord tone is rejected
       Request sb = anchorReq(0, Scale::Major, 4, 2, 1); setAnchor(sb, 1, 3, 0); sb.generator.anchors.chord[1].bassPc = 9;
-      Result rs; CHECK(generate(sb, ws, rs) == Status::Ok && rs.progression.chords[1].bassPc == kNoBass); }
+      Result rs; CHECK(generate(sb, ws, rs) == Status::Ok && rs.progression.chords[1].bassPc == 9 && rs.voicing[1].notes[0] % 12 == 9);
+      sb.generator.anchors.chord[1].bassPc = 2;
+      CHECK(generate(sb, ws, rs) == Status::InvalidAnchor && rs.diag.failedPosition == 1 && rs.status == Status::InvalidAnchor); }
     // determinism, with anchors and personalities, across repeated runs
     { for (uint32_t seed = 1; seed <= 25; ++seed) {
           Request rq = anchorReq(static_cast<uint8_t>(seed % 12), static_cast<Scale>(seed % 2), 4 + seed % 9, static_cast<uint8_t>(seed % 5), seed);
@@ -866,6 +868,83 @@ int main() {
           VoicingParams vp = rq.voicing; vp.low = 48; vp.high = 72; Result rv; CHECK(revoice(pr.progression, vp, ws, rv) == Status::Ok && checkVoicing(rv, vp));
           for (uint8_t i = 0; i < 4; ++i) CHECK(rv.voicing[i].notes[0] >= 48 && rv.voicing[i].notes[3] <= 72);
           vp.low = 60; vp.high = 62; Result bad = rv; CHECK(revoice(pr.progression, vp, ws, bad) != Status::Ok && bad.status != Status::Ok && bad.progression.length == 0); }
+    }
+
+    // ---- Workstream G: slash bass preserved through anchors, and exact-voicing pins
+    {
+        long keptBass = 0, seenBass = 0, pinChecks = 0, pinChanged = 0;
+        for (uint32_t seed = 1; seed <= 200; ++seed) {
+            const Scale sc = static_cast<Scale>(seed % static_cast<uint32_t>(Scale::kCount));
+            Request rq = mk(static_cast<uint8_t>(seed % 12), sc, 8, 3, seed);
+            rq.voicing.voicingSeed = seed;
+            Result base; if (generate(rq, ws, base) != Status::Ok) { CHECK(false); continue; }
+            // 1. lock every chord WITH its slash bass as an anchor; a new seed must keep all identities and basses
+            Request again = rq; again.generator.seed = seed + 1000;
+            for (uint8_t i = 0; i < 8; ++i) { again.generator.anchors.mask |= static_cast<uint16_t>(1u << i); again.generator.anchors.chord[i] = base.progression.chords[i]; }
+            Result lk; CHECK(generate(again, ws, lk) == Status::Ok);
+            for (uint8_t i = 0; i < 8; ++i) {
+                const Chord& a = base.progression.chords[i]; const Chord& b = lk.progression.chords[i];
+                CHECK(a.rootPc == b.rootPc && a.quality == b.quality && a.ext == b.ext && a.bassPc == b.bassPc);
+                if (a.bassPc != kNoBass) { ++seenBass; if (lk.voicing[i].notes[0] % 12 == a.bassPc) ++keptBass; }
+            }
+            // 2. lock only the slash-bass positions: those keep identity and bass, the rest may change
+            Request part = rq; part.generator.seed = seed + 2000;
+            bool anySlash = false;
+            for (uint8_t i = 0; i < 8; ++i) if (base.progression.chords[i].bassPc != kNoBass) { part.generator.anchors.mask |= static_cast<uint16_t>(1u << i); part.generator.anchors.chord[i] = base.progression.chords[i]; anySlash = true; }
+            if (anySlash) { Result pl; CHECK(generate(part, ws, pl) == Status::Ok);
+                for (uint8_t i = 0; i < 8; ++i) if (base.progression.chords[i].bassPc != kNoBass) CHECK(pl.progression.chords[i].bassPc == base.progression.chords[i].bassPc && pl.progression.chords[i].rootPc == base.progression.chords[i].rootPc && pl.voicing[i].notes[0] % 12 == base.progression.chords[i].bassPc); }
+            // 3. voicing pins through revoice: pinned positions keep their exact notes, the others stay legal
+            VoicingParams vp = rq.voicing; vp.voicingSeed = seed * 7919u + 13u;
+            vp.pinMask = static_cast<uint16_t>((1u << 1) | (1u << 4) | (1u << 7));
+            for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) vp.pinNotes[i][v] = base.voicing[i].notes[v];
+            Result pv; Status st = revoice(base.progression, vp, ws, pv);
+            CHECK(st == Status::Ok && checkVoicing(pv, vp));
+            if (st != Status::Ok) continue;
+            for (uint8_t i = 0; i < 8; ++i) {
+                bool same = true; for (uint8_t v = 0; v < 4; ++v) same &= pv.voicing[i].notes[v] == base.voicing[i].notes[v];
+                if (vp.pinMask & (1u << i)) { CHECK(same); ++pinChecks; } else if (!same) ++pinChanged;
+            }
+            Result pv2; CHECK(revoice(base.progression, vp, ws, pv2) == Status::Ok);
+            for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(pv.voicing[i].notes[v] == pv2.voicing[i].notes[v]);
+            // 4. everything pinned reproduces the original voicing exactly, for any voicing seed
+            vp.pinMask = 0xFF; Result all; CHECK(revoice(base.progression, vp, ws, all) == Status::Ok);
+            for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(all.voicing[i].notes[v] == base.voicing[i].notes[v]);
+            // 5. pins also work in a full generate() (anchored chord + pinned notes)
+            Request gp = rq; gp.generator.seed = seed + 3000; gp.voicing.voicingSeed = seed + 3000;
+            gp.generator.anchors.mask = 1u << 3; gp.generator.anchors.chord[3] = base.progression.chords[3];
+            gp.voicing.pinMask = 1u << 3; for (uint8_t v = 0; v < 4; ++v) gp.voicing.pinNotes[3][v] = base.voicing[3].notes[v];
+            Result gr; CHECK(generate(gp, ws, gr) == Status::Ok && checkVoicing(gr, gp.voicing));
+            for (uint8_t v = 0; v < 4; ++v) CHECK(gr.voicing[3].notes[v] == base.voicing[3].notes[v]);
+        }
+        printf("pins: %ld pinned positions kept exactly; %ld unpinned positions changed around them; anchored slash basses voiced %ld / %ld\n", pinChecks, pinChanged, keptBass, seenBass);
+        CHECK(keptBass == seenBass && seenBass > 0 && pinChanged > 0);
+        // invalid pins fail cleanly at the pinned position
+        { Request rq = mk(0, Scale::Major, 4, 2, 5); Result base; CHECK(generate(rq, ws, base) == Status::Ok);
+          for (int kind = 0; kind < 5; ++kind) {
+              VoicingParams vp = rq.voicing; vp.pinMask = 1u << 2;
+              for (uint8_t v = 0; v < 4; ++v) vp.pinNotes[2][v] = base.voicing[2].notes[v];
+              if (kind == 0) vp.pinNotes[2][1] = static_cast<uint8_t>(vp.pinNotes[2][0] + 1);       // not a chord tone / not allowed
+              if (kind == 1) vp.pinNotes[2][3] = static_cast<uint8_t>(vp.high + 1);                  // out of range
+              if (kind == 2) { vp.pinNotes[2][2] = vp.pinNotes[2][1]; }                              // not strictly ascending
+              if (kind == 3) vp.pinNotes[2][0] = static_cast<uint8_t>(vp.low - 1);                   // below range
+              if (kind == 4) { vp.pinNotes[2][0] = vp.pinNotes[2][3]; }                              // not ascending
+              Result bad = base; Status st = revoice(base.progression, vp, ws, bad);
+              CHECK(st == Status::ImpossiblePosition && bad.status == Status::ImpossiblePosition && bad.diag.failedPosition == 2 && bad.progression.length == 0);
+          }
+          // a pin whose bottom note contradicts a planned slash bass is rejected
+          Progression pr; pr.key = {0, Scale::Major}; pr.length = 1; pr.usedMask = 1;
+          pr.chords[0] = makeChord(pr.key, 0, Quality::Major, 0, Function::Tonic); pr.chords[0].bassPc = 4;
+          VoicingParams vp = rq.voicing; vp.pinMask = 1; const uint8_t root[4] = {48, 52, 55, 60}; for (int v = 0; v < 4; ++v) vp.pinNotes[0][v] = root[v];
+          Result sl; CHECK(revoice(pr, vp, ws, sl) == Status::ImpossiblePosition && sl.diag.failedPosition == 0);
+          const uint8_t inv[4] = {52, 55, 60, 64}; for (int v = 0; v < 4; ++v) vp.pinNotes[0][v] = inv[v];
+          CHECK(revoice(pr, vp, ws, sl) == Status::Ok && sl.voicing[0].notes[0] == 52);
+          // a pin at an unused position is ignored; a pin mask beyond the position count is an error
+          vp.pinMask = static_cast<uint16_t>(1u | (1u << 5)); CHECK(revoice(pr, vp, ws, sl) == Status::Ok);
+          vp.pinMask = 0x2000; CHECK(revoice(pr, vp, ws, sl) == Status::InvalidParam); }
+        // an empty pin mask changes nothing: identical to a request that never mentions pins
+        { Request rq = mk(2, Scale::Dorian, 8, 3, 77); Result a, b; CHECK(generate(rq, ws, a) == Status::Ok);
+          rq.voicing.pinMask = 0; for (uint8_t i = 0; i < 8; ++i) rq.voicing.pinNotes[i][0] = 99;
+          CHECK(generate(rq, ws, b) == Status::Ok); for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(a.voicing[i].notes[v] == b.voicing[i].notes[v]); }
     }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);

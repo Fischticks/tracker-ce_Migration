@@ -78,6 +78,7 @@ uint8_t lengthValue(const State& s) {
 bool changeValue(State& s, int16_t d) {
     if (!isEditable(s.focus)) return false;
     if (s.focus == kChord) {
+        if (!anchorsActive(s)) return false;     // a preset's harmony is fixed: anchors do not apply
         int16_t a = static_cast<int16_t>(s.anchor[s.column]) + d;
         if (a < 0) a = 0;
         if (a > kAnchorOptions - 1) a = kAnchorOptions - 1;

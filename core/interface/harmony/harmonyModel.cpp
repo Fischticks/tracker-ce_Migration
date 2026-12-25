@@ -24,6 +24,8 @@ struct State
     char anchorText[28] = {};
     harmonyEngine::Chord locked[harmonyEngine::kMaxPositions];
     bool lockedValid[harmonyEngine::kMaxPositions] = {};
+    uint8_t lockedNotes[harmonyEngine::kMaxPositions][harmonyEngine::kVoices] = {};
+    bool lockedNotesValid[harmonyEngine::kMaxPositions] = {};
     bool generated = false;
     ProgressionState progState = ProgressionState::Empty;
     uint8_t progLength = 0;
@@ -57,6 +59,8 @@ char (&spanText)[12] = S.spanText;
 char (&anchorText)[28] = S.anchorText;
 harmonyEngine::Chord (&lockedChord)[harmonyEngine::kMaxPositions] = S.locked;
 bool (&lockedValid)[harmonyEngine::kMaxPositions] = S.lockedValid;
+uint8_t (&lockedNotes)[harmonyEngine::kMaxPositions][harmonyEngine::kVoices] = S.lockedNotes;
+bool (&lockedNotesValid)[harmonyEngine::kMaxPositions] = S.lockedNotesValid;
 bool& generated = S.generated;
 ProgressionState& progState = S.progState;
 uint8_t& progLength = S.progLength;
@@ -150,7 +154,7 @@ bool setProjectIdentity(const char* path, const char* name) {
     projectIdentitySet = true;
     currentSettings = Settings();
     generatedSettings = Settings();
-    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i) lockedValid[i] = false;
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i) lockedValid[i] = lockedNotesValid[i] = false;
     resetRuntime();
     settingsDirty = true;
     nextSeed = 1;
@@ -194,9 +198,13 @@ harmonyEngine::Status generate() {
         for (uint8_t i = 0; i < currentSettings.length && i < harmonyEngine::kMaxPositions; ++i) {
             const uint8_t opt = currentSettings.anchor[i];
             harmonyEngine::Chord c;
-            if (opt == harmonyConfig::kAnchorLock) {
+            if (harmonyConfig::isLockOption(opt)) {
                 if (!lockedValid[i]) continue;
                 c = lockedChord[i];
+                if (opt == harmonyConfig::kAnchorLockVoicing && lockedNotesValid[i]) {
+                    request.voicing.pinMask = static_cast<uint16_t>(request.voicing.pinMask | (1u << i));
+                    for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) request.voicing.pinNotes[i][v] = lockedNotes[i][v];
+                }
             } else {
                 uint8_t degree, flags;
                 if (!harmonyConfig::anchorStep(opt, degree, flags)) continue;
@@ -253,6 +261,16 @@ harmonyEngine::Status revoice() {
     uint32_t vseed = usedSeed * 2654435761u + (revoices + 1u) * 40503u;
     if (vseed == 0) vseed = 1;
     vp.voicingSeed = vseed;
+    // Exact-voicing locks: a column set to "Lock + voicing" keeps its notes, provided the chord there is still the one
+    // that was locked (otherwise the pin would no longer describe this chord).
+    for (uint8_t i = 0; i < currentResult.progression.length && i < harmonyEngine::kMaxPositions; ++i) {
+        if (currentSettings.anchor[i] != harmonyConfig::kAnchorLockVoicing || !lockedValid[i] || !lockedNotesValid[i]) continue;
+        const harmonyEngine::Chord& a = currentResult.progression.chords[i];
+        const harmonyEngine::Chord& b = lockedChord[i];
+        if (a.rootPc != b.rootPc || a.quality != b.quality || a.ext != b.ext || a.bassPc != b.bassPc) continue;
+        vp.pinMask = static_cast<uint16_t>(vp.pinMask | (1u << i));
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) vp.pinNotes[i][v] = lockedNotes[i][v];
+    }
     harmonyEngine::Result candidate;
     const harmonyEngine::Status status = harmonyEngine::revoice(currentResult.progression, vp, workspace(), candidate);
     revoiceStatus = status;
@@ -271,19 +289,25 @@ harmonyEngine::Status lastRevoiceStatus() { return revoiceStatus; }
 bool lockColumn(uint8_t c) {
     initialize();
     if (!generated || c >= harmonyEngine::kMaxPositions || !((currentResult.progression.usedMask >> c) & 1u)) return false;
-    lockedChord[c] = currentResult.progression.chords[c];
-    lockedChord[c].bassPc = harmonyEngine::kNoBass;      // identity only
+    lockedChord[c] = currentResult.progression.chords[c];      // identity, including a planned slash bass
     lockedValid[c] = true;
+    lockedNotesValid[c] = false;                                // chord lock only: the voicing stays free
+    return true;
+}
+bool lockColumnVoicing(uint8_t c) {
+    if (!lockColumn(c)) return false;
+    for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) lockedNotes[c][v] = currentResult.voicing[c].notes[v];
+    lockedNotesValid[c] = true;
     return true;
 }
 const char* chordFieldLabel(uint8_t c) {
     if (c >= harmonyEngine::kMaxPositions) return "";
     const uint8_t opt = currentSettings.anchor[c];
-    if (opt == harmonyConfig::kAnchorAuto) return chordLabel(c);
+    if (opt == harmonyConfig::kAnchorAuto || currentSettings.source != 0) return chordLabel(c);   // a preset ignores anchors
     harmonyEngine::Chord ch;
     harmonyEngine::Key key = {currentSettings.key, static_cast<harmonyEngine::Scale>(currentSettings.scale)};
     uint8_t degree, flags;
-    if (opt == harmonyConfig::kAnchorLock) {
+    if (harmonyConfig::isLockOption(opt)) {
         if (!lockedValid[c]) return "*(none)";
         ch = lockedChord[c];
     } else if (harmonyConfig::anchorStep(opt, degree, flags)) {
@@ -293,6 +317,10 @@ const char* chordFieldLabel(uint8_t c) {
     }
     anchorText[0] = '*';
     harmonyEngine::romanName(ch, key, anchorText + 1, sizeof(anchorText) - 1);
+    if (opt == harmonyConfig::kAnchorLockVoicing) {            // "+v": the exact notes are kept too
+        const size_t n = strlen(anchorText);
+        if (n + 3 < sizeof(anchorText)) { anchorText[n] = '+'; anchorText[n + 1] = 'v'; anchorText[n + 2] = 0; }
+    }
     return anchorText;
 }
 ProgressionState progressionState() { return progState; }
