@@ -17,10 +17,12 @@ using harmonyModel::Settings;
 // current contents.
 constexpr Quality kQualityById[] = { Quality::Major, Quality::Minor, Quality::Diminished, Quality::Augmented, Quality::Sus4,
                                      Quality::Maj7, Quality::Dom7, Quality::Min7, Quality::HalfDim7, Quality::Dim7,
-                                     Quality::MinMaj7, Quality::Maj7Sharp5 };
+                                     Quality::MinMaj7, Quality::Maj7Sharp5,
+                                     Quality::Sus2, Quality::Dom7Sus4, Quality::Quartal3, Quality::Quartal4 };
 static_assert(sizeof(kQualityById) / sizeof(kQualityById[0]) == static_cast<size_t>(Quality::kCount), "list new Quality values in kQualityById");
 constexpr Function kFunctionById[] = { Function::Tonic, Function::Predominant, Function::Dominant, Function::SecondaryDominant,
-                                       Function::SecondaryPredominant, Function::Borrowed, Function::TritoneSub, Function::Passing };
+                                       Function::SecondaryPredominant, Function::Borrowed, Function::TritoneSub, Function::Passing,
+                                       Function::Approach, Function::Prolongation, Function::Sustain };
 static_assert(sizeof(kFunctionById) / sizeof(kFunctionById[0]) == static_cast<size_t>(Function::kCount), "list new Function values in kFunctionById");
 constexpr Scale kScaleById[] = { Scale::Major, Scale::NaturalMinor, Scale::Dorian, Scale::Mixolydian, Scale::Lydian,
                                  Scale::Phrygian, Scale::HarmonicMinor, Scale::MelodicMinor };
@@ -129,7 +131,9 @@ bool putSettings(Writer& w, const Settings& s) {
     w.u8(s.key); w.u8(sc); w.u8(s.adventurousness); w.u8(s.voiceLeadingFreedom); w.u8(s.low); w.u8(s.high);
     w.u8(s.length); w.u8(src); w.u8(static_cast<uint8_t>((s.fixedSeed ? 1 : 0) | (s.optimizeProgression ? 2 : 0)));
     w.u8(s.scoring); w.u8(s.cadence);
-    return putConstraints(w, s);
+    if (!putConstraints(w, s)) return false;
+    w.u8(s.vocabulary);                                   // appended after the constraints (record stays version 1; 35 -> 36 bytes)
+    return true;
 }
 // 0 ok, 1 unusable structure, 2 not representable
 int getSettings(Reader& r, Settings& s) {
@@ -142,6 +146,13 @@ int getSettings(Reader& r, Settings& s) {
     s.fixedSeed = (fl & 1) != 0;
     s.optimizeProgression = (fl & 2) != 0;
     if (!getConstraints(r, s)) return 2;
+    // Appended field: records written before the vocabulary setting end after the constraints (= Diatonic).
+    s.vocabulary = 0;
+    if (r.left() > 0) {
+        const uint8_t v = r.u8();
+        if (v >= harmonyEngine::kVocabCount) return 2;
+        s.vocabulary = v;
+    }
     return 0;
 }
 

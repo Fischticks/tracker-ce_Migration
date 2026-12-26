@@ -21,7 +21,11 @@ const char* const kScaleName[kScaleCount] = {"Major", "Natural minor", "Dorian",
 // Semitones from the tonic up to the tonic of the major key whose signature the scale uses (sharp/flat spelling only).
 const uint8_t kSpellOffset[kScaleCount] = {0, 3, 10, 5, 7, 8, 3, 3};
 
+// Identity table: chord tones (n, iv, role) plus the facts other layers need so they never switch on a quality:
+// fifth = interval of the tone that plays the "fifth" part in voicing (doubling / bass-cost class), minor = lower-case
+// numeral, seventh = counts as a seventh chord, name/suffix = display strings.
 struct QDef { uint8_t n; uint8_t iv[4]; uint8_t role[4]; };
+struct QInfo { uint8_t fifth; bool minor; const char* name; const char* suffix; };
 // roles: 3 required, 2 preferred, 1 optional. Root is Preferred, never
 // Required; the fifth is Optional on sevenths (omittable).
 const QDef kQDef[static_cast<int>(Quality::kCount)] = {
@@ -37,7 +41,18 @@ const QDef kQDef[static_cast<int>(Quality::kCount)] = {
     {4, {0, 3, 6, 9}, {2, 3, 3, 3}},      // Dim7
     {4, {0, 3, 7, 11}, {2, 3, 1, 3}},     // MinMaj7
     {4, {0, 4, 8, 11}, {2, 3, 3, 3}},     // Maj7Sharp5
+    {3, {0, 2, 7, 0}, {2, 3, 2, 0}},      // Sus2
+    {4, {0, 5, 7, 10}, {2, 3, 1, 3}},     // Dom7Sus4
+    {3, {0, 5, 10, 0}, {2, 3, 3, 0}},     // Quartal3
+    {4, {0, 5, 10, 3}, {2, 3, 3, 3}},     // Quartal4
 };
+const QInfo kQInfo[static_cast<int>(Quality::kCount)] = {
+    {7, false, "Major", ""},       {7, true, "Minor", "m"},      {6, true, "Diminished", "dim"}, {8, false, "Augmented", "aug"},
+    {7, false, "Sus4", "sus4"},    {7, false, "Maj7", "maj7"},   {7, false, "Dom7", "7"},         {7, true, "Min7", "m7"},
+    {6, true, "Half-dim7", "m7b5"},{6, true, "Dim7", "dim7"},    {7, true, "MinMaj7", "mMaj7"},   {8, false, "Maj7#5", "maj7#5"},
+    {7, false, "Sus2", "sus2"},    {7, false, "Dom7sus4", "7sus4"}, {5, false, "Quartal3", "q3"}, {5, false, "Quartal4", "q4"},
+};
+static_assert(sizeof(kQInfo) / sizeof(kQInfo[0]) == sizeof(kQDef) / sizeof(kQDef[0]), "kQInfo must cover every Quality");
 
 struct ExtDef { uint8_t flag; uint8_t iv; uint8_t role; };
 // order = demotion order if more than four tones are Required (last demoted first)
@@ -66,21 +81,7 @@ struct Out {
 };
 
 const char* qualitySuffix(Quality q) {
-    switch (q) {
-        case Quality::Major: return "";
-        case Quality::Minor: return "m";
-        case Quality::Diminished: return "dim";
-        case Quality::Augmented: return "aug";
-        case Quality::Sus4: return "sus4";
-        case Quality::Maj7: return "maj7";
-        case Quality::Dom7: return "7";
-        case Quality::Min7: return "m7";
-        case Quality::HalfDim7: return "m7b5";
-        case Quality::Dim7: return "dim7";
-        case Quality::MinMaj7: return "mMaj7";
-        case Quality::Maj7Sharp5: return "maj7#5";
-        default: return "?";
-    }
+    return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) ? kQInfo[static_cast<int>(q)].suffix : "";
 }
 
 void putExt(Out& o, uint8_t ext) {
@@ -98,12 +99,13 @@ void putExt(Out& o, uint8_t ext) {
     o.putc(')');
 }
 
-bool minorish(Quality q) {
-    return q == Quality::Minor || q == Quality::Diminished || q == Quality::Min7 ||
-           q == Quality::HalfDim7 || q == Quality::Dim7 || q == Quality::MinMaj7;
-}
+bool minorish(Quality q) { return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) && kQInfo[static_cast<int>(q)].minor; }
 
 } // namespace
+
+const char* qualityLongName(Quality q) {
+    return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) ? kQInfo[static_cast<int>(q)].name : "?";
+}
 
 const char* statusName(Status s) {
     switch (s) {
@@ -221,11 +223,7 @@ uint16_t chordToneMask(const Chord& c) {
 bool isDiatonic(const Chord& c, const Key& key) { return (chordToneMask(c) & ~scaleMask(key)) == 0; }
 
 uint8_t chordFifthPc(const Chord& c) {
-    switch (c.quality) {
-        case Quality::Diminished: case Quality::HalfDim7: case Quality::Dim7: return static_cast<uint8_t>((c.rootPc + 6) % 12);
-        case Quality::Augmented: case Quality::Maj7Sharp5: return static_cast<uint8_t>((c.rootPc + 8) % 12);
-        default: return static_cast<uint8_t>((c.rootPc + 7) % 12);
-    }
+    return static_cast<uint8_t>((c.rootPc + kQInfo[static_cast<int>(c.quality)].fifth) % 12);
 }
 
 void chordRoles(const Chord& c, uint8_t roles[12]) {
@@ -283,6 +281,10 @@ size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap) {
         case Quality::Diminished: o.put("\xC2\xB0"); break;
         case Quality::Augmented: o.put("+"); break;
         case Quality::Sus4: o.put("sus4"); break;
+        case Quality::Sus2: o.put("sus2"); break;
+        case Quality::Dom7Sus4: o.put("7sus4"); break;
+        case Quality::Quartal3: o.put("q3"); break;
+        case Quality::Quartal4: o.put("q4"); break;
         case Quality::Maj7: o.put("maj7"); break;
         case Quality::Dom7: o.put("7"); break;
         case Quality::Min7: o.put("7"); break;
@@ -297,7 +299,7 @@ size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap) {
         // Figured-bass style: /3 /5 /7 = which chord tone is in the bass.
         const int rel = (c.bassPc + 12 - c.rootPc) % 12;
         o.putc('/');
-        o.putc(rel == 3 || rel == 4 ? '3' : (rel >= 6 && rel <= 8 ? '5' : (rel >= 9 ? '7' : '?')));
+        o.putc(rel == 2 ? '2' : (rel == 3 || rel == 4 ? '3' : (rel == 5 ? '4' : (rel >= 6 && rel <= 8 ? '5' : (rel >= 9 ? '7' : '?')))));
     }
     return o.done();
 }
@@ -312,6 +314,9 @@ const char* functionName(Function f) {
         case Function::Borrowed: return "Bor";
         case Function::TritoneSub: return "TTsub";
         case Function::Passing: return "Pass";
+        case Function::Approach: return "Appr";
+        case Function::Prolongation: return "Prol";
+        case Function::Sustain: return "Sust";
         default: return "?";
     }
 }

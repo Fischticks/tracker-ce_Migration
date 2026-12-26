@@ -162,6 +162,8 @@ struct Gen {
     uint8_t target;
     uint8_t adv;
     Rng rng;
+    Rng rng2;                           // Expanded-vocabulary stream: separate so Diatonic output never depends on it
+    uint8_t vocab;
     Anchors anchors;
     Chord seq[kMaxPositions];
     uint8_t degs[kMaxPositions];
@@ -173,7 +175,7 @@ struct Gen {
     uint8_t tailFirst = 0xFF;           // first position of a forced cadence tail (kept as written)
     uint8_t useCount[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // how often each degree (7 = bVII) is already in the progression
 
-    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), anchors(p.anchors), forcedEnd(p.ending) {
+    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), rng2(p.seed ^ 0xA5C3E1B7u), vocab(p.vocabulary), anchors(p.anchors), forcedEnd(p.ending) {
         n = target;
         for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = false; }
     }
@@ -537,6 +539,64 @@ struct Gen {
         }
     }
 
+    // -------- Expanded vocabulary (Task 08). Runs only for VocabExpanded, draws only from rng2, and never touches
+    // user anchors, the opening chord, a forced cadence tail or the closing chord. Each Expanded chord carries the
+    // Function that says WHY it is there. Probabilities have a non-zero floor at adventurousness 0 and rise only
+    // modestly with it: the vocabulary decides what is allowed, adventurousness how readily it is chosen.
+    // Families (data-light but table-shaped: trigger condition -> replacement identity + role):
+    //   Approach     ii (or iiø) of a dominant target; leading-tone diminished seventh below a triad/seventh target
+    //   Prolongation a plain dominant becomes a suspended dominant (7sus4)
+    //   Sustain      a plain tonic/predominant chord becomes an in-scale sus2/sus4/quartal chord on the SAME root
+    static bool rootBottom(Quality q) {
+        return q == Quality::Sus2 || q == Quality::Sus4 || q == Quality::Dom7Sus4 || q == Quality::Quartal3 || q == Quality::Quartal4;
+    }
+    bool tonicMinor() const { return (scaleMask(key) >> ((key.tonic + 3) % 12)) & 1u; }
+    void expand() {
+        const uint8_t maxEach = n >= 8 ? 2 : 1;
+        uint8_t appr = 0, pro = 0, sus = 0;
+        for (uint8_t i = 1; i + 1 < n; ++i) {
+            if (userAnchor[i] || fixed[i] || i >= tailFirst) continue;
+            const Chord cur = seq[i], tgt = seq[i + 1];
+            const bool plain = (cur.function == Function::Tonic || cur.function == Function::Predominant || cur.function == Function::Passing) &&
+                               cur.ext == 0 && cur.bassPc == kNoBass;
+            if (plain && appr < maxEach && rng2.chance(static_cast<uint32_t>(24 + 4 * adv))) {
+                const bool tgtDominant = tgt.function == Function::Dominant && tgt.scaleDegree == 4 &&
+                                         (tgt.quality == Quality::Dom7 || tgt.quality == Quality::Major);
+                if (tgtDominant) {
+                    const uint8_t r = static_cast<uint8_t>((tgt.rootPc + 7) % 12);
+                    if (rootsDistinctAround(i, r)) {
+                        seq[i] = makeChord(key, r, tonicMinor() ? Quality::HalfDim7 : Quality::Min7, 0, Function::Approach);
+                        ++appr; continue;
+                    }
+                } else if (resolvable(tgt) && rng2.chance(50)) {
+                    const uint8_t r = static_cast<uint8_t>((tgt.rootPc + 11) % 12);
+                    if (rootsDistinctAround(i, r)) {
+                        seq[i] = makeChord(key, r, Quality::Dim7, 0, Function::Approach);
+                        ++appr; continue;
+                    }
+                }
+            }
+            if (cur.function == Function::Dominant && cur.ext == 0 && cur.bassPc == kNoBass &&
+                (cur.quality == Quality::Dom7 || cur.quality == Quality::Major) && pro < maxEach &&
+                rng2.chance(static_cast<uint32_t>(30 + 3 * adv))) {
+                seq[i] = makeChord(key, cur.rootPc, Quality::Dom7Sus4, 0, Function::Prolongation);
+                ++pro; continue;
+            }
+            if (plain && sus < maxEach && (cur.quality == Quality::Major || cur.quality == Quality::Minor ||
+                                           cur.quality == Quality::Maj7 || cur.quality == Quality::Min7) &&
+                rng2.chance(static_cast<uint32_t>(22 + 3 * adv))) {
+                static const Quality opts[4] = {Quality::Sus2, Quality::Sus4, Quality::Quartal3, Quality::Quartal4};
+                Chord cand[4];
+                uint8_t m = 0;
+                for (uint8_t k = 0; k < 4; ++k) {
+                    const Chord c = makeChord(key, cur.rootPc, opts[k], 0, Function::Sustain);
+                    if ((chordToneMask(c) & ~scaleMask(key)) == 0) cand[m++] = c;       // in-scale stacks only
+                }
+                if (m) { seq[i] = cand[rng2.below(m)]; ++sus; }
+            }
+        }
+    }
+
     // -------- planned bass line: a stepwise inversion line or a tonic pedal (slash chords)
     static int pcStep(int a, int b) { const int d = (a - b + 12) % 12; return d > 6 ? 12 - d : d; }
 
@@ -566,7 +626,7 @@ struct Gen {
         if (rng.chance(75)) {
             uint8_t used = 0;
             for (uint8_t i = 1; i + 1 < n && used < 2; ++i) {
-                if (userAnchor[i] || seq[i].bassPc != kNoBass) continue;
+                if (userAnchor[i] || seq[i].bassPc != kNoBass || rootBottom(seq[i].quality)) continue;   // sus / quartal keep the root at the bottom
                 const uint8_t pb = bassOf(static_cast<uint8_t>(i - 1)), nb = seq[i + 1].rootPc;
                 if (pcStep(pb, seq[i].rootPc) <= 2) continue;                  // already stepwise
                 const uint8_t cands[2] = {thirdPc(seq[i]), chordFifthPc(seq[i])};
@@ -589,7 +649,7 @@ struct Gen {
             uint8_t run = 0;
             while (run < n && run < 4) {
                 const Chord& c = seq[run];
-                const bool ok = c.rootPc == tonic || ((thirdPc(c) == tonic || chordFifthPc(c) == tonic) && bassFeasible(c, tonic));
+                const bool ok = c.rootPc == tonic || (!rootBottom(c.quality) && (thirdPc(c) == tonic || chordFifthPc(c) == tonic) && bassFeasible(c, tonic));
                 if (!ok) break;
                 ++run;
             }
@@ -608,6 +668,7 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
     if (p.length < 1 || p.length > kMaxPositions) return Status::InvalidLength;
     if (p.adventurousness > 4) return Status::InvalidParam;
     if (p.ending != kEndingAuto && p.ending >= kEndingCount) return Status::InvalidParam;
+    if (p.vocabulary >= kVocabCount) return Status::InvalidParam;
     // anchors: inside the progression, valid chord identities
     if (p.anchors.mask >> p.length) {
         if (failedPosition)
@@ -623,6 +684,7 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
     g.skeleton();
     g.elaborate();
     g.decorate();
+    if (g.vocab == VocabExpanded) g.expand();
     g.planBass();
     Progression r;
     r.key = p.key;

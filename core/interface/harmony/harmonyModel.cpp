@@ -82,31 +82,14 @@ bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high &&
            a.length == b.length && a.source == b.source && a.fixedSeed == b.fixedSeed &&
-           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence &&
+           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence && a.vocabulary == b.vocabulary &&
            memcmp(a.anchor, b.anchor, sizeof(a.anchor)) == 0;
 }
 bool columnUsed(uint8_t c) {
     return c < harmonyEngine::kMaxPositions && (generated ? ((currentResult.progression.usedMask >> c) & 1u) != 0
                                                           : c < progLength);
 }
-const char* qualityName(harmonyEngine::Quality q) {
-    using harmonyEngine::Quality;
-    switch (q) {
-        case Quality::Major: return "Major";
-        case Quality::Minor: return "Minor";
-        case Quality::Diminished: return "Diminished";
-        case Quality::Augmented: return "Augmented";
-        case Quality::Sus4: return "Sus4";
-        case Quality::Maj7: return "Maj7";
-        case Quality::Dom7: return "Dom7";
-        case Quality::Min7: return "Min7";
-        case Quality::HalfDim7: return "Half-dim7";
-        case Quality::Dim7: return "Dim7";
-        case Quality::MinMaj7: return "MinMaj7";
-        case Quality::Maj7Sharp5: return "Maj7#5";
-        default: return "?";
-    }
-}
+const char* qualityName(harmonyEngine::Quality q) { return harmonyEngine::qualityLongName(q); }
 }
 Settings settingsFromConfig(const harmonyConfig::State& cfg) {
     Settings s;
@@ -122,6 +105,7 @@ Settings settingsFromConfig(const harmonyConfig::State& cfg) {
     s.optimizeProgression = cfg.value[harmonyConfig::kOptimize] == 0;
     s.scoring = cfg.value[harmonyConfig::kScoring];
     s.cadence = cfg.value[harmonyConfig::kCadence];
+    s.vocabulary = cfg.value[harmonyConfig::kVocab];
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions && i < harmonyConfig::kColumns; ++i)
         s.anchor[i] = cfg.anchor[i];
     return s;
@@ -203,6 +187,7 @@ harmonyEngine::Status generate() {
     if (currentSettings.fixedSeed && usedSeed != 0) seed = usedSeed;   // "Fixed": repeat the last seed
     else seed = nextSeed++;
     request.generator.seed = seed;
+    request.generator.vocabulary = currentSettings.vocabulary;
     request.generator.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     request.voicing = harmonyEngine::VoicingParams();
     request.voicing.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
@@ -332,6 +317,7 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     if (freeMask == 0) return editResult = EditResult::Protected;
     harmonyEngine::GeneratorParams gp;
     gp.adventurousness = currentSettings.adventurousness;
+    gp.vocabulary = currentSettings.vocabulary;
     gp.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     uint32_t seed = usedSeed * 2246822519u + (edits + 1u) * 3266489917u;
     if (seed == 0) seed = 1;
@@ -442,7 +428,7 @@ bool settingsValid(const Settings& s) {
     if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 ||
         s.voiceLeadingFreedom > 4 || s.low >= s.high || s.high > 127 || s.length < 1 ||
         s.length > harmonyEngine::kMaxPositions || s.source > harmonyEngine::presetCount() || s.scoring > 1 ||
-        s.cadence > harmonyEngine::kEndingCount)
+        s.cadence > harmonyEngine::kEndingCount || s.vocabulary >= harmonyEngine::kVocabCount)
         return false;
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
         if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
@@ -539,6 +525,7 @@ void configFromSettings(const Settings& s, harmonyConfig::State& cfg) {
     cfg.value[harmonyConfig::kLow] = nearest(harmonyConfig::lowPitchValue, harmonyConfig::kLowChoices, s.low);
     cfg.value[harmonyConfig::kHigh] = nearest(harmonyConfig::highPitchValue, harmonyConfig::kHighChoices, s.high);
     cfg.value[harmonyConfig::kCadence] = s.cadence;
+    cfg.value[harmonyConfig::kVocab] = s.vocabulary;
     for (uint8_t i = 0; i < harmonyConfig::kColumns && i < harmonyEngine::kMaxPositions; ++i) cfg.anchor[i] = s.anchor[i];
 }
 ProgressionState progressionState() { return progState; }
@@ -547,7 +534,7 @@ Settings getSettings() { return currentSettings; }
 bool setSettings(const Settings& s) {
     if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
         s.low >= s.high || s.high > 127 || s.length < 1 || s.length > harmonyEngine::kMaxPositions ||
-        s.source > harmonyEngine::presetCount() || s.scoring > 1 || s.cadence > harmonyEngine::kEndingCount) return false;
+        s.source > harmonyEngine::presetCount() || s.scoring > 1 || s.cadence > harmonyEngine::kEndingCount || s.vocabulary >= harmonyEngine::kVocabCount) return false;
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
         if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
     currentSettings = s;

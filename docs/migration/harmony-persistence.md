@@ -36,3 +36,12 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
 
 ## Tests
 `tests/host/test_harmonyPersist.cpp` (codec, model export/import), `tests/host/test_harmonyStore.cpp` (file layer and lifecycle on an in-memory file system with fault injection). The platform adapter (`HarmonyStorage.cpp`) is compiled by the firmware build only; it has not been run on a card.
+
+## Task 08 addendum: vocabulary byte and new ids
+
+- SC (current settings) and SG (generated settings) records gain one appended byte after the 12 constraint pairs: the
+  chord vocabulary (0 Diatonic, 1 Expanded). Record version stays 1 (append-only rule). A 35-byte record written by earlier
+  firmware loads as Diatonic; a value >= 2 makes the file Unsupported (preserved untouched).
+- `kQualityById` gains Sus2 = 12, Dom7Sus4 = 13, Quartal3 = 14, Quartal4 = 15; `kFunctionById` gains Approach = 8,
+  Prolongation = 9, Sustain = 10. Frozen; add new values at the end only.
+- Older firmware reading a file that uses these ids reports it Unsupported rather than misreading it.

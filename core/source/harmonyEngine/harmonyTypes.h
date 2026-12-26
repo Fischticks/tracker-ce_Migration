@@ -33,6 +33,12 @@ enum class Quality : uint8_t {
     Major = 0, Minor, Diminished, Augmented, Sus4,
     Maj7, Dom7, Min7, HalfDim7, Dim7, MinMaj7,
     Maj7Sharp5,                        // major seventh with a raised fifth (Lydian augmented / III+ of harmonic and melodic minor)
+    // Expanded-vocabulary identities (Task 08). Root-at-bottom constructions: the root is the lowest chord tone.
+    // Chord identity is kept apart from voicing: these say WHICH pitch classes the chord is, not how they are spread.
+    Sus2,                              // 1 2 5
+    Dom7Sus4,                          // 1 4 5 b7
+    Quartal3,                          // 1 4 b7      (root + two stacked fourths)
+    Quartal4,                          // 1 4 b7 b3   (root + three stacked fourths)
     kCount
 };
 
@@ -49,6 +55,10 @@ enum class Function : uint8_t {
     Tonic = 0, Predominant, Dominant,
     SecondaryDominant, SecondaryPredominant,
     Borrowed, TritoneSub, Passing,
+    // Expanded-vocabulary roles (Task 08): WHY a chord is there, not what it is.
+    Approach,                          // leads into the next chord (ii of a ii-V, diminished/chromatic approach)
+    Prolongation,                      // suspends / delays an arrival (V7sus4 before V7)
+    Sustain,                           // colour held over a static harmony (modal sus / quartal stack)
     kCount
 };
 
@@ -103,6 +113,10 @@ struct Anchors {
     Chord chord[kMaxPositions];        // identity for each set bit. bassPc is honoured: kNoBass or a chord tone (else InvalidAnchor)
 };
 
+// Chord vocabulary the generator may draw from. Orthogonal to adventurousness: the vocabulary decides WHAT material
+// is allowed, adventurousness decides how readily the less conventional candidates are chosen.
+enum Vocabulary : uint8_t { VocabDiatonic = 0, VocabExpanded = 1, kVocabCount };
+
 struct GeneratorParams {
     Key key;
     uint8_t length = 4;                // 1..12
@@ -114,6 +128,8 @@ struct GeneratorParams {
     // is anchored or the progression has a single chord. A forced cadence may repeat the previous chord's
     // root when no other tail of that kind is available (it avoids the repeat when it can).
     uint8_t ending = 0xFF;
+    // Chord vocabulary (Vocabulary). Diatonic (default) reproduces the pre-Task-08 output exactly.
+    uint8_t vocabulary = VocabDiatonic;
 };
 // Closing cadence kinds (GeneratorParams::ending). The meaning is per scale (see GenScale in harmonyProgression.cpp):
 // Authentic V-I (or the scale's strongest closing chord), Plagal IV-I, Modal (bVII-I, bII-i ... the scale's own

@@ -217,7 +217,7 @@ int main()
         int editable = 0;
         for (uint8_t i = 0; i < kFieldTotal; ++i)
             if (isEditable(i)) ++editable;
-        CHECK(editable == 14);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Chord(anchor) Voice
+        CHECK(editable == 15);   // Length Key Scale Adventure Source Variation Freedom Optimize Scoring Low High Chord(anchor) Voice Cadence Vocab
         struct Probe { uint8_t idx; int delta; };
         const Probe probes[] = {{hc::kLength, -4}, {hc::kKey, 3}, {hc::kScale, 1}, {hc::kAdventure, 1}, {hc::kFreedom, -1},
                                 {hc::kVariation, 1}, {hc::kOptimize, 1}, {hc::kScoring, 1}, {hc::kLow, 2}, {hc::kHigh, -1}};
@@ -437,7 +437,15 @@ int main()
         CHECK(hc::kGroups == 8 && hc::kFieldTotal == 24 && hc::kCadence == 21);
         CHECK(strcmp(hc::group(7).title, "ENDING") == 0 && strcmp(cf.name, "Cadence") == 0 && cf.count == 7);
         CHECK(strcmp(cf.values[0], "Auto") == 0 && strcmp(cf.values[1], "Authentic") == 0 && strcmp(cf.values[6], "Soft") == 0);
-        CHECK(hc::isEditable(hc::kCadence) && !hc::isEditable(22) && !hc::isEditable(23));
+        CHECK(hc::isEditable(hc::kCadence) && hc::isEditable(hc::kVocab) && hc::kVocab == 22 && !hc::isEditable(23));
+        { const hc::Field& vf = hc::field(hc::kVocab);
+          CHECK(strcmp(vf.name, "Vocab") == 0 && vf.count == 2 && strcmp(vf.values[0], "Diatonic") == 0 && strcmp(vf.values[1], "Expanded") == 0);
+          State v; CHECK(v.value[hc::kVocab] == 0 && harmonyModel::settingsFromConfig(v).vocabulary == 0);
+          v.focus = hc::kVocab; CHECK(changeValue(v, 1) && v.value[hc::kVocab] == 1 && !changeValue(v, 1));
+          harmonyModel::Settings sv = harmonyModel::settingsFromConfig(v); CHECK(sv.vocabulary == 1 && harmonyModel::setSettings(sv));
+          CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
+          State back; harmonyModel::configFromSettings(sv, back); CHECK(back.value[hc::kVocab] == 1);
+          harmonyModel::resetToDefaults(); }
         State c; c.focus = hc::kCadence;
         CHECK(c.value[hc::kCadence] == 0);
         for (uint8_t i = 1; i < 7; ++i) CHECK(changeValue(c, 1) && c.value[hc::kCadence] == i);

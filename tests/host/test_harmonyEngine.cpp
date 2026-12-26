@@ -1004,6 +1004,87 @@ int main() {
           CHECK(strcmp(statusName(Status::NoAlternative), "NoAlternative") == 0); }
     }
 
+
+    // ---- Task 08: expanded chord vocabulary
+    {
+        // identity table: tones, display, root-at-bottom construction, frozen order of the new values
+        Key c; c.tonic = 0; c.scale = Scale::Major;
+        char buf[32];
+        struct Row { Quality q; uint16_t mask; const char* name; const char* roman; } rows[] = {
+            {Quality::Sus2, (1u << 0) | (1u << 2) | (1u << 7), "Csus2", "Isus2"},
+            {Quality::Sus4, (1u << 0) | (1u << 5) | (1u << 7), "Csus4", "Isus4"},
+            {Quality::Dom7Sus4, (1u << 0) | (1u << 5) | (1u << 7) | (1u << 10), "C7sus4", "I7sus4"},
+            {Quality::Quartal3, (1u << 0) | (1u << 5) | (1u << 10), "Cq3", "Iq3"},
+            {Quality::Quartal4, (1u << 0) | (1u << 5) | (1u << 10) | (1u << 3), "Cq4", "Iq4"},
+        };
+        for (const Row& r : rows) {
+            Chord ch = makeChord(c, 0, r.q, 0, Function::Sustain);
+            CHECK(validateChord(ch) && chordToneMask(ch) == r.mask);
+            chordName(ch, c, buf, sizeof buf); CHECK(!strcmp(buf, r.name));
+            romanName(ch, c, buf, sizeof buf); CHECK(!strcmp(buf, r.roman));
+            CHECK(strlen(qualityLongName(r.q)) > 2);
+        }
+        CHECK(static_cast<uint8_t>(Quality::Maj7Sharp5) == 11 && static_cast<uint8_t>(Quality::Sus2) == 12 && static_cast<uint8_t>(Quality::Quartal4) == 15);
+        CHECK(static_cast<uint8_t>(Function::Passing) == 7 && static_cast<uint8_t>(Function::Approach) == 8 && static_cast<uint8_t>(Function::Sustain) == 10);
+        // the same pitch-class set stays distinct by root + quality: G q3 (G C F) vs C sus4 (C F G) vs F sus2 (F G C)
+        const uint16_t gq3 = chordToneMask(makeChord(c, 7, Quality::Quartal3, 0, Function::Sustain));
+        CHECK(gq3 == chordToneMask(makeChord(c, 0, Quality::Sus4, 0, Function::Sustain)) &&
+              gq3 == chordToneMask(makeChord(c, 5, Quality::Sus2, 0, Function::Sustain)));
+        // Diatonic (default) output is identical with and without the explicit setting, and never uses the new material
+        long expandedChords = 0, approach = 0, prolong = 0, sustain = 0, total = 0, withNew = 0;
+        for (int sc = 0; sc < static_cast<int>(Scale::kCount); ++sc)
+        for (uint8_t len : {1, 4, 8, 12})
+        for (uint8_t adv = 0; adv < 5; ++adv)
+        for (uint32_t seed = 1; seed <= 40; ++seed) {
+            Request d = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), len, adv, seed);
+            Request e = d; e.generator.vocabulary = VocabExpanded;
+            Progression pd, pe, pd2;
+            CHECK(generateProgression(d.generator, pd, nullptr) == Status::Ok);
+            d.generator.vocabulary = VocabDiatonic;
+            CHECK(generateProgression(d.generator, pd2, nullptr) == Status::Ok && memcmp(&pd, &pd2, sizeof pd) == 0);
+            for (uint8_t i = 0; i < pd.length; ++i) CHECK(static_cast<uint8_t>(pd.chords[i].quality) < 12 && static_cast<uint8_t>(pd.chords[i].function) < 8);
+            CHECK(generateProgression(e.generator, pe, nullptr) == Status::Ok);
+            Progression pe2; CHECK(generateProgression(e.generator, pe2, nullptr) == Status::Ok && memcmp(&pe, &pe2, sizeof pe) == 0);   // deterministic
+            CHECK(pe.length == pd.length && pe.chords[0].rootPc == pd.chords[0].rootPc && pe.chords[0].quality == pd.chords[0].quality);
+            bool any = false;
+            for (uint8_t i = 0; i < pe.length; ++i) {
+                const Chord& ch = pe.chords[i];
+                ++total;
+                CHECK(validateChord(ch));
+                if (i) CHECK(ch.rootPc != pe.chords[i - 1].rootPc);
+                const bool nq = static_cast<uint8_t>(ch.quality) >= 12 || ch.quality == Quality::Sus4;
+                const bool nf = static_cast<uint8_t>(ch.function) >= 8;
+                CHECK(nq || !nf || ch.function == Function::Approach);          // Prolongation / Sustain always carry a new quality
+                if (ch.function == Function::Prolongation) { ++prolong; CHECK(ch.quality == Quality::Dom7Sus4); }
+                if (ch.function == Function::Sustain) { ++sustain; CHECK(nq || true); CHECK(isDiatonic(ch, pe.key) && ch.bassPc == kNoBass); }
+                if (ch.function == Function::Approach) { ++approach; CHECK(i + 1 < pe.length); }
+                if (nq && ch.function != Function::Prolongation && ch.function != Function::Sustain) CHECK(false);
+                if (nq) { ++expandedChords; any = true; CHECK(ch.bassPc == kNoBass); }         // root-at-bottom: never a slash chord
+                if (nf) any = true;
+            }
+            if (any) ++withNew;
+            // the Expanded progression voices successfully
+            Result r; Status st = generate(e, ws, r);
+            CHECK(st == Status::Ok);
+        }
+        printf("expanded: %ld chords, %ld sus/quartal-quality, %ld approach, %ld prolongation, %ld sustain; %ld progressions use new material\n",
+               total, expandedChords, approach, prolong, sustain, withNew);
+        CHECK(approach > 0 && prolong > 0 && sustain > 0 && withNew > 0);
+        // anchors, forced endings and an invalid vocabulary
+        { Request e = mk(0, Scale::Major, 8, 4, 7); e.generator.vocabulary = VocabExpanded;
+          e.generator.anchors.mask = (1u << 2) | (1u << 5);
+          e.generator.anchors.chord[2] = makeChord(e.generator.key, 9, Quality::Minor, 0, Function::Tonic);
+          e.generator.anchors.chord[5] = makeChord(e.generator.key, 7, Quality::Dom7, 0, Function::Dominant);
+          for (uint32_t seed = 1; seed <= 60; ++seed) for (uint8_t endk = 0; endk < kEndingCount; ++endk) {
+              e.generator.seed = seed; e.generator.ending = endk;
+              Progression p; CHECK(generateProgression(e.generator, p, nullptr) == Status::Ok);
+              CHECK(p.chords[2].rootPc == 9 && p.chords[2].quality == Quality::Minor && p.chords[5].rootPc == 7 && p.chords[5].quality == Quality::Dom7);
+              Progression q; GeneratorParams dg = e.generator; dg.vocabulary = VocabDiatonic; CHECK(generateProgression(dg, q, nullptr) == Status::Ok);
+              CHECK(p.chords[p.length - 1].rootPc == q.chords[q.length - 1].rootPc && p.chords[p.length - 1].quality == q.chords[q.length - 1].quality);
+          }
+          e.generator.vocabulary = 2; Progression p; CHECK(generateProgression(e.generator, p, nullptr) == Status::InvalidParam); }
+    }
+
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

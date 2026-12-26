@@ -31,5 +31,6 @@ uint8_t chordFifthPc(const Chord& c);
 size_t chordName(const Chord& c, const Key& key, char* buf, size_t cap);
 size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap);
 const char* functionName(Function f);
+const char* qualityLongName(Quality q);                   // identity name, e.g. "Dom7sus4" (UI / diagnostics)
 
 } // namespace harmonyEngine

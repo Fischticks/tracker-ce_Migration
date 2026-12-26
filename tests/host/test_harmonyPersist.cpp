@@ -35,7 +35,7 @@ struct Rng {
 static bool sameSettings(const hm::Settings& a, const hm::Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness && a.voiceLeadingFreedom == b.voiceLeadingFreedom &&
            a.low == b.low && a.high == b.high && a.length == b.length && a.source == b.source && a.fixedSeed == b.fixedSeed &&
-           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence &&
+           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence && a.vocabulary == b.vocabulary &&
            memcmp(a.anchor, b.anchor, sizeof(a.anchor)) == 0;
 }
 static bool sameChord(const he::Chord& a, const he::Chord& b) {
@@ -102,7 +102,7 @@ static hm::Settings randomSettings(Rng& r, hm::Settings s) {
         case 4: s.length = static_cast<uint8_t>(1 + r.below(12)); break;
         case 5: s.source = r.below(4) == 0 ? static_cast<uint8_t>(1 + r.below(he::presetCount())) : 0; if (s.source) s.length = he::preset(static_cast<uint8_t>(s.source - 1)).length; break;
         case 6: s.fixedSeed = r.below(2) != 0; s.optimizeProgression = r.below(4) != 0; s.scoring = static_cast<uint8_t>(r.below(2)); break;
-        case 7: s.cadence = static_cast<uint8_t>(r.below(7)); break;
+        case 7: s.cadence = static_cast<uint8_t>(r.below(7)); s.vocabulary = static_cast<uint8_t>(r.below(2)); break;
         case 8: s.low = lows[r.below(4)]; s.high = highs[r.below(3)]; break;
         default: break;
     }
@@ -198,7 +198,7 @@ int main() {
         for (int q = 0; q < static_cast<int>(he::Quality::kCount); ++q) {
             he::Chord c; c.rootPc = 0; c.quality = static_cast<he::Quality>(q);
             const uint8_t id = hp::qualityId(c.quality);
-            CHECK(id == q && id < 12);
+            CHECK(id == q && id < 16);
             if (id >= 12) continue;
             uint16_t want = 0;
             for (int i = 0; i < 4 && frozenQuality[id][i] != 0xFF; ++i) want = static_cast<uint16_t>(want | (1u << frozenQuality[id][i]));
@@ -222,7 +222,7 @@ int main() {
               const Bytes img = encodeState(st); CHECK(!img.empty());
               const std::vector<Rec> recs = parse(img);
               const Rec* sc = nullptr; for (const Rec& r : recs) if (r.tag == hp::kTagSettings) sc = &r;
-              CHECK(sc && sc->payload.size() == 11 + 24);
+              CHECK(sc && sc->payload.size() == 11 + 24 + 1);   // + appended vocabulary byte;
               if (!sc) continue;
               uint8_t kind, arg;
               if (opt == 0) { kind = 0; arg = 0; } else if (opt == 1) { kind = 1; arg = 0; } else if (opt == 2) { kind = 2; arg = 0; }
@@ -333,6 +333,39 @@ int main() {
         resetModel("odd"); CHECK(hm::importState(a)); CHECK(hm::noteAt(0, 3) == a.notes[0][3]);
     }
 
+    // ---- 6b. Task 08: Expanded vocabulary round trip, Lock on sus/quartal chords, records without the vocabulary byte
+    {
+        resetModel("expanded");
+        hm::Settings s; s.length = 12; s.adventurousness = 3; s.vocabulary = 1; hm::setSettings(s);
+        int usedNew = 0;
+        hm::PersistentState a;
+        for (int k = 0; k < 200 && !usedNew; ++k) {
+            CHECK(hm::generate() == he::Status::Ok);
+            hm::exportState(a);
+            for (uint8_t c = 0; c < a.progression.length; ++c) if (static_cast<uint8_t>(a.progression.chords[c].quality) >= 12 || a.progression.chords[c].quality == he::Quality::Sus4) ++usedNew;
+        }
+        CHECK(usedNew > 0);
+        for (uint8_t c = 0; c < a.progression.length; ++c)
+            if (static_cast<uint8_t>(a.progression.chords[c].function) >= 8) { hm::lockColumn(c); break; }
+        hm::exportState(a);
+        const Bytes img = encodeState(a);
+        hm::PersistentState out;
+        CHECK(decodeBytes(img, out) == hp::DecodeStatus::Ok && sameState(a, out) && out.current.vocabulary == 1);
+        resetModel("expanded2"); CHECK(hm::importState(out)); CHECK(hm::getSettings().vocabulary == 1);
+        hm::PersistentState again; hm::exportState(again); CHECK(sameState(a, again) && encodeState(again) == img);
+        // frozen ids of the Task 08 additions
+        CHECK(hp::qualityId(he::Quality::Sus2) == 12 && hp::qualityId(he::Quality::Dom7Sus4) == 13 &&
+              hp::qualityId(he::Quality::Quartal3) == 14 && hp::qualityId(he::Quality::Quartal4) == 15);
+        // an older record (35 bytes, no vocabulary byte) loads as Diatonic
+        std::vector<Rec> recs = parse(img);
+        for (Rec& r : recs) if (r.tag == hp::kTagSettings || r.tag == hp::kTagGenerated) r.payload.pop_back();
+        CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Ok && out.current.vocabulary == 0 && out.generated.vocabulary == 0);
+        // an unknown vocabulary id is not representable: the file is Unsupported, never misread
+        recs = parse(img);
+        for (Rec& r : recs) if (r.tag == hp::kTagSettings) r.payload.back() = 9;
+        CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Unsupported);
+    }
+
     // ---- 6. damage: nothing damaged is ever accepted --------------------------------------------------------------
     {
         const hm::PersistentState a = richState();
@@ -386,7 +419,13 @@ int main() {
             CHECK(decodeBytes(build(r2), out) == hp::DecodeStatus::Invalid);                             // missing record
             r2 = recs; r2[i].flags = 0x5A;
             CHECK(decodeBytes(build(r2), out) == hp::DecodeStatus::Ok && sameState(a, out));            // reserved flags are ignored
-            if (!recs[i].payload.empty()) { r2 = recs; r2[i].payload.pop_back(); CHECK(decodeBytes(build(r2), out) != hp::DecodeStatus::Ok); }   // short record
+            const bool settingsRec = recs[i].tag == hp::kTagSettings || recs[i].tag == hp::kTagGenerated;
+            if (!recs[i].payload.empty()) {
+                r2 = recs; r2[i].payload.pop_back();
+                if (settingsRec) CHECK(decodeBytes(build(r2), out) == hp::DecodeStatus::Ok);        // record written before the vocabulary byte existed
+                else CHECK(decodeBytes(build(r2), out) != hp::DecodeStatus::Ok);                      // short record
+            }
+            if (settingsRec) { r2 = recs; r2[i].payload.pop_back(); r2[i].payload.pop_back(); CHECK(decodeBytes(build(r2), out) != hp::DecodeStatus::Ok); }
         }
         CHECK(decodeBytes(build(recs, 2), out) == hp::DecodeStatus::Unsupported);                       // newer container
         CHECK(decodeBytes(build(recs, 0), out) == hp::DecodeStatus::Invalid);
