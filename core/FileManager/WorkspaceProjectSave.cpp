@@ -86,6 +86,8 @@ void WorkspaceProjectSave::update()
             }
 #ifdef MOD_INSTRUMENT_KITS
             nextStep = WorkspaceProjectSaveStep::saveKitsFile;
+#elif defined(MOD_CHORD_PAD_HARMONY)
+            nextStep = WorkspaceProjectSaveStep::saveHarmonyFile;
 #else
             nextStep = WorkspaceProjectSaveStep::finishStep;
 #endif
@@ -100,6 +102,23 @@ void WorkspaceProjectSave::update()
             if (kitsStorage::isWorkspaceDirty())
             {
                 kitsStorage::writeWorkspace();
+            }
+#ifdef MOD_CHORD_PAD_HARMONY
+            nextStep = WorkspaceProjectSaveStep::saveHarmonyFile;
+#else
+            nextStep = WorkspaceProjectSaveStep::finishStep;
+#endif
+            break;
+        }
+#endif
+#ifdef MOD_CHORD_PAD_HARMONY
+        case WorkspaceProjectSaveStep::saveHarmonyFile:
+        {
+            // Same contract as the kits step: one small file, written only when the Harmony state changed,
+            // retried by the next autosave on failure. Project Save writes the live state independently.
+            if (harmonyStorage::isWorkspaceDirty())
+            {
+                harmonyStorage::writeWorkspace();
             }
             nextStep = WorkspaceProjectSaveStep::finishStep;
             break;

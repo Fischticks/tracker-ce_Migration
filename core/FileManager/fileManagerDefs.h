@@ -74,6 +74,10 @@ const char cProjectsPatternsMetadataFileFormat[] = "%s/%s/patterns/patternsMetad
 const char cWorkspaceKitsFilePath[] = "Workspace/patterns/kitsData";
 const char cProjectsKitsFileFormat[] = "%s/%s/patterns/kitsData";
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+const char cWorkspaceHarmonyFilePath[] = "Workspace/patterns/harmonyData";
+const char cProjectsHarmonyFileFormat[] = "%s/%s/patterns/harmonyData";
+#endif
 const char cProjectsInstrumentsPathFormat[] = "%s/%s/instruments";
 const char cProjectsInstrumentFileFormatOld[] = "%s/%s/instruments/instrument_%02d.mti";
 const char cProjectsInstrumentFileFormatNew[] = "%s/%s/instruments/%d %s.pti";

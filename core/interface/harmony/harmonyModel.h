@@ -29,7 +29,13 @@ enum class ProgressionState : uint8_t { Empty = 0, Initialized, Generated };
 // The single mapping from Config screen state to engine-facing settings (host-tested).
 Settings settingsFromConfig(const harmonyConfig::State& cfg);
 void initialize();
-bool setProjectIdentity(const char* path, const char* name);
+// The model is owned by the project: it is reset when a project is created and replaced when one is opened or the
+// workspace is resumed (core/FileManager/HarmonyStorage). It is NOT reset by a project rename or Save As.
+void resetToDefaults();
+// Advances on every resetToDefaults() and successful importState(), so the UI can tell when the project changed under it.
+uint32_t loadGeneration();
+// True when the model holds nothing a project file would need to keep (as after resetToDefaults()).
+bool isPristine();
 harmonyEngine::Status generate();
 // Revoice: keep every chord (including planned slash basses) and generate a different voicing with the current
 // range / freedom / scoring settings. Needs a generated progression; on failure the previous voicing is kept.

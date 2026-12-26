@@ -175,6 +175,9 @@ void WorkspaceProjectLoad::loadProjectFromWorkspaceFinish()
 #ifdef MOD_INSTRUMENT_KITS
     kitsStorage::loadWorkspace();
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+    harmonyStorage::loadWorkspace();
+#endif
 
 #if FILEMANAGER_HANDLE_SYNTH == 1
     // updateToSettings() hands the voice count from the project file to the synth as it is,

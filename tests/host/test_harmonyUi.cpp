@@ -130,11 +130,13 @@ int main()
         CHECK(padToCell(pad, c, v));
         CHECK(resolveNote(Mode::Harmony, pad, false, 60, harmonyModel::noteGrid()) == harmonyModel::noteAt(c, v));
     }
-    CHECK(harmonyModel::setProjectIdentity("Projects", "Project A"));
+    {
+        const uint32_t gen = harmonyModel::loadGeneration();
+        harmonyModel::resetToDefaults();
+        CHECK(harmonyModel::loadGeneration() == gen + 1);
+    }
     CHECK(!harmonyModel::hasGenerated());
     CHECK(strcmp(harmonyModel::statusLabel(), "Empty") == 0);
-    CHECK(!harmonyModel::setProjectIdentity("Projects", "Project A"));
-    CHECK(harmonyModel::setProjectIdentity("Projects", "Project B"));
 
     // --- Config navigation model ----------------------------------------------------------------
     namespace hc = harmonyConfig;
@@ -206,7 +208,7 @@ int main()
     // --- Task: every editable Config field reaches the engine ---------------------------------------
     {
         using harmonyModel::Settings;
-        harmonyModel::setProjectIdentity("Projects", "Config audit");
+        harmonyModel::resetToDefaults();
         State c;
         // defaults map to the documented defaults
         Settings d = harmonyModel::settingsFromConfig(c);
@@ -330,7 +332,7 @@ int main()
     // --- Musicality pass: harmonic anchors through Config -> model -> engine ---------------------------------------
     {
         using harmonyModel::Settings;
-        harmonyModel::setProjectIdentity("Projects", "Anchors");
+        harmonyModel::resetToDefaults();
         State c; c.value[hc::kLength] = 7;                  // 8 positions
         c.value[hc::kKey] = 0; c.value[hc::kScale] = 0;
         // no anchors: normal generation, settings carry no anchors
@@ -403,7 +405,7 @@ int main()
         CHECK(sf.count == static_cast<uint8_t>(harmonyEngine::Scale::kCount) && sf.count == 8);
         for (uint8_t i = 0; i < sf.count; ++i) { CHECK(strlen(sf.values[i]) > 0 && strlen(sf.values[i]) <= 13); }
         CHECK(strcmp(sf.values[0], "Major") == 0 && strcmp(sf.values[1], "Natural minor") == 0 && strcmp(sf.values[2], "Dorian") == 0);
-        harmonyModel::setProjectIdentity("Projects", "Scales");
+        harmonyModel::resetToDefaults();
         State c; c.value[hc::kLength] = 7;
         c.focus = hc::kScale;
         for (uint8_t i = 0; i < 8; ++i) {
@@ -441,7 +443,7 @@ int main()
         for (uint8_t i = 1; i < 7; ++i) CHECK(changeValue(c, 1) && c.value[hc::kCadence] == i);
         CHECK(!changeValue(c, 1) && c.value[hc::kCadence] == 6);
         // every cadence reaches the engine as the matching ending; Auto leaves the choice to the generator
-        harmonyModel::setProjectIdentity("Projects", "Cadence");
+        harmonyModel::resetToDefaults();
         for (uint8_t cad = 0; cad < 7; ++cad) {
             State cs; cs.value[hc::kLength] = 5; cs.value[hc::kAdventure] = 0; cs.value[hc::kCadence] = cad;
             harmonyModel::Settings st = harmonyModel::settingsFromConfig(cs);
@@ -462,7 +464,7 @@ int main()
     }
     {
         using namespace harmonyModel;
-        setProjectIdentity("Projects", "Revoice");
+        resetToDefaults();
         CHECK(revoice() == harmonyEngine::Status::InvalidParam && revoiceCount() == 0);       // nothing to revoice yet
         State c; c.value[hc::kLength] = 8; c.value[hc::kAdventure] = 3;
         setSettings(settingsFromConfig(c));
@@ -505,7 +507,7 @@ int main()
     // --- Workstream G: slash-bass-preserving Lock, exact-voicing Lock, preset-inactive Chord field --------------------
     {
         using namespace harmonyModel;
-        setProjectIdentity("Projects", "Locks");
+        resetToDefaults();
         // option layout
         CHECK(hc::isLockOption(hc::kAnchorLock) && hc::isLockOption(hc::kAnchorLockVoicing) && !hc::isLockOption(hc::kAnchorAuto) && !hc::isLockOption(hc::kAnchorFirstDegree));
         uint8_t dg, fl; CHECK(!hc::anchorStep(hc::kAnchorLockVoicing, dg, fl) && hc::anchorStep(hc::kAnchorFirstDegree, dg, fl) && dg == 0 && fl == 0);
@@ -554,13 +556,13 @@ int main()
             CHECK(revoice() == harmonyEngine::Status::ImpossiblePosition && lastRevoiceStatus() == harmonyEngine::Status::ImpossiblePosition);
             for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(noteAt(i, v) == keep[i][v]);
             // Project change forgets locks
-            setProjectIdentity("Projects", "Locks2"); CHECK(!lockColumnVoicing(0));
+            resetToDefaults(); CHECK(!lockColumnVoicing(0));
         }
         // an option with nothing captured behaves like Auto
-        { setProjectIdentity("Projects", "Locks3"); State d; d.anchor[2] = hc::kAnchorLockVoicing; setSettings(settingsFromConfig(d));
+        { resetToDefaults(); State d; d.anchor[2] = hc::kAnchorLockVoicing; setSettings(settingsFromConfig(d));
           CHECK(generate() == harmonyEngine::Status::Ok); CHECK(strcmp(chordFieldLabel(2), "*(none)") == 0); }
         // preset source: the Chord field is inactive (read-only, shows the generated chord, no "*")
-        { setProjectIdentity("Projects", "Locks4"); State d; d.anchor[1] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 5);
+        { resetToDefaults(); State d; d.anchor[1] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 5);
           d.value[hc::kSource] = 1; d.focus = hc::kChord; d.column = 1;
           CHECK(!hc::anchorsActive(d));
           const uint8_t before = d.anchor[1];
@@ -574,7 +576,7 @@ int main()
     {
         using namespace harmonyModel;
         using harmonyModel::EditResult;
-        setProjectIdentity("Projects", "Regen");
+        resetToDefaults();
         CHECK(regenerateChord(0) == EditResult::NotGenerated && regenerateSection(0) == EditResult::NotGenerated);
         State c; c.value[hc::kLength] = 7; c.value[hc::kAdventure] = 3;       // 8 chords: two phrases
         setSettings(settingsFromConfig(c)); CHECK(generate() == harmonyEngine::Status::Ok);

@@ -1,0 +1,38 @@
+# Harmony persistence (`harmonyData`)
+
+Applies to builds with `MOD_CHORD_PAD_HARMONY` (Tracker Plus). Without the flag none of this code is compiled and no file is read or written.
+
+## What is stored
+The complete Harmony state of a project: current settings and per-position constraints (Auto, Lock, Lock + voicing, degree anchors), the settings behind the progression on screen, the progression (chords, slash basses), the exact notes, locked chords and locked notes, and the counters / seeds. The notes are the ground truth: opening a project never runs the generator and never reinterprets a chord.
+Not stored: pad mode (Default / Harmony), the Config screen's focus and column, the last failure message.
+
+## Where
+`patterns/harmonyData`, next to `patternsMetadata` and `kitsData`, in the Workspace and in each project folder. `project.mt` is unchanged. A pristine state (nothing generated, default settings, no locks) has no file.
+
+## Lifecycle (`core/FileManager/HarmonyStorage.*`, logic in `core/interface/harmony/harmonyStore.*`)
+| Event | Behaviour |
+|---|---|
+| New project | model reset to defaults |
+| Project open | read project file, replace the model, mirror into the Workspace |
+| Workspace resume | read the Workspace file |
+| Workspace autosave | extra step after kits; writes only when the state differs from what last reached storage |
+| Project Save / Save As | writes the file for the target project name; a failed write fails the save (`operationError`) |
+| Unsaved-changes prompt / autosave trigger | `isProjectChanged()` also reports Harmony changes (compared by fingerprint) |
+| Rename / Save As | the model is **not** touched (the old behaviour wiped it when the project name changed) |
+
+Writes go through a `.tmp` staging file; a missing main file with a complete staging file is recovered on load.
+
+## Compatibility rules
+Container header 16 B (`HARM`, version, header size, total size, CRC-32), then records `tag u16 | version u8 | flags u8 | length u16 | payload`. Tag bit 15 = critical.
+* add a field: append to the record; older readers ignore the tail
+* change a field: bump that record's version
+* new feature: new tag (reserved: `0x0007` influence profile, `0x0008` structural chords, `0x0009` extra generation settings)
+* ids in the file are persistent table indices (quality, function, scale, preset, constraint kind), never raw enum values; tables are append-only (see `harmonyPersist.cpp`, frozen by `test_harmonyPersist.cpp`)
+
+A file this firmware cannot represent (newer container/record version, unknown critical record, unknown id, or anything larger than 1 KB that is a consistent HARM container) is **preserved**: the model starts at defaults and the original bytes are copied back unchanged on the next save, as long as the user has not changed the Harmony state. The bytes stay in the Workspace file (or the project file), never in RAM. A damaged file (bad CRC, truncated, not a container) is discarded. A well-formed file with unknown optional records loads normally and is also written back unchanged until the state is edited.
+
+## RAM
+Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in external RAM: one 1 KB scratch buffer, one `PersistentState`, three fingerprints and one path (about 1.7 KB in total).
+
+## Tests
+`tests/host/test_harmonyPersist.cpp` (codec, model export/import), `tests/host/test_harmonyStore.cpp` (file layer and lifecycle on an in-memory file system with fault injection). The platform adapter (`HarmonyStorage.cpp`) is compiled by the firmware build only; it has not been run on a card.

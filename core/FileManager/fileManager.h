@@ -24,6 +24,7 @@
 
 #include "PatternsMetadata.h"
 #include "KitsStorage.h"
+#include "HarmonyStorage.h"
 
 #ifdef FEATURE_SYNTH
 #define FILEMANAGER_HANDLE_SYNTH 1

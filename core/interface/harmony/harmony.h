@@ -60,6 +60,7 @@ class cHarmony : public ModuleBase
     Screen screen = screenNoteEdit;
     // Runtime UI state shared by the screens; it persists between entries within a power cycle.
     harmonyConfig::State cfg;
+    uint32_t syncedGeneration = 0xFFFFFFFFu; // harmonyModel::loadGeneration() this UI last followed
 
     // Perform-style shared structures (see performanceMode/performUi.h)
     hControl label[performUi::kFunctionButtons] = { -1, -1, -1, -1, -1, -1, -1, -1 };

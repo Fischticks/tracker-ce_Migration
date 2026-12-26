@@ -24,6 +24,9 @@ class WorkspaceProjectSave : public FileManagerOperation
 #ifdef MOD_INSTRUMENT_KITS
         saveKitsFile,
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+        saveHarmonyFile,
+#endif
         finishStep,
     };
 

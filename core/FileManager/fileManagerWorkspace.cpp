@@ -25,6 +25,9 @@ bool cFileManager::createNewProjectInWorkspace()
 #ifdef MOD_INSTRUMENT_KITS
     kitsStorage::resetForNewProject();
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+    harmonyStorage::resetForNewProject();
+#endif
     mtProject.values.projectNotSavedFlag = 2; // nie zapiany do folderu Projects
     mtProject.values.actualPattern = 1;
 

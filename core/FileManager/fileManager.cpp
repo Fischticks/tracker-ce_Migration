@@ -501,6 +501,13 @@ bool cFileManager::isProjectChanged()
         return true;
     }
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+    // Harmony edits are not tracked by change flags either; they are detected by comparison.
+    if (harmonyStorage::isWorkspaceDirty())
+    {
+        return true;
+    }
+#endif
     for (uint16_t i = 0; i < PATTERN_INDEX_MAX + 1; i++)
     {
         if (changesFlags.pattern[i])

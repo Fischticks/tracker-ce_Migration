@@ -356,6 +356,14 @@ void ProjectOpen::openProjectFinish()
              newFileManager.getCurrentProjectName());
     kitsStorage::importFromProject(srcFilePath);
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+    snprintf(srcFilePath,
+             pathSize,
+             cProjectsHarmonyFileFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    harmonyStorage::importFromProject(srcFilePath);
+#endif
     //------------ synth patches
 
 #if FILEMANAGER_HANDLE_SYNTH == 1

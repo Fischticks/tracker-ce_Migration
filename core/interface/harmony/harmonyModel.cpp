@@ -40,9 +40,7 @@ struct State
     EditResult editResult = EditResult::Ok;
     harmonyEngine::Status editStatus = harmonyEngine::Status::Ok;
     harmonyEngine::Status revoiceStatus = harmonyEngine::Status::Ok;
-    char projectPath[256] = {};
-    char projectName[64] = {};
-    bool projectIdentitySet = false;
+    uint32_t loadGeneration = 0;        // advances whenever project state is loaded or reset (see loadGeneration())
 };
 #ifdef PLATFORM_IMX
 __NOINIT(EXTERNAL_RAM) uint8_t stateRaw[sizeof(State)] __attribute__((aligned(8)));
@@ -79,9 +77,7 @@ uint32_t& edits = S.editCount;
 EditResult& editResult = S.editResult;
 harmonyEngine::Status& editStatus = S.editStatus;
 harmonyEngine::Status& revoiceStatus = S.revoiceStatus;
-char (&projectPath)[256] = S.projectPath;
-char (&projectName)[64] = S.projectName;
-bool& projectIdentitySet = S.projectIdentitySet;
+uint32_t& loadGen = S.loadGeneration;
 bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high &&
@@ -156,20 +152,22 @@ void resetRuntime() {
     editResult = EditResult::Ok;
     editStatus = harmonyEngine::Status::Ok;
 }
-bool setProjectIdentity(const char* path, const char* name) {
-    const char* safePath = path ? path : "";
-    const char* safeName = name ? name : "";
-    if (projectIdentitySet && strcmp(projectPath, safePath) == 0 && strcmp(projectName, safeName) == 0)
-        return false;
-    snprintf(projectPath, sizeof(projectPath), "%s", safePath);
-    snprintf(projectName, sizeof(projectName), "%s", safeName);
-    projectIdentitySet = true;
+void resetToDefaults() {
+    initialize();
     currentSettings = Settings();
     generatedSettings = Settings();
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i) lockedValid[i] = lockedNotesValid[i] = false;
     resetRuntime();
     settingsDirty = true;
     nextSeed = 1;
+    ++loadGen;
+}
+uint32_t loadGeneration() { return loadGen; }
+bool isPristine() {
+    if (generated || attempted || progState != ProgressionState::Empty || nextSeed != 1) return false;
+    if (!sameSettings(currentSettings, Settings())) return false;
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
+        if (lockedValid[i] || lockedNotesValid[i]) return false;
     return true;
 }
 void clearProgression() {
@@ -516,6 +514,7 @@ bool importState(const PersistentState& in) {
         generationStatus = harmonyEngine::Status::Ok;
     }
     settingsDirty = !generated || !sameSettings(currentSettings, generatedSettings);
+    ++loadGen;
     return true;
 }
 void configFromSettings(const Settings& s, harmonyConfig::State& cfg) {

@@ -543,6 +543,19 @@ void ProjectSave::saveProjectFinish()
         return;
     }
 #endif
+#ifdef MOD_CHORD_PAD_HARMONY
+    snprintf(destFilePath,
+             pathSize,
+             cProjectsHarmonyFileFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    if (!harmonyStorage::exportToProject(destFilePath))
+    {
+        // Do not report the project as saved when its Harmony state could not be written.
+        operationError();
+        return;
+    }
+#endif
     //------------ synth patches
 
 #if FILEMANAGER_HANDLE_SYNTH == 1

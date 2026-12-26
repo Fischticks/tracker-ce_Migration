@@ -36,13 +36,16 @@ void cHarmony::start(uint32_t options)
     (void)options;
     moduleRefresh = 1;
     harmonyModel::initialize();
-    if (harmonyModel::setProjectIdentity(newFileManager.getCurrentProjectPath(),
-                                         newFileManager.getCurrentProjectName()))
+    // The model belongs to the project (see harmonyModel::loadGeneration): when a project was created, opened or
+    // resumed since this screen last looked, the Config screen follows the model. Otherwise the screen keeps its
+    // own state (focus, column) and the model is left alone; entering the screen never writes into the model.
+    if (syncedGeneration != harmonyModel::loadGeneration())
     {
         cfg = harmonyConfig::State();
+        harmonyModel::configFromSettings(harmonyModel::getSettings(), cfg);
         harmonyPad::setMode(harmonyPad::Mode::Default);
+        syncedGeneration = harmonyModel::loadGeneration();
     }
-    applyConfigSettings();
     screen = screenNoteEdit; // always entered through Shift + Note, which lands on Note Edit
 
     for (uint8_t pad = 0; pad < harmonyPad::kPads; ++pad)

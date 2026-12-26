@@ -162,7 +162,7 @@ static Bytes build(const std::vector<Rec>& recs, uint16_t containerVersion = 1, 
     return b;
 }
 static hp::DecodeStatus decodeBytes(const Bytes& b, hm::PersistentState& out) { return hp::decode(b.data(), b.size(), out); }
-static void resetModel(const char* name) { hm::setProjectIdentity("T", name); }
+static void resetModel(const char* name) { (void)name, hm::resetToDefaults(); }
 
 // A state that uses every persisted feature: anchors, a slash bass, Lock, Lock + voicing, counters.
 static hm::PersistentState richState() {
