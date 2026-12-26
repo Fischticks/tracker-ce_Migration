@@ -34,6 +34,8 @@ inline uint8_t focusGroup(const State& s) { return s.focus / kFieldsPerGroup; }
 inline uint8_t focusField(const State& s) { return s.focus % kFieldsPerGroup; }
 const Field& field(uint8_t flatIndex);
 bool isEditable(uint8_t flatIndex);
+constexpr uint8_t kLowChoices = 4;    // entries in the Low note list
+constexpr uint8_t kHighChoices = 3;   // entries in the High note list
 uint8_t lowPitchValue(uint8_t choice);
 uint8_t highPitchValue(uint8_t choice);
 void moveFocus(State& s, int8_t direction);

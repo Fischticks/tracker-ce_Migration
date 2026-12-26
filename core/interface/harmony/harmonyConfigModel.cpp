@@ -23,6 +23,7 @@ const char* const kTxtHigh[] = {"C5","G5","C6"};
 const char* const kRow[] = {"1","2","3","4"};
 const uint8_t kLowMidi[] = {36,43,48,52};
 const uint8_t kHighMidi[] = {72,79,84};
+static_assert(sizeof(kLowMidi) == kLowChoices && sizeof(kHighMidi) == kHighChoices, "choice counts");
 #define ED(n,v) {n,v,static_cast<uint8_t>(sizeof(v)/sizeof(v[0])),Special::None}
 #define RO(n,v) {n,v,1,Special::ReadOnly}
 const Group kGroupTable[kGroups] = {

@@ -61,6 +61,32 @@ bool lockColumn(uint8_t column);
 bool lockColumnVoicing(uint8_t column);
 // Text for the SELECTED CHORD > Chord field: the generated chord, or "*<chord>" when the column is anchored.
 const char* chordFieldLabel(uint8_t column);
+// ---- Project persistence (see harmonyPersist.h) -------------------------------------------------------------------
+// Everything that makes up the Harmony project state, in plain engine-typed form. Statuses and messages, the pad
+// mode, scoring diagnostics, labels and the note grid are NOT part of it (labels and the grid are rebuilt from the
+// chords and notes). Restoring never runs the generator or the voicing optimizer.
+struct PersistentState {
+    Settings current;
+    Settings generated;                       // the settings behind the progression on screen ("Needs Generate" compares)
+    ProgressionState progState = ProgressionState::Empty;
+    uint8_t progLength = 0;
+    bool hasResult = false;                   // a generated progression exists (progState == Generated)
+    harmonyEngine::Progression progression;
+    uint8_t notes[harmonyEngine::kMaxPositions][harmonyEngine::kVoices] = {};
+    harmonyEngine::Chord lockChord[harmonyEngine::kMaxPositions];
+    bool lockValid[harmonyEngine::kMaxPositions] = {};
+    bool lockNotesValid[harmonyEngine::kMaxPositions] = {};
+    uint8_t lockNotes[harmonyEngine::kMaxPositions][harmonyEngine::kVoices] = {};
+    uint32_t nextSeed = 1, usedSeed = 0, voicingSeed = 0, revoices = 0, edits = 0;
+};
+void exportState(PersistentState& out);
+// Install a state. Rejects (returns false, model untouched) anything the engine could not have produced or could not
+// operate on: bad settings, an invalid chord, notes that are not ascending MIDI values, inconsistent lengths or masks.
+// Notes are NOT checked against the current key range or chord tones: they are the saved composition.
+bool importState(const PersistentState& in);
+// Fill a Config state from semantic settings (the inverse of settingsFromConfig for every value Config can produce);
+// focus and column are kept. Values Config has no choice for (a low/high note outside its lists) map to the nearest choice.
+void configFromSettings(const Settings& settings, harmonyConfig::State& cfg);
 ProgressionState progressionState();
 uint8_t progressionLength();   // positions currently populated/reserved (0 when Empty)
 Settings getSettings();

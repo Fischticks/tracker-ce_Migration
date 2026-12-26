@@ -411,6 +411,137 @@ const char* chordFieldLabel(uint8_t c) {
     }
     return anchorText;
 }
+void exportState(PersistentState& out) {
+    initialize();
+    out = PersistentState();
+    out.current = currentSettings;
+    out.generated = generatedSettings;
+    out.progState = progState;
+    out.progLength = progLength;
+    out.hasResult = generated;
+    if (generated) {
+        out.progression = currentResult.progression;
+        for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+            if (!((out.progression.usedMask >> c) & 1u)) continue;
+            for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) out.notes[c][v] = currentResult.voicing[c].notes[v];
+        }
+    }
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        out.lockValid[c] = lockedValid[c];
+        out.lockNotesValid[c] = lockedValid[c] && lockedNotesValid[c];
+        if (lockedValid[c]) out.lockChord[c] = lockedChord[c];
+        if (out.lockNotesValid[c])
+            for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) out.lockNotes[c][v] = lockedNotes[c][v];
+    }
+    out.nextSeed = nextSeed;
+    out.usedSeed = usedSeed;
+    out.voicingSeed = voicingSeedUsed;
+    out.revoices = revoices;
+    out.edits = edits;
+}
+namespace {
+bool settingsValid(const Settings& s) {
+    if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 ||
+        s.voiceLeadingFreedom > 4 || s.low >= s.high || s.high > 127 || s.length < 1 ||
+        s.length > harmonyEngine::kMaxPositions || s.source > harmonyEngine::presetCount() || s.scoring > 1 ||
+        s.cadence > harmonyEngine::kEndingCount)
+        return false;
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
+        if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
+    return true;
+}
+bool notesValid(const uint8_t* n) {
+    for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) {
+        if (n[v] > 127) return false;
+        if (v > 0 && n[v] <= n[v - 1]) return false;
+    }
+    return true;
+}
+}
+bool importState(const PersistentState& in) {
+    initialize();
+    if (!settingsValid(in.current) || !settingsValid(in.generated)) return false;
+    if (static_cast<uint8_t>(in.progState) > static_cast<uint8_t>(ProgressionState::Generated)) return false;
+    if ((in.progState == ProgressionState::Generated) != in.hasResult) return false;
+    if (in.hasResult) {
+        const harmonyEngine::Progression& p = in.progression;
+        if (!harmonyEngine::validateKey(p.key) || p.length < 1 || p.length > harmonyEngine::kMaxPositions ||
+            p.usedMask != static_cast<uint16_t>((1u << p.length) - 1u) || in.progLength != p.length)
+            return false;
+        for (uint8_t c = 0; c < p.length; ++c)
+            if (!harmonyEngine::validateChord(p.chords[c]) || !notesValid(in.notes[c])) return false;
+    } else if (in.progState == ProgressionState::Initialized) {
+        if (in.progLength < 1 || in.progLength > harmonyEngine::kMaxPositions) return false;
+    } else if (in.progLength != 0) {
+        return false;
+    }
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        if (in.lockNotesValid[c] && !in.lockValid[c]) return false;
+        if (in.lockValid[c] && !harmonyEngine::validateChord(in.lockChord[c])) return false;
+        if (in.lockNotesValid[c] && !notesValid(in.lockNotes[c])) return false;
+    }
+    // Accepted: install. Nothing below runs the generator or the voicing optimizer.
+    resetRuntime();
+    currentSettings = in.current;
+    generatedSettings = in.generated;
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        lockedValid[c] = in.lockValid[c];
+        lockedNotesValid[c] = in.lockNotesValid[c];
+        lockedChord[c] = in.lockValid[c] ? in.lockChord[c] : harmonyEngine::Chord();
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) lockedNotes[c][v] = in.lockNotesValid[c] ? in.lockNotes[c][v] : 0;
+    }
+    nextSeed = in.nextSeed;
+    usedSeed = in.usedSeed;
+    voicingSeedUsed = in.voicingSeed;
+    revoices = in.revoices;
+    edits = in.edits;
+    progState = in.progState;
+    progLength = in.progLength;
+    if (in.hasResult) {
+        currentResult = harmonyEngine::Result();
+        currentResult.status = harmonyEngine::Status::Ok;
+        currentResult.progression = in.progression;
+        currentGrid = harmonyPad::NoteGrid();
+        currentGrid.valid = true;
+        currentGrid.usedMask = in.progression.usedMask;
+        for (uint8_t c = 0; c < in.progression.length; ++c) {
+            for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) {
+                currentResult.voicing[c].notes[v] = in.notes[c][v];
+                currentGrid.notes[c][v] = in.notes[c][v];
+            }
+            harmonyEngine::romanName(in.progression.chords[c], in.progression.key, currentLabels[c], sizeof(currentLabels[c]));
+        }
+        generated = true;
+        attempted = true;
+        generationStatus = harmonyEngine::Status::Ok;
+    }
+    settingsDirty = !generated || !sameSettings(currentSettings, generatedSettings);
+    return true;
+}
+void configFromSettings(const Settings& s, harmonyConfig::State& cfg) {
+    auto nearest = [](uint8_t (*valueOf)(uint8_t), uint8_t count, uint8_t want) {
+        uint8_t best = 0;
+        int bestDist = 1000;
+        for (uint8_t i = 0; i < count; ++i) {
+            const int d = valueOf(i) > want ? valueOf(i) - want : want - valueOf(i);
+            if (d < bestDist) { bestDist = d; best = i; }
+        }
+        return best;
+    };
+    cfg.value[harmonyConfig::kLength] = static_cast<uint8_t>(s.length - 1);
+    cfg.value[harmonyConfig::kKey] = s.key;
+    cfg.value[harmonyConfig::kScale] = s.scale;
+    cfg.value[harmonyConfig::kAdventure] = s.adventurousness;
+    cfg.value[harmonyConfig::kSource] = s.source;
+    cfg.value[harmonyConfig::kVariation] = s.fixedSeed ? 1 : 0;
+    cfg.value[harmonyConfig::kFreedom] = s.voiceLeadingFreedom;
+    cfg.value[harmonyConfig::kOptimize] = s.optimizeProgression ? 0 : 1;
+    cfg.value[harmonyConfig::kScoring] = s.scoring;
+    cfg.value[harmonyConfig::kLow] = nearest(harmonyConfig::lowPitchValue, harmonyConfig::kLowChoices, s.low);
+    cfg.value[harmonyConfig::kHigh] = nearest(harmonyConfig::highPitchValue, harmonyConfig::kHighChoices, s.high);
+    cfg.value[harmonyConfig::kCadence] = s.cadence;
+    for (uint8_t i = 0; i < harmonyConfig::kColumns && i < harmonyEngine::kMaxPositions; ++i) cfg.anchor[i] = s.anchor[i];
+}
 ProgressionState progressionState() { return progState; }
 uint8_t progressionLength() { return progLength; }
 Settings getSettings() { return currentSettings; }
