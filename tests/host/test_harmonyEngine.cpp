@@ -947,6 +947,63 @@ int main() {
           CHECK(generate(rq, ws, b) == Status::Ok); for (uint8_t i = 0; i < 8; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(a.voicing[i].notes[v] == b.voicing[i].notes[v]); }
     }
 
+    // ---- Regenerate chord / section: only the free positions change; everything else keeps chord AND notes
+    {
+        long tried = 0, ok = 0, noAlt = 0, sectTried = 0, sectOk = 0, changedTotal = 0;
+        for (uint32_t seed = 1; seed <= 120; ++seed) {
+            const Scale sc = static_cast<Scale>(seed % static_cast<uint32_t>(Scale::kCount));
+            const uint8_t len = static_cast<uint8_t>(4 + seed % 9);          // 4..12
+            Request rq = mk(static_cast<uint8_t>(seed % 12), sc, len, static_cast<uint8_t>(seed % 5), seed);
+            rq.voicing.voicingSeed = seed;
+            Result base; if (generate(rq, ws, base) != Status::Ok) { CHECK(false); continue; }
+            for (int mode = 0; mode < 2; ++mode) {
+                for (uint8_t col = 0; col < len; col += (mode ? 4 : 1)) {
+                    uint16_t fm = 0;
+                    if (mode == 0) fm = static_cast<uint16_t>(1u << col);
+                    else for (uint8_t i = col; i < len && i < col + 4; ++i) fm = static_cast<uint16_t>(fm | (1u << i));
+                    GeneratorParams gp = rq.generator; gp.seed = seed * 31u + col;
+                    Result rg; Status st = regenerate(base, fm, gp, rq.voicing, ws, rg);
+                    (mode ? sectTried : tried)++;
+                    if (st == Status::NoAlternative) { ++noAlt; CHECK(rg.status == Status::NoAlternative && rg.progression.length == 0); continue; }
+                    CHECK(st == Status::Ok && checkVoicing(rg, rq.voicing));
+                    if (st != Status::Ok) continue;
+                    (mode ? sectOk : ok)++;
+                    CHECK(rg.progression.length == len && rg.progression.key.tonic == base.progression.key.tonic && rg.progression.key.scale == base.progression.key.scale);
+                    int diff = 0, nfree = 0;
+                    for (uint8_t i = 0; i < len; ++i) {
+                        const Chord& a = base.progression.chords[i]; const Chord& b = rg.progression.chords[i];
+                        const bool same = a.rootPc == b.rootPc && a.quality == b.quality && a.ext == b.ext && a.bassPc == b.bassPc;
+                        if ((fm >> i) & 1u) { ++nfree; if (!same) ++diff; }
+                        else {
+                            CHECK(same);                                                        // held chords are identical
+                            for (uint8_t v = 0; v < 4; ++v) CHECK(rg.voicing[i].notes[v] == base.voicing[i].notes[v]);   // and so are their notes
+                        }
+                    }
+                    CHECK(diff * 2 >= nfree && diff >= 1);
+                    changedTotal += diff;
+                    // determinism
+                    Result rg2; CHECK(regenerate(base, fm, gp, rq.voicing, ws, rg2) == Status::Ok);
+                    for (uint8_t i = 0; i < len; ++i) for (uint8_t v = 0; v < 4; ++v) CHECK(rg.voicing[i].notes[v] == rg2.voicing[i].notes[v]);
+                }
+            }
+        }
+        printf("regenerate: chord %ld/%ld ok, section %ld/%ld ok, %ld no-alternative; %ld free chords changed\n", ok, tried, sectOk, sectTried, noAlt, changedTotal);
+        CHECK(noAlt * 20 <= tried + sectTried);                  // "no alternative" is rare for lengths >= 4
+        // argument errors and failures leave nothing behind
+        { Request rq = mk(0, Scale::Major, 6, 3, 9); Result base; CHECK(generate(rq, ws, base) == Status::Ok); Result r = base;
+          CHECK(regenerate(base, 0, rq.generator, rq.voicing, ws, r) == Status::InvalidParam && r.progression.length == 0);
+          r = base; CHECK(regenerate(base, 1u << 7, rq.generator, rq.voicing, ws, r) == Status::InvalidParam && r.status == Status::InvalidParam);
+          Result bad = base; bad.status = Status::InvalidParam; CHECK(regenerate(bad, 1, rq.generator, rq.voicing, ws, r) == Status::InvalidParam);
+          VoicingParams narrow = rq.voicing; narrow.low = 60; narrow.high = 62;
+          r = base; CHECK(regenerate(base, 1u << 2, rq.generator, narrow, ws, r) != Status::Ok && r.status != Status::Ok && r.progression.length == 0);
+          GeneratorParams badEnd = rq.generator; badEnd.ending = 40;
+          r = base; CHECK(regenerate(base, 1u << 2, badEnd, rq.voicing, ws, r) == Status::InvalidParam);
+          // a one-chord progression has no alternative tonic
+          Request one = mk(0, Scale::Major, 1, 2, 3); Result ob; CHECK(generate(one, ws, ob) == Status::Ok);
+          r = ob; Status st1 = regenerate(ob, 1, one.generator, one.voicing, ws, r); CHECK(st1 == Status::NoAlternative || st1 == Status::Ok);
+          CHECK(strcmp(statusName(Status::NoAlternative), "NoAlternative") == 0); }
+    }
+
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

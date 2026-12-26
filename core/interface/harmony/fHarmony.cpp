@@ -119,6 +119,16 @@ void cHarmony::selectMode(harmonyPad::Mode mode)
     showNoteEdit();
 }
 
+void cHarmony::newProgression()
+{
+    // A fresh start: no progression, no anchors or locks, seed counter reset; the other settings are kept.
+    for (uint8_t i = 0; i < harmonyConfig::kColumns; ++i)
+        cfg.anchor[i] = harmonyConfig::kAnchorAuto;
+    harmonyModel::newProgression();
+    harmonyModel::setSettings(harmonyModel::settingsFromConfig(cfg));
+    showScreen();
+}
+
 void cHarmony::applyConfigSettings()
 {
     // Choosing "Lock" on the Chord field captures the chord currently generated at the selected position (with its
@@ -170,18 +180,20 @@ void cHarmony::onFunction(uint8_t button)
                 showScreen(); // redraw the complete result, or retain the previous result on failure
             }
             else if (button == 2)
-            {
-                harmonyModel::clearProgression();
-                showScreen();
-            }
+                newProgression();
             else if (button == 3)
             {
-                harmonyModel::initializeProgression();
+                harmonyModel::revoice(); // same chords, new voicing; a failure keeps the previous voicing
                 showScreen();
             }
             else if (button == 4)
             {
-                harmonyModel::revoice(); // same chords, new voicing; a failure keeps the previous voicing
+                harmonyModel::regenerateChord(cfg.column); // new harmony for the selected chord only; the rest is untouched
+                showScreen();
+            }
+            else if (button == 5)
+            {
+                harmonyModel::regenerateSection(cfg.column); // the four-chord phrase containing the selected chord
                 showScreen();
             }
             break;
@@ -201,10 +213,7 @@ void cHarmony::onFunction(uint8_t button)
                 refreshInfoLine();
             }
             else if (button == 4)
-            {
-                harmonyModel::clearProgression();
-                showScreen();
-            }
+                newProgression();
             else if (button == 5)
             {
                 harmonyModel::generate();
@@ -212,7 +221,7 @@ void cHarmony::onFunction(uint8_t button)
             }
             else if (button == 6)
             {
-                harmonyModel::initializeProgression();
+                harmonyModel::regenerateChord(cfg.column);
                 showScreen();
             }
             break;

@@ -36,6 +36,21 @@ harmonyEngine::Status generate();
 harmonyEngine::Status revoice();
 uint32_t revoiceCount();           // revoices since the last Generate (0 = the voicing generated with the progression)
 harmonyEngine::Status lastRevoiceStatus();
+// Regenerate part of the progression on screen. The chord at `column` (or the four-position phrase that contains it:
+// positions 1-4, 5-8, 9-12) gets new harmony that connects to its neighbours; every other position keeps its chord and
+// its exact notes. Positions whose Chord field is set to anything but Auto (an anchor or a lock) are protected and
+// never change. Generated source only. On any failure the progression on screen is untouched.
+enum class EditResult : uint8_t { Ok = 0, NotGenerated, Preset, Protected, NoAlternative, Failed };
+EditResult regenerateChord(uint8_t column);
+EditResult regenerateSection(uint8_t column);
+EditResult lastEditResult();
+harmonyEngine::Status lastEditStatus();   // engine status behind EditResult::Failed
+uint32_t editCount();                     // successful regenerations since the last Generate / New Progression
+uint8_t sectionStart(uint8_t column);     // first position of the phrase containing `column`
+uint8_t sectionEnd(uint8_t column);       // one past the last position of that phrase (limited to the progression length)
+// New Progression: a fresh start. Removes the progression, every anchor and lock, and resets the seed counter, so the
+// next Generate is reproducible. Key, scale, length, range and the other settings are kept. Leaves the Initialized state.
+void newProgression();
 void clearProgression();       // Empty: removes all chords/notes; settings are kept
 void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
 // Lock the chord currently generated at `column` as that column's anchor: root, quality, extensions and a planned

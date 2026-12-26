@@ -226,18 +226,19 @@ void cHarmony::showFunctionLabels()
         case screenHarmony:
             text[0] = "Config";
             text[1] = "Generate";
-            text[2] = "Clear";
-            text[3] = "Init";
-            text[4] = "Revoice";
+            text[2] = "New";
+            text[3] = "Revoice";
+            text[4] = "Regen Chd";
+            text[5] = "Regen Sec";
             break;
         case screenConfig:
             text[0] = "Group -";
             text[1] = "Group +";
             text[2] = "Chord -";
             text[3] = "Chord +";
-            text[4] = "Clear";
+            text[4] = "New";
             text[5] = "Generate";
-            text[6] = "Init";
+            text[6] = "Regen Chd";
             break;
     }
     text[7] = "Back";
@@ -341,10 +342,10 @@ void cHarmony::refreshInfoLine()
             if (harmonyModel::hasAttempted() && harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
                 snprintf(infoText, sizeof(infoText), "Generate failed (%s)", harmonyEngine::statusName(harmonyModel::lastStatus()));
             else if (harmonyModel::progressionState() == harmonyModel::ProgressionState::Initialized)
-                snprintf(infoText, sizeof(infoText), "Initialized: %u empty positions - press Generate",
+                snprintf(infoText, sizeof(infoText), "New progression: %u empty positions - press Generate",
                          static_cast<unsigned>(harmonyModel::progressionLength()));
             else
-                snprintf(infoText, sizeof(infoText), "No progression (cleared) - Generate or Init");
+                snprintf(infoText, sizeof(infoText), "No progression - Generate");
         }
         else if (harmonyModel::lastStatus() != harmonyEngine::Status::Ok)
         {
@@ -353,6 +354,28 @@ void cHarmony::refreshInfoLine()
                      "Generate failed (%s) - previous result kept",
                      harmonyEngine::statusName(harmonyModel::lastStatus()));
         }
+        else if (harmonyModel::lastEditResult() != harmonyModel::EditResult::Ok)
+        {
+            switch (harmonyModel::lastEditResult())
+            {
+                case harmonyModel::EditResult::Preset:
+                    snprintf(infoText, sizeof(infoText), "Regenerate needs the Generated source");
+                    break;
+                case harmonyModel::EditResult::Protected:
+                    snprintf(infoText, sizeof(infoText), "Locked or anchored - not changed");
+                    break;
+                case harmonyModel::EditResult::NoAlternative:
+                    snprintf(infoText, sizeof(infoText), "No alternative found - unchanged");
+                    break;
+                case harmonyModel::EditResult::Failed:
+                    snprintf(infoText, sizeof(infoText), "Regenerate failed (%s) - previous kept",
+                             harmonyEngine::statusName(harmonyModel::lastEditStatus()));
+                    break;
+                default:
+                    snprintf(infoText, sizeof(infoText), "Nothing to regenerate yet");
+                    break;
+            }
+        }
         else if (harmonyModel::lastRevoiceStatus() != harmonyEngine::Status::Ok)
         {
             snprintf(infoText,
@@ -360,16 +383,17 @@ void cHarmony::refreshInfoLine()
                      "Revoice failed (%s) - previous voicing kept",
                      harmonyEngine::statusName(harmonyModel::lastRevoiceStatus()));
         }
-        else if (harmonyModel::revoiceCount() > 0)
+        else if (harmonyModel::revoiceCount() > 0 || harmonyModel::editCount() > 0)
         {
             snprintf(infoText,
                      sizeof(infoText),
-                     "%s  Pad: %s  Col %d: %s  Revoice %u",
+                     "%s  Pad: %s  Col %d: %s  Revoice %u  Regen %u",
                      harmonyModel::statusLabel(),
                      harmonyMode ? "Harmony" : "Default",
                      cfg.column + 1,
                      harmonyModel::chordLabel(cfg.column),
-                     static_cast<unsigned>(harmonyModel::revoiceCount()));
+                     static_cast<unsigned>(harmonyModel::revoiceCount()),
+                     static_cast<unsigned>(harmonyModel::editCount()));
         }
         else
         {

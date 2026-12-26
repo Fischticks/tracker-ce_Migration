@@ -35,6 +35,10 @@ struct State
     uint32_t nextSeed = 1;
     uint32_t usedSeed = 0;
     uint32_t revoiceCount = 0;
+    uint32_t voicingSeed = 0;           // voicing seed behind the voicing on screen (Generate or the latest Revoice)
+    uint32_t editCount = 0;
+    EditResult editResult = EditResult::Ok;
+    harmonyEngine::Status editStatus = harmonyEngine::Status::Ok;
     harmonyEngine::Status revoiceStatus = harmonyEngine::Status::Ok;
     char projectPath[256] = {};
     char projectName[64] = {};
@@ -70,6 +74,10 @@ harmonyEngine::Status& generationStatus = S.generationStatus;
 uint32_t& nextSeed = S.nextSeed;
 uint32_t& usedSeed = S.usedSeed;
 uint32_t& revoices = S.revoiceCount;
+uint32_t& voicingSeedUsed = S.voicingSeed;
+uint32_t& edits = S.editCount;
+EditResult& editResult = S.editResult;
+harmonyEngine::Status& editStatus = S.editStatus;
 harmonyEngine::Status& revoiceStatus = S.revoiceStatus;
 char (&projectPath)[256] = S.projectPath;
 char (&projectName)[64] = S.projectName;
@@ -143,6 +151,10 @@ void resetRuntime() {
     usedSeed = 0;
     revoices = 0;
     revoiceStatus = harmonyEngine::Status::Ok;
+    voicingSeedUsed = 0;
+    edits = 0;
+    editResult = EditResult::Ok;
+    editStatus = harmonyEngine::Status::Ok;
 }
 bool setProjectIdentity(const char* path, const char* name) {
     const char* safePath = path ? path : "";
@@ -164,6 +176,15 @@ void clearProgression() {
     initialize();
     resetRuntime();             // chords, notes, labels, grid, status; settings and seed counter untouched
     settingsDirty = true;
+}
+void newProgression() {
+    initialize();
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i) {
+        lockedValid[i] = lockedNotesValid[i] = false;
+        currentSettings.anchor[i] = 0;
+        generatedSettings.anchor[i] = 0;
+    }
+    initializeProgression();
 }
 void initializeProgression() {
     initialize();
@@ -243,6 +264,10 @@ harmonyEngine::Status generate() {
     progLength = currentResult.progression.length;
     revoices = 0;
     revoiceStatus = harmonyEngine::Status::Ok;
+    voicingSeedUsed = seed;
+    edits = 0;
+    editResult = EditResult::Ok;
+    editStatus = harmonyEngine::Status::Ok;
     generatedSettings = currentSettings;
     settingsDirty = false;
     generated = true;
@@ -251,6 +276,7 @@ harmonyEngine::Status generate() {
 harmonyEngine::Status revoice() {
     initialize();
     if (!generated || progState != ProgressionState::Generated) return harmonyEngine::Status::InvalidParam;
+    editResult = EditResult::Ok;           // an earlier regenerate message no longer applies
     harmonyEngine::VoicingParams vp;
     vp.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
     vp.low = currentSettings.low;
@@ -276,6 +302,7 @@ harmonyEngine::Status revoice() {
     revoiceStatus = status;
     if (status != harmonyEngine::Status::Ok) return status;        // no partial result: the previous voicing is kept
     ++revoices;
+    voicingSeedUsed = vseed;
     currentResult = candidate;
     for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
         if (!(currentResult.progression.usedMask & (1u << c))) continue;
@@ -284,6 +311,67 @@ harmonyEngine::Status revoice() {
     }
     return status;
 }
+namespace {
+// Install a regenerated result: new chords, notes and labels. Generation settings, seed and revoice count stay.
+void installEdited(const harmonyEngine::Result& r) {
+    currentResult = r;
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        currentLabels[c][0] = 0;
+        if (!(currentResult.progression.usedMask & (1u << c))) continue;
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) currentGrid.notes[c][v] = currentResult.voicing[c].notes[v];
+        harmonyEngine::romanName(currentResult.progression.chords[c], currentResult.progression.key, currentLabels[c], sizeof(currentLabels[c]));
+    }
+}
+EditResult regenerateRange(uint8_t first, uint8_t end) {
+    initialize();
+    if (!generated || progState != ProgressionState::Generated) return editResult = EditResult::NotGenerated;
+    if (generatedSettings.source != 0) return editResult = EditResult::Preset;
+    const uint8_t len = currentResult.progression.length;
+    if (first >= len) return editResult = EditResult::NotGenerated;
+    uint16_t freeMask = 0;
+    for (uint8_t i = first; i < end && i < len; ++i)
+        if (currentSettings.anchor[i] == harmonyConfig::kAnchorAuto) freeMask = static_cast<uint16_t>(freeMask | (1u << i));
+    if (freeMask == 0) return editResult = EditResult::Protected;
+    harmonyEngine::GeneratorParams gp;
+    gp.adventurousness = currentSettings.adventurousness;
+    gp.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
+    uint32_t seed = usedSeed * 2246822519u + (edits + 1u) * 3266489917u;
+    if (seed == 0) seed = 1;
+    gp.seed = seed;
+    harmonyEngine::VoicingParams vp;
+    vp.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
+    vp.low = currentSettings.low;
+    vp.high = currentSettings.high;
+    vp.optimizeProgression = currentSettings.optimizeProgression;
+    vp.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic : harmonyEngine::ScoreProfile::Musical;
+    vp.voicingSeed = voicingSeedUsed;          // keep the progression's voicing character
+    harmonyEngine::Result candidate;
+    const harmonyEngine::Status st = harmonyEngine::regenerate(currentResult, freeMask, gp, vp, workspace(), candidate);
+    editStatus = st;
+    if (st == harmonyEngine::Status::NoAlternative) return editResult = EditResult::NoAlternative;
+    if (st != harmonyEngine::Status::Ok) return editResult = EditResult::Failed;     // no partial result: nothing changed
+    ++edits;
+    installEdited(candidate);
+    return editResult = EditResult::Ok;
+}
+}
+uint8_t sectionStart(uint8_t column) { return static_cast<uint8_t>(column / 4 * 4); }
+uint8_t sectionEnd(uint8_t column) {
+    const uint8_t e = static_cast<uint8_t>(sectionStart(column) + 4);
+    const uint8_t len = progLength ? progLength : harmonyEngine::kMaxPositions;
+    return e < len ? e : len;
+}
+EditResult regenerateChord(uint8_t column) {
+    if (column >= harmonyEngine::kMaxPositions) return editResult = EditResult::NotGenerated;
+    return regenerateRange(column, static_cast<uint8_t>(column + 1));
+}
+EditResult regenerateSection(uint8_t column) {
+    if (column >= harmonyEngine::kMaxPositions) return editResult = EditResult::NotGenerated;
+    return regenerateRange(sectionStart(column), sectionEnd(column));
+}
+EditResult lastEditResult() { return editResult; }
+harmonyEngine::Status lastEditStatus() { return editStatus; }
+uint32_t editCount() { return edits; }
 uint32_t revoiceCount() { return revoices; }
 harmonyEngine::Status lastRevoiceStatus() { return revoiceStatus; }
 bool lockColumn(uint8_t c) {

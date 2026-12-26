@@ -87,6 +87,7 @@ enum class Status : uint8_t {
     ImpossiblePosition,   // static conflict or no valid candidate (see failedPosition)
     WorkLimit,            // bounded execution stopped the search; no partial result
     InvalidAnchor,        // an anchor lies outside the progression or is not a valid chord (see failedPosition)
+    NoAlternative,        // regenerate: no different harmony was found for the free positions (nothing is changed)
     kCount
 };
 

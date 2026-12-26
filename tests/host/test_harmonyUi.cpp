@@ -570,6 +570,71 @@ int main()
           d.value[hc::kSource] = 0; CHECK(hc::anchorsActive(d) && changeValue(d, 1) && d.anchor[1] == before + 1); }
     }
 
+    // --- Regenerate chord / section and New Progression ----------------------------------------------------------
+    {
+        using namespace harmonyModel;
+        using harmonyModel::EditResult;
+        setProjectIdentity("Projects", "Regen");
+        CHECK(regenerateChord(0) == EditResult::NotGenerated && regenerateSection(0) == EditResult::NotGenerated);
+        State c; c.value[hc::kLength] = 7; c.value[hc::kAdventure] = 3;       // 8 chords: two phrases
+        setSettings(settingsFromConfig(c)); CHECK(generate() == harmonyEngine::Status::Ok);
+        CHECK(sectionStart(5) == 4 && sectionEnd(5) == 8 && sectionStart(2) == 0 && sectionEnd(2) == 4);
+        char lab[8][24]; uint8_t nt[8][4];
+        auto snap = [&]() { for (uint8_t i = 0; i < 8; ++i) { snprintf(lab[i], 24, "%s", chordLabel(i)); for (uint8_t v = 0; v < 4; ++v) nt[i][v] = noteAt(i, v); } };
+        auto sameAt = [&](uint8_t i) { bool s2 = strcmp(lab[i], chordLabel(i)) == 0; for (uint8_t v = 0; v < 4; ++v) s2 &= nt[i][v] == noteAt(i, v); return s2; };
+        // one chord: only that column may change
+        int changed = 0, tries = 0;
+        for (int k = 0; k < 24; ++k) {
+            const uint8_t col = static_cast<uint8_t>(1 + k % 6);
+            snap(); const EditResult r = regenerateChord(col); ++tries;
+            CHECK(r == EditResult::Ok || r == EditResult::NoAlternative);
+            for (uint8_t i = 0; i < 8; ++i) if (i != col) CHECK(sameAt(i));
+            if (r == EditResult::Ok) ++changed;
+            else CHECK(sameAt(col));
+        }
+        CHECK(changed * 10 >= tries * 8 && editCount() == static_cast<uint32_t>(changed));
+        // a section: only its four positions may change
+        snap(); CHECK(regenerateSection(2) == EditResult::Ok);
+        for (uint8_t i = 4; i < 8; ++i) CHECK(sameAt(i));
+        int secChanged = 0; for (uint8_t i = 0; i < 4; ++i) if (!sameAt(i)) ++secChanged;
+        CHECK(secChanged >= 1);
+        snap(); CHECK(regenerateSection(6) == EditResult::Ok);
+        for (uint8_t i = 0; i < 4; ++i) CHECK(sameAt(i));
+        // settings, seed and the Generated status are untouched; Generate resets the edit count
+        const uint32_t seedBefore = lastSeed(); CHECK(regenerateChord(3) == EditResult::Ok || lastEditResult() == EditResult::NoAlternative);
+        CHECK(lastSeed() == seedBefore && strcmp(statusLabel(), "Ready") == 0);
+        CHECK(generate() == harmonyEngine::Status::Ok && editCount() == 0 && lastEditResult() == EditResult::Ok);
+        // protected columns: any anchor option or lock
+        { State a = c; a.anchor[3] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 3); setSettings(settingsFromConfig(a)); CHECK(generate() == harmonyEngine::Status::Ok);
+          snap(); CHECK(regenerateChord(3) == EditResult::Protected); for (uint8_t i = 0; i < 8; ++i) CHECK(sameAt(i));
+          CHECK(regenerateSection(3) == EditResult::Ok); CHECK(sameAt(3));       // the anchored column stays inside a section
+          for (uint8_t i = 4; i < 8; ++i) CHECK(sameAt(i));
+          CHECK(lockColumnVoicing(2)); a.anchor[2] = hc::kAnchorLockVoicing; setSettings(settingsFromConfig(a));
+          snap(); CHECK(regenerateChord(2) == EditResult::Protected);
+          CHECK(regenerateSection(0) == EditResult::Ok); CHECK(sameAt(2) && sameAt(3));
+          a.anchor[0] = a.anchor[1] = a.anchor[2] = a.anchor[3] = static_cast<uint8_t>(hc::kAnchorFirstDegree);
+          setSettings(settingsFromConfig(a)); CHECK(regenerateSection(1) == EditResult::Protected); }
+        // an impossible range: Failed, nothing changes
+        { State a = c; setSettings(settingsFromConfig(a)); CHECK(generate() == harmonyEngine::Status::Ok); snap();
+          Settings n = getSettings(); n.low = 60; n.high = 62; setSettings(n);
+          CHECK(regenerateChord(2) == EditResult::Failed && lastEditStatus() != harmonyEngine::Status::Ok);
+          for (uint8_t i = 0; i < 8; ++i) CHECK(sameAt(i));
+          setSettings(settingsFromConfig(a)); CHECK(revoice() == harmonyEngine::Status::Ok && lastEditResult() == EditResult::Ok); }
+        // a preset source is refused
+        { State p; p.value[hc::kSource] = 1; setSettings(settingsFromConfig(p)); CHECK(generate() == harmonyEngine::Status::Ok);
+          CHECK(regenerateChord(1) == EditResult::Preset && regenerateSection(1) == EditResult::Preset); }
+        // New Progression: removes everything, including anchors and locks, and resets the seed counter
+        { State a = c; a.anchor[1] = hc::kAnchorLock; setSettings(settingsFromConfig(a)); CHECK(generate() == harmonyEngine::Status::Ok);
+          CHECK(lockColumn(1)); a.anchor[1] = hc::kAnchorLock; a.anchor[2] = hc::kAnchorLockVoicing; setSettings(settingsFromConfig(a));
+          newProgression();
+          CHECK(progressionState() == ProgressionState::Initialized && !hasGenerated() && progressionLength() == 8);
+          for (uint8_t i = 0; i < 12; ++i) CHECK(getSettings().anchor[i] == 0);
+          CHECK(!lockColumnVoicing(1) && regenerateChord(1) == EditResult::NotGenerated && revoice() == harmonyEngine::Status::InvalidParam);
+          CHECK(getSettings().length == 8 && getSettings().adventurousness == 3);       // other settings kept
+          CHECK(generate() == harmonyEngine::Status::Ok && lastSeed() == 1);              // seed counter restarted
+          CHECK(strcmp(chordFieldLabel(1), chordLabel(1)) == 0); }
+    }
+
     printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

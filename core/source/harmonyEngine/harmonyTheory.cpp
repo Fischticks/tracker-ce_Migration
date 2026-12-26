@@ -115,6 +115,7 @@ const char* statusName(Status s) {
         case Status::ImpossiblePosition: return "ImpossiblePosition";
         case Status::WorkLimit: return "WorkLimit";
         case Status::InvalidAnchor: return "InvalidAnchor";
+        case Status::NoAlternative: return "NoAlternative";
         default: return "?";
     }
 }
