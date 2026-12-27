@@ -11,7 +11,7 @@ const char* const kLevel[] = {"1","2","3","4","5"};
 const char* const kTxtFreedom[] = {"1","2","3","4","5"};
 const char* const kScope[] = {"Global (fixed)"};
 // Index 0 = engine-generated; 1.. = harmonyEngine::preset(index-1). Names must match the preset table (host-tested).
-const char* const kTxtSource[] = {"Generated","I-V-vi-IV","vi-IV-I-V","I-vi-IV-V","I-IV-V","ii-V-I","I-IV-vi-V","12-bar blues","ii-V-I-vi","Turnaround","Mixolydian","Aeolian","Debussy Maj7","Quartal 4ths","Sus Drift","Octatonic m3","Rhythm A","Minor blues","Fifths cycle","Coltrane","Dorian vamp","Lydian","Phrygian","Quartal Vamp","Sus Lift"};
+const char* const kTxtSource[] = {"Generated","I-V-vi-IV","vi-IV-I-V","I-vi-IV-V","I-IV-V","ii-V-I","I-IV-vi-V","12-bar blues","ii-V-I-vi","Turnaround","Mixolydian","Aeolian","Debussy Maj7","Quartal 4ths","Sus Drift","Octatonic m3","Rhythm A","Minor blues","Fifths cycle","Coltrane","Dorian vamp","Lydian","Phrygian","Quartal Vamp","Sus Lift","Whole-tone","Planing m7","Lydian II7","Bartok Axis","Tritone Poles","Andalusian","Backdoor","Soul Climb","Minor Loop","Dominant Funk"};
 const char* const kTxtVariation[] = {"New seed","Fixed seed"};
 const char* const kOptimization[] = {"Progression","Per chord"};
 const char* const kTxtScoring[] = {"Musical","Classic"};

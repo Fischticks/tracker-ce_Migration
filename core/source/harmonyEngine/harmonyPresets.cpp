@@ -6,7 +6,7 @@ namespace harmonyEngine {
 namespace {
 constexpr uint8_t S = kStepSeventh, D = kStepDominant, X = kStepDom7, C = kStepChromatic | kStepQuality, Q = kStepQuality;
 constexpr Quality M7 = Quality::Maj7, m7 = Quality::Min7, Mj = Quality::Major, Mn = Quality::Minor, S2 = Quality::Sus2, S4 = Quality::Sus4,
-                  DS = Quality::Dom7Sus4, Q3 = Quality::Quartal3, Q4 = Quality::Quartal4, D7 = Quality::Dom7;
+                  DS = Quality::Dom7Sus4, Au = Quality::Augmented, Q3 = Quality::Quartal3, Q4 = Quality::Quartal4, D7 = Quality::Dom7;
 const Preset kPresets[] = {
     {"I-V-vi-IV", "Pop I-V-vi-IV", 4, {{0, 0}, {4, D}, {5, 0}, {3, 0}}},
     {"vi-IV-I-V", "Pop vi-IV-I-V", 4, {{5, 0}, {3, 0}, {0, 0}, {4, D}}},
@@ -37,6 +37,17 @@ const Preset kPresets[] = {
     {"Phrygian", "Phrygian i-bII-i-bvii", 4, {{0, C, Mn}, {1, C, Mj}, {0, C, Mn}, {10, C, Mn}}},
     {"Quartal Vamp", "Quartal vamp on I, bIII, IV", 4, {{0, C, Q4}, {3, C, Q3}, {5, C, Q4}, {3, C, Q3}}},
     {"Sus Lift", "Suspended lift Isus2-bVIIsus2-IVsus4-Isus2", 4, {{0, C, S2}, {10, C, S2}, {5, C, S4}, {0, C, S2}}},
+    // Task 18: impressionist / Bartok-inspired and pop / soul families
+    {"Whole-tone", "Whole-tone augmented triads on the tonic whole-tone collection", 4, {{0, C, Au}, {2, C, Au}, {4, C, Au}, {6, C, Au}}},
+    {"Planing m7", "Parallel minor sevenths stepping down I-bVII-bVI-V", 4, {{0, C, m7}, {10, C, m7}, {8, C, m7}, {7, C, m7}}},
+    {"Lydian II7", "Lydian colour Imaj7-II7-Imaj7-bVIImaj7", 4, {{0, C, M7}, {2, C, D7}, {0, C, M7}, {10, C, M7}}},
+    {"Bartok Axis", "Bartok-inspired axis of major triads on I, bIII, bV, VI", 4, {{0, C, Mj}, {3, C, Mj}, {6, C, Mj}, {9, C, Mj}}},
+    {"Tritone Poles", "Tritone poles Imaj7-bVmaj7 alternation", 4, {{0, C, M7}, {6, C, M7}, {0, C, M7}, {6, C, M7}}},
+    {"Andalusian", "Andalusian descent i-bVII-bVI-V", 4, {{0, C, Mn}, {10, C, Mj}, {8, C, Mj}, {7, C, Mj}}},
+    {"Backdoor", "Backdoor cadence iv7-bVII7-Imaj7", 3, {{5, C, m7}, {10, C, D7}, {0, C, M7}}},
+    {"Soul Climb", "Soul climb Imaj7-iii7-IVmaj7-V7", 4, {{0, S}, {2, S}, {3, S}, {4, static_cast<uint8_t>(S | D)}}},
+    {"Minor Loop", "Minor loop i-iv-bVII-bIII", 4, {{0, C, Mn}, {5, C, Mn}, {10, C, Mj}, {3, C, Mj}}},
+    {"Dominant Funk", "Dominant funk I7-IV7-I7-bVII7", 4, {{0, X}, {3, X}, {0, X}, {10, C, D7}}},
 };
 constexpr uint8_t kCount = sizeof(kPresets) / sizeof(kPresets[0]);
 }

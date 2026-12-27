@@ -291,7 +291,7 @@ int main() {
 
 
     // ---- presets: harmony fixed by the table, voicing by the engine
-    { CHECK(presetCount() == 24);
+    { CHECK(presetCount() == 34);
       Key c{0, Scale::Major};
       auto names = [&](uint8_t idx, Key k, char out[12][24]) {
           Progression p; CHECK(buildPreset(idx, k, p) == Status::Ok);
@@ -1434,7 +1434,16 @@ int main() {
         CHECK(nm(18, c, n) == 5 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Eb7") && !strcmp(n[2], "Abmaj7") && !strcmp(n[3], "B7") && !strcmp(n[4], "Emaj7"));
         CHECK(nm(19, c, n) == 4 && !strcmp(n[0], "Cm7") && !strcmp(n[1], "F7") && !strcmp(n[3], "Bbmaj7"));
         CHECK(nm(21, c, n) == 4 && !strcmp(n[1], "Db") && !strcmp(n[3], "Bbm"));
-        CHECK(presetCount() == 24 && preset(23).length == 4 && preset(16).length == 12);
+        CHECK(presetCount() == 34 && preset(23).length == 4 && preset(16).length == 12);
+        // Task 18 families
+        CHECK(nm(24, c, n) == 4 && !strcmp(n[0], "Caug") && !strcmp(n[1], "Daug") && !strcmp(n[3], "Gbaug"));
+        CHECK(nm(25, c, n) == 4 && !strcmp(n[0], "Cm7") && !strcmp(n[1], "Bbm7") && !strcmp(n[3], "Gm7"));
+        CHECK(nm(26, c, n) == 4 && !strcmp(n[1], "D7") && !strcmp(n[3], "Bbmaj7"));
+        CHECK(nm(27, c, n) == 4 && !strcmp(n[1], "Eb") && !strcmp(n[2], "Gb") && !strcmp(n[3], "A"));
+        CHECK(nm(29, c, n) == 4 && !strcmp(n[0], "Cm") && !strcmp(n[1], "Bb") && !strcmp(n[2], "Ab") && !strcmp(n[3], "G"));
+        CHECK(nm(30, c, n) == 3 && !strcmp(n[0], "Fm7") && !strcmp(n[1], "Bb7") && !strcmp(n[2], "Cmaj7"));
+        CHECK(nm(31, c, n) == 4 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Em7") && !strcmp(n[2], "Fmaj7") && !strcmp(n[3], "G7"));
+        CHECK(nm(33, c, n) == 4 && !strcmp(n[0], "C7") && !strcmp(n[1], "F7") && !strcmp(n[3], "Bb7"));
     }
 
 
