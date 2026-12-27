@@ -171,6 +171,7 @@ struct Gen {
     uint8_t degs[kMaxPositions];
     bool fixed[kMaxPositions];          // chord identity decided before elaboration (anchor or opening tonic)
     bool userAnchor[kMaxPositions];
+    bool planned[kMaxPositions];        // Task 12: chord decided by structural planning (approach, ii, departure, bridge); later passes keep it
     uint8_t n = 0;
     uint8_t endKind = EndHalf;
     uint8_t forcedEnd = 0xFF;           // GeneratorParams::ending (0xFF = automatic)
@@ -179,7 +180,7 @@ struct Gen {
 
     explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), rng2(p.seed ^ 0xA5C3E1B7u), vocab(p.vocabulary), influence(p.influence), anchors(p.anchors), forcedEnd(p.ending) {
         n = target;
-        for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = false; }
+        for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = planned[i] = false; }
     }
 
     const GenScale& prof() const { return kGenScale[static_cast<int>(key.scale)]; }
@@ -549,28 +550,105 @@ struct Gen {
     // directly before is an approach (V7 of it, leading-tone diminished seventh, or tritone substitute); with two free
     // slots before it a V7 approach is preceded by its ii (or iiø). Runs before the random families, which skip these
     // chords because their Function is not "plain".
-    void structuralGaps() {
-        auto freeSlot = [&](int i) { return i >= 1 && !userAnchor[i] && !fixed[i] && static_cast<uint8_t>(i) < tailFirst; };
-        for (uint8_t j = 1; j < n; ++j) {
-            if (!((anchors.structMask >> j) & 1u) || !userAnchor[j]) continue;
-            const Chord tgt = seq[j];
-            const int a = j - 1;
-            if (!freeSlot(a) || !resolvable(tgt)) continue;
-            struct Opt { uint8_t root; Quality q; Function f; };
-            const Opt opts[3] = {{static_cast<uint8_t>((tgt.rootPc + 7) % 12), Quality::Dom7, Function::Approach},
-                                 {static_cast<uint8_t>((tgt.rootPc + 11) % 12), Quality::Dim7, Function::Approach},
-                                 {static_cast<uint8_t>((tgt.rootPc + 1) % 12), Quality::Dom7, Function::TritoneSub}};
-            Opt feas[3]; uint8_t m = 0;
-            for (const Opt& o : opts) if (rootsDistinctAround(static_cast<uint8_t>(a), o.root)) feas[m++] = o;
-            if (!m) continue;
-            const Opt pick = feas[rng2.below(m)];
-            seq[a] = makeChord(key, pick.root, pick.q, 0, pick.f);
-            if (pick.q == Quality::Dom7 && pick.f == Function::Approach && freeSlot(a - 1)) {      // ii - V of the target
-                const uint8_t r = static_cast<uint8_t>((tgt.rootPc + 2) % 12);
-                if (rootsDistinctAround(static_cast<uint8_t>(a - 1), r))
-                    seq[a - 1] = makeChord(key, r, (tgt.quality == Quality::Minor || tgt.quality == Quality::Min7) ? Quality::HalfDim7 : Quality::Min7, 0, Function::Approach);
+    void approachInto(uint8_t j) {
+        auto freeSlot = [&](int i) { return i >= 1 && !userAnchor[i] && !fixed[i] && !planned[i] && static_cast<uint8_t>(i) < tailFirst; };
+        const Chord tgt = seq[j];
+        const int a = j - 1;
+        if (!freeSlot(a) || !resolvable(tgt)) return;
+        struct Opt { uint8_t root; Quality q; Function f; };
+        const Opt opts[3] = {{static_cast<uint8_t>((tgt.rootPc + 7) % 12), Quality::Dom7, Function::Approach},
+                             {static_cast<uint8_t>((tgt.rootPc + 11) % 12), Quality::Dim7, Function::Approach},
+                             {static_cast<uint8_t>((tgt.rootPc + 1) % 12), Quality::Dom7, Function::TritoneSub}};
+        // Weighted choice: a base weight by target quality (a minor target leans on its dominant and the diminished
+        // approach, a major one on the dominant and the tritone substitute), scaled by the influence profile.
+        const bool minorTarget = tgt.quality == Quality::Minor || tgt.quality == Quality::Min7;
+        const uint8_t base[3] = {4, static_cast<uint8_t>(minorTarget ? 3 : 2), static_cast<uint8_t>(minorTarget ? 2 : 3)};
+        Opt feas[3]; uint32_t wt[3]; uint32_t total = 0; uint8_t m = 0;
+        for (uint8_t k = 0; k < 3; ++k) if (rootsDistinctAround(static_cast<uint8_t>(a), opts[k].root)) {
+            feas[m] = opts[k]; wt[m] = static_cast<uint32_t>(base[k]) * ip().approachMul[k]; total += wt[m]; ++m;
+        }
+        if (!m || !total) return;
+        uint32_t roll = rng2.below(total);
+        uint8_t sel = 0;
+        while (sel + 1 < m && roll >= wt[sel]) { roll -= wt[sel]; ++sel; }
+        const Opt pick = feas[sel];
+        seq[a] = makeChord(key, pick.root, pick.q, 0, pick.f);
+        planned[a] = true;
+        if (pick.q == Quality::Dom7 && pick.f == Function::Approach && freeSlot(a - 1)) {      // ii - V of the target
+            const uint8_t r = static_cast<uint8_t>((tgt.rootPc + 2) % 12);
+            if (rootsDistinctAround(static_cast<uint8_t>(a - 1), r)) {
+                seq[a - 1] = makeChord(key, r, minorTarget ? Quality::HalfDim7 : Quality::Min7, 0, Function::Approach);
+                planned[a - 1] = true;
             }
         }
+    }
+    void structuralGaps() {
+        uint8_t lastStruct = 0xFF;
+        for (uint8_t j = 1; j < n; ++j) {
+            if (!((anchors.structMask >> j) & 1u) || !userAnchor[j]) continue;
+            approachInto(j);
+            lastStruct = j;
+        }
+        // Target for the final tail (Task 12): the closing section (the forced cadence tail, else the last chord) is a
+        // target too, so the slots before it lead into it unless a cadence dominant already does.
+        if (lastStruct == 0xFF) return;
+        const uint8_t t = tailFirst < n ? tailFirst : static_cast<uint8_t>(n - 1);
+        if (t > lastStruct + 1 && !userAnchor[t - 1] && seq[t - 1].function != Function::Dominant) approachInto(t);
+    }
+
+    // Departure (Task 12): the chord right after a structural chord is chosen to LEAVE it smoothly: the diatonic chord
+    // (triad, or seventh when the structural chord is one) sharing the most pitch classes with it, a root motion of a
+    // fourth or fifth breaking ties. Measured motivation: leaving a structural chord was the roughest transition.
+    void departures() {
+        auto freeSlot = [&](int i) { return i >= 1 && i + 1 < n && !userAnchor[i] && !fixed[i] && !planned[i] && static_cast<uint8_t>(i) < tailFirst; };
+        for (uint8_t j = 0; j + 2 < n; ++j) {
+            if (!((anchors.structMask >> j) & 1u) || !userAnchor[j]) continue;
+            const uint8_t d = static_cast<uint8_t>(j + 1);
+            if (!freeSlot(d)) continue;
+            const Chord from = seq[j];
+            const uint16_t fm = chordToneMask(from);
+            const bool sev = kQDefSeventh(from.quality);
+            Chord best[2]; int bs[2] = {-1, -1};
+            for (uint8_t deg = 0; deg < 7; ++deg) {
+                const Chord c = makeDiatonic(key, deg, sev);
+                if (!validateChord(c) || c.rootPc == from.rootPc || !rootsDistinctAround(d, c.rootPc)) continue;
+                const uint8_t mv = static_cast<uint8_t>((c.rootPc + 12 - from.rootPc) % 12);
+                const int score = 3 * __builtin_popcount(fm & chordToneMask(c)) + (mv == 5 || mv == 7 ? 1 : 0);
+                if (score > bs[0]) { bs[1] = bs[0]; best[1] = best[0]; bs[0] = score; best[0] = c; }
+                else if (score > bs[1]) { bs[1] = score; best[1] = c; }
+            }
+            if (bs[0] < 0) continue;
+            const uint8_t m = bs[1] >= 0 && bs[1] >= bs[0] - 1 ? 2 : 1;                    // the runner-up only when nearly as smooth
+            seq[d] = best[rng2.below(m)];
+            planned[d] = true;
+        }
+    }
+    // Bridge (Task 12): a free slot between two determined neighbours (a departure and an approach, say) becomes the
+    // diatonic chord sharing the most pitch classes with both, so a three-slot gap is planned end to end.
+    void bridges() {
+        for (uint8_t i = 1; i + 1 < n; ++i) {
+            if (userAnchor[i] || fixed[i] || planned[i] || i >= tailFirst) continue;
+            const bool pl = planned[i - 1] || userAnchor[i - 1], nx = planned[i + 1] || userAnchor[i + 1];
+            if (!pl || !nx || !(planned[i - 1] || planned[i + 1])) continue;
+            const Chord a = seq[i - 1], b = seq[i + 1];
+            const bool sev = kQDefSeventh(a.quality) || kQDefSeventh(b.quality);
+            const uint16_t am = chordToneMask(a), bm = chordToneMask(b);
+            Chord best; int bs = -1;
+            for (uint8_t deg = 0; deg < 7; ++deg) {
+                const Chord c = makeDiatonic(key, deg, sev);
+                if (!validateChord(c) || c.rootPc == a.rootPc || c.rootPc == b.rootPc || !rootsDistinctAround(i, c.rootPc)) continue;
+                const uint16_t cm = chordToneMask(c);
+                const int score = 2 * (__builtin_popcount(am & cm) + __builtin_popcount(bm & cm));
+                if (score > bs) { bs = score; best = c; }
+            }
+            if (bs < 0) continue;
+            seq[i] = best;
+            planned[i] = true;
+        }
+    }
+    static bool kQDefSeventh(Quality q) {
+        return q == Quality::Maj7 || q == Quality::Dom7 || q == Quality::Min7 || q == Quality::HalfDim7 || q == Quality::Dim7 ||
+               q == Quality::MinMaj7 || q == Quality::Maj7Sharp5 || q == Quality::Dom7Sus4;
     }
 
     // Families (data-light but table-shaped: trigger condition -> replacement identity + role):
@@ -584,10 +662,12 @@ struct Gen {
     bool tonicMinor() const { return (scaleMask(key) >> ((key.tonic + 3) % 12)) & 1u; }
     void expand() {
         structuralGaps();
+        departures();
+        bridges();
         const uint8_t maxEach = n >= 8 ? 2 : 1;
         uint8_t appr = 0, pro = 0, sus = 0;
         for (uint8_t i = 1; i + 1 < n; ++i) {
-            if (userAnchor[i] || fixed[i] || i >= tailFirst) continue;
+            if (userAnchor[i] || fixed[i] || planned[i] || i >= tailFirst) continue;
             const Chord cur = seq[i], tgt = seq[i + 1];
             const bool plain = (cur.function == Function::Tonic || cur.function == Function::Predominant || cur.function == Function::Passing) &&
                                cur.ext == 0 && cur.bassPc == kNoBass;
@@ -637,7 +717,7 @@ struct Gen {
         uint8_t cand[kMaxPositions], m = 0;
         for (uint8_t s = 1; s + 3 < n; ++s) {                           // s+2 <= n-2: the last chord is kept
             bool ok = true;
-            for (uint8_t k = 0; k < 3 && ok; ++k) ok = !userAnchor[s + k] && !fixed[s + k] && (s + k) < tailFirst && seq[s + k].bassPc == kNoBass;
+            for (uint8_t k = 0; k < 3 && ok; ++k) ok = !userAnchor[s + k] && !fixed[s + k] && !planned[s + k] && (s + k) < tailFirst && seq[s + k].bassPc == kNoBass;
             if (ok) cand[m++] = s;
         }
         if (!m) return;

@@ -1336,6 +1336,75 @@ int main() {
           if (st == Status::Ok) for (int i = 1; i < 4; ++i) CHECK(out.progression.chords[i * 3 - 1].function == Function::Approach || out.progression.chords[i * 3 - 1].function == Function::TritoneSub); }
     }
 
+
+    // ---- Task 12: structural generation refinement (departures, weighted approaches, planned three-slot gaps, tail target)
+    {
+        Key kc; kc.tonic = 0; kc.scale = Scale::Major;
+        const Chord skA[4] = {makeChord(kc, 0, Quality::Major, 0, Function::Tonic), makeChord(kc, 7, Quality::Major, 0, Function::Dominant),
+                              makeChord(kc, 9, Quality::Minor, 0, Function::Tonic), makeChord(kc, 5, Quality::Major, 0, Function::Predominant)};
+        const Chord skB[3] = {skA[0], skA[2], skA[1]};
+        auto isAppr = [](const Chord& c) { return c.function == Function::Approach || c.function == Function::TritoneSub; };
+        long dep = 0, depShare = 0, depTotal = 0;
+        long mix[3][3] = {{0}}; long mixN[3] = {0};               // [influence None/Evans/Debussy][V7, dim7, tritone sub]
+        long bAppr = 0, bTotal = 0, tailAppr = 0, tailTotal = 0, bridgeSlots = 0;
+        const Influence infl[3] = {InfluenceNone, InfluenceEvans, InfluenceDebussy};
+        for (int ii = 0; ii < 3; ++ii) for (uint32_t seed = 1; seed <= 120; ++seed) for (uint8_t adv = 0; adv < 5; ++adv) {
+            GeneratorParams g; g.key = kc; g.length = 12; g.adventurousness = adv; g.seed = seed; g.vocabulary = VocabExpanded; g.influence = infl[ii];
+            for (int i = 0; i < 4; ++i) { const uint8_t col = static_cast<uint8_t>(i * 3); g.anchors.mask |= 1u << col; g.anchors.chord[col] = skA[i]; g.anchors.structMask |= 1u << col; }
+            Progression p; CHECK(generateProgression(g, p, nullptr) == Status::Ok);
+            Progression q; GeneratorParams g2 = g; CHECK(generateProgression(g2, q, nullptr) == Status::Ok && memcmp(&p, &q, sizeof p) == 0);
+            for (int i = 0; i < 4; ++i) CHECK(p.chords[i * 3].rootPc == skA[i].rootPc && p.chords[i * 3].quality == skA[i].quality);
+            for (uint8_t i = 1; i < 12; ++i) CHECK(p.chords[i].rootPc != p.chords[i - 1].rootPc);
+            for (int i = 1; i < 4; ++i) {
+                const Chord& a = p.chords[i * 3 - 1]; const uint8_t t = skA[i].rootPc;
+                CHECK(isAppr(a));                                                     // planing and the random families never overwrite it
+                ++mixN[ii];
+                if (a.function == Function::TritoneSub) ++mix[ii][2]; else if (a.quality == Quality::Dim7) ++mix[ii][1]; else { CHECK(a.rootPc == (t + 7) % 12); ++mix[ii][0]; }
+            }
+            if (ii == 0) for (int i = 0; i < 3; ++i) {                                // departure out of structural chords 0, 1, 2
+                const Chord& d = p.chords[i * 3 + 1]; ++dep; CHECK(d.rootPc != skA[i].rootPc);
+                if (isAppr(d)) continue;                                              // the slot became the ii of a ii-V approach instead
+                const uint16_t fm = chordToneMask(skA[i]), dm = chordToneMask(d);
+                depShare += __builtin_popcount(fm & dm) >= 1; ++depTotal;
+            }
+        }
+        printf("task12 departures: %ld of %ld share a pitch class with the structural chord\n", depShare, depTotal);
+        CHECK(depTotal > 0 && depShare * 100 >= depTotal * 90);
+        printf("task12 approach mix V7/dim7/tsub: None %ld/%ld/%ld Evans %ld/%ld/%ld Debussy %ld/%ld/%ld\n", mix[0][0], mix[0][1], mix[0][2], mix[1][0], mix[1][1], mix[1][2], mix[2][0], mix[2][1], mix[2][2]);
+        CHECK(mix[1][0] * 100 / mixN[1] > mix[2][0] * 100 / mixN[2] + 15);           // Evans leans on V7, Debussy away from it
+        CHECK(mix[2][2] * 100 / mixN[2] > mix[1][2] * 100 / mixN[1]);                // Debussy leans on the tritone substitute
+        // three-slot gaps (skeleton B, columns 0 / 4 / 8) and the tail target (slot 10 before the final chord)
+        for (int ii = 0; ii < 3; ++ii) for (uint32_t seed = 1; seed <= 120; ++seed) for (uint8_t adv = 0; adv < 5; ++adv) {
+            GeneratorParams g; g.key = kc; g.length = 12; g.adventurousness = adv; g.seed = seed; g.vocabulary = VocabExpanded; g.influence = infl[ii];
+            for (int i = 0; i < 3; ++i) { const uint8_t col = static_cast<uint8_t>(i * 4); g.anchors.mask |= 1u << col; g.anchors.chord[col] = skB[i]; g.anchors.structMask |= 1u << col; }
+            Progression p; CHECK(generateProgression(g, p, nullptr) == Status::Ok);
+            Progression q; GeneratorParams g2 = g; CHECK(generateProgression(g2, q, nullptr) == Status::Ok && memcmp(&p, &q, sizeof p) == 0);
+            for (uint8_t i = 1; i < 12; ++i) CHECK(p.chords[i].rootPc != p.chords[i - 1].rootPc);
+            for (int i = 1; i < 3; ++i) { ++bTotal; bAppr += isAppr(p.chords[i * 4 - 1]); }
+            // every free slot of a three-slot gap is planned (not Planing, not a random sustain/prolongation) when no influence is set
+            if (ii == 0) for (int i = 0; i < 2; ++i) for (int k = 1; k <= 3; ++k) {
+                const Function f = p.chords[i * 4 + k].function; ++bridgeSlots;
+                CHECK(f != Function::Sustain && f != Function::Prolongation && f != Function::Planing);
+            }
+            if (ii == 0) { ++tailTotal; const Function f = p.chords[10].function; tailAppr += isAppr(p.chords[10]) || f == Function::Dominant || f == Function::Prolongation; }
+        }
+        printf("task12 three-slot gaps: %ld of %ld approached; tail target: %ld of %ld slot-10 chords lead into the close (%ld planned slots checked)\n", bAppr, bTotal, tailAppr, tailTotal, bridgeSlots);
+        CHECK(bAppr == bTotal && tailAppr * 100 >= tailTotal * 90);
+        // user anchors inside a gap are respected and left alone
+        for (uint32_t seed = 1; seed <= 60; ++seed) {
+            GeneratorParams g; g.key = kc; g.length = 12; g.seed = seed; g.vocabulary = VocabExpanded; g.influence = InfluenceDebussy;
+            const Chord ua = makeChord(kc, 2, Quality::Min7, 0, Function::Predominant);
+            for (int i = 0; i < 4; ++i) { const uint8_t col = static_cast<uint8_t>(i * 3); g.anchors.mask |= 1u << col; g.anchors.chord[col] = skA[i]; g.anchors.structMask |= 1u << col; }
+            g.anchors.mask |= 1u << 4; g.anchors.chord[4] = ua;
+            Progression p; CHECK(generateProgression(g, p, nullptr) == Status::Ok);
+            CHECK(p.chords[4].rootPc == 2 && p.chords[4].quality == Quality::Min7);
+            for (int i = 0; i < 4; ++i) CHECK(p.chords[i * 3].rootPc == skA[i].rootPc);
+        }
+        // Diatonic and no structural chords: unchanged by the refinement (planned slots exist only around structural chords)
+        { GeneratorParams g; g.key = kc; g.length = 12; g.seed = 9; g.vocabulary = VocabExpanded; Progression a, b; GeneratorParams h = g; h.anchors.structMask = 0xFFF;
+          CHECK(generateProgression(g, a, nullptr) == Status::Ok && generateProgression(h, b, nullptr) == Status::Ok && memcmp(&a, &b, sizeof a) == 0); }
+    }
+
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -27,6 +27,9 @@ struct InfluenceProfile {
     int16_t wGuide;             // 3rd <-> 7th guide-tone continuity reward (0 = off)
     int16_t wPlane;             // overrides ScoreWeights::wPlane when non-zero
     int16_t wRootExt;           // overrides ScoreWeights::wRootExt when non-zero (cheaper rootless voicings)
+    // ---- structural approach choice (Task 12): multipliers on the base weights of the three approach kinds before a
+    // structural chord: [0] V7 of the target (enables ii-V), [1] leading-tone diminished seventh, [2] tritone substitute.
+    uint8_t approachMul[3];
 };
 
 const InfluenceProfile& influenceProfile(uint8_t influence);     // out of range => None
