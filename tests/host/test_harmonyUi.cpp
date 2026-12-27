@@ -436,7 +436,7 @@ int main()
     {
         const hc::Field& cf = hc::field(hc::kCadence);
         CHECK(hc::kGroups == 8 && hc::kFieldTotal == 24 && hc::kCadence == 21);
-        CHECK(strcmp(hc::group(7).title, "ENDING") == 0 && strcmp(cf.name, "Cadence") == 0 && cf.count == 7);
+        CHECK(strcmp(hc::group(7).title, "ENDING") == 0 && strcmp(cf.name, "Cadence") == 0 && cf.count == 10);
         CHECK(strcmp(cf.values[0], "Auto") == 0 && strcmp(cf.values[1], "Authentic") == 0 && strcmp(cf.values[6], "Soft") == 0);
         CHECK(hc::isEditable(hc::kCadence) && hc::isEditable(hc::kVocab) && hc::kVocab == 22 && hc::isEditable(hc::kInfluence) && hc::kInfluence == 23);
         { const hc::Field& nf = hc::field(hc::kInfluence);
@@ -447,26 +447,26 @@ int main()
           State back; harmonyModel::configFromSettings(sv, back); CHECK(back.value[hc::kInfluence] == 2);
           harmonyModel::resetToDefaults(); }
         { const hc::Field& vf = hc::field(hc::kVocab);
-          CHECK(strcmp(vf.name, "Vocab") == 0 && vf.count == 2 && strcmp(vf.values[0], "Diatonic") == 0 && strcmp(vf.values[1], "Expanded") == 0);
+          CHECK(strcmp(vf.name, "Vocab") == 0 && vf.count == 4 && strcmp(vf.values[0], "Diatonic") == 0 && strcmp(vf.values[1], "Expanded") == 0 && strcmp(vf.values[2], "Exp Light") == 0 && strcmp(vf.values[3], "Exp Rich") == 0);
           State v; CHECK(v.value[hc::kVocab] == 0 && harmonyModel::settingsFromConfig(v).vocabulary == 0);
-          v.focus = hc::kVocab; CHECK(changeValue(v, 1) && v.value[hc::kVocab] == 1 && !changeValue(v, 1));
+          v.focus = hc::kVocab; CHECK(changeValue(v, 1) && v.value[hc::kVocab] == 1 && changeValue(v, 1) && changeValue(v, 1) && v.value[hc::kVocab] == 3 && !changeValue(v, 1)); v.value[hc::kVocab] = 1;
           harmonyModel::Settings sv = harmonyModel::settingsFromConfig(v); CHECK(sv.vocabulary == 1 && harmonyModel::setSettings(sv));
           CHECK(harmonyModel::generate() == harmonyEngine::Status::Ok);
           State back; harmonyModel::configFromSettings(sv, back); CHECK(back.value[hc::kVocab] == 1);
           harmonyModel::resetToDefaults(); }
         State c; c.focus = hc::kCadence;
         CHECK(c.value[hc::kCadence] == 0);
-        for (uint8_t i = 1; i < 7; ++i) CHECK(changeValue(c, 1) && c.value[hc::kCadence] == i);
-        CHECK(!changeValue(c, 1) && c.value[hc::kCadence] == 6);
+        for (uint8_t i = 1; i < 10; ++i) CHECK(changeValue(c, 1) && c.value[hc::kCadence] == i);
+        CHECK(!changeValue(c, 1) && c.value[hc::kCadence] == 9);
         // every cadence reaches the engine as the matching ending; Auto leaves the choice to the generator
         harmonyModel::resetToDefaults();
-        for (uint8_t cad = 0; cad < 7; ++cad) {
+        for (uint8_t cad = 0; cad < 10; ++cad) {
             State cs; cs.value[hc::kLength] = 5; cs.value[hc::kAdventure] = 0; cs.value[hc::kCadence] = cad;
             harmonyModel::Settings st = harmonyModel::settingsFromConfig(cs);
             CHECK(st.cadence == cad);
             CHECK(harmonyModel::setSettings(st) && harmonyModel::generate() == harmonyEngine::Status::Ok);
         }
-        { harmonyModel::Settings bad = harmonyModel::getSettings(); bad.cadence = 8; CHECK(!harmonyModel::setSettings(bad)); }
+        { harmonyModel::Settings bad = harmonyModel::getSettings(); bad.cadence = 10; CHECK(!harmonyModel::setSettings(bad)); }
         // a different cadence changes the ending of the same progression start (level 1, fixed seed)
         State a; a.value[hc::kLength] = 5; a.value[hc::kAdventure] = 0; a.value[hc::kVariation] = 1;      // 6 chords
         char pen[7][24], last[7][24];
@@ -606,6 +606,22 @@ int main()
         { resetToDefaults(); State sc; sc.value[hc::kSource] = 7; setSettings(settingsFromConfig(sc)); CHECK(generate() == harmonyEngine::Status::Ok);
           const Settings before = getSettings(); CHECK(!expandGenerate());                // the 12-bar blues is already 12 long: refused, preset kept
           CHECK(getSettings().source == before.source && progressionLength() == 12); resetToDefaults(); }
+        // Task 17: Substitute chord (Shift + Regenerate chord)
+        { resetToDefaults(); State sc; sc.value[hc::kLength] = 7; setSettings(settingsFromConfig(sc)); CHECK(generate() == harmonyEngine::Status::Ok);
+          long ok = 0, tried = 0;
+          for (uint8_t col = 0; col < 8; ++col) for (int rep = 0; rep < 3; ++rep) {
+              char before[8][24]; for (int i = 0; i < 8; ++i) snprintf(before[i], sizeof before[i], "%s", chordLabel(static_cast<uint8_t>(i)));
+              const EditResult er = substituteChord(col); ++tried;
+              if (er == EditResult::Ok) { ++ok; CHECK(strcmp(chordLabel(col), before[col]) != 0); }
+              else CHECK(er == EditResult::NoAlternative);
+              CHECK(progressionLength() == 8);
+          }
+          printf("task17 substitute: %ld of %ld succeeded\n", ok, tried); CHECK(ok * 100 >= tried * 90);
+          // an anchored column is protected, and a preset refuses
+          State an = sc; an.anchor[2] = hc::kAnchorLock; setSettings(settingsFromConfig(an)); CHECK(substituteChord(2) == EditResult::Protected);
+          CHECK(substituteChord(20) == EditResult::NotGenerated);
+          resetToDefaults(); State ps; ps.value[hc::kSource] = 1; setSettings(settingsFromConfig(ps)); CHECK(generate() == harmonyEngine::Status::Ok && substituteChord(1) == EditResult::Preset);
+          resetToDefaults(); CHECK(substituteChord(0) == EditResult::NotGenerated); }
         // Task 10 fix: the influence reaches the voicing stage through the model (it was once reset before use)
         { long differ = 0;
           for (uint32_t seedStep = 0; seedStep < 12; ++seedStep) {

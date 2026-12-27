@@ -207,7 +207,7 @@ harmonyEngine::Status generate() {
     request.voicing.optimizeProgression = currentSettings.optimizeProgression;
     request.voicing.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic
                                                       : harmonyEngine::ScoreProfile::Musical;
-    request.voicing.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;   // Drop 2/3 personas + planing
+    request.voicing.extendedPersonas = currentSettings.vocabulary != harmonyEngine::VocabDiatonic;   // Drop 2/3 personas + planing
     request.voicing.voicingSeed = seed;      // personality + near-optimal variation follow the seed (new seed => new character)
     if (!currentSettings.source) {
         // Anchors: only positions inside the progression; a Lock without a captured chord counts as Auto.
@@ -282,7 +282,7 @@ harmonyEngine::Status revoice() {
     // New seed => new voicing character and near-optimal variation; the harmony is untouched.
     uint32_t vseed = usedSeed * 2654435761u + (revoices + 1u) * 40503u;
     if (vseed == 0) vseed = 1;
-    vp.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;
+    vp.extendedPersonas = currentSettings.vocabulary != harmonyEngine::VocabDiatonic;
     vp.influence = currentSettings.influence;
     vp.voicingSeed = vseed;
     // Exact-voicing locks: a column set to "Lock + voicing" keeps its notes, provided the chord there is still the one
@@ -346,7 +346,7 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     vp.high = currentSettings.high;
     vp.optimizeProgression = currentSettings.optimizeProgression;
     vp.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic : harmonyEngine::ScoreProfile::Musical;
-    vp.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;
+    vp.extendedPersonas = currentSettings.vocabulary != harmonyEngine::VocabDiatonic;
     vp.influence = currentSettings.influence;
     vp.voicingSeed = voicingSeedUsed;          // keep the progression's voicing character
     harmonyEngine::Result candidate;
@@ -368,6 +368,64 @@ uint8_t sectionEnd(uint8_t column) {
 EditResult regenerateChord(uint8_t column) {
     if (column >= harmonyEngine::kMaxPositions) return editResult = EditResult::NotGenerated;
     return regenerateRange(column, static_cast<uint8_t>(column + 1));
+}
+EditResult substituteChord(uint8_t column) {
+    initialize();
+    if (column >= harmonyEngine::kMaxPositions || !generated || progState != ProgressionState::Generated) return editResult = EditResult::NotGenerated;
+    if (generatedSettings.source != 0) return editResult = EditResult::Preset;
+    const harmonyEngine::Progression& pr = currentResult.progression;
+    if (column >= pr.length) return editResult = EditResult::NotGenerated;
+    if (currentSettings.anchor[column] != harmonyConfig::kAnchorAuto) return editResult = EditResult::Protected;
+    using harmonyEngine::Quality;
+    using harmonyEngine::Function;
+    const harmonyEngine::Chord cur = pr.chords[column];
+    const uint8_t prevRoot = column ? pr.chords[column - 1].rootPc : 0xFF;
+    const uint8_t nextRoot = column + 1 < pr.length ? pr.chords[column + 1].rootPc : (pr.length > 1 ? pr.chords[0].rootPc : 0xFF);
+    const bool dom = cur.quality == Quality::Dom7;
+    const bool maj = cur.quality == Quality::Major || cur.quality == Quality::Maj7;
+    const bool min = cur.quality == Quality::Minor || cur.quality == Quality::Min7;
+    const bool sev = cur.quality == Quality::Maj7 || cur.quality == Quality::Min7 || dom;
+    harmonyEngine::Chord cand[8]; uint8_t m = 0;
+    auto add = [&](uint8_t root, Quality q, Function f, bool moves) {
+        if (m >= 8) return;
+        if (moves && (root == prevRoot || root == nextRoot)) return;               // no repeated adjacent roots
+        if (root == cur.rootPc && q == cur.quality) return;
+        const harmonyEngine::Chord c = harmonyEngine::makeChord(pr.key, root, q, 0, f);
+        if (!harmonyEngine::validateChord(c)) return;
+        cand[m++] = c;
+    };
+    if (dom) add(static_cast<uint8_t>((cur.rootPc + 6) % 12), Quality::Dom7, Function::TritoneSub, true);             // tritone substitute
+    if (maj) add(static_cast<uint8_t>((cur.rootPc + 9) % 12), sev ? Quality::Min7 : Quality::Minor, Function::Tonic, true);   // relative minor
+    if (min) add(static_cast<uint8_t>((cur.rootPc + 3) % 12), sev ? Quality::Maj7 : Quality::Major, Function::Tonic, true);   // relative major
+    if (maj) add(cur.rootPc, sev ? Quality::Min7 : Quality::Minor, Function::Borrowed, false);                        // parallel minor
+    if (min) add(cur.rootPc, sev ? Quality::Maj7 : Quality::Major, Function::Borrowed, false);                        // parallel major
+    if (dom) add(cur.rootPc, Quality::Dom7Sus4, Function::Prolongation, false);
+    else if (maj || min) { add(cur.rootPc, Quality::Sus4, Function::Sustain, false); add(cur.rootPc, Quality::Sus2, Function::Sustain, false); }
+    if (cur.quality == Quality::Dom7Sus4) add(cur.rootPc, Quality::Dom7, Function::Dominant, false);                   // resolve a suspension
+    if (cur.quality == Quality::Sus2 || cur.quality == Quality::Sus4 || cur.quality == Quality::Quartal3 || cur.quality == Quality::Quartal4) {
+        add(cur.rootPc, Quality::Major, Function::Tonic, false); add(cur.rootPc, Quality::Minor, Function::Tonic, false);
+    }
+    if (cur.quality == Quality::HalfDim7) add(cur.rootPc, Quality::Min7, Function::Predominant, false);
+    if (cur.quality == Quality::Diminished) add(cur.rootPc, Quality::Minor, Function::Borrowed, false);
+    if (!m) return editResult = EditResult::NoAlternative;
+    harmonyEngine::Progression next = pr;
+    next.chords[column] = cand[edits % m];
+    harmonyEngine::VoicingParams vp;
+    vp.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
+    vp.low = currentSettings.low;
+    vp.high = currentSettings.high;
+    vp.optimizeProgression = currentSettings.optimizeProgression;
+    vp.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic : harmonyEngine::ScoreProfile::Musical;
+    vp.extendedPersonas = currentSettings.vocabulary != harmonyEngine::VocabDiatonic;
+    vp.influence = currentSettings.influence;
+    vp.voicingSeed = voicingSeedUsed;
+    harmonyEngine::Result candidate;
+    const harmonyEngine::Status st = harmonyEngine::revoice(next, vp, workspace(), candidate);
+    editStatus = st;
+    if (st != harmonyEngine::Status::Ok) return editResult = EditResult::Failed;     // no partial result: nothing changed
+    ++edits;
+    installEdited(candidate);
+    return editResult = EditResult::Ok;
 }
 EditResult regenerateSection(uint8_t column) {
     if (column >= harmonyEngine::kMaxPositions) return editResult = EditResult::NotGenerated;

@@ -50,6 +50,9 @@ harmonyEngine::Status lastRevoiceStatus();
 // never change. Generated source only. On any failure the progression on screen is untouched.
 enum class EditResult : uint8_t { Ok = 0, NotGenerated, Preset, Protected, NoAlternative, Failed };
 EditResult regenerateChord(uint8_t column);
+// Substitute (Task 17): replace the Auto chord at `column` with a related one (tritone substitute, relative major/minor,
+// parallel mode, suspended) and revoice. Repeated calls rotate through the candidates. Refused for anchored columns and presets.
+EditResult substituteChord(uint8_t column);
 EditResult regenerateSection(uint8_t column);
 EditResult lastEditResult();
 harmonyEngine::Status lastEditStatus();   // engine status behind EditResult::Failed

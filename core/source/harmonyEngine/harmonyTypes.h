@@ -124,7 +124,8 @@ struct Anchors {
 // None (default) leaves every stage unchanged. Independent of scale, vocabulary and adventurousness.
 enum Influence : uint8_t { InfluenceNone = 0, InfluenceEvans, InfluenceDebussy, kInfluenceCount };
 
-enum Vocabulary : uint8_t { VocabDiatonic = 0, VocabExpanded = 1, kVocabCount };
+// VocabExpandedLight / VocabExpandedRich (Task 17) are Expanded with fewer / more added chords (harmonic density).
+enum Vocabulary : uint8_t { VocabDiatonic = 0, VocabExpanded = 1, VocabExpandedLight = 2, VocabExpandedRich = 3, kVocabCount };
 
 struct GeneratorParams {
     Key key;
@@ -144,7 +145,12 @@ struct GeneratorParams {
 // Closing cadence kinds (GeneratorParams::ending). The meaning is per scale (see GenScale in harmonyProgression.cpp):
 // Authentic V-I (or the scale's strongest closing chord), Plagal IV-I, Modal (bVII-I, bII-i ... the scale's own
 // signature), Half (open on the dominant-side chord), Deceptive (V-vi style), Soft (a continuation, not a close).
-enum Ending : uint8_t { EndingAuthentic = 0, EndingPlagal, EndingModal, EndingHalf, EndingDeceptive, EndingSoft, kEndingCount };
+enum Ending : uint8_t { EndingAuthentic = 0, EndingPlagal, EndingModal, EndingHalf, EndingDeceptive, EndingSoft,
+                    // Task 17 cadence flavours: an authentic close whose penultimate chord is replaced (Expanded or not)
+                    EndingTritone,      // bII7 -> I
+                    EndingBackdoor,     // bVII7 -> I
+                    EndingMinorPlagal,  // iv -> I (borrowed minor subdominant)
+                    kEndingCount };
 constexpr uint8_t kEndingAuto = 0xFF;
 
 // Scoring profile. Classic = the Task 05 weights (kept for before/after comparison and the

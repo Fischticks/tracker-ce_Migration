@@ -16,8 +16,8 @@ const char* const kTxtVariation[] = {"New seed","Fixed seed"};
 const char* const kOptimization[] = {"Progression","Per chord"};
 const char* const kTxtScoring[] = {"Musical","Classic"};
 // Cadence 0 = Auto (the generator chooses); 1..6 = harmonyEngine::Ending 0..5 in this order (host-tested).
-const char* const kTxtCadence[] = {"Auto","Authentic","Plagal","Modal","Half","Deceptive","Soft"};
-const char* const kTxtVocab[] = {"Diatonic","Expanded"};
+const char* const kTxtCadence[] = {"Auto","Authentic","Plagal","Modal","Half","Deceptive","Soft","Tritone","Backdoor","Minor plagal"};
+const char* const kTxtVocab[] = {"Diatonic","Expanded","Exp Light","Exp Rich"};
 const char* const kTxtInfluence[] = {"None","Evans","Debussy"};
 const char* const kBlank[] = {""};
 const char* const kTxtLow[] = {"C2","G2","C3","E3"};

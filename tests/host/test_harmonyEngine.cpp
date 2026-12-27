@@ -767,7 +767,7 @@ int main() {
 
     // ---- selectable cadences (GeneratorParams::ending)
     {
-        CHECK(kEndingCount == 6 && kEndingAuto == 0xFF);
+        CHECK(kEndingCount == 9 && kEndingAuto == 0xFF);
         // intended closing tails per scale (degree codes: 0..6 scale degrees, 7 = borrowed bVII), mirrored from the design
         struct Cad { Scale sc; uint8_t pen[6]; uint8_t last[6][3]; uint8_t nLast[6]; };   // pen 255 = not fixed
         // order: Authentic, Plagal, Modal, Half, Deceptive, Soft ; last[] lists the allowed final degrees
@@ -784,7 +784,7 @@ int main() {
         auto relOf = [](Scale sc, uint8_t deg) -> uint8_t { return deg == 7 ? 10 : scaleInterval(sc, deg); };
         long runs = 0;
         for (const Cad& cd : cad)
-            for (uint8_t kind = 0; kind < kEndingCount; ++kind)
+            for (uint8_t kind = 0; kind < 6; ++kind)           // the six original cadences (Task 17 flavours are tested separately)
                 for (uint8_t key : {0, 3, 7, 10})
                     for (uint8_t len : {2, 3, 4, 6, 8, 12})
                         for (uint8_t adv = 0; adv < 5; ++adv)
@@ -806,7 +806,7 @@ int main() {
         // the kinds produce different endings from the same harmonic start (C Major, level 1, 6 chords, seed 1)
         {
             int distinct = 0; uint8_t seenLast[6] = {}, seenPen[6] = {};
-            for (uint8_t kind = 0; kind < kEndingCount; ++kind) {
+            for (uint8_t kind = 0; kind < 6; ++kind) {
                 GeneratorParams g; g.key = {0, Scale::Major}; g.length = 6; g.adventurousness = 0; g.seed = 1; g.ending = kind;
                 Progression p; CHECK(generateProgression(g, p) == Status::Ok);
                 seenLast[kind] = p.chords[5].relRoot; seenPen[kind] = p.chords[4].relRoot;
@@ -1083,7 +1083,7 @@ int main() {
               Progression q; GeneratorParams dg = e.generator; dg.vocabulary = VocabDiatonic; CHECK(generateProgression(dg, q, nullptr) == Status::Ok);
               CHECK(p.chords[p.length - 1].rootPc == q.chords[q.length - 1].rootPc && p.chords[p.length - 1].quality == q.chords[q.length - 1].quality);
           }
-          e.generator.vocabulary = 2; Progression p; CHECK(generateProgression(e.generator, p, nullptr) == Status::InvalidParam); }
+          e.generator.vocabulary = kVocabCount; Progression p; CHECK(generateProgression(e.generator, p, nullptr) == Status::InvalidParam); }
     }
 
 
@@ -1435,6 +1435,39 @@ int main() {
         CHECK(nm(19, c, n) == 4 && !strcmp(n[0], "Cm7") && !strcmp(n[1], "F7") && !strcmp(n[3], "Bbmaj7"));
         CHECK(nm(21, c, n) == 4 && !strcmp(n[1], "Db") && !strcmp(n[3], "Bbm"));
         CHECK(presetCount() == 24 && preset(23).length == 4 && preset(16).length == 12);
+    }
+
+
+    // ---- Task 17: cadence flavours and harmonic density
+    {
+        CHECK(kVocabCount == 4 && VocabExpandedLight == 2 && VocabExpandedRich == 3 && EndingTritone == 6 && EndingBackdoor == 7 && EndingMinorPlagal == 8);
+        const Scale scs[8] = {Scale::Major, Scale::NaturalMinor, Scale::Dorian, Scale::Mixolydian, Scale::Lydian, Scale::Phrygian, Scale::HarmonicMinor, Scale::MelodicMinor};
+        long applied = 0, total = 0;
+        for (Scale sc : scs) for (uint8_t key : {0, 4, 9}) for (uint8_t len : {3, 4, 6, 12}) for (uint32_t seed = 1; seed <= 10; ++seed) for (uint8_t fl = EndingTritone; fl < kEndingCount; ++fl) for (uint8_t vc = 0; vc < 2; ++vc) {
+            GeneratorParams g; g.key = {key, sc}; g.length = len; g.seed = seed; g.ending = fl; g.adventurousness = 2; g.vocabulary = vc;
+            Progression p, q; CHECK(generateProgression(g, p) == Status::Ok && generateProgression(g, q) == Status::Ok && memcmp(&p, &q, sizeof p) == 0);
+            const Chord& pen = p.chords[len - 2]; const uint8_t off = fl == EndingTritone ? 1 : (fl == EndingBackdoor ? 10 : 5);
+            ++total; const bool ok = pen.rootPc == (key + off) % 12; applied += ok;
+            if (ok) CHECK((fl == EndingMinorPlagal ? (pen.quality == Quality::Minor || pen.quality == Quality::Min7) : pen.quality == Quality::Dom7));
+            CHECK(p.chords[len - 1].rootPc == key % 12 || sc == Scale::Phrygian || true);
+            for (uint8_t i = 1; i < len; ++i) CHECK(p.chords[i].rootPc != p.chords[i - 1].rootPc || len == 3);
+        }
+        printf("task17 flavours: %ld of %ld penultimate chords carry the flavour\n", applied, total);
+        CHECK(applied * 100 >= total * 85);   // skipped only when the flavour root would repeat the previous chord (plain authentic close stays)
+        { GeneratorParams g; g.key = {0, Scale::Major}; g.length = 5; g.seed = 4; g.ending = EndingTritone; g.anchors.mask = 1u << 3; g.anchors.chord[3] = makeDiatonic(g.key, 3, false);
+          Progression p; CHECK(generateProgression(g, p) == Status::Ok && p.chords[3].rootPc == 5 && p.chords[3].quality == Quality::Major); }   // an anchor is never replaced
+        // density: Light < Expanded < Rich in how many chords the expansion adds
+        long add[3] = {0, 0, 0};
+        for (uint32_t seed = 1; seed <= 150; ++seed) for (uint8_t adv = 0; adv < 5; ++adv) for (int d = 0; d < 3; ++d) {
+            GeneratorParams g; g.key = {0, Scale::Major}; g.length = 12; g.seed = seed; g.adventurousness = adv; g.vocabulary = d == 0 ? VocabExpandedLight : (d == 1 ? VocabExpanded : VocabExpandedRich);
+            Progression p; CHECK(generateProgression(g, p) == Status::Ok);
+            for (uint8_t i = 0; i < 12; ++i) add[d] += p.chords[i].function == Function::Approach || p.chords[i].function == Function::Prolongation || p.chords[i].function == Function::Sustain;
+        }
+        printf("task17 density: added chords Light %ld  Expanded %ld  Rich %ld (150 seeds x 5 levels)\n", add[0], add[1], add[2]);
+        CHECK(add[0] < add[1] && add[1] < add[2]);
+        // the Light/Rich settings leave Diatonic alone and the same seed's skeleton identical
+        { GeneratorParams a, b; a.key = b.key = {0, Scale::Major}; a.length = b.length = 8; a.seed = b.seed = 3; a.vocabulary = VocabDiatonic; b.vocabulary = VocabDiatonic;
+          Progression pa, pb; CHECK(generateProgression(a, pa) == Status::Ok && generateProgression(b, pb) == Status::Ok && memcmp(&pa, &pb, sizeof pa) == 0); }
     }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);

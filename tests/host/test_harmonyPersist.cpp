@@ -102,7 +102,7 @@ static hm::Settings randomSettings(Rng& r, hm::Settings s) {
         case 4: s.length = static_cast<uint8_t>(1 + r.below(12)); break;
         case 5: s.source = r.below(4) == 0 ? static_cast<uint8_t>(1 + r.below(he::presetCount())) : 0; if (s.source) s.length = he::preset(static_cast<uint8_t>(s.source - 1)).length; break;
         case 6: s.fixedSeed = r.below(2) != 0; s.optimizeProgression = r.below(4) != 0; s.scoring = static_cast<uint8_t>(r.below(2)); break;
-        case 7: s.cadence = static_cast<uint8_t>(r.below(7)); s.vocabulary = static_cast<uint8_t>(r.below(2)); s.influence = static_cast<uint8_t>(r.below(3)); break;
+        case 7: s.cadence = static_cast<uint8_t>(r.below(10)); s.vocabulary = static_cast<uint8_t>(r.below(4)); s.influence = static_cast<uint8_t>(r.below(3)); break;
         case 8: s.low = lows[r.below(4)]; s.high = highs[r.below(3)]; break;
         default: break;
     }
@@ -215,7 +215,7 @@ int main() {
         CHECK(he::presetCount() == 24);          // a new preset must be added to kPresetIndexById and to this list
         CHECK(hp::presetId(0) == 0);
         for (int p = 0; p < 24; ++p) { CHECK(hp::presetId(static_cast<uint8_t>(p + 1)) == p + 1); CHECK(strcmp(he::preset(static_cast<uint8_t>(p)).name, presets[p]) == 0); }
-        CHECK(he::kEndingCount == 6);
+        CHECK(he::kEndingCount == 9 && he::kVocabCount == 4);
         CHECK(he::Ending::EndingAuthentic == 0 && he::Ending::EndingPlagal == 1 && he::Ending::EndingModal == 2 && he::Ending::EndingHalf == 3 && he::Ending::EndingDeceptive == 4 && he::Ending::EndingSoft == 5);
         // constraint kinds in the file, independent of Config option numbers
         { resetModel("kinds"); hm::PersistentState st; hm::exportState(st);

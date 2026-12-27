@@ -71,3 +71,9 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
 ## Task 16 addendum: preset families
 - `kPresetIndexById` grows from 15 to 24 entries (ids 16..24 = engine presets 15..23), identity-mapped and frozen. Same rule
   as Task 14: older firmware reads a larger preset byte as Unsupported and preserves the file.
+
+## Task 17 addendum: density levels and cadence flavours
+- Vocabulary byte: ids 2 (Expanded Light) and 3 (Expanded Rich) are now valid (kVocabCount 4); ids >= 4 stay Unsupported.
+  Older firmware reads 2/3 as Unsupported and preserves the file.
+- Cadence byte (= Ending + 1): ids 7..9 (Tritone, Backdoor, Minor plagal) are now valid (kEndingCount 9). No record layout change.
+- Substitute chord edits the generated progression only; nothing new is stored.

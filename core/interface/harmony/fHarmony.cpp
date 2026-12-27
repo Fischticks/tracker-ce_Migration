@@ -225,7 +225,10 @@ void cHarmony::onFunction(uint8_t button)
             }
             else if (button == 4)
             {
-                harmonyModel::regenerateChord(cfg.column); // new harmony for the selected chord only; the rest is untouched
+                if (buttons->isButtonPressed(interfaceButtonShift))
+                    harmonyModel::substituteChord(cfg.column); // Shift + Regenerate chord: a related chord (tritone / relative / parallel / sus)
+                else
+                    harmonyModel::regenerateChord(cfg.column); // new harmony for the selected chord only; the rest is untouched
                 showScreen();
             }
             else if (button == 5)
@@ -257,7 +260,10 @@ void cHarmony::onFunction(uint8_t button)
             }
             else if (button == 6)
             {
-                harmonyModel::regenerateChord(cfg.column);
+                if (buttons->isButtonPressed(interfaceButtonShift))
+                    harmonyModel::substituteChord(cfg.column);
+                else
+                    harmonyModel::regenerateChord(cfg.column);
                 showScreen();
             }
             break;

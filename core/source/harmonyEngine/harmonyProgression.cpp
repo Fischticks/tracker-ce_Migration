@@ -175,10 +175,14 @@ struct Gen {
     uint8_t n = 0;
     uint8_t endKind = EndHalf;
     uint8_t forcedEnd = 0xFF;           // GeneratorParams::ending (0xFF = automatic)
+    uint8_t flavour = 0xFF;             // Task 17 cadence flavour (EndingTritone ...), applied after decorate()
+    uint8_t dens = 100;                 // Expanded density (percent): Light 50, Expanded 100, Rich 160
     uint8_t tailFirst = 0xFF;           // first position of a forced cadence tail (kept as written)
     uint8_t useCount[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // how often each degree (7 = bVII) is already in the progression
 
-    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), rng2(p.seed ^ 0xA5C3E1B7u), vocab(p.vocabulary), influence(p.influence), anchors(p.anchors), forcedEnd(p.ending) {
+    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), rng2(p.seed ^ 0xA5C3E1B7u), vocab(p.vocabulary), influence(p.influence), anchors(p.anchors), forcedEnd(p.ending >= kEndKinds && p.ending != 0xFF ? static_cast<uint8_t>(EndAuth) : p.ending) {
+        if (p.ending >= kEndKinds && p.ending != 0xFF) flavour = p.ending;
+        dens = p.vocabulary == VocabExpandedLight ? 50 : (p.vocabulary == VocabExpandedRich ? 160 : 100);
         n = target;
         for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = planned[i] = false; }
     }
@@ -582,6 +586,24 @@ struct Gen {
             }
         }
     }
+    static bool kQDefSeventh(Quality q) {
+        return q == Quality::Maj7 || q == Quality::Dom7 || q == Quality::Min7 || q == Quality::HalfDim7 || q == Quality::Dim7 ||
+               q == Quality::MinMaj7 || q == Quality::Maj7Sharp5 || q == Quality::Dom7Sus4;
+    }
+    // Cadence flavour (Task 17): the penultimate chord of an authentic close is replaced; skipped when it is an anchor or
+    // the closing chord is not the tonic, or the root would repeat a neighbour (the plain authentic close stays).
+    void flavourEnding() {
+        if (flavour == 0xFF || n < 2) return;
+        const uint8_t i = static_cast<uint8_t>(n - 2);
+        if (userAnchor[i] || fixed[i] || planned[i] || seq[n - 1].rootPc != key.tonic) return;
+        const uint8_t off = flavour == EndingTritone ? 1 : (flavour == EndingBackdoor ? 10 : 5);
+        const uint8_t r = static_cast<uint8_t>((key.tonic + off) % 12);
+        if (!rootsDistinctAround(i, r)) return;
+        const bool seventh = kQDefSeventh(seq[i].quality);
+        if (flavour == EndingMinorPlagal) seq[i] = makeChord(key, r, seventh ? Quality::Min7 : Quality::Minor, 0, Function::Borrowed);
+        else seq[i] = makeChord(key, r, Quality::Dom7, 0, flavour == EndingTritone ? Function::TritoneSub : Function::Borrowed);
+        planned[i] = true;
+    }
     void structuralGaps() {
         uint8_t lastStruct = 0xFF;
         for (uint8_t j = 1; j < n; ++j) {
@@ -646,10 +668,6 @@ struct Gen {
             planned[i] = true;
         }
     }
-    static bool kQDefSeventh(Quality q) {
-        return q == Quality::Maj7 || q == Quality::Dom7 || q == Quality::Min7 || q == Quality::HalfDim7 || q == Quality::Dim7 ||
-               q == Quality::MinMaj7 || q == Quality::Maj7Sharp5 || q == Quality::Dom7Sus4;
-    }
 
     // Families (data-light but table-shaped: trigger condition -> replacement identity + role):
     //   Approach     ii (or iiø) of a dominant target; leading-tone diminished seventh below a triad/seventh target
@@ -664,14 +682,15 @@ struct Gen {
         structuralGaps();
         departures();
         bridges();
-        const uint8_t maxEach = n >= 8 ? 2 : 1;
+        const uint8_t maxEach = static_cast<uint8_t>(dens < 100 ? 1 : (n >= 8 ? 2 : 1) + (dens > 100 ? 1 : 0));
+        auto pct = [&](uint32_t x) { const uint32_t v = x * dens / 100; return v > 95 ? 95u : v; };
         uint8_t appr = 0, pro = 0, sus = 0;
         for (uint8_t i = 1; i + 1 < n; ++i) {
             if (userAnchor[i] || fixed[i] || planned[i] || i >= tailFirst) continue;
             const Chord cur = seq[i], tgt = seq[i + 1];
             const bool plain = (cur.function == Function::Tonic || cur.function == Function::Predominant || cur.function == Function::Passing) &&
                                cur.ext == 0 && cur.bassPc == kNoBass;
-            if (plain && appr < maxEach && rng2.chance(static_cast<uint32_t>(24 + 4 * adv + ip().approachBonus))) {
+            if (plain && appr < maxEach && rng2.chance(pct(static_cast<uint32_t>(24 + 4 * adv + ip().approachBonus)))) {
                 const bool tgtDominant = tgt.function == Function::Dominant && tgt.scaleDegree == 4 &&
                                          (tgt.quality == Quality::Dom7 || tgt.quality == Quality::Major);
                 if (tgtDominant) {
@@ -690,13 +709,13 @@ struct Gen {
             }
             if (cur.function == Function::Dominant && cur.ext == 0 && cur.bassPc == kNoBass &&
                 (cur.quality == Quality::Dom7 || cur.quality == Quality::Major) && pro < maxEach &&
-                rng2.chance(static_cast<uint32_t>(30 + 3 * adv))) {
+                rng2.chance(pct(static_cast<uint32_t>(30 + 3 * adv)))) {
                 seq[i] = makeChord(key, cur.rootPc, Quality::Dom7Sus4, 0, Function::Prolongation);
                 ++pro; continue;
             }
             if (plain && sus < maxEach && (cur.quality == Quality::Major || cur.quality == Quality::Minor ||
                                            cur.quality == Quality::Maj7 || cur.quality == Quality::Min7) &&
-                rng2.chance(static_cast<uint32_t>(22 + 3 * adv))) {
+                rng2.chance(pct(static_cast<uint32_t>(22 + 3 * adv)))) {
                 static const Quality opts[4] = {Quality::Sus2, Quality::Sus4, Quality::Quartal3, Quality::Quartal4};
                 Chord cand[4];
                 uint8_t m = 0;
@@ -848,8 +867,9 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
     g.skeleton();
     g.elaborate();
     g.decorate();
-    if (g.vocab == VocabExpanded) g.expand();
-    if (g.vocab == VocabExpanded && g.influence != InfluenceNone) g.planing();
+    g.flavourEnding();
+    if (g.vocab != VocabDiatonic) g.expand();
+    if (g.vocab != VocabDiatonic && g.influence != InfluenceNone) g.planing();
     if (g.influence != InfluenceNone) g.colour();
     g.planBass();
     Progression r;
