@@ -45,6 +45,7 @@ class cHarmony : public ModuleBase
     void selectMode(harmonyPad::Mode mode);
     void applyConfigSettings();
     void newProgression();
+    void newProgressionOrClear();
 
     // ---- display ----
     void showScreen();

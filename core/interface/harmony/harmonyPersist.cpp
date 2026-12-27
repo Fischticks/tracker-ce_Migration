@@ -95,6 +95,12 @@ bool putConstraints(Writer& w, const Settings& s) {
         else if (opt == harmonyConfig::kAnchorLock) { kind = kKindLockChord; }
         else if (opt == harmonyConfig::kAnchorLockVoicing) { kind = kKindLockVoicing; }
         else if (opt == harmonyConfig::kAnchorStructural) { kind = kKindStructural; }
+        else if (harmonyConfig::isStructuralOption(opt)) {                 // structural degree anchor: arg = 1 + (degree * 2 + seventh)
+            uint8_t degree, flags;
+            if (!harmonyConfig::anchorStep(opt, degree, flags)) return false;
+            kind = kKindStructural;
+            arg = static_cast<uint8_t>(1 + degree * 2 + ((flags & harmonyEngine::kStepSeventh) ? 1 : 0));
+        }
         else {
             uint8_t degree, flags;
             if (!harmonyConfig::anchorStep(opt, degree, flags)) return false;
@@ -113,7 +119,10 @@ bool getConstraints(Reader& r, Settings& s) {      // false: not representable
             case kKindAuto: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorAuto; break;
             case kKindLockChord: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorLock; break;
             case kKindLockVoicing: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorLockVoicing; break;
-            case kKindStructural: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorStructural; break;
+            case kKindStructural:
+                if (arg > 14) return false;
+                s.anchor[i] = arg ? static_cast<uint8_t>(harmonyConfig::kAnchorStructDegree + arg - 1) : harmonyConfig::kAnchorStructural;
+                break;
             case kKindDegree: {
                 const uint8_t degree = arg & 7, seventh = (arg >> 3) & 1;
                 if ((arg & ~0x0F) != 0 || degree > 6) return false;

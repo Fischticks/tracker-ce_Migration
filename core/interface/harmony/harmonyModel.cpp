@@ -169,6 +169,14 @@ void newProgression() {
     }
     initializeProgression();
 }
+void clearAnchors() {
+    initialize();
+    for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i) {
+        lockedValid[i] = lockedNotesValid[i] = false;
+        currentSettings.anchor[i] = harmonyConfig::kAnchorAuto;
+    }
+    settingsDirty = true;
+}
 void initializeProgression() {
     initialize();
     resetRuntime();
@@ -209,7 +217,6 @@ harmonyEngine::Status generate() {
             if (harmonyConfig::capturesChord(opt)) {
                 if (!lockedValid[i]) continue;
                 c = lockedChord[i];
-                if (harmonyConfig::isStructuralOption(opt)) request.generator.anchors.structMask = static_cast<uint16_t>(request.generator.anchors.structMask | (1u << i));
                 if (opt == harmonyConfig::kAnchorLockVoicing && lockedNotesValid[i]) {
                     request.voicing.pinMask = static_cast<uint16_t>(request.voicing.pinMask | (1u << i));
                     for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) request.voicing.pinNotes[i][v] = lockedNotes[i][v];
@@ -219,6 +226,7 @@ harmonyEngine::Status generate() {
                 if (!harmonyConfig::anchorStep(opt, degree, flags)) continue;
                 c = harmonyEngine::chordForStep(request.generator.key, degree, flags);
             }
+            if (harmonyConfig::isStructuralOption(opt)) request.generator.anchors.structMask = static_cast<uint16_t>(request.generator.anchors.structMask | (1u << i));
             request.generator.anchors.mask = static_cast<uint16_t>(request.generator.anchors.mask | (1u << i));
             request.generator.anchors.chord[i] = c;
         }
@@ -327,7 +335,7 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     gp.vocabulary = currentSettings.vocabulary;
     gp.influence = currentSettings.influence;
     for (uint8_t i = 0; i < len; ++i)
-        if (currentSettings.anchor[i] == harmonyConfig::kAnchorStructural) gp.anchors.structMask = static_cast<uint16_t>(gp.anchors.structMask | (1u << i));
+        if (harmonyConfig::isStructuralOption(currentSettings.anchor[i])) gp.anchors.structMask = static_cast<uint16_t>(gp.anchors.structMask | (1u << i));
     gp.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     uint32_t seed = usedSeed * 2246822519u + (edits + 1u) * 3266489917u;
     if (seed == 0) seed = 1;

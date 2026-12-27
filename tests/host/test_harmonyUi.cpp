@@ -527,7 +527,9 @@ int main()
         CHECK(hc::isLockOption(hc::kAnchorLock) && hc::isLockOption(hc::kAnchorLockVoicing) && !hc::isLockOption(hc::kAnchorAuto) && !hc::isLockOption(hc::kAnchorFirstDegree));
         uint8_t dg, fl; CHECK(!hc::anchorStep(hc::kAnchorLockVoicing, dg, fl) && hc::anchorStep(hc::kAnchorFirstDegree, dg, fl) && dg == 0 && fl == 0);
         CHECK(hc::anchorStep(hc::kAnchorStructural - 1, dg, fl) && dg == 6 && (fl & harmonyEngine::kStepSeventh));
-        CHECK(hc::kAnchorOptions == 18 && hc::kAnchorStructural == 17 && !hc::anchorStep(hc::kAnchorStructural, dg, fl) && hc::isStructuralOption(hc::kAnchorStructural));
+        CHECK(hc::kAnchorOptions == 32 && hc::kAnchorStructDegree == 18 && hc::anchorStep(18, dg, fl) && dg == 0 && !(fl & harmonyEngine::kStepSeventh) && hc::anchorStep(31, dg, fl) && dg == 6 && (fl & harmonyEngine::kStepSeventh));
+        for (uint8_t o = 18; o < 32; ++o) CHECK(hc::isStructuralOption(o) && !hc::capturesChord(o) && !hc::isLockOption(o));
+        CHECK(hc::kAnchorOptions == 32 && hc::kAnchorStructural == 17 && !hc::anchorStep(hc::kAnchorStructural, dg, fl) && hc::isStructuralOption(hc::kAnchorStructural));
         CHECK(!hc::isLockOption(hc::kAnchorStructural) && hc::capturesChord(hc::kAnchorStructural) && hc::capturesChord(hc::kAnchorLock) && !hc::capturesChord(hc::kAnchorAuto));
         // Task 11: Structural option and four-chord expansion
         { resetToDefaults();
@@ -548,6 +550,33 @@ int main()
           PersistentState ps; exportState(ps);
           resetToDefaults(); CHECK(importState(ps)); PersistentState ps2; exportState(ps2);
           CHECK(getSettings().anchor[3] == hc::kAnchorStructural && strcmp(chordLabel(3), before[1]) == 0);
+          resetToDefaults(); }
+        // Task 13: structural degree anchors and Clear anchors
+        { resetToDefaults();
+          State sc; sc.value[hc::kLength] = 7; sc.value[hc::kVocab] = 1;           // 8 chords, Expanded
+          sc.anchor[0] = hc::kAnchorStructDegree;                                  // I
+          sc.anchor[3] = static_cast<uint8_t>(hc::kAnchorStructDegree + 2 * 5 + 1);// vi7
+          sc.anchor[6] = static_cast<uint8_t>(hc::kAnchorStructDegree + 2 * 3);    // IV
+          setSettings(settingsFromConfig(sc));
+          CHECK(chordFieldLabel(3)[0] == '#' && chordFieldLabel(3)[1] != 0);
+          for (uint32_t k = 0; k < 20; ++k) {
+              CHECK(generate() == harmonyEngine::Status::Ok);
+              CHECK(chordFieldLabel(3)[0] == '#');
+              State plain = sc; plain.anchor[3] = static_cast<uint8_t>(hc::kAnchorFirstDegree + 2 * 5 + 1);
+              CHECK(strcmp(chordFieldLabel(3) + 1, [&]{ static char b[24]; setSettings(settingsFromConfig(plain)); snprintf(b, sizeof b, "%s", chordFieldLabel(3) + 1); setSettings(settingsFromConfig(sc)); return b; }()) == 0);
+          }
+          // persistence round trip keeps structural degree anchors
+          PersistentState ps; exportState(ps); resetToDefaults(); CHECK(importState(ps));
+          CHECK(getSettings().anchor[0] == hc::kAnchorStructDegree && getSettings().anchor[3] == hc::kAnchorStructDegree + 11 && getSettings().anchor[6] == hc::kAnchorStructDegree + 6);
+          // Clear anchors: positions return to Auto, the progression and the other settings stay
+          char lab[8][24]; const uint8_t len = progressionLength(); for (uint8_t i = 0; i < len; ++i) snprintf(lab[i], sizeof lab[i], "%s", chordLabel(i));
+          const uint8_t keyBefore = getSettings().key;
+          clearAnchors();
+          for (uint8_t i = 0; i < 12; ++i) CHECK(getSettings().anchor[i] == hc::kAnchorAuto);
+          CHECK(progressionLength() == len && getSettings().key == keyBefore && getSettings().vocabulary == 1);
+          for (uint8_t i = 0; i < len; ++i) CHECK(strcmp(chordLabel(i), lab[i]) == 0);
+          CHECK(chordFieldLabel(3)[0] != '#' && chordFieldLabel(3)[0] != '*');
+          CHECK(generate() == harmonyEngine::Status::Ok);
           resetToDefaults(); }
         // Shift + Generate: all-or-nothing expansion to 12 columns
         { resetToDefaults(); CHECK(!expandGenerate());                                  // nothing generated: refused, nothing changed

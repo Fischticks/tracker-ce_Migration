@@ -56,3 +56,9 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
 - Constraint kind 4 = Structural (arg must be 0), appended to the frozen kind list; Config option 17. The chord it keeps is
   stored in the existing LK (locks) record exactly like a Lock; the kind is what makes it structural. Files from earlier
   firmware never contain kind 4; older firmware reading kind 4 reports the file Unsupported and preserves it untouched.
+
+## Task 13 addendum: structural degree anchors
+- Constraint kind 4 now accepts arg 1..14 = a structural **degree** anchor, arg = 1 + (degree * 2 + seventh); arg 0 stays the
+  captured Structural chord. Config options 18..31 (kAnchorOptions is now 32). A degree structural anchor stores no chord in the
+  LK record (the chord follows from key + degree). Arg > 14 makes the file Unsupported. Files from Task 11/12 firmware (arg 0 only)
+  load unchanged; older firmware reading arg != 0 reports Unsupported and preserves the file.

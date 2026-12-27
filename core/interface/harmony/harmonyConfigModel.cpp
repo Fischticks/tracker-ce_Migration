@@ -48,9 +48,10 @@ bool isEditable(uint8_t i) {
     const Field& f = field(i); return f.special == Special::None && f.count > 1;
 }
 bool anchorStep(uint8_t option, uint8_t& degree, uint8_t& flags) {
-    if (option < kAnchorFirstDegree || option >= kAnchorStructural) return false;
-    degree = static_cast<uint8_t>((option - kAnchorFirstDegree) / 2);
-    flags = static_cast<uint8_t>(((option - kAnchorFirstDegree) & 1 ? harmonyEngine::kStepSeventh : 0) |
+    if (option < kAnchorFirstDegree || option == kAnchorStructural || option >= kAnchorOptions) return false;
+    const uint8_t idx = static_cast<uint8_t>(option >= kAnchorStructDegree ? option - kAnchorStructDegree : option - kAnchorFirstDegree);
+    degree = static_cast<uint8_t>(idx / 2);
+    flags = static_cast<uint8_t>((idx & 1 ? harmonyEngine::kStepSeventh : 0) |
                                  (degree == 4 ? harmonyEngine::kStepDominant : 0));
     return true;
 }

@@ -59,6 +59,9 @@ uint8_t sectionEnd(uint8_t column);       // one past the last position of that 
 // New Progression: a fresh start. Removes the progression, every anchor and lock, and resets the seed counter, so the
 // next Generate is reproducible. Key, scale, length, range and the other settings are kept. Leaves the Initialized state.
 void newProgression();
+// Clear anchors (Task 13): every position becomes Auto and every lock/structural capture is dropped, but the generated
+// progression, its voicing and the other settings are kept (a later Generate is then unconstrained).
+void clearAnchors();
 void clearProgression();       // Empty: removes all chords/notes; settings are kept
 void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
 // Lock the chord currently generated at `column` as that column's anchor: root, quality, extensions and a planned

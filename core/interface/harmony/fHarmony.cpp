@@ -132,6 +132,24 @@ void cHarmony::newProgression()
     showScreen();
 }
 
+void cHarmony::newProgressionOrClear()
+{
+    // Shift + New Progression: clear every anchor (Lock, Lock + voicing, degree, Structural) but keep the progression.
+    if (buttons->isButtonPressed(interfaceButtonShift))
+    {
+        for (uint8_t i = 0; i < harmonyConfig::kColumns; ++i)
+            cfg.anchor[i] = harmonyConfig::kAnchorAuto;
+        harmonyModel::clearAnchors();
+        harmonyModel::setSettings(harmonyModel::settingsFromConfig(cfg));
+        refreshConfigFields();
+        showScreen();
+    }
+    else
+    {
+        newProgression();
+    }
+}
+
 void cHarmony::applyConfigSettings()
 {
     // Choosing "Lock" on the Chord field captures the chord currently generated at the selected position (with its
@@ -199,7 +217,7 @@ void cHarmony::onFunction(uint8_t button)
                 generateOrExpand(); // Shift + Generate: the progression becomes the structural skeleton of a 12-chord one
             }
             else if (button == 2)
-                newProgression();
+                newProgressionOrClear();
             else if (button == 3)
             {
                 harmonyModel::revoice(); // same chords, new voicing; a failure keeps the previous voicing
@@ -232,7 +250,7 @@ void cHarmony::onFunction(uint8_t button)
                 refreshInfoLine();
             }
             else if (button == 4)
-                newProgression();
+                newProgressionOrClear();
             else if (button == 5)
             {
                 generateOrExpand();
