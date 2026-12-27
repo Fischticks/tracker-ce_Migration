@@ -291,7 +291,7 @@ int main() {
 
 
     // ---- presets: harmony fixed by the table, voicing by the engine
-    { CHECK(presetCount() == 7);
+    { CHECK(presetCount() == 15);
       Key c{0, Scale::Major};
       auto names = [&](uint8_t idx, Key k, char out[12][24]) {
           Progression p; CHECK(buildPreset(idx, k, p) == Status::Ok);
@@ -1403,6 +1403,30 @@ int main() {
         // Diatonic and no structural chords: unchanged by the refinement (planned slots exist only around structural chords)
         { GeneratorParams g; g.key = kc; g.length = 12; g.seed = 9; g.vocabulary = VocabExpanded; Progression a, b; GeneratorParams h = g; h.anchors.structMask = 0xFFF;
           CHECK(generateProgression(g, a, nullptr) == Status::Ok && generateProgression(h, b, nullptr) == Status::Ok && memcmp(&a, &b, sizeof a) == 0); }
+    }
+
+
+    // ---- Task 14: new preset starting points
+    {
+        Key c{0, Scale::Major};
+        auto nm = [&](uint8_t idx, Key k, char out[12][24]) { Progression p; CHECK(buildPreset(idx, k, p) == Status::Ok); for (uint8_t i = 0; i < p.length; ++i) chordName(p.chords[i], k, out[i], 24); return p.length; };
+        char n[12][24];
+        CHECK(nm(7, c, n) == 4 && !strcmp(n[0], "Dm7") && !strcmp(n[1], "G7") && !strcmp(n[2], "Cmaj7") && !strcmp(n[3], "Am7"));
+        CHECK(nm(8, c, n) == 4 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Am7") && !strcmp(n[2], "Dm7") && !strcmp(n[3], "G7"));
+        CHECK(nm(9, c, n) == 4 && !strcmp(n[0], "C") && !strcmp(n[1], "Bb") && !strcmp(n[2], "F") && !strcmp(n[3], "C"));
+        CHECK(nm(10, c, n) == 4 && !strcmp(n[0], "Cm") && !strcmp(n[1], "Ab") && !strcmp(n[2], "Eb") && !strcmp(n[3], "Bb"));
+        // chromatic presets are written relative to the tonic, so they transpose
+        Key d{2, Scale::Major}; nm(9, d, n); CHECK(!strcmp(n[0], "D") && !strcmp(n[1], "C") && !strcmp(n[2], "G"));
+        for (uint8_t i = 7; i < presetCount(); ++i) {
+            CHECK(strlen(preset(i).name) <= 13);
+            for (uint8_t t = 0; t < 12; ++t) for (int sc = 0; sc < 2; ++sc) {
+                Progression p; CHECK(buildPreset(i, {t, static_cast<Scale>(sc)}, p) == Status::Ok);
+                for (uint8_t k = 0; k < p.length; ++k) { CHECK(validateChord(p.chords[k])); if (k) CHECK(p.chords[k].rootPc != p.chords[k - 1].rootPc); }
+            }
+        }
+        CHECK(nm(11, c, n) == 4 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Bbmaj7") && !strcmp(n[2], "Abmaj7"));
+        { Progression p; CHECK(buildPreset(12, c, p) == Status::Ok && p.chords[0].quality == Quality::Quartal4 && p.chords[3].rootPc == 3); }
+        { Progression p; CHECK(buildPreset(13, c, p) == Status::Ok && p.chords[0].quality == Quality::Sus2 && p.chords[2].quality == Quality::Dom7Sus4); }
     }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);

@@ -80,7 +80,7 @@ template <class F> static void forAll(F&& f) {
                 snprintf(id, sizeof(id), "anchor1 k%u s%u seed%u", key, scale, seed);
                 f(id, q, false, 0);
             }
-            for (uint8_t p = 0; p < presetCount(); ++p) {
+            for (uint8_t p = 0; p < 7; ++p) {                      // the 7 baseline presets: later presets (Task 14) are outside the frozen baseline
                 Request r; r.generator.key = {key, static_cast<Scale>(scale)}; r.voicing.voicingSeed = 7;
                 snprintf(id, sizeof(id), "preset%u k%u s%u", p, key, scale);
                 f(id, r, true, p);

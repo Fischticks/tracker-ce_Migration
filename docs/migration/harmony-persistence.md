@@ -62,3 +62,8 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
   captured Structural chord. Config options 18..31 (kAnchorOptions is now 32). A degree structural anchor stores no chord in the
   LK record (the chord follows from key + degree). Arg > 14 makes the file Unsupported. Files from Task 11/12 firmware (arg 0 only)
   load unchanged; older firmware reading arg != 0 reports Unsupported and preserves the file.
+
+## Task 14 addendum: new presets
+- `kPresetIndexById` grows from 7 to 15 entries (ids 8..15 = engine presets 7..14), identity-mapped and frozen. Files that
+  select a new preset are written with the same preset byte; older firmware (7 presets) reads src > 7 as Unsupported and
+  preserves the file. No record layout change. Presets contain no stored chords; they are rebuilt from the table.

@@ -284,8 +284,9 @@ int main()
         t.focus = hc::kLength;
         CHECK(changeValue(t, 4));                                   // editing Length leaves the preset
         CHECK(t.value[hc::kSource] == 0 && hc::lengthValue(t) == 7);
-        t.focus = hc::kSource; changeValue(t, 100);                 // 12-bar blues
-        CHECK(hc::lengthValue(t) == 12);
+        t.focus = hc::kSource; changeValue(t, 100);                 // the last preset (Octatonic m3, 4 chords)
+        CHECK(t.value[hc::kSource] == harmonyEngine::presetCount() && hc::lengthValue(t) == 4);
+        t.value[hc::kSource] = 7; CHECK(hc::lengthValue(t) == 12);   // 12-bar blues
     }
 
     // --- Task: presets, Clear and Initialize ---------------------------------------------------------

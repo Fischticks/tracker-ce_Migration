@@ -4,7 +4,9 @@
 namespace harmonyEngine {
 
 namespace {
-constexpr uint8_t S = kStepSeventh, D = kStepDominant, X = kStepDom7;
+constexpr uint8_t S = kStepSeventh, D = kStepDominant, X = kStepDom7, C = kStepChromatic | kStepQuality, Q = kStepQuality;
+constexpr Quality M7 = Quality::Maj7, m7 = Quality::Min7, Mj = Quality::Major, Mn = Quality::Minor, S2 = Quality::Sus2, S4 = Quality::Sus4,
+                  DS = Quality::Dom7Sus4, Q3 = Quality::Quartal3, Q4 = Quality::Quartal4, D7 = Quality::Dom7;
 const Preset kPresets[] = {
     {"I-V-vi-IV", "Pop I-V-vi-IV", 4, {{0, 0}, {4, D}, {5, 0}, {3, 0}}},
     {"vi-IV-I-V", "Pop vi-IV-I-V", 4, {{5, 0}, {3, 0}, {0, 0}, {4, D}}},
@@ -14,11 +16,31 @@ const Preset kPresets[] = {
     {"I-IV-vi-V", "Variation I-IV-vi-V", 4, {{0, 0}, {3, 0}, {5, 0}, {4, D}}},
     {"12-bar blues", "12-bar blues", 12,
      {{0, X}, {0, X}, {0, X}, {0, X}, {3, X}, {3, X}, {0, X}, {0, X}, {4, X}, {3, X}, {0, X}, {4, X}}},
+    // Task 14 starting points. Appended only: preset indices (and their persistence ids) are frozen.
+    {"ii-V-I-vi", "Jazz ii7-V7-Imaj7-vi7", 4, {{1, S}, {4, static_cast<uint8_t>(S | D)}, {0, S}, {5, S}}},
+    {"Turnaround", "Turnaround Imaj7-vi7-ii7-V7", 4, {{0, S}, {5, S}, {1, S}, {4, static_cast<uint8_t>(S | D)}}},
+    {"Mixolydian", "Mixolydian I-bVII-IV-I", 4, {{0, 0}, {10, C, Mj}, {3, 0}, {0, 0}}},
+    {"Aeolian", "Aeolian i-bVI-bIII-bVII", 4, {{0, C, Mn}, {8, C, Mj}, {3, C, Mj}, {10, C, Mj}}},
+    {"Debussy Maj7", "Debussy-inspired Imaj7-bVIImaj7-bVImaj7-V7sus4", 4, {{0, C, M7}, {10, C, M7}, {8, C, M7}, {7, C, DS}}},
+    {"Quartal 4ths", "Quartal stacks on the cycle of fourths", 4, {{0, C, Q4}, {5, C, Q4}, {10, C, Q4}, {3, C, Q4}}},
+    {"Sus Drift", "Suspended drift Isus2-IVsus4-V7sus4-Isus4", 4, {{0, C, S2}, {5, C, S4}, {7, C, DS}, {0, C, S4}}},
+    {"Octatonic m3", "Bartok-inspired minor-third octatonic alternation", 4, {{0, C, Mn}, {3, C, Mj}, {6, C, Mn}, {9, C, Mj}}},
 };
 constexpr uint8_t kCount = sizeof(kPresets) / sizeof(kPresets[0]);
 }
 
 Chord chordForStep(const Key& key, uint8_t degree, uint8_t flags) {
+    return chordForStepQ(key, degree, flags, Quality::Major);
+}
+
+Chord chordForStepQ(const Key& key, uint8_t degree, uint8_t flags, Quality quality) {
+    if (flags & kStepChromatic) {                    // an explicit chord on a chromatic root (borrowed / modal / non-functional)
+        const uint8_t root = static_cast<uint8_t>((key.tonic + degree) % 12);
+        return makeChord(key, root, quality, 0, Function::Borrowed);
+    }
+    if (flags & kStepQuality) {
+        return makeChord(key, scaleDegreeRoot(key, degree), quality, 0, functionOfDegree(degree));
+    }
     const bool seventh = (flags & kStepSeventh) != 0;
     Chord c = makeDiatonic(key, degree, seventh);
     if (flags & kStepDom7) {
@@ -42,7 +64,7 @@ Status buildPreset(uint8_t index, const Key& key, Progression& out) {
     r.length = p.length;
     r.usedMask = static_cast<uint16_t>((1u << p.length) - 1u);
     for (uint8_t i = 0; i < p.length; ++i) {
-        r.chords[i] = chordForStep(key, p.steps[i].degree, p.steps[i].flags);
+        r.chords[i] = chordForStepQ(key, p.steps[i].degree, p.steps[i].flags, p.steps[i].quality);
     }
     out = r;
     return Status::Ok;
