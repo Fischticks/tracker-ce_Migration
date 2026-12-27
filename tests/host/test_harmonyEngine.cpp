@@ -291,7 +291,7 @@ int main() {
 
 
     // ---- presets: harmony fixed by the table, voicing by the engine
-    { CHECK(presetCount() == 15);
+    { CHECK(presetCount() == 24);
       Key c{0, Scale::Major};
       auto names = [&](uint8_t idx, Key k, char out[12][24]) {
           Progression p; CHECK(buildPreset(idx, k, p) == Status::Ok);
@@ -1421,12 +1421,20 @@ int main() {
             CHECK(strlen(preset(i).name) <= 13);
             for (uint8_t t = 0; t < 12; ++t) for (int sc = 0; sc < 2; ++sc) {
                 Progression p; CHECK(buildPreset(i, {t, static_cast<Scale>(sc)}, p) == Status::Ok);
-                for (uint8_t k = 0; k < p.length; ++k) { CHECK(validateChord(p.chords[k])); if (k) CHECK(p.chords[k].rootPc != p.chords[k - 1].rootPc); }
+                for (uint8_t k = 0; k < p.length; ++k) { CHECK(validateChord(p.chords[k])); if (k && i != 16) CHECK(p.chords[k].rootPc != p.chords[k - 1].rootPc); }   // the minor blues repeats chords by design
             }
         }
         CHECK(nm(11, c, n) == 4 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Bbmaj7") && !strcmp(n[2], "Abmaj7"));
         { Progression p; CHECK(buildPreset(12, c, p) == Status::Ok && p.chords[0].quality == Quality::Quartal4 && p.chords[3].rootPc == 3); }
         { Progression p; CHECK(buildPreset(13, c, p) == Status::Ok && p.chords[0].quality == Quality::Sus2 && p.chords[2].quality == Quality::Dom7Sus4); }
+        // Task 16 families
+        CHECK(nm(15, c, n) == 8 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Am7") && !strcmp(n[2], "Dm7") && !strcmp(n[3], "G7") && !strcmp(n[4], "Em7") && !strcmp(n[5], "A7") && !strcmp(n[7], "G7"));
+        CHECK(nm(16, c, n) == 12 && !strcmp(n[0], "Cm7") && !strcmp(n[4], "Fm7") && !strcmp(n[8], "Ab7") && !strcmp(n[9], "G7") && !strcmp(n[11], "G7"));
+        CHECK(nm(17, c, n) == 5 && !strcmp(n[0], "Em7") && !strcmp(n[1], "A7") && !strcmp(n[4], "Cmaj7"));
+        CHECK(nm(18, c, n) == 5 && !strcmp(n[0], "Cmaj7") && !strcmp(n[1], "Eb7") && !strcmp(n[2], "Abmaj7") && !strcmp(n[3], "B7") && !strcmp(n[4], "Emaj7"));
+        CHECK(nm(19, c, n) == 4 && !strcmp(n[0], "Cm7") && !strcmp(n[1], "F7") && !strcmp(n[3], "Bbmaj7"));
+        CHECK(nm(21, c, n) == 4 && !strcmp(n[1], "Db") && !strcmp(n[3], "Bbm"));
+        CHECK(presetCount() == 24 && preset(23).length == 4 && preset(16).length == 12);
     }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);

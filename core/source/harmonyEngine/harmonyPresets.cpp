@@ -25,6 +25,18 @@ const Preset kPresets[] = {
     {"Quartal 4ths", "Quartal stacks on the cycle of fourths", 4, {{0, C, Q4}, {5, C, Q4}, {10, C, Q4}, {3, C, Q4}}},
     {"Sus Drift", "Suspended drift Isus2-IVsus4-V7sus4-Isus4", 4, {{0, C, S2}, {5, C, S4}, {7, C, DS}, {0, C, S4}}},
     {"Octatonic m3", "Bartok-inspired minor-third octatonic alternation", 4, {{0, C, Mn}, {3, C, Mj}, {6, C, Mn}, {9, C, Mj}}},
+    // Task 16: jazz + blues, modal + quartal families (tonic-relative where chromatic)
+    {"Rhythm A", "Rhythm-changes A section I-vi-ii-V-iii-VI7-ii-V", 8,
+     {{0, S}, {5, S}, {1, S}, {4, static_cast<uint8_t>(S | D)}, {2, S}, {9, C, D7}, {1, S}, {4, static_cast<uint8_t>(S | D)}}},
+    {"Minor blues", "12-bar minor blues i7-iv7-bVI7-V7", 12,
+     {{0, C, m7}, {0, C, m7}, {0, C, m7}, {0, C, m7}, {5, C, m7}, {5, C, m7}, {0, C, m7}, {0, C, m7}, {8, C, D7}, {7, C, D7}, {0, C, m7}, {7, C, D7}}},
+    {"Fifths cycle", "Cycle of fifths iii7-VI7-ii7-V7-Imaj7", 5, {{2, S}, {9, C, D7}, {1, S}, {4, static_cast<uint8_t>(S | D)}, {0, S}}},
+    {"Coltrane", "Coltrane-style major-third cycle", 5, {{0, C, M7}, {3, C, D7}, {8, C, M7}, {11, C, D7}, {4, C, M7}}},
+    {"Dorian vamp", "Dorian vamp i7-IV7-i7-bVIImaj7", 4, {{0, C, m7}, {5, C, D7}, {0, C, m7}, {10, C, M7}}},
+    {"Lydian", "Lydian lift Imaj7-II-Imaj7-V", 4, {{0, C, M7}, {2, C, Mj}, {0, C, M7}, {7, C, Mj}}},
+    {"Phrygian", "Phrygian i-bII-i-bvii", 4, {{0, C, Mn}, {1, C, Mj}, {0, C, Mn}, {10, C, Mn}}},
+    {"Quartal Vamp", "Quartal vamp on I, bIII, IV", 4, {{0, C, Q4}, {3, C, Q3}, {5, C, Q4}, {3, C, Q3}}},
+    {"Sus Lift", "Suspended lift Isus2-bVIIsus2-IVsus4-Isus2", 4, {{0, C, S2}, {10, C, S2}, {5, C, S4}, {0, C, S2}}},
 };
 constexpr uint8_t kCount = sizeof(kPresets) / sizeof(kPresets[0]);
 }

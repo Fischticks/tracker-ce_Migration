@@ -67,3 +67,7 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
 - `kPresetIndexById` grows from 7 to 15 entries (ids 8..15 = engine presets 7..14), identity-mapped and frozen. Files that
   select a new preset are written with the same preset byte; older firmware (7 presets) reads src > 7 as Unsupported and
   preserves the file. No record layout change. Presets contain no stored chords; they are rebuilt from the table.
+
+## Task 16 addendum: preset families
+- `kPresetIndexById` grows from 15 to 24 entries (ids 16..24 = engine presets 15..23), identity-mapped and frozen. Same rule
+  as Task 14: older firmware reads a larger preset byte as Unsupported and preserves the file.

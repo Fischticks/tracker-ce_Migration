@@ -28,7 +28,7 @@ constexpr Scale kScaleById[] = { Scale::Major, Scale::NaturalMinor, Scale::Doria
                                  Scale::Phrygian, Scale::HarmonicMinor, Scale::MelodicMinor };
 static_assert(sizeof(kScaleById) / sizeof(kScaleById[0]) == static_cast<size_t>(Scale::kCount), "list new Scale values in kScaleById");
 // Presets: id n (1-based) = engine preset index kPresetIndexById[n - 1]. Id 0 = the Generated source.
-constexpr uint8_t kPresetIndexById[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
+constexpr uint8_t kPresetIndexById[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 };
 // Cadence ids are Settings::cadence itself (0 Auto, 1.. = harmonyEngine::Ending + 1); scoring ids 0 Musical, 1 Classic.
 static_assert(harmonyEngine::kEndingCount == 6, "new Ending values need a persistence review");
 static_assert(static_cast<uint8_t>(harmonyEngine::ScoreProfile::Musical) == 0 && static_cast<uint8_t>(harmonyEngine::ScoreProfile::Classic) == 1, "scoring ids");

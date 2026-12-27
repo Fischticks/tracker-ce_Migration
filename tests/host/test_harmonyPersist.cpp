@@ -210,10 +210,11 @@ int main() {
         for (int sc = 0; sc < 8; ++sc) { CHECK(hp::scaleId(static_cast<uint8_t>(sc)) == sc); for (int d = 0; d < 7; ++d) CHECK(he::scaleInterval(static_cast<he::Scale>(sc), static_cast<uint8_t>(d)) == scales[sc][d]); }
         CHECK(hp::scaleId(8) == 0xFF && hp::scaleId(200) == 0xFF);
         const char* presets[] = {"I-V-vi-IV", "vi-IV-I-V", "I-vi-IV-V", "I-IV-V", "ii-V-I", "I-IV-vi-V", "12-bar blues",
-                                "ii-V-I-vi", "Turnaround", "Mixolydian", "Aeolian", "Debussy Maj7", "Quartal 4ths", "Sus Drift", "Octatonic m3"};
-        CHECK(he::presetCount() == 15);          // a new preset must be added to kPresetIndexById and to this list
+                                "ii-V-I-vi", "Turnaround", "Mixolydian", "Aeolian", "Debussy Maj7", "Quartal 4ths", "Sus Drift", "Octatonic m3",
+                                "Rhythm A", "Minor blues", "Fifths cycle", "Coltrane", "Dorian vamp", "Lydian", "Phrygian", "Quartal Vamp", "Sus Lift"};
+        CHECK(he::presetCount() == 24);          // a new preset must be added to kPresetIndexById and to this list
         CHECK(hp::presetId(0) == 0);
-        for (int p = 0; p < 15; ++p) { CHECK(hp::presetId(static_cast<uint8_t>(p + 1)) == p + 1); CHECK(strcmp(he::preset(static_cast<uint8_t>(p)).name, presets[p]) == 0); }
+        for (int p = 0; p < 24; ++p) { CHECK(hp::presetId(static_cast<uint8_t>(p + 1)) == p + 1); CHECK(strcmp(he::preset(static_cast<uint8_t>(p)).name, presets[p]) == 0); }
         CHECK(he::kEndingCount == 6);
         CHECK(he::Ending::EndingAuthentic == 0 && he::Ending::EndingPlagal == 1 && he::Ending::EndingModal == 2 && he::Ending::EndingHalf == 3 && he::Ending::EndingDeceptive == 4 && he::Ending::EndingSoft == 5);
         // constraint kinds in the file, independent of Config option numbers
