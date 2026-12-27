@@ -196,6 +196,7 @@ harmonyEngine::Status generate() {
     request.voicing.optimizeProgression = currentSettings.optimizeProgression;
     request.voicing.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic
                                                       : harmonyEngine::ScoreProfile::Musical;
+    request.voicing.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;   // Drop 2/3 personas + planing
     request.voicing.voicingSeed = seed;      // personality + near-optimal variation follow the seed (new seed => new character)
     if (!currentSettings.source) {
         // Anchors: only positions inside the progression; a Lock without a captured chord counts as Auto.
@@ -269,6 +270,7 @@ harmonyEngine::Status revoice() {
     // New seed => new voicing character and near-optimal variation; the harmony is untouched.
     uint32_t vseed = usedSeed * 2654435761u + (revoices + 1u) * 40503u;
     if (vseed == 0) vseed = 1;
+    vp.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;
     vp.voicingSeed = vseed;
     // Exact-voicing locks: a column set to "Lock + voicing" keeps its notes, provided the chord there is still the one
     // that was locked (otherwise the pin would no longer describe this chord).
@@ -328,6 +330,7 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     vp.high = currentSettings.high;
     vp.optimizeProgression = currentSettings.optimizeProgression;
     vp.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic : harmonyEngine::ScoreProfile::Musical;
+    vp.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;
     vp.voicingSeed = voicingSeedUsed;          // keep the progression's voicing character
     harmonyEngine::Result candidate;
     const harmonyEngine::Status st = harmonyEngine::regenerate(currentResult, freeMask, gp, vp, workspace(), candidate);

@@ -1085,6 +1085,100 @@ int main() {
           e.generator.vocabulary = 2; Progression p; CHECK(generateProgression(e.generator, p, nullptr) == Status::InvalidParam); }
     }
 
+
+    // ---- Task 09: voicing development (Drop 2 / Drop 3 personas, quartal stack preservation, planing)
+    {
+        auto drop2 = [](const uint8_t* c) { return c[3] - c[1] <= 11 && c[2] < c[0] + 12 && c[0] + 12 < c[3]; };
+        auto drop3 = [](const uint8_t* c) { return c[3] - c[1] <= 11 && c[1] < c[0] + 12 && c[0] + 12 < c[2]; };
+        Key kc; kc.tonic = 0; kc.scale = Scale::Major;
+        // 1. Drop 2 / Drop 3 on seventh-chord progressions: forced persona is matched far more often than Balanced is
+        long n = 0, d2 = 0, d3 = 0, b2 = 0, b3 = 0, okAll = 0, tried = 0;
+        for (uint32_t seed = 1; seed <= 80; ++seed) {
+            Progression p; p.key = kc; p.length = 6; p.usedMask = 0x3F;
+            const uint8_t roots[6] = {0, 9, 2, 7, 4, 5};
+            const Quality qs[6] = {Quality::Maj7, Quality::Min7, Quality::Min7, Quality::Dom7, Quality::Min7, Quality::Maj7};
+            for (int i = 0; i < 6; ++i) p.chords[i] = makeChord(kc, roots[(i + seed) % 6], qs[(i + seed) % 6], 0, Function::Tonic);
+            for (int i = 1; i < 6; ++i) if (p.chords[i].rootPc == p.chords[i - 1].rootPc) p.chords[i].rootPc = static_cast<uint8_t>((p.chords[i].rootPc + 1) % 12);
+            for (uint8_t sp : {static_cast<uint8_t>(Spacing::Balanced), static_cast<uint8_t>(Spacing::Drop2), static_cast<uint8_t>(Spacing::Drop3)}) {
+                VoicingParams vp; vp.spacing = sp; vp.extendedPersonas = true; Result r; ++tried;
+                if (voiceProgression(p, vp, ws, r) != Status::Ok) continue;
+                ++okAll; CHECK(checkVoicing(r, vp));
+                for (int i = 0; i < 6; ++i) {
+                    const uint8_t* nn = r.voicing[i].notes; ++n;
+                    if (sp == 5) d2 += drop2(nn); else if (sp == 6) d3 += drop3(nn); else { b2 += drop2(nn); b3 += drop3(nn); }
+                }
+            }
+        }
+        CHECK(okAll == tried);
+        const long per = n / 3;
+        printf("drop personas: Drop2 shape %ld/%ld (Balanced %ld), Drop3 shape %ld/%ld (Balanced %ld)\n", d2, per, b2, d3, per, b3);
+        CHECK(d2 * 100 >= per * 60 && d3 * 100 >= per * 60 && d2 > b2 * 2 && d3 > b3 * 2);
+        // 2. persona draw: legacy never yields a Drop persona; extended does, near 16 % each
+        { long c2 = 0, c3 = 0, e2 = 0, e3 = 0;
+          for (uint32_t s2 = 1; s2 <= 3000; ++s2) {
+              VoicingParams a; a.voicingSeed = s2; VoicingParams b = a; b.extendedPersonas = true;
+              const Persona pa = personaFor(a), pb = personaFor(b);
+              c2 += pa.spacing == Spacing::Drop2; c3 += pa.spacing == Spacing::Drop3;
+              e2 += pb.spacing == Spacing::Drop2; e3 += pb.spacing == Spacing::Drop3;
+          }
+          CHECK(c2 == 0 && c3 == 0 && e2 > 3000 * 12 / 100 && e2 < 3000 * 20 / 100 && e3 > 3000 * 12 / 100 && e3 < 3000 * 20 / 100); }
+        // 3. quartal stack preservation: Quartal4 is a stack of fourths whenever the range allows it, in every key
+        { long q4 = 0, q4stack = 0, q3 = 0, q3two = 0;
+          for (uint8_t root = 0; root < 12; ++root) {
+              Progression p; p.key = kc; p.length = 2; p.usedMask = 3;
+              p.chords[0] = makeChord(kc, root, Quality::Quartal4, 0, Function::Sustain);
+              p.chords[1] = makeChord(kc, static_cast<uint8_t>((root + 2) % 12), Quality::Quartal3, 0, Function::Sustain);
+              VoicingParams vp; Result r;
+              CHECK(voiceProgression(p, vp, ws, r) == Status::Ok && checkVoicing(r, vp));
+              const uint8_t* a = r.voicing[0].notes; const uint8_t* b = r.voicing[1].notes;
+              ++q4; q4stack += (a[1] - a[0] == 5 && a[2] - a[1] == 5 && a[3] - a[2] == 5);
+              ++q3; q3two += ((b[1] - b[0] == 5) + (b[2] - b[1] == 5) + (b[3] - b[2] == 5)) >= 2;
+          }
+          printf("quartal stacks: Quartal4 pure %ld/%ld, Quartal3 with >=2 fourths %ld/%ld\n", q4stack, q4, q3two, q3);
+          CHECK(q4stack >= q4 * 3 / 4 && q3two >= q3 * 3 / 4); }
+        // 4. planing: consecutive chords of a planable quality keep one shape; without the reward they do not always
+        { long planed = 0, planedOff = 0, total = 0;
+          for (uint8_t start = 0; start < 12; ++start) {
+              Progression p; p.key = kc; p.length = 4; p.usedMask = 0xF;
+              const uint8_t step[4] = {0, 2, 4, 5};
+              for (int i = 0; i < 4; ++i) p.chords[i] = makeChord(kc, static_cast<uint8_t>((start + step[i]) % 12), Quality::Quartal4, 0, Function::Sustain);
+              for (int off = 0; off < 2; ++off) {
+                  VoicingParams vp; if (off) vp.weights.wPlane = 0; Result r;
+                  CHECK(voiceProgression(p, vp, ws, r) == Status::Ok && checkVoicing(r, vp));
+                  for (int i = 1; i < 4; ++i) {
+                      const uint8_t* a = r.voicing[i - 1].notes; const uint8_t* b = r.voicing[i].notes;
+                      const int d = b[0] - a[0];
+                      const bool par = d != 0 && b[1] - a[1] == d && b[2] - a[2] == d && b[3] - a[3] == d;
+                      if (off) planedOff += par; else { planed += par; ++total; }
+                  }
+              }
+          }
+          printf("planing: %ld/%ld transitions parallel (reward off: %ld)\n", planed, total, planedOff);
+          CHECK(planed >= total * 3 / 4 && planed >= planedOff); }
+        // 5. general planing (extended personas) keeps shape between same-quality seventh chords, never breaks constraints
+        { Progression p; p.key = kc; p.length = 4; p.usedMask = 0xF;
+          const uint8_t rt[4] = {0, 2, 4, 5};
+          for (int i = 0; i < 4; ++i) p.chords[i] = makeChord(kc, rt[i], Quality::Maj7, 0, Function::Tonic);
+          VoicingParams vp; vp.extendedPersonas = true; Result r; CHECK(voiceProgression(p, vp, ws, r) == Status::Ok && checkVoicing(r, vp));
+          int par = 0;
+          for (int i = 1; i < 4; ++i) { const uint8_t* a = r.voicing[i - 1].notes; const uint8_t* b = r.voicing[i].notes; const int d = b[0] - a[0];
+              par += d != 0 && b[1] - a[1] == d && b[2] - a[2] == d && b[3] - a[3] == d; }
+          CHECK(par >= 2); }
+        // 6. Expanded progressions voice under every persona; pins and slash basses still hold
+        { long ok = 0, tot = 0;
+          for (uint32_t seed = 1; seed <= 60; ++seed) for (uint8_t sp = 0; sp < static_cast<uint8_t>(Spacing::kCount); ++sp) {
+              Request e = mk(static_cast<uint8_t>(seed % 12), Scale::Major, 8, 3, seed); e.generator.vocabulary = VocabExpanded;
+              e.voicing.extendedPersonas = true; e.voicing.spacing = sp; e.voicing.voicingSeed = seed;
+              Result r; ++tot; if (generate(e, ws, r) == Status::Ok) { ++ok; CHECK(checkVoicing(r, e.voicing)); }
+          }
+          CHECK(ok == tot);
+          Request e = mk(0, Scale::Major, 8, 3, 5); e.generator.vocabulary = VocabExpanded; e.voicing.extendedPersonas = true;
+          Result base; CHECK(generate(e, ws, base) == Status::Ok);
+          VoicingParams vp = e.voicing; vp.pinMask = 1u << 3; for (int v = 0; v < 4; ++v) vp.pinNotes[3][v] = base.voicing[3].notes[v];
+          Result r2; CHECK(voiceProgression(base.progression, vp, ws, r2) == Status::Ok);
+          for (int v = 0; v < 4; ++v) CHECK(r2.voicing[3].notes[v] == base.voicing[3].notes[v]); }
+    }
+
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

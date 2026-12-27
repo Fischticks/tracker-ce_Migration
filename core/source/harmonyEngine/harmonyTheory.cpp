@@ -25,7 +25,9 @@ const uint8_t kSpellOffset[kScaleCount] = {0, 3, 10, 5, 7, 8, 3, 3};
 // fifth = interval of the tone that plays the "fifth" part in voicing (doubling / bass-cost class), minor = lower-case
 // numeral, seventh = counts as a seventh chord, name/suffix = display strings.
 struct QDef { uint8_t n; uint8_t iv[4]; uint8_t role[4]; };
-struct QInfo { uint8_t fifth; bool minor; const char* name; const char* suffix; };
+// stack = interval of the stacked step that defines the shape (5 = quartal), 0 = none; plane = voicings keep their
+// shape when consecutive chords share this quality (planing).
+struct QInfo { uint8_t fifth; bool minor; const char* name; const char* suffix; uint8_t stack; bool plane; };
 // roles: 3 required, 2 preferred, 1 optional. Root is Preferred, never
 // Required; the fifth is Optional on sevenths (omittable).
 const QDef kQDef[static_cast<int>(Quality::kCount)] = {
@@ -47,10 +49,10 @@ const QDef kQDef[static_cast<int>(Quality::kCount)] = {
     {4, {0, 5, 10, 3}, {2, 3, 3, 3}},     // Quartal4
 };
 const QInfo kQInfo[static_cast<int>(Quality::kCount)] = {
-    {7, false, "Major", ""},       {7, true, "Minor", "m"},      {6, true, "Diminished", "dim"}, {8, false, "Augmented", "aug"},
-    {7, false, "Sus4", "sus4"},    {7, false, "Maj7", "maj7"},   {7, false, "Dom7", "7"},         {7, true, "Min7", "m7"},
-    {6, true, "Half-dim7", "m7b5"},{6, true, "Dim7", "dim7"},    {7, true, "MinMaj7", "mMaj7"},   {8, false, "Maj7#5", "maj7#5"},
-    {7, false, "Sus2", "sus2"},    {7, false, "Dom7sus4", "7sus4"}, {5, false, "Quartal3", "q3"}, {5, false, "Quartal4", "q4"},
+    {7, false, "Major", "", 0, false},       {7, true, "Minor", "m", 0, false},      {6, true, "Diminished", "dim", 0, false}, {8, false, "Augmented", "aug", 0, false},
+    {7, false, "Sus4", "sus4", 0, true},     {7, false, "Maj7", "maj7", 0, false},   {7, false, "Dom7", "7", 0, false},         {7, true, "Min7", "m7", 0, false},
+    {6, true, "Half-dim7", "m7b5", 0, false},{6, true, "Dim7", "dim7", 0, false},    {7, true, "MinMaj7", "mMaj7", 0, false},  {8, false, "Maj7#5", "maj7#5", 0, false},
+    {7, false, "Sus2", "sus2", 0, true},     {7, false, "Dom7sus4", "7sus4", 0, true}, {5, false, "Quartal3", "q3", 5, true},  {5, false, "Quartal4", "q4", 5, true},
 };
 static_assert(sizeof(kQInfo) / sizeof(kQInfo[0]) == sizeof(kQDef) / sizeof(kQDef[0]), "kQInfo must cover every Quality");
 
@@ -102,6 +104,9 @@ void putExt(Out& o, uint8_t ext) {
 bool minorish(Quality q) { return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) && kQInfo[static_cast<int>(q)].minor; }
 
 } // namespace
+
+uint8_t qualityStackStep(Quality q) { return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) ? kQInfo[static_cast<int>(q)].stack : 0; }
+bool qualityPlanes(Quality q) { return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) && kQInfo[static_cast<int>(q)].plane; }
 
 const char* qualityLongName(Quality q) {
     return static_cast<uint8_t>(q) < static_cast<uint8_t>(Quality::kCount) ? kQInfo[static_cast<int>(q)].name : "?";

@@ -148,7 +148,9 @@ enum class ScoreProfile : uint8_t { Musical = 0, Classic = 1 };
 //              Split = bass note + close upper structure (drop-2/4 flavour); Cluster = tight with tolerated seconds.
 //   BassStyle: Root = root-position bass is strongly preferred; Linear = inversions are cheaper and stepwise
 //              bass motion is rewarded more, so the optimizer is willing to shape a bass line.
-enum class Spacing : uint8_t { Balanced = 0, Close, Open, Split, Cluster, kCount };
+//   Drop2 / Drop3 (Task 09): a close voicing with the 2nd / 3rd note from the top dropped an octave. Only reachable
+//              from a seed when VoicingParams::extendedPersonas is set (otherwise the original five-way draw is unchanged).
+enum class Spacing : uint8_t { Balanced = 0, Close, Open, Split, Cluster, Drop2, Drop3, kCount };
 enum class BassStyle : uint8_t { Root = 0, Linear, kCount };
 constexpr uint8_t kAuto = 0xFF;
 
@@ -171,6 +173,10 @@ struct ScoreWeights {                  // own-cost weights (ported from Subtask 
     int16_t wStepBass = 2;             // reward (cost -= ) when the bass moves by a semitone/tone between positions
     int16_t wBassTritone = 4, wBassSixth = 2, wBassSeventh2 = 3;   // bass leap costs by interval class
     int16_t wEndpointBass = 2;         // inversion-cost multiplier for the first and last position
+    // Task 09 (Musical profile). wShape: per-position cost of not matching a Drop 2 / Drop 3 persona's shape.
+    // wStack: cost per missing stacked step in a quartal chord (identity-driven: only qualities with a stack step).
+    // wPlane: transition reward when every voice moves by the same interval between two chords of one planable quality.
+    int16_t wShape = 10, wStack = 6, wPlane = 8;
 };
 
 struct VoicingParams {
@@ -188,6 +194,10 @@ struct VoicingParams {
     uint8_t pinNotes[kMaxPositions][kVoices] = {};
     uint8_t spacing = kAuto;           // kAuto: derived from voicingSeed; otherwise a Spacing value (tests / diagnostics)
     uint8_t bassStyle = kAuto;         // kAuto: derived from voicingSeed; otherwise a BassStyle value
+    // Task 09: false (default) keeps the original persona draw and planing rules exactly. True enables Drop 2 / Drop 3 in
+    // the seeded persona draw and parallel-shape preservation between any two consecutive chords of the same quality
+    // (qualities flagged as planable are always preserved). The Harmony model sets it for the Expanded vocabulary.
+    bool extendedPersonas = false;
     bool loop = true;                  // Musical + optimizeProgression: also optimize the last->first transition
     uint32_t maxWork = 4000000;        // bounded execution; 0 => default
     ScoreWeights weights;

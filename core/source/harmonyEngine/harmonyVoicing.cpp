@@ -23,14 +23,17 @@ struct SpacingDef {
     int8_t upperMax, wUpper;    // preferred maximum span of the upper three voices (wUpper == 0: unconstrained)
     bool cluster;               // tolerate adjacent semitones
     int8_t regShift;            // target register centre relative to the middle of the global range (semitones)
+    int8_t shape;               // 0 none; 2 / 3 = Drop 2 / Drop 3 shape wanted (cost w.wShape when not matched)
 };
 // Balanced reproduces the previous spacing (span free to 12, gap free to 12).
 const SpacingDef kSpacing[static_cast<int>(Spacing::kCount)] = {
-    {0, 12, 0, 1, 12, 0, 99, 0, 99, 0, false, 0},     // Balanced
-    {0, 10, 0, 3, 7, 0, 99, 0, 99, 0, false, -2},      // Close
-    {15, 24, 2, 2, 12, 0, 99, 0, 99, 0, false, 0},    // Open
-    {0, 24, 0, 1, 12, 7, 12, 2, 11, 2, false, 0},     // Split
-    {0, 9, 0, 3, 5, 0, 99, 0, 99, 0, true, -2},        // Cluster
+    {0, 12, 0, 1, 12, 0, 99, 0, 99, 0, false, 0, 0},     // Balanced
+    {0, 10, 0, 3, 7, 0, 99, 0, 99, 0, false, -2, 0},      // Close
+    {15, 24, 2, 2, 12, 0, 99, 0, 99, 0, false, 0, 0},    // Open
+    {0, 24, 0, 1, 12, 7, 12, 2, 11, 2, false, 0, 0},     // Split
+    {0, 9, 0, 3, 5, 0, 99, 0, 99, 0, true, -2, 0},        // Cluster
+    {12, 18, 2, 2, 12, 0, 99, 0, 99, 0, false, 0, 2},    // Drop2: close voicing, 2nd note from the top dropped an octave
+    {14, 19, 2, 2, 12, 0, 99, 0, 99, 0, false, 0, 3},    // Drop3: 3rd note from the top dropped an octave
 };
 
 struct PosCtx {
@@ -44,6 +47,7 @@ struct PosCtx {
     uint8_t pos;
     uint8_t bassPc;        // kNoBass or the mandatory lowest pitch class
     uint8_t spacing, bassStyle;
+    uint8_t stackStep, stackGaps;   // quartal-type identity: wanted gap between adjacent voices and how many such gaps the tones allow
     bool endpoint;         // first or last position: stable (root) bass preferred
     int wRoot;
 };
@@ -60,6 +64,12 @@ bool notesLess(const Workspace::Cand& a, const Workspace::Cand& b) {
     for (int i = 0; i < kVoices; ++i)
         if (a.n[i] != b.n[i]) return a.n[i] < b.n[i];
     return false;
+}
+
+// Drop 2: a close voicing whose second-from-top note was lowered an octave; Drop 3: the third-from-top.
+inline bool isDropShape(const uint8_t c[kVoices], int drop) {
+    if (c[3] - c[1] > 11) return false;
+    return drop == 2 ? (c[2] < c[0] + 12 && c[0] + 12 < c[3]) : (c[1] < c[0] + 12 && c[0] + 12 < c[2]);
 }
 
 int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeights& w, int16_t t[kTermCount]) {
@@ -88,6 +98,12 @@ int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeight
             if (g[0] > sd.g0Hi) sc += (g[0] - sd.g0Hi) * sd.wG0;
         }
         if (sd.wUpper && d - b > sd.upperMax) sc += (d - b - sd.upperMax) * sd.wUpper;
+        if (sd.shape && !isDropShape(c, sd.shape)) sc += w.wShape;
+        if (x.stackStep) {                       // stack preservation: every missing stacked step costs
+            int eq = 0;
+            for (int i = 0; i < 3; ++i) if (g[i] == x.stackStep) ++eq;
+            if (eq < x.stackGaps) sc += (x.stackGaps - eq) * w.wStack;
+        }
         t[0] = static_cast<int16_t>(sc);
         t[2] = static_cast<int16_t>(clash * (sd.cluster ? w.wClashCluster : w.wClashMusical));
     }
@@ -163,6 +179,13 @@ void initCtx(PosCtx& x, const Chord& chord, uint8_t low, uint8_t high, const Sco
     x.spacing = spacing;
     x.bassStyle = bassStyle;
     x.endpoint = endpoint;
+    x.stackStep = qualityStackStep(chord.quality);
+    x.stackGaps = 0;
+    if (x.stackStep) {
+        int pcs = 0;
+        for (int i = 0; i < 12; ++i) if (x.roles[i] >= 2) ++pcs;
+        x.stackGaps = static_cast<uint8_t>(pcs - 1 > 3 ? 3 : (pcs - 1 < 0 ? 0 : pcs - 1));
+    }
     // Rootless voicings (3-5-7-9 style) are justified on coloured seventh chords; elsewhere the root is wanted.
     const bool seventh = chord.quality == Quality::Maj7 || chord.quality == Quality::Dom7 ||
                          chord.quality == Quality::Min7 || chord.quality == Quality::HalfDim7;
@@ -201,7 +224,7 @@ inline int bassMotion(int a0, int b0, const ScoreWeights& w, bool linear) {
     }
 }
 
-struct TransCtx { bool musical; bool linear; const ScoreWeights* w; };
+struct TransCtx { bool musical; bool linear; bool planeAll; const ScoreWeights* w; };
 
 inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& f, const TransCtx& tc,
                       const Chord& ca, const Chord& cb) {
@@ -227,6 +250,12 @@ inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& 
     int st = kStay[stay];
     if (st > 0) st = (st * f.staticMul) / 2;
     t.common = st + resolutionBonus(a, b, ca, cb) + bassMotion(a[0], b[0], *tc.w, tc.linear);
+    // Parallel shape (planing): the whole chord slides by one interval to a new root of the same quality.
+    if (ca.quality == cb.quality && ca.rootPc != cb.rootPc && (tc.planeAll || qualityPlanes(ca.quality))) {
+        const int d0 = static_cast<int>(b[0]) - static_cast<int>(a[0]);
+        if (d0 != 0 && static_cast<int>(b[1]) - a[1] == d0 && static_cast<int>(b[2]) - a[2] == d0 && static_cast<int>(b[3]) - a[3] == d0)
+            t.common -= tc.w->wPlane;
+    }
     t.convex = leap;
     return t;
 }
@@ -256,6 +285,12 @@ Persona personaFor(const VoicingParams& vp) {
         const uint32_t h = mixHash(vp.voicingSeed ^ 0x5bd1e995u);
         const uint32_t r = (h >> 8) % 100, q = (h >> 20) % 100;
         // Balanced 35 / Close 20 / Open 20 / Split 20 / Cluster 5; Linear bass 30 %.
+        if (vp.extendedPersonas) {
+            // Balanced 25 / Close 12 / Open 14 / Split 12 / Cluster 5 / Drop 2 16 / Drop 3 16
+            const uint32_t r2 = (h >> 8) % 100;
+            p.spacing = r2 < 25 ? Spacing::Balanced : r2 < 37 ? Spacing::Close : r2 < 51 ? Spacing::Open : r2 < 63 ? Spacing::Split
+                      : r2 < 68 ? Spacing::Cluster : r2 < 84 ? Spacing::Drop2 : Spacing::Drop3;
+        } else
         p.spacing = r < 35 ? Spacing::Balanced : r < 55 ? Spacing::Close : r < 75 ? Spacing::Open : r < 95 ? Spacing::Split : Spacing::Cluster;
         p.bass = q < 30 ? BassStyle::Linear : BassStyle::Root;
     }
@@ -386,7 +421,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
     const uint8_t bassIdx = static_cast<uint8_t>(persona.bass);
     out.diag.spacing = spacingIdx;
     out.diag.bassStyle = bassIdx;
-    const TransCtx tc{musical, bassIdx != 0, &w};
+    const TransCtx tc{musical, bassIdx != 0, vp.extendedPersonas, &w};
     uint32_t work = 0;
     uint32_t enumWork = 0;
 
