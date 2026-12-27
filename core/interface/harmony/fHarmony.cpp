@@ -150,6 +150,23 @@ void cHarmony::applyConfigSettings()
 // Input. Buttons pressed on one screen are routed by `screen`; the 48 pads are performance controls
 // on every screen and never navigate.
 // ------------------------------------------------------------------------------------------------
+void cHarmony::generateOrExpand()
+{
+    if (buttons->isButtonPressed(interfaceButtonShift))
+    {
+        // Four-chord expansion: every chord of the current progression becomes a Structural chord, spread over 12
+        // columns (4 chords: columns 0, 3, 6, 9), and the gaps are generated. Nothing changes if that is impossible.
+        harmonyModel::expandGenerate();            // false: nothing was changed, the sync below is then a no-op
+        harmonyModel::configFromSettings(harmonyModel::getSettings(), cfg);
+        refreshConfigFields();
+    }
+    else
+    {
+        harmonyModel::generate();
+    }
+    showScreen(); // redraw the complete result, or retain the previous result on failure
+}
+
 void cHarmony::onFunction(uint8_t button)
 {
     if (button == kBackButton)
@@ -179,8 +196,7 @@ void cHarmony::onFunction(uint8_t button)
                 setScreen(screenConfig);
             else if (button == 1)
             {
-                harmonyModel::generate();
-                showScreen(); // redraw the complete result, or retain the previous result on failure
+                generateOrExpand(); // Shift + Generate: the progression becomes the structural skeleton of a 12-chord one
             }
             else if (button == 2)
                 newProgression();
@@ -219,8 +235,7 @@ void cHarmony::onFunction(uint8_t button)
                 newProgression();
             else if (button == 5)
             {
-                harmonyModel::generate();
-                showScreen();
+                generateOrExpand();
             }
             else if (button == 6)
             {

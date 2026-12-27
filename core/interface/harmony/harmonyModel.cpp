@@ -406,6 +406,27 @@ bool expandSkeleton(uint8_t newLength) {
     settingsDirty = true;
     return true;                                                                          // the caller generates (Generate / Regenerate)
 }
+bool expandGenerate() {
+    initialize();
+    const Settings savedSettings = currentSettings;
+    harmonyEngine::Chord savedChord[harmonyEngine::kMaxPositions];
+    bool savedValid[harmonyEngine::kMaxPositions], savedNotesValid[harmonyEngine::kMaxPositions];
+    uint8_t savedNotes[harmonyEngine::kMaxPositions][harmonyEngine::kVoices];
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        savedChord[c] = lockedChord[c]; savedValid[c] = lockedValid[c]; savedNotesValid[c] = lockedNotesValid[c];
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) savedNotes[c][v] = lockedNotes[c][v];
+    }
+    const bool wasDirty = settingsDirty;
+    if (!expandSkeleton(harmonyEngine::kMaxPositions)) return false;
+    if (generate() == harmonyEngine::Status::Ok) return true;
+    currentSettings = savedSettings;                       // a failed expansion leaves the settings and locks as they were
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        lockedChord[c] = savedChord[c]; lockedValid[c] = savedValid[c]; lockedNotesValid[c] = savedNotesValid[c];
+        for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) lockedNotes[c][v] = savedNotes[c][v];
+    }
+    settingsDirty = wasDirty;
+    return false;
+}
 const char* chordFieldLabel(uint8_t c) {
     if (c >= harmonyEngine::kMaxPositions) return "";
     const uint8_t opt = currentSettings.anchor[c];

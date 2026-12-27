@@ -36,6 +36,7 @@ class cHarmony : public ModuleBase
     // ---- navigation / input ----
     void setScreen(Screen next);
     void onFunction(uint8_t button);
+    void generateOrExpand();
     void onLeftRight(int8_t direction);
     void onUpDown(int8_t direction);
     void onEncoder(int16_t value);

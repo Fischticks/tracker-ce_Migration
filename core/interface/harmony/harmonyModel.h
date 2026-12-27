@@ -68,6 +68,9 @@ void initializeProgression();  // Initialized: N empty positions, seed counter r
 // anchor and lock is cleared, and Length becomes newLength. Nothing is generated here: call generate() next. False (and
 // no change) unless a generated, non-preset progression of at least 2 chords exists and n < newLength <= 12.
 bool expandSkeleton(uint8_t newLength);
+// Shift + Generate: expandSkeleton(12) then generate(). All or nothing: returns false (settings, locks and the previous
+// progression untouched) when there is nothing to expand or the new progression cannot be generated.
+bool expandGenerate();
 bool lockColumn(uint8_t column);
 // Same, and also keep the exact four notes now sounding there: later Generate and Revoice calls reproduce them
 // (while the column's anchor option is "Lock + voicing").
