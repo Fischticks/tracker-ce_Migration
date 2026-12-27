@@ -26,6 +26,10 @@ bool isDiatonic(const Chord& c, const Key& key);          // every chord tone in
 // 2 preferred, 3 required. Pitch classes outside the chord are excluded.
 void chordRoles(const Chord& c, uint8_t roles[12]);
 uint8_t chordFifthPc(const Chord& c);
+// Third and seventh pitch classes of the chord's own tones (0xFF when it has none, as for sus and quartal chords).
+void guideTones(const Chord& c, uint8_t& third, uint8_t& seventh);
+// chordRoles, but chosen natural extensions (9, 11, 13) become required while at most four tones are required.
+void chordRolesAudible(const Chord& c, uint8_t roles[12]);
 
 // Display helpers (diagnostics only). Return length written (without NUL).
 size_t chordName(const Chord& c, const Key& key, char* buf, size_t cap);

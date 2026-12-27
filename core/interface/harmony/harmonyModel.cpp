@@ -82,7 +82,7 @@ bool sameSettings(const Settings& a, const Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness &&
            a.voiceLeadingFreedom == b.voiceLeadingFreedom && a.low == b.low && a.high == b.high &&
            a.length == b.length && a.source == b.source && a.fixedSeed == b.fixedSeed &&
-           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence && a.vocabulary == b.vocabulary &&
+           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence && a.vocabulary == b.vocabulary && a.influence == b.influence &&
            memcmp(a.anchor, b.anchor, sizeof(a.anchor)) == 0;
 }
 bool columnUsed(uint8_t c) {
@@ -106,6 +106,7 @@ Settings settingsFromConfig(const harmonyConfig::State& cfg) {
     s.scoring = cfg.value[harmonyConfig::kScoring];
     s.cadence = cfg.value[harmonyConfig::kCadence];
     s.vocabulary = cfg.value[harmonyConfig::kVocab];
+    s.influence = cfg.value[harmonyConfig::kInfluence];
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions && i < harmonyConfig::kColumns; ++i)
         s.anchor[i] = cfg.anchor[i];
     return s;
@@ -188,6 +189,8 @@ harmonyEngine::Status generate() {
     else seed = nextSeed++;
     request.generator.seed = seed;
     request.generator.vocabulary = currentSettings.vocabulary;
+    request.generator.influence = currentSettings.influence;
+    request.voicing.influence = currentSettings.influence;
     request.generator.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     request.voicing = harmonyEngine::VoicingParams();
     request.voicing.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
@@ -271,6 +274,7 @@ harmonyEngine::Status revoice() {
     uint32_t vseed = usedSeed * 2654435761u + (revoices + 1u) * 40503u;
     if (vseed == 0) vseed = 1;
     vp.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;
+    vp.influence = currentSettings.influence;
     vp.voicingSeed = vseed;
     // Exact-voicing locks: a column set to "Lock + voicing" keeps its notes, provided the chord there is still the one
     // that was locked (otherwise the pin would no longer describe this chord).
@@ -320,6 +324,7 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     harmonyEngine::GeneratorParams gp;
     gp.adventurousness = currentSettings.adventurousness;
     gp.vocabulary = currentSettings.vocabulary;
+    gp.influence = currentSettings.influence;
     gp.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     uint32_t seed = usedSeed * 2246822519u + (edits + 1u) * 3266489917u;
     if (seed == 0) seed = 1;
@@ -331,6 +336,7 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     vp.optimizeProgression = currentSettings.optimizeProgression;
     vp.profile = currentSettings.scoring ? harmonyEngine::ScoreProfile::Classic : harmonyEngine::ScoreProfile::Musical;
     vp.extendedPersonas = currentSettings.vocabulary == harmonyEngine::VocabExpanded;
+    vp.influence = currentSettings.influence;
     vp.voicingSeed = voicingSeedUsed;          // keep the progression's voicing character
     harmonyEngine::Result candidate;
     const harmonyEngine::Status st = harmonyEngine::regenerate(currentResult, freeMask, gp, vp, workspace(), candidate);
@@ -431,7 +437,7 @@ bool settingsValid(const Settings& s) {
     if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 ||
         s.voiceLeadingFreedom > 4 || s.low >= s.high || s.high > 127 || s.length < 1 ||
         s.length > harmonyEngine::kMaxPositions || s.source > harmonyEngine::presetCount() || s.scoring > 1 ||
-        s.cadence > harmonyEngine::kEndingCount || s.vocabulary >= harmonyEngine::kVocabCount)
+        s.cadence > harmonyEngine::kEndingCount || s.vocabulary >= harmonyEngine::kVocabCount || s.influence >= harmonyEngine::kInfluenceCount)
         return false;
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
         if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
@@ -529,6 +535,7 @@ void configFromSettings(const Settings& s, harmonyConfig::State& cfg) {
     cfg.value[harmonyConfig::kHigh] = nearest(harmonyConfig::highPitchValue, harmonyConfig::kHighChoices, s.high);
     cfg.value[harmonyConfig::kCadence] = s.cadence;
     cfg.value[harmonyConfig::kVocab] = s.vocabulary;
+    cfg.value[harmonyConfig::kInfluence] = s.influence;
     for (uint8_t i = 0; i < harmonyConfig::kColumns && i < harmonyEngine::kMaxPositions; ++i) cfg.anchor[i] = s.anchor[i];
 }
 ProgressionState progressionState() { return progState; }
@@ -537,7 +544,7 @@ Settings getSettings() { return currentSettings; }
 bool setSettings(const Settings& s) {
     if (s.key >= 12 || s.scale >= static_cast<uint8_t>(harmonyEngine::Scale::kCount) || s.adventurousness > 4 || s.voiceLeadingFreedom > 4 ||
         s.low >= s.high || s.high > 127 || s.length < 1 || s.length > harmonyEngine::kMaxPositions ||
-        s.source > harmonyEngine::presetCount() || s.scoring > 1 || s.cadence > harmonyEngine::kEndingCount || s.vocabulary >= harmonyEngine::kVocabCount) return false;
+        s.source > harmonyEngine::presetCount() || s.scoring > 1 || s.cadence > harmonyEngine::kEndingCount || s.vocabulary >= harmonyEngine::kVocabCount || s.influence >= harmonyEngine::kInfluenceCount) return false;
     for (uint8_t i = 0; i < harmonyEngine::kMaxPositions; ++i)
         if (s.anchor[i] >= harmonyConfig::kAnchorOptions) return false;
     currentSettings = s;

@@ -309,6 +309,26 @@ size_t romanName(const Chord& c, const Key& key, char* buf, size_t cap) {
     return o.done();
 }
 
+void guideTones(const Chord& c, uint8_t& third, uint8_t& seventh) {
+    third = seventh = 0xFF;
+    const QDef& d = kQDef[static_cast<int>(c.quality)];
+    for (int i = 0; i < d.n; ++i) {
+        if (d.iv[i] == 3 || d.iv[i] == 4) third = static_cast<uint8_t>((c.rootPc + d.iv[i]) % 12);
+        else if (i == 3 && d.iv[i] >= 9) seventh = static_cast<uint8_t>((c.rootPc + d.iv[i]) % 12);
+    }
+}
+
+void chordRolesAudible(const Chord& c, uint8_t roles[12]) {
+    chordRoles(c, roles);
+    int req = 0;
+    for (int i = 0; i < 12; ++i) if (roles[i] == 3) ++req;
+    for (int i = 0; i < 3 && req < 4; ++i) {                    // natural 9 / 11 / 13, lowest first
+        if (!(c.ext & kExtDef[i].flag)) continue;
+        const uint8_t pc = static_cast<uint8_t>((c.rootPc + kExtDef[i].iv) % 12);
+        if (roles[pc] == 2) { roles[pc] = 3; ++req; }
+    }
+}
+
 const char* functionName(Function f) {
     switch (f) {
         case Function::Tonic: return "T";
@@ -322,6 +342,7 @@ const char* functionName(Function f) {
         case Function::Approach: return "Appr";
         case Function::Prolongation: return "Prol";
         case Function::Sustain: return "Sust";
+        case Function::Planing: return "Plan";
         default: return "?";
     }
 }

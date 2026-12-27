@@ -18,6 +18,7 @@ const char* const kTxtScoring[] = {"Musical","Classic"};
 // Cadence 0 = Auto (the generator chooses); 1..6 = harmonyEngine::Ending 0..5 in this order (host-tested).
 const char* const kTxtCadence[] = {"Auto","Authentic","Plagal","Modal","Half","Deceptive","Soft"};
 const char* const kTxtVocab[] = {"Diatonic","Expanded"};
+const char* const kTxtInfluence[] = {"None","Evans","Debussy"};
 const char* const kBlank[] = {""};
 const char* const kTxtLow[] = {"C2","G2","C3","E3"};
 const char* const kTxtHigh[] = {"C5","G5","C6"};
@@ -35,7 +36,7 @@ const Group kGroupTable[kGroups] = {
     {"PITCH RANGE",{ED("Low",kTxtLow),ED("High",kTxtHigh),{"Span",nullptr,0,Special::SelectedSpan}}},
     {"SELECTED CHORD",{{"Chord",nullptr,0,Special::SelectedChordName},{"Quality",nullptr,0,Special::SelectedChordQuality},{"Function",nullptr,0,Special::SelectedChordFunction}}},
     {"SELECTED NOTE",{ED("Voice",kRow),{"Pitch",nullptr,0,Special::SelectedNotePitch},{"Role",nullptr,0,Special::SelectedNoteRole}}},
-    {"ENDING",{ED("Cadence",kTxtCadence),ED("Vocab",kTxtVocab),RO("",kBlank)}}
+    {"ENDING",{ED("Cadence",kTxtCadence),ED("Vocab",kTxtVocab),ED("Influence",kTxtInfluence)}}
 };
 #undef ED
 #undef RO

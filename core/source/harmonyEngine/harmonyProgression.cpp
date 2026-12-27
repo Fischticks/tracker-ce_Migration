@@ -1,4 +1,5 @@
 #include "harmonyProgression.h"
+#include "harmonyInfluence.h"
 #include "harmonyTheory.h"
 
 namespace harmonyEngine {
@@ -164,6 +165,7 @@ struct Gen {
     Rng rng;
     Rng rng2;                           // Expanded-vocabulary stream: separate so Diatonic output never depends on it
     uint8_t vocab;
+    uint8_t influence;
     Anchors anchors;
     Chord seq[kMaxPositions];
     uint8_t degs[kMaxPositions];
@@ -175,7 +177,7 @@ struct Gen {
     uint8_t tailFirst = 0xFF;           // first position of a forced cadence tail (kept as written)
     uint8_t useCount[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // how often each degree (7 = bVII) is already in the progression
 
-    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), rng2(p.seed ^ 0xA5C3E1B7u), vocab(p.vocabulary), anchors(p.anchors), forcedEnd(p.ending) {
+    explicit Gen(const GeneratorParams& p) : key(p.key), target(p.length), adv(p.adventurousness), rng(p.seed), rng2(p.seed ^ 0xA5C3E1B7u), vocab(p.vocabulary), influence(p.influence), anchors(p.anchors), forcedEnd(p.ending) {
         n = target;
         for (uint8_t i = 0; i < kMaxPositions; ++i) { degs[i] = kNoDegree; fixed[i] = userAnchor[i] = false; }
     }
@@ -550,6 +552,7 @@ struct Gen {
     static bool rootBottom(Quality q) {
         return q == Quality::Sus2 || q == Quality::Sus4 || q == Quality::Dom7Sus4 || q == Quality::Quartal3 || q == Quality::Quartal4;
     }
+    const InfluenceProfile& ip() const { return influenceProfile(influence); }
     bool tonicMinor() const { return (scaleMask(key) >> ((key.tonic + 3) % 12)) & 1u; }
     void expand() {
         const uint8_t maxEach = n >= 8 ? 2 : 1;
@@ -559,7 +562,7 @@ struct Gen {
             const Chord cur = seq[i], tgt = seq[i + 1];
             const bool plain = (cur.function == Function::Tonic || cur.function == Function::Predominant || cur.function == Function::Passing) &&
                                cur.ext == 0 && cur.bassPc == kNoBass;
-            if (plain && appr < maxEach && rng2.chance(static_cast<uint32_t>(24 + 4 * adv))) {
+            if (plain && appr < maxEach && rng2.chance(static_cast<uint32_t>(24 + 4 * adv + ip().approachBonus))) {
                 const bool tgtDominant = tgt.function == Function::Dominant && tgt.scaleDegree == 4 &&
                                          (tgt.quality == Quality::Dom7 || tgt.quality == Quality::Major);
                 if (tgtDominant) {
@@ -593,6 +596,54 @@ struct Gen {
                     if ((chordToneMask(c) & ~scaleMask(key)) == 0) cand[m++] = c;       // in-scale stacks only
                 }
                 if (m) { seq[i] = cand[rng2.below(m)]; ++sus; }
+            }
+        }
+    }
+
+    // -------- Influence profiles (Task 10). Both passes use rng2 only, so influence None never changes anything.
+    // Planing (Expanded only: the shape leaves the scale): three consecutive chords of one planable quality whose roots
+    // step by a fixed interval. Never touches anchors, the opening chord, a forced-cadence tail or the closing chord.
+    void planing() {
+        if (n < 5 || !ip().planingPct || !rng2.chance(ip().planingPct)) return;
+        uint8_t cand[kMaxPositions], m = 0;
+        for (uint8_t s = 1; s + 3 < n; ++s) {                           // s+2 <= n-2: the last chord is kept
+            bool ok = true;
+            for (uint8_t k = 0; k < 3 && ok; ++k) ok = !userAnchor[s + k] && !fixed[s + k] && (s + k) < tailFirst && seq[s + k].bassPc == kNoBass;
+            if (ok) cand[m++] = s;
+        }
+        if (!m) return;
+        const uint8_t s = cand[rng2.below(m)];
+        static const Quality qs[5] = {Quality::Major, Quality::Maj7, Quality::Dom7, Quality::Sus4, Quality::Quartal3};
+        static const int8_t steps[4] = {-2, 2, -1, 1};
+        const Quality q = qs[rng2.below(5)];
+        const uint8_t k0 = static_cast<uint8_t>(rng2.below(4));
+        for (uint8_t t = 0; t < 4; ++t) {
+            const int d = steps[(k0 + t) % 4];
+            const uint8_t r0 = seq[s].rootPc, r1 = static_cast<uint8_t>((r0 + d + 12) % 12), r2 = static_cast<uint8_t>((r0 + 2 * d + 24) % 12);
+            if (r2 == seq[s + 3].rootPc) continue;
+            seq[s] = makeChord(key, r0, q, 0, Function::Planing);
+            seq[s + 1] = makeChord(key, r1, q, 0, Function::Planing);
+            seq[s + 2] = makeChord(key, r2, q, 0, Function::Planing);
+            return;
+        }
+    }
+    // Colour: a plain triad or seventh chord receives a 9th (a 13th on dominants for profiles that want it). Only an
+    // extension that lies in the key's scale is added, so colour does not leave the key.
+    void colour() {
+        const InfluenceProfile& p = ip();
+        const uint16_t sm = scaleMask(key);
+        for (uint8_t i = 0; i < n; ++i) {
+            if (userAnchor[i] || seq[i].ext || seq[i].bassPc != kNoBass || seq[i].function == Function::Planing) continue;   // a planed run keeps its pure shape
+            const Quality q = seq[i].quality;
+            if (!(q == Quality::Major || q == Quality::Minor || q == Quality::Maj7 || q == Quality::Min7 || q == Quality::Dom7)) continue;
+            if (!rng2.chance(p.colourPct)) continue;
+            const bool dom = q == Quality::Dom7;
+            const uint8_t order[2] = {static_cast<uint8_t>(dom && p.colourDom13 ? kExt13 : kExt9), static_cast<uint8_t>(dom && p.colourDom13 ? kExt9 : kExt13)};
+            for (uint8_t k = 0; k < (dom ? 2 : 1); ++k) {
+                const uint8_t iv = order[k] == kExt9 ? 2 : 9;
+                if (!((sm >> ((seq[i].rootPc + iv) % 12)) & 1u)) continue;
+                Chord c = seq[i]; c.ext = order[k];
+                if (validateChord(c)) { seq[i] = c; break; }
             }
         }
     }
@@ -668,7 +719,7 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
     if (p.length < 1 || p.length > kMaxPositions) return Status::InvalidLength;
     if (p.adventurousness > 4) return Status::InvalidParam;
     if (p.ending != kEndingAuto && p.ending >= kEndingCount) return Status::InvalidParam;
-    if (p.vocabulary >= kVocabCount) return Status::InvalidParam;
+    if (p.vocabulary >= kVocabCount || p.influence >= kInfluenceCount) return Status::InvalidParam;
     // anchors: inside the progression, valid chord identities
     if (p.anchors.mask >> p.length) {
         if (failedPosition)
@@ -680,11 +731,17 @@ Status generateProgression(const GeneratorParams& p, Progression& out, uint8_t* 
         const Chord& c = p.anchors.chord[i];
         if (!validateChord(c)) { if (failedPosition) *failedPosition = i; return Status::InvalidAnchor; }
     }
-    Gen g(p);
+    // An influence with weak functional closure turns an Automatic cadence into Modal or Soft (deterministic from the seed).
+    GeneratorParams pp = p;
+    if (p.influence != InfluenceNone && influenceProfile(p.influence).softEnding && p.ending == kEndingAuto && p.length >= 3)
+        pp.ending = ((p.seed * 2654435761u) >> 16) & 1u ? EndingModal : EndingSoft;
+    Gen g(pp);
     g.skeleton();
     g.elaborate();
     g.decorate();
     if (g.vocab == VocabExpanded) g.expand();
+    if (g.vocab == VocabExpanded && g.influence != InfluenceNone) g.planing();
+    if (g.influence != InfluenceNone) g.colour();
     g.planBass();
     Progression r;
     r.key = p.key;

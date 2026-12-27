@@ -22,7 +22,7 @@ constexpr Quality kQualityById[] = { Quality::Major, Quality::Minor, Quality::Di
 static_assert(sizeof(kQualityById) / sizeof(kQualityById[0]) == static_cast<size_t>(Quality::kCount), "list new Quality values in kQualityById");
 constexpr Function kFunctionById[] = { Function::Tonic, Function::Predominant, Function::Dominant, Function::SecondaryDominant,
                                        Function::SecondaryPredominant, Function::Borrowed, Function::TritoneSub, Function::Passing,
-                                       Function::Approach, Function::Prolongation, Function::Sustain };
+                                       Function::Approach, Function::Prolongation, Function::Sustain, Function::Planing };
 static_assert(sizeof(kFunctionById) / sizeof(kFunctionById[0]) == static_cast<size_t>(Function::kCount), "list new Function values in kFunctionById");
 constexpr Scale kScaleById[] = { Scale::Major, Scale::NaturalMinor, Scale::Dorian, Scale::Mixolydian, Scale::Lydian,
                                  Scale::Phrygian, Scale::HarmonicMinor, Scale::MelodicMinor };
@@ -133,6 +133,7 @@ bool putSettings(Writer& w, const Settings& s) {
     w.u8(s.scoring); w.u8(s.cadence);
     if (!putConstraints(w, s)) return false;
     w.u8(s.vocabulary);                                   // appended after the constraints (record stays version 1; 35 -> 36 bytes)
+    w.u8(s.influence);                                    // appended after the vocabulary byte (36 -> 37 bytes)
     return true;
 }
 // 0 ok, 1 unusable structure, 2 not representable
@@ -152,6 +153,12 @@ int getSettings(Reader& r, Settings& s) {
         const uint8_t v = r.u8();
         if (v >= harmonyEngine::kVocabCount) return 2;
         s.vocabulary = v;
+    }
+    s.influence = 0;
+    if (r.left() > 0) {
+        const uint8_t v = r.u8();
+        if (v >= harmonyEngine::kInfluenceCount) return 2;
+        s.influence = v;
     }
     return 0;
 }

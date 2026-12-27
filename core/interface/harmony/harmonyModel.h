@@ -17,6 +17,7 @@ struct Settings {
     bool fixedSeed = false;     // false: every Generate uses a new seed; true: reuse the last seed
     bool optimizeProgression = true;
     uint8_t scoring = 0;        // 0 = Musical, 1 = Classic
+    uint8_t influence = 0;      // harmonyEngine::Influence: 0 None, 1 Evans, 2 Debussy (a profile of permissions and weights; independent of vocabulary)
     uint8_t vocabulary = 0;     // harmonyEngine::Vocabulary: 0 Diatonic, 1 Expanded (Generated source only)
     uint8_t cadence = 0;        // 0 = Auto, 1..6 = harmonyEngine::Ending + 1 (Generated source only; a preset keeps its own ending)
     // Harmonic anchors per position (harmonyConfig anchor options: 0 Auto, 1 Lock, 2.. = scale degree chords).

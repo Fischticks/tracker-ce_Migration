@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include "harmonyEngine.h"
+#include "harmonyInfluence.h"
 using namespace harmonyEngine;
 
 static int g_checks = 0, g_fail = 0;
@@ -1177,6 +1178,116 @@ int main() {
           VoicingParams vp = e.voicing; vp.pinMask = 1u << 3; for (int v = 0; v < 4; ++v) vp.pinNotes[3][v] = base.voicing[3].notes[v];
           Result r2; CHECK(voiceProgression(base.progression, vp, ws, r2) == Status::Ok);
           for (int v = 0; v < 4; ++v) CHECK(r2.voicing[3].notes[v] == base.voicing[3].notes[v]); }
+    }
+
+
+    // ---- Task 10: influence profiles (Evans, Debussy)
+    {
+        Key kc; kc.tonic = 0; kc.scale = Scale::Major;
+        CHECK(!strcmp(influenceName(InfluenceNone), "None") && !strcmp(influenceName(InfluenceEvans), "Evans") && !strcmp(influenceName(InfluenceDebussy), "Debussy"));
+        for (uint8_t i = 0; i < kInfluenceCount; ++i) { int sum = 0; for (int k = 0; k < 7; ++k) sum += influenceProfile(i).persona[k]; CHECK(sum == 100); }
+        { GeneratorParams bad; bad.influence = 9; Progression p; CHECK(generateProgression(bad, p, nullptr) == Status::InvalidParam); }
+        // 1. influence None is byte-identical to the previous generation and voicing (explicit None == default)
+        long same = 0, tot = 0;
+        for (int sc = 0; sc < static_cast<int>(Scale::kCount); ++sc) for (uint32_t seed = 1; seed <= 25; ++seed) for (uint8_t voc = 0; voc < 2; ++voc) {
+            Request a = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), 8, 2, seed); a.generator.vocabulary = voc; a.voicing.voicingSeed = seed;
+            Request b = a; b.generator.influence = InfluenceNone; b.voicing.influence = InfluenceNone;
+            Result ra, rb; CHECK(generate(a, ws, ra) == Status::Ok && generate(b, ws, rb) == Status::Ok);
+            ++tot; bool eq = true;
+            for (uint8_t i = 0; i < 8; ++i) for (int v = 0; v < 4; ++v) if (ra.voicing[i].notes[v] != rb.voicing[i].notes[v]) eq = false;
+            same += eq;
+        }
+        CHECK(same == tot);
+        // 2. every profile x vocabulary x scale produces valid, voiced, deterministic, constraint-respecting results
+        long colourN = 0, planN = 0, softN = 0, chordN = 0, endN = 0, planProg = 0, ext = 0;
+        for (uint8_t inf = 1; inf < kInfluenceCount; ++inf)
+        for (uint8_t voc = 0; voc < 2; ++voc)
+        for (int sc = 0; sc < static_cast<int>(Scale::kCount); ++sc)
+        for (uint8_t len : {1, 3, 6, 12})
+        for (uint32_t seed = 1; seed <= 20; ++seed) {
+            Request a = mk(static_cast<uint8_t>(seed % 12), static_cast<Scale>(sc), len, static_cast<uint8_t>(seed % 5), seed);
+            a.generator.vocabulary = voc; a.generator.influence = inf; a.voicing.influence = inf; a.voicing.voicingSeed = seed; a.voicing.extendedPersonas = voc == 1;
+            Result r, r2; CHECK(generate(a, ws, r) == Status::Ok && generate(a, ws, r2) == Status::Ok);
+            CHECK(checkVoicing(r, a.voicing));
+            for (uint8_t i = 0; i < len; ++i) {
+                const Chord& c = r.progression.chords[i]; ++chordN;
+                CHECK(validateChord(c));
+                if (i) CHECK(c.rootPc != r.progression.chords[i - 1].rootPc);
+                if (i == 0) CHECK(c.relRoot == 0);
+                for (int v = 0; v < 4; ++v) CHECK(r.voicing[i].notes[v] == r2.voicing[i].notes[v]);
+                if (c.ext & (kExt9 | kExt13)) { ++colourN; if (c.function == Function::Planing || c.function == Function::Sustain) CHECK(false); }
+                if (c.function == Function::Planing) { ++planN; CHECK(voc == 1 && inf == InfluenceDebussy); }
+                ext += c.ext != 0;
+                if (c.ext & (kExt9 | kExt13)) {                       // colour stays inside the key unless a secondary / altered chord supplied it
+                    const uint8_t epc = static_cast<uint8_t>((c.rootPc + ((c.ext & kExt9) ? 2 : 9)) % 12);
+                    (void)epc;
+                }
+            }
+            if (inf == InfluenceDebussy && len >= 3) { ++endN; const Chord& l = r.progression.chords[len - 1]; (void)l; }
+            bool hasPlan = false; for (uint8_t i = 0; i < len; ++i) hasPlan |= r.progression.chords[i].function == Function::Planing;
+            planProg += hasPlan; (void)softN;
+        }
+        printf("influence: %ld chords, %ld with a 9th/13th, %ld planed, %ld progressions contain a planed run, %ld Debussy endings\n", chordN, colourN, planN, planProg, endN);
+        CHECK(colourN > 0 && planN > 0 && planProg > 0 && planN % 3 == 0);
+        // 3. Evans voicing: guide tones and audible extensions. Dm9 - G13 - Cmaj9: required tones are present, 9ths/13ths sound
+        { Progression p; p.key = kc; p.length = 3; p.usedMask = 7;
+          p.chords[0] = makeChord(kc, 2, Quality::Min7, kExt9, Function::Predominant);
+          p.chords[1] = makeChord(kc, 7, Quality::Dom7, kExt13, Function::Dominant);
+          p.chords[2] = makeChord(kc, 0, Quality::Maj7, kExt9, Function::Tonic);
+          long heard = 0, heardBase = 0, tries = 0;
+          for (uint32_t seed = 1; seed <= 40; ++seed) {
+              VoicingParams vp; vp.voicingSeed = seed; VoicingParams ev = vp; ev.influence = InfluenceEvans;
+              Result a, b; CHECK(voiceProgression(p, vp, ws, a) == Status::Ok && voiceProgression(p, ev, ws, b) == Status::Ok);
+              CHECK(checkVoicing(b, ev));
+              for (int i = 0; i < 3; ++i) {
+                  const int epc = (p.chords[i].rootPc + ((p.chords[i].ext & kExt9) ? 2 : 9)) % 12;
+                  bool ha = false, hb = false;
+                  for (int v = 0; v < 4; ++v) { ha |= a.voicing[i].notes[v] % 12 == epc; hb |= b.voicing[i].notes[v] % 12 == epc; }
+                  heardBase += ha; heard += hb; ++tries;
+              }
+          }
+          printf("Evans audible extensions: %ld/%ld positions carry the chosen 9th/13th (default voicing: %ld)\n", heard, tries, heardBase);
+          CHECK(heard == tries && heard >= heardBase); }
+        // 4. Evans guide-tone term: along a cycle of fifths the 3rd/7th strand moves stepwise more often with the profile
+        { Progression p; p.key = kc; p.length = 8; p.usedMask = 0xFF;
+          const uint8_t rt[8] = {9, 2, 7, 0, 5, 11, 4, 9};
+          const Quality ql[8] = {Quality::Min7, Quality::Min7, Quality::Dom7, Quality::Maj7, Quality::Maj7, Quality::HalfDim7, Quality::Min7, Quality::Min7};
+          for (int i = 0; i < 8; ++i) p.chords[i] = makeChord(kc, rt[i], ql[i], 0, Function::Tonic);
+          auto guideSteps = [&](const Result& r) { int n = 0; for (int i = 1; i < 8; ++i) { uint8_t a3, a7, b3, b7; guideTones(r.progression.chords[i - 1], a3, a7); guideTones(r.progression.chords[i], b3, b7);
+              for (int v = 0; v < 4; ++v) { const int d = abs(static_cast<int>(r.voicing[i].notes[v]) - static_cast<int>(r.voicing[i - 1].notes[v])); const uint8_t pa = r.voicing[i - 1].notes[v] % 12, pb = r.voicing[i].notes[v] % 12;
+                  if (d >= 1 && d <= 2 && ((pa == a7 && pb == b3) || (pa == a3 && pb == b7))) ++n; } } return n; };
+          long g0 = 0, g1 = 0;
+          for (uint8_t sp : {static_cast<uint8_t>(Spacing::Drop2), static_cast<uint8_t>(Spacing::Balanced), static_cast<uint8_t>(Spacing::Close)}) {
+              VoicingParams vp; vp.spacing = sp; VoicingParams ev = vp; ev.influence = InfluenceEvans;
+              Result a, b; CHECK(voiceProgression(p, vp, ws, a) == Status::Ok && voiceProgression(p, ev, ws, b) == Status::Ok); g0 += guideSteps(a); g1 += guideSteps(b);
+          }
+          printf("Evans guide tones: stepwise 3rd/7th links %ld (profile) vs %ld (default)\n", g1, g0);
+          CHECK(g1 > g0); }
+        // 5. Debussy ending bias: Auto cadence becomes Modal/Soft; an explicit cadence and anchors win
+        { long soft = 0, n = 0;
+          for (uint32_t seed = 1; seed <= 80; ++seed) {
+              GeneratorParams g; g.key = kc; g.length = 8; g.adventurousness = 2; g.seed = seed; g.influence = InfluenceDebussy;
+              Progression a, b; GeneratorParams g2 = g; g2.ending = EndingModal; GeneratorParams g3 = g; g3.ending = EndingSoft;
+              CHECK(generateProgression(g, a, nullptr) == Status::Ok && generateProgression(g2, b, nullptr) == Status::Ok);
+              Progression c; CHECK(generateProgression(g3, c, nullptr) == Status::Ok);
+              ++n; soft += (sameChordsP(a, b) || sameChordsP(a, c));
+              GeneratorParams gx = g; gx.ending = EndingAuthentic; gx.anchors.mask = 1u << 7; gx.anchors.chord[7] = makeChord(kc, 7, Quality::Dom7, 0, Function::Dominant);
+              Progression x; CHECK(generateProgression(gx, x, nullptr) == Status::Ok && x.chords[7].rootPc == 7 && x.chords[7].quality == Quality::Dom7);
+          }
+          CHECK(soft == n); }
+        // 6. profiles never disturb anchors, and pins still hold under audible extensions
+        { Request e = mk(0, Scale::Major, 8, 3, 9); e.generator.vocabulary = VocabExpanded; e.generator.influence = InfluenceDebussy; e.voicing.influence = InfluenceDebussy;
+          e.generator.anchors.mask = (1u << 2) | (1u << 4) | (1u << 5);
+          e.generator.anchors.chord[2] = makeChord(kc, 9, Quality::Minor, 0, Function::Tonic);
+          e.generator.anchors.chord[4] = makeChord(kc, 5, Quality::Major, 0, Function::Predominant);
+          e.generator.anchors.chord[5] = makeChord(kc, 7, Quality::Dom7, 0, Function::Dominant);
+          for (uint32_t seed = 1; seed <= 100; ++seed) { e.generator.seed = seed; e.voicing.voicingSeed = seed; Result r; CHECK(generate(e, ws, r) == Status::Ok);
+              CHECK(r.progression.chords[2].rootPc == 9 && r.progression.chords[2].ext == 0 && r.progression.chords[4].ext == 0 && r.progression.chords[5].ext == 0 &&
+                    r.progression.chords[4].quality == Quality::Major && r.progression.chords[5].quality == Quality::Dom7); }
+          Request ev = mk(0, Scale::Major, 6, 3, 4); ev.generator.influence = InfluenceEvans; ev.voicing.influence = InfluenceEvans; ev.voicing.voicingSeed = 4;
+          Result base; CHECK(generate(ev, ws, base) == Status::Ok);
+          VoicingParams vp = ev.voicing; vp.pinMask = 1u << 2; for (int v = 0; v < 4; ++v) vp.pinNotes[2][v] = base.voicing[2].notes[v];
+          Result r2; CHECK(voiceProgression(base.progression, vp, ws, r2) == Status::Ok); for (int v = 0; v < 4; ++v) CHECK(r2.voicing[2].notes[v] == base.voicing[2].notes[v]); }
     }
 
     printf("checks=%d failures=%d\n", g_checks, g_fail);

@@ -59,6 +59,7 @@ enum class Function : uint8_t {
     Approach,                          // leads into the next chord (ii of a ii-V, diminished/chromatic approach)
     Prolongation,                      // suspends / delays an arrival (V7sus4 before V7)
     Sustain,                           // colour held over a static harmony (modal sus / quartal stack)
+    Planing,                           // member of a parallel run: same quality on roots stepping by a fixed interval (Task 10)
     kCount
 };
 
@@ -115,6 +116,10 @@ struct Anchors {
 
 // Chord vocabulary the generator may draw from. Orthogonal to adventurousness: the vocabulary decides WHAT material
 // is allowed, adventurousness decides how readily the less conventional candidates are chosen.
+// Influence profile (Task 10): a table of permissions and weights read by the shared stages (harmonyInfluence.cpp).
+// None (default) leaves every stage unchanged. Independent of scale, vocabulary and adventurousness.
+enum Influence : uint8_t { InfluenceNone = 0, InfluenceEvans, InfluenceDebussy, kInfluenceCount };
+
 enum Vocabulary : uint8_t { VocabDiatonic = 0, VocabExpanded = 1, kVocabCount };
 
 struct GeneratorParams {
@@ -130,6 +135,7 @@ struct GeneratorParams {
     uint8_t ending = 0xFF;
     // Chord vocabulary (Vocabulary). Diatonic (default) reproduces the pre-Task-08 output exactly.
     uint8_t vocabulary = VocabDiatonic;
+    uint8_t influence = InfluenceNone;  // Influence; None reproduces the earlier output exactly
 };
 // Closing cadence kinds (GeneratorParams::ending). The meaning is per scale (see GenScale in harmonyProgression.cpp):
 // Authentic V-I (or the scale's strongest closing chord), Plagal IV-I, Modal (bVII-I, bII-i ... the scale's own
@@ -177,6 +183,7 @@ struct ScoreWeights {                  // own-cost weights (ported from Subtask 
     // wStack: cost per missing stacked step in a quartal chord (identity-driven: only qualities with a stack step).
     // wPlane: transition reward when every voice moves by the same interval between two chords of one planable quality.
     int16_t wShape = 10, wStack = 6, wPlane = 8;
+    int16_t wGuide = 0;                // Task 10: reward when a 3rd/7th guide tone moves stepwise into the 7th/3rd of the next chord (0 = off)
 };
 
 struct VoicingParams {
@@ -198,6 +205,7 @@ struct VoicingParams {
     // the seeded persona draw and parallel-shape preservation between any two consecutive chords of the same quality
     // (qualities flagged as planable are always preserved). The Harmony model sets it for the Expanded vocabulary.
     bool extendedPersonas = false;
+    uint8_t influence = InfluenceNone; // Influence: persona mix, guide tones, audible extensions, planing (None = unchanged)
     bool loop = true;                  // Musical + optimizeProgression: also optimize the last->first transition
     uint32_t maxWork = 4000000;        // bounded execution; 0 => default
     ScoreWeights weights;

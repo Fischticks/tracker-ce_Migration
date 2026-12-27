@@ -44,7 +44,7 @@ void moveColumn(State& s, int8_t direction);
 bool changeValue(State& s, int16_t delta);
 // Flat field indices that the engine/model consume.
 enum FieldIndex : uint8_t { kLength = 0, kKey = 3, kScale = 4, kAdventure = 6, kSource = 7, kVariation = 8,
-                            kFreedom = 9, kOptimize = 10, kScoring = 11, kLow = 12, kHigh = 13, kChord = 15, kVoice = 18, kCadence = 21, kVocab = 22 };
+                            kFreedom = 9, kOptimize = 10, kScoring = 11, kLow = 12, kHigh = 13, kChord = 15, kVoice = 18, kCadence = 21, kVocab = 22, kInfluence = 23 };
 // Anchors constrain Generated progressions only: with a preset source the Chord field cannot be edited.
 inline bool anchorsActive(const State& s) { return s.value[kSource] == 0; }
 uint8_t lengthValue(const State& s);   // positions the current selection will generate (preset length if a preset is chosen)

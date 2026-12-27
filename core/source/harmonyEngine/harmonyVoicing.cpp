@@ -1,4 +1,5 @@
 #include "harmonyVoicing.h"
+#include "harmonyInfluence.h"
 #include "harmonyTheory.h"
 
 namespace harmonyEngine {
@@ -160,8 +161,8 @@ int16_t ownTermsCtx(const uint8_t c[kVoices], const PosCtx& x, const ScoreWeight
 
 void initCtx(PosCtx& x, const Chord& chord, uint8_t low, uint8_t high, const ScoreWeights& w,
              ScoreProfile profile, uint32_t seed, uint8_t pos, uint8_t spacing = 0, uint8_t bassStyle = 0,
-             bool endpoint = false) {
-    chordRoles(chord, x.roles);
+             bool endpoint = false, bool audibleExt = false) {
+    if (audibleExt) chordRolesAudible(chord, x.roles); else chordRoles(chord, x.roles);
     x.reqMask = x.prefMask = 0;
     for (int i = 0; i < 12; ++i) {
         if (x.roles[i] == 3) x.reqMask = static_cast<uint16_t>(x.reqMask | (1u << i));
@@ -224,7 +225,7 @@ inline int bassMotion(int a0, int b0, const ScoreWeights& w, bool linear) {
     }
 }
 
-struct TransCtx { bool musical; bool linear; bool planeAll; const ScoreWeights* w; };
+struct TransCtx { bool musical; bool linear; bool planeAll; const ScoreWeights* w; bool guide; };
 
 inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& f, const TransCtx& tc,
                       const Chord& ca, const Chord& cb) {
@@ -256,6 +257,18 @@ inline Trans transRaw(const uint8_t* a, const uint8_t* b, const FreedomProfile& 
         if (d0 != 0 && static_cast<int>(b[1]) - a[1] == d0 && static_cast<int>(b[2]) - a[2] == d0 && static_cast<int>(b[3]) - a[3] == d0)
             t.common -= tc.w->wPlane;
     }
+    // Guide-tone line: a 3rd or 7th moving by step into the 7th or 3rd of the next chord (influence profiles only).
+    if (tc.guide) {
+        uint8_t t3a, t7a, t3b, t7b;
+        guideTones(ca, t3a, t7a);
+        guideTones(cb, t3b, t7b);
+        for (int i = 0; i < kVoices; ++i) {
+            const int d = absi(static_cast<int>(b[i]) - static_cast<int>(a[i]));
+            if (d < 1 || d > 2) continue;
+            const uint8_t pa = a[i] % 12, pb = b[i] % 12;
+            if ((pa == t7a && pb == t3b) || (pa == t3a && pb == t7b)) t.common -= tc.w->wGuide;
+        }
+    }
     t.convex = leap;
     return t;
 }
@@ -281,7 +294,16 @@ Status fail(Result& out, Status s, uint8_t pos) {
 Persona personaFor(const VoicingParams& vp) {
     Persona p{Spacing::Balanced, BassStyle::Root};
     if (vp.profile != ScoreProfile::Musical) return p;
-    if (vp.voicingSeed) {
+    if (vp.voicingSeed && vp.influence != InfluenceNone) {
+        // Influence profile: its own persona mix and bass style (data in harmonyInfluence.cpp).
+        const InfluenceProfile& ip = influenceProfile(vp.influence);
+        const uint32_t h = mixHash(vp.voicingSeed ^ 0x5bd1e995u);
+        const uint32_t r = (h >> 8) % 100, q = (h >> 20) % 100;
+        uint32_t acc = 0;
+        p.spacing = Spacing::Balanced;
+        for (uint8_t k = 0; k < 7; ++k) { acc += ip.persona[k]; if (r < acc) { p.spacing = static_cast<Spacing>(k); break; } }
+        p.bass = q < ip.linearBassPct ? BassStyle::Linear : BassStyle::Root;
+    } else if (vp.voicingSeed) {
         const uint32_t h = mixHash(vp.voicingSeed ^ 0x5bd1e995u);
         const uint32_t r = (h >> 8) % 100, q = (h >> 20) % 100;
         // Balanced 35 / Close 20 / Open 20 / Split 20 / Cluster 5; Linear bass 30 %.
@@ -415,13 +437,21 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
     const uint32_t limit = vp.maxWork ? vp.maxWork : kDefaultMaxWork;
     const bool musical = vp.profile == ScoreProfile::Musical;
     const FreedomProfile fp = musical ? freedomProfileMusical(vp.voiceLeadingFreedom) : freedomProfile(vp.voiceLeadingFreedom);
-    const ScoreWeights& w = vp.weights;
+    const InfluenceProfile& ip = influenceProfile(vp.influence);
+    ScoreWeights wInfl = vp.weights;                     // influence profiles adjust a private copy of the weights
+    if (vp.influence != InfluenceNone) {
+        if (ip.wGuide) wInfl.wGuide = ip.wGuide;
+        if (ip.wPlane) wInfl.wPlane = ip.wPlane;
+        if (ip.wRootExt) wInfl.wRootExt = ip.wRootExt;
+    }
+    const ScoreWeights& w = wInfl;
+    const bool audibleExt = vp.influence != InfluenceNone && ip.audibleExt;
     const Persona persona = personaFor(vp);
     const uint8_t spacingIdx = static_cast<uint8_t>(persona.spacing);
     const uint8_t bassIdx = static_cast<uint8_t>(persona.bass);
     out.diag.spacing = spacingIdx;
     out.diag.bassStyle = bassIdx;
-    const TransCtx tc{musical, bassIdx != 0, vp.extendedPersonas, &w};
+    const TransCtx tc{musical, bassIdx != 0, vp.extendedPersonas || (vp.influence != InfluenceNone && ip.planeAll), &w, musical && w.wGuide != 0};
     uint32_t work = 0;
     uint32_t enumWork = 0;
 
@@ -435,7 +465,7 @@ Status voiceProgression(const Progression& prog, const VoicingParams& vp, Worksp
         const Chord& chord = prog.chords[pos];
         PosCtx x;
         initCtx(x, chord, vp.low, vp.high, w, vp.profile, vp.voicingSeed, pos, spacingIdx, bassIdx,
-                l == 0 || l + 1 == nLayers);
+                l == 0 || l + 1 == nLayers, audibleExt && musical && !((vp.pinMask >> pos) & 1u));   // a pinned voicing keeps the rules it was made under
 
         if ((vp.pinMask >> pos) & 1u) {
             // Exact voicing lock: this layer holds exactly one candidate, the pinned notes. It must pass the same hard

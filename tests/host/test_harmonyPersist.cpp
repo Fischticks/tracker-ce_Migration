@@ -35,7 +35,7 @@ struct Rng {
 static bool sameSettings(const hm::Settings& a, const hm::Settings& b) {
     return a.key == b.key && a.scale == b.scale && a.adventurousness == b.adventurousness && a.voiceLeadingFreedom == b.voiceLeadingFreedom &&
            a.low == b.low && a.high == b.high && a.length == b.length && a.source == b.source && a.fixedSeed == b.fixedSeed &&
-           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence && a.vocabulary == b.vocabulary &&
+           a.optimizeProgression == b.optimizeProgression && a.scoring == b.scoring && a.cadence == b.cadence && a.vocabulary == b.vocabulary && a.influence == b.influence &&
            memcmp(a.anchor, b.anchor, sizeof(a.anchor)) == 0;
 }
 static bool sameChord(const he::Chord& a, const he::Chord& b) {
@@ -102,7 +102,7 @@ static hm::Settings randomSettings(Rng& r, hm::Settings s) {
         case 4: s.length = static_cast<uint8_t>(1 + r.below(12)); break;
         case 5: s.source = r.below(4) == 0 ? static_cast<uint8_t>(1 + r.below(he::presetCount())) : 0; if (s.source) s.length = he::preset(static_cast<uint8_t>(s.source - 1)).length; break;
         case 6: s.fixedSeed = r.below(2) != 0; s.optimizeProgression = r.below(4) != 0; s.scoring = static_cast<uint8_t>(r.below(2)); break;
-        case 7: s.cadence = static_cast<uint8_t>(r.below(7)); s.vocabulary = static_cast<uint8_t>(r.below(2)); break;
+        case 7: s.cadence = static_cast<uint8_t>(r.below(7)); s.vocabulary = static_cast<uint8_t>(r.below(2)); s.influence = static_cast<uint8_t>(r.below(3)); break;
         case 8: s.low = lows[r.below(4)]; s.high = highs[r.below(3)]; break;
         default: break;
     }
@@ -222,7 +222,7 @@ int main() {
               const Bytes img = encodeState(st); CHECK(!img.empty());
               const std::vector<Rec> recs = parse(img);
               const Rec* sc = nullptr; for (const Rec& r : recs) if (r.tag == hp::kTagSettings) sc = &r;
-              CHECK(sc && sc->payload.size() == 11 + 24 + 1);   // + appended vocabulary byte;
+              CHECK(sc && sc->payload.size() == 11 + 24 + 2);   // + appended vocabulary and influence bytes;
               if (!sc) continue;
               uint8_t kind, arg;
               if (opt == 0) { kind = 0; arg = 0; } else if (opt == 1) { kind = 1; arg = 0; } else if (opt == 2) { kind = 2; arg = 0; }
@@ -355,15 +355,24 @@ int main() {
         hm::PersistentState again; hm::exportState(again); CHECK(sameState(a, again) && encodeState(again) == img);
         // frozen ids of the Task 08 additions
         CHECK(hp::qualityId(he::Quality::Sus2) == 12 && hp::qualityId(he::Quality::Dom7Sus4) == 13 &&
-              hp::qualityId(he::Quality::Quartal3) == 14 && hp::qualityId(he::Quality::Quartal4) == 15);
+              hp::qualityId(he::Quality::Quartal3) == 14 && hp::qualityId(he::Quality::Quartal4) == 15 &&
+              hp::functionId(he::Function::Approach) == 8 && hp::functionId(he::Function::Sustain) == 10 && hp::functionId(he::Function::Planing) == 11);
         // an older record (35 bytes, no vocabulary byte) loads as Diatonic
         std::vector<Rec> recs = parse(img);
-        for (Rec& r : recs) if (r.tag == hp::kTagSettings || r.tag == hp::kTagGenerated) r.payload.pop_back();
-        CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Ok && out.current.vocabulary == 0 && out.generated.vocabulary == 0);
+        for (Rec& r : recs) if (r.tag == hp::kTagSettings || r.tag == hp::kTagGenerated) { r.payload.pop_back(); r.payload.pop_back(); }
+        CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Ok && out.current.vocabulary == 0 && out.generated.vocabulary == 0 &&
+              out.current.influence == 0 && out.generated.influence == 0);
         // an unknown vocabulary id is not representable: the file is Unsupported, never misread
+        recs = parse(img);
+        for (Rec& r : recs) if (r.tag == hp::kTagSettings) r.payload[r.payload.size() - 2] = 9;
+        CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Unsupported);
+        // an unknown influence id likewise; a record with vocabulary but no influence byte (Task 08 firmware) reads influence None
         recs = parse(img);
         for (Rec& r : recs) if (r.tag == hp::kTagSettings) r.payload.back() = 9;
         CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Unsupported);
+        recs = parse(img);
+        for (Rec& r : recs) if (r.tag == hp::kTagSettings || r.tag == hp::kTagGenerated) r.payload.pop_back();
+        CHECK(decodeBytes(build(recs), out) == hp::DecodeStatus::Ok && out.current.vocabulary == 1 && out.current.influence == 0);
     }
 
     // ---- 6. damage: nothing damaged is ever accepted --------------------------------------------------------------
@@ -422,10 +431,13 @@ int main() {
             const bool settingsRec = recs[i].tag == hp::kTagSettings || recs[i].tag == hp::kTagGenerated;
             if (!recs[i].payload.empty()) {
                 r2 = recs; r2[i].payload.pop_back();
-                if (settingsRec) CHECK(decodeBytes(build(r2), out) == hp::DecodeStatus::Ok);        // record written before the vocabulary byte existed
+                if (settingsRec) CHECK(decodeBytes(build(r2), out) == hp::DecodeStatus::Ok);        // record written before the influence byte existed
                 else CHECK(decodeBytes(build(r2), out) != hp::DecodeStatus::Ok);                      // short record
             }
-            if (settingsRec) { r2 = recs; r2[i].payload.pop_back(); r2[i].payload.pop_back(); CHECK(decodeBytes(build(r2), out) != hp::DecodeStatus::Ok); }
+            if (settingsRec) {
+                r2 = recs; r2[i].payload.pop_back(); r2[i].payload.pop_back(); CHECK(decodeBytes(build(r2), out) == hp::DecodeStatus::Ok);   // before the vocabulary byte
+                r2[i].payload.pop_back(); CHECK(decodeBytes(build(r2), out) != hp::DecodeStatus::Ok);                                          // truncated constraint
+            }
         }
         CHECK(decodeBytes(build(recs, 2), out) == hp::DecodeStatus::Unsupported);                       // newer container
         CHECK(decodeBytes(build(recs, 0), out) == hp::DecodeStatus::Invalid);

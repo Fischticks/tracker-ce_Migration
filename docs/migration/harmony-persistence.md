@@ -45,3 +45,9 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
 - `kQualityById` gains Sus2 = 12, Dom7Sus4 = 13, Quartal3 = 14, Quartal4 = 15; `kFunctionById` gains Approach = 8,
   Prolongation = 9, Sustain = 10. Frozen; add new values at the end only.
 - Older firmware reading a file that uses these ids reports it Unsupported rather than misreading it.
+
+## Task 10 addendum: influence byte
+- SC/SG records gain a second appended byte after the vocabulary byte: the influence profile (0 None, 1 Evans, 2 Debussy);
+  36 -> 37 bytes, record version unchanged. A record without it (written by Task 08 firmware) loads as None; a value >= 3
+  makes the file Unsupported.
+- `kFunctionById` gains Planing = 11 (frozen).
