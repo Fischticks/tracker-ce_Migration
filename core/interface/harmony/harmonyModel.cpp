@@ -394,8 +394,8 @@ bool lockColumnVoicing(uint8_t c) {
 }
 bool expandSkeleton(uint8_t newLength) {
     initialize();
-    if (!generated || currentSettings.source != 0 || progState != ProgressionState::Generated) return false;
-    const uint8_t n = currentResult.progression.length;
+    if (!generated || progState != ProgressionState::Generated) return false;
+    const uint8_t n = currentResult.progression.length;      // a preset's chords expand the same way (Task 15); the source then becomes Generated
     if (n < 2 || newLength <= n || newLength > harmonyEngine::kMaxPositions ||
         currentResult.progression.usedMask != static_cast<uint16_t>((1u << n) - 1u)) return false;
     harmonyEngine::Chord skel[harmonyEngine::kMaxPositions];
@@ -405,6 +405,7 @@ bool expandSkeleton(uint8_t newLength) {
         currentSettings.anchor[c] = harmonyConfig::kAnchorAuto;
     }
     currentSettings.length = newLength;
+    currentSettings.source = 0;
     for (uint8_t i = 0; i < n; ++i) {                                                    // chord i of n sits at floor(i * newLength / n)
         const uint8_t col = static_cast<uint8_t>(i * newLength / n);
         lockedChord[col] = skel[i];

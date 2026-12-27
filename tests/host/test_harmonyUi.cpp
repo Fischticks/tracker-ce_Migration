@@ -591,6 +591,21 @@ int main()
           CHECK(!expandGenerate());                                                     // already 12 long: refused
           CHECK(getSettings().length == full.length && getSettings().anchor[3] == full.anchor[3] && progressionLength() == 12);
           (void)before; resetToDefaults(); }
+        // Task 15: a preset's chords seed the expansion (Mixolydian, source 10, 4 chords) and the source becomes Generated
+        const uint8_t expSrc[3] = {10, 5, 13};
+        for (uint8_t src : expSrc) {
+            resetToDefaults();
+            State sc; sc.value[hc::kSource] = src; sc.value[hc::kVocab] = 1; setSettings(settingsFromConfig(sc));
+            CHECK(generate() == harmonyEngine::Status::Ok && getSettings().source == src);
+            const uint8_t n = progressionLength();
+            char pl[4][24]; for (int i = 0; i < n; ++i) snprintf(pl[i], sizeof pl[i], "%s", chordLabel(static_cast<uint8_t>(i)));
+            CHECK(expandGenerate() && getSettings().source == 0 && progressionLength() == 12);
+            for (int i = 0; i < n; ++i) CHECK(strcmp(chordLabel(static_cast<uint8_t>(i * 12 / n)), pl[i]) == 0 && getSettings().anchor[i * 12 / n] == hc::kAnchorStructural);
+            State synced; configFromSettings(getSettings(), synced); CHECK(synced.value[hc::kSource] == 0 && synced.value[hc::kLength] == 11);
+        }
+        { resetToDefaults(); State sc; sc.value[hc::kSource] = 7; setSettings(settingsFromConfig(sc)); CHECK(generate() == harmonyEngine::Status::Ok);
+          const Settings before = getSettings(); CHECK(!expandGenerate());                // the 12-bar blues is already 12 long: refused, preset kept
+          CHECK(getSettings().source == before.source && progressionLength() == 12); resetToDefaults(); }
         // Task 10 fix: the influence reaches the voicing stage through the model (it was once reset before use)
         { long differ = 0;
           for (uint32_t seedStep = 0; seedStep < 12; ++seedStep) {
