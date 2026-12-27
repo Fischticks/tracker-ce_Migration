@@ -63,6 +63,11 @@ void clearProgression();       // Empty: removes all chords/notes; settings are 
 void initializeProgression();  // Initialized: N empty positions, seed counter reset; settings are kept
 // Lock the chord currently generated at `column` as that column's anchor: root, quality, extensions and a planned
 // slash bass; the voicing stays free. Returns false (and changes nothing) if no chord exists there.
+// Four-chord expansion (Task 11): turn the generated progression of n chords into a skeleton for a longer one. Chord i
+// becomes a Structural chord at column floor(i * newLength / n) (n = 4, length 12: columns 0, 3, 6, 9), every other
+// anchor and lock is cleared, and Length becomes newLength. Nothing is generated here: call generate() next. False (and
+// no change) unless a generated, non-preset progression of at least 2 chords exists and n < newLength <= 12.
+bool expandSkeleton(uint8_t newLength);
 bool lockColumn(uint8_t column);
 // Same, and also keep the exact four notes now sounding there: later Generate and Revoice calls reproduce them
 // (while the column's anchor option is "Lock + voicing").

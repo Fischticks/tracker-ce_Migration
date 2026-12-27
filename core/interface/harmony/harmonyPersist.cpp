@@ -33,7 +33,7 @@ constexpr uint8_t kPresetIndexById[] = { 0, 1, 2, 3, 4, 5, 6 };
 static_assert(harmonyEngine::kEndingCount == 6, "new Ending values need a persistence review");
 static_assert(static_cast<uint8_t>(harmonyEngine::ScoreProfile::Musical) == 0 && static_cast<uint8_t>(harmonyEngine::ScoreProfile::Classic) == 1, "scoring ids");
 // Constraint kinds (the file never stores Config option numbers).
-enum ConstraintKind : uint8_t { kKindAuto = 0, kKindLockChord = 1, kKindLockVoicing = 2, kKindDegree = 3 };
+enum ConstraintKind : uint8_t { kKindAuto = 0, kKindLockChord = 1, kKindLockVoicing = 2, kKindDegree = 3, kKindStructural = 4 };
 
 template <typename T, size_t N>
 uint8_t indexOf(const T (&table)[N], T value) {
@@ -94,6 +94,7 @@ bool putConstraints(Writer& w, const Settings& s) {
         if (opt == harmonyConfig::kAnchorAuto) { kind = kKindAuto; }
         else if (opt == harmonyConfig::kAnchorLock) { kind = kKindLockChord; }
         else if (opt == harmonyConfig::kAnchorLockVoicing) { kind = kKindLockVoicing; }
+        else if (opt == harmonyConfig::kAnchorStructural) { kind = kKindStructural; }
         else {
             uint8_t degree, flags;
             if (!harmonyConfig::anchorStep(opt, degree, flags)) return false;
@@ -112,6 +113,7 @@ bool getConstraints(Reader& r, Settings& s) {      // false: not representable
             case kKindAuto: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorAuto; break;
             case kKindLockChord: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorLock; break;
             case kKindLockVoicing: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorLockVoicing; break;
+            case kKindStructural: if (arg) return false; s.anchor[i] = harmonyConfig::kAnchorStructural; break;
             case kKindDegree: {
                 const uint8_t degree = arg & 7, seventh = (arg >> 3) & 1;
                 if ((arg & ~0x0F) != 0 || degree > 6) return false;

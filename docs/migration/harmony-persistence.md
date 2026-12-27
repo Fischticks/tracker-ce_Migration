@@ -51,3 +51,8 @@ Fast RAM (`SRAM_DTC`) is full on the Tracker Plus, so the working set lives in e
   36 -> 37 bytes, record version unchanged. A record without it (written by Task 08 firmware) loads as None; a value >= 3
   makes the file Unsupported.
 - `kFunctionById` gains Planing = 11 (frozen).
+
+## Task 11 addendum: Structural constraint kind
+- Constraint kind 4 = Structural (arg must be 0), appended to the frozen kind list; Config option 17. The chord it keeps is
+  stored in the existing LK (locks) record exactly like a Lock; the kind is what makes it structural. Files from earlier
+  firmware never contain kind 4; older firmware reading kind 4 reports the file Unsupported and preserves it untouched.

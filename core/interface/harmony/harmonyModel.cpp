@@ -190,9 +190,9 @@ harmonyEngine::Status generate() {
     request.generator.seed = seed;
     request.generator.vocabulary = currentSettings.vocabulary;
     request.generator.influence = currentSettings.influence;
-    request.voicing.influence = currentSettings.influence;
     request.generator.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     request.voicing = harmonyEngine::VoicingParams();
+    request.voicing.influence = currentSettings.influence;          // after the reset: it was lost here in the first Task 10 commit
     request.voicing.voiceLeadingFreedom = currentSettings.voiceLeadingFreedom;
     request.voicing.low = currentSettings.low;
     request.voicing.high = currentSettings.high;
@@ -206,9 +206,10 @@ harmonyEngine::Status generate() {
         for (uint8_t i = 0; i < currentSettings.length && i < harmonyEngine::kMaxPositions; ++i) {
             const uint8_t opt = currentSettings.anchor[i];
             harmonyEngine::Chord c;
-            if (harmonyConfig::isLockOption(opt)) {
+            if (harmonyConfig::capturesChord(opt)) {
                 if (!lockedValid[i]) continue;
                 c = lockedChord[i];
+                if (harmonyConfig::isStructuralOption(opt)) request.generator.anchors.structMask = static_cast<uint16_t>(request.generator.anchors.structMask | (1u << i));
                 if (opt == harmonyConfig::kAnchorLockVoicing && lockedNotesValid[i]) {
                     request.voicing.pinMask = static_cast<uint16_t>(request.voicing.pinMask | (1u << i));
                     for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) request.voicing.pinNotes[i][v] = lockedNotes[i][v];
@@ -325,6 +326,8 @@ EditResult regenerateRange(uint8_t first, uint8_t end) {
     gp.adventurousness = currentSettings.adventurousness;
     gp.vocabulary = currentSettings.vocabulary;
     gp.influence = currentSettings.influence;
+    for (uint8_t i = 0; i < len; ++i)
+        if (currentSettings.anchor[i] == harmonyConfig::kAnchorStructural) gp.anchors.structMask = static_cast<uint16_t>(gp.anchors.structMask | (1u << i));
     gp.ending = currentSettings.cadence ? static_cast<uint8_t>(currentSettings.cadence - 1) : harmonyEngine::kEndingAuto;
     uint32_t seed = usedSeed * 2246822519u + (edits + 1u) * 3266489917u;
     if (seed == 0) seed = 1;
@@ -381,6 +384,28 @@ bool lockColumnVoicing(uint8_t c) {
     lockedNotesValid[c] = true;
     return true;
 }
+bool expandSkeleton(uint8_t newLength) {
+    initialize();
+    if (!generated || currentSettings.source != 0 || progState != ProgressionState::Generated) return false;
+    const uint8_t n = currentResult.progression.length;
+    if (n < 2 || newLength <= n || newLength > harmonyEngine::kMaxPositions ||
+        currentResult.progression.usedMask != static_cast<uint16_t>((1u << n) - 1u)) return false;
+    harmonyEngine::Chord skel[harmonyEngine::kMaxPositions];
+    for (uint8_t i = 0; i < n; ++i) skel[i] = currentResult.progression.chords[i];     // identity incl. a planned slash bass
+    for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
+        lockedValid[c] = lockedNotesValid[c] = false;
+        currentSettings.anchor[c] = harmonyConfig::kAnchorAuto;
+    }
+    currentSettings.length = newLength;
+    for (uint8_t i = 0; i < n; ++i) {                                                    // chord i of n sits at floor(i * newLength / n)
+        const uint8_t col = static_cast<uint8_t>(i * newLength / n);
+        lockedChord[col] = skel[i];
+        lockedValid[col] = true;
+        currentSettings.anchor[col] = harmonyConfig::kAnchorStructural;
+    }
+    settingsDirty = true;
+    return true;                                                                          // the caller generates (Generate / Regenerate)
+}
 const char* chordFieldLabel(uint8_t c) {
     if (c >= harmonyEngine::kMaxPositions) return "";
     const uint8_t opt = currentSettings.anchor[c];
@@ -388,7 +413,7 @@ const char* chordFieldLabel(uint8_t c) {
     harmonyEngine::Chord ch;
     harmonyEngine::Key key = {currentSettings.key, static_cast<harmonyEngine::Scale>(currentSettings.scale)};
     uint8_t degree, flags;
-    if (harmonyConfig::isLockOption(opt)) {
+    if (harmonyConfig::capturesChord(opt)) {
         if (!lockedValid[c]) return "*(none)";
         ch = lockedChord[c];
     } else if (harmonyConfig::anchorStep(opt, degree, flags)) {
@@ -396,7 +421,7 @@ const char* chordFieldLabel(uint8_t c) {
     } else {
         return "";
     }
-    anchorText[0] = '*';
+    anchorText[0] = harmonyConfig::isStructuralOption(opt) ? '#' : '*';      // '#' marks a structural (skeleton) chord
     harmonyEngine::romanName(ch, key, anchorText + 1, sizeof(anchorText) - 1);
     if (opt == harmonyConfig::kAnchorLockVoicing) {            // "+v": the exact notes are kept too
         const size_t n = strlen(anchorText);

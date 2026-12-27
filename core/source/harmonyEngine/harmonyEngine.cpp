@@ -72,11 +72,13 @@ Status regenerate(const Result& cur, uint16_t freeMask, const GeneratorParams& g
     GeneratorParams g = gp;
     g.key = cp.key;
     g.length = cp.length;
+    const uint16_t structIn = gp.anchors.structMask;           // structural positions of the current progression (the caller knows them)
     g.anchors = Anchors();
     for (uint8_t i = 0; i < cp.length; ++i) {
         if ((freeMask >> i) & 1u) continue;
         g.anchors.mask = static_cast<uint16_t>(g.anchors.mask | (1u << i));
         g.anchors.chord[i] = cp.chords[i];
+        if ((structIn >> i) & 1u) g.anchors.structMask = static_cast<uint16_t>(g.anchors.structMask | (1u << i));
     }
     VoicingParams v = vp;
     v.pinMask = static_cast<uint16_t>(cp.usedMask & ~freeMask);

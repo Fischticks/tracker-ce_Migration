@@ -545,6 +545,34 @@ struct Gen {
     // user anchors, the opening chord, a forced cadence tail or the closing chord. Each Expanded chord carries the
     // Function that says WHY it is there. Probabilities have a non-zero floor at adventurousness 0 and rise only
     // modestly with it: the vocabulary decides what is allowed, adventurousness how readily it is chosen.
+    // Structural gap planning (Task 11): before each structural chord the free slots become a way TO it. The slot
+    // directly before is an approach (V7 of it, leading-tone diminished seventh, or tritone substitute); with two free
+    // slots before it a V7 approach is preceded by its ii (or iiø). Runs before the random families, which skip these
+    // chords because their Function is not "plain".
+    void structuralGaps() {
+        auto freeSlot = [&](int i) { return i >= 1 && !userAnchor[i] && !fixed[i] && static_cast<uint8_t>(i) < tailFirst; };
+        for (uint8_t j = 1; j < n; ++j) {
+            if (!((anchors.structMask >> j) & 1u) || !userAnchor[j]) continue;
+            const Chord tgt = seq[j];
+            const int a = j - 1;
+            if (!freeSlot(a) || !resolvable(tgt)) continue;
+            struct Opt { uint8_t root; Quality q; Function f; };
+            const Opt opts[3] = {{static_cast<uint8_t>((tgt.rootPc + 7) % 12), Quality::Dom7, Function::Approach},
+                                 {static_cast<uint8_t>((tgt.rootPc + 11) % 12), Quality::Dim7, Function::Approach},
+                                 {static_cast<uint8_t>((tgt.rootPc + 1) % 12), Quality::Dom7, Function::TritoneSub}};
+            Opt feas[3]; uint8_t m = 0;
+            for (const Opt& o : opts) if (rootsDistinctAround(static_cast<uint8_t>(a), o.root)) feas[m++] = o;
+            if (!m) continue;
+            const Opt pick = feas[rng2.below(m)];
+            seq[a] = makeChord(key, pick.root, pick.q, 0, pick.f);
+            if (pick.q == Quality::Dom7 && pick.f == Function::Approach && freeSlot(a - 1)) {      // ii - V of the target
+                const uint8_t r = static_cast<uint8_t>((tgt.rootPc + 2) % 12);
+                if (rootsDistinctAround(static_cast<uint8_t>(a - 1), r))
+                    seq[a - 1] = makeChord(key, r, (tgt.quality == Quality::Minor || tgt.quality == Quality::Min7) ? Quality::HalfDim7 : Quality::Min7, 0, Function::Approach);
+            }
+        }
+    }
+
     // Families (data-light but table-shaped: trigger condition -> replacement identity + role):
     //   Approach     ii (or iiø) of a dominant target; leading-tone diminished seventh below a triad/seventh target
     //   Prolongation a plain dominant becomes a suspended dominant (7sus4)
@@ -555,6 +583,7 @@ struct Gen {
     const InfluenceProfile& ip() const { return influenceProfile(influence); }
     bool tonicMinor() const { return (scaleMask(key) >> ((key.tonic + 3) % 12)) & 1u; }
     void expand() {
+        structuralGaps();
         const uint8_t maxEach = n >= 8 ? 2 : 1;
         uint8_t appr = 0, pro = 0, sus = 0;
         for (uint8_t i = 1; i + 1 < n; ++i) {

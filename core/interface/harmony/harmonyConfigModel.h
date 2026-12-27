@@ -26,9 +26,13 @@ struct State {
 // Anchor options for the Chord field: 0 Auto, 1 Lock (keep the chord currently generated at that position, including
 // a planned slash bass), 2 Lock + voicing (also keep its exact notes), 3..16 = scale degree I..vii as triad / seventh
 // chord (in a minor key the fifth degree is the dominant).
-constexpr uint8_t kAnchorOptions = 17;
-enum AnchorOption : uint8_t { kAnchorAuto = 0, kAnchorLock = 1, kAnchorLockVoicing = 2, kAnchorFirstDegree = 3 };
+constexpr uint8_t kAnchorOptions = 18;
+// 3..16 are the degree anchors; 17 is Structural (Task 11): the chord currently generated there is captured like a Lock and
+// kept as a skeleton point that the Expanded generator plans toward. It is a separate kind from Lock and Lock + voicing.
+enum AnchorOption : uint8_t { kAnchorAuto = 0, kAnchorLock = 1, kAnchorLockVoicing = 2, kAnchorFirstDegree = 3, kAnchorStructural = 17 };
 inline bool isLockOption(uint8_t option) { return option == kAnchorLock || option == kAnchorLockVoicing; }
+inline bool isStructuralOption(uint8_t option) { return option == kAnchorStructural; }
+inline bool capturesChord(uint8_t option) { return isLockOption(option) || isStructuralOption(option); }   // chord taken from the generated progression
 bool anchorStep(uint8_t option, uint8_t& degree, uint8_t& flags);   // false for Auto / Lock
 inline uint8_t focusGroup(const State& s) { return s.focus / kFieldsPerGroup; }
 inline uint8_t focusField(const State& s) { return s.focus % kFieldsPerGroup; }

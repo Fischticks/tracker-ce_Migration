@@ -112,6 +112,10 @@ const char* statusName(Status s);
 struct Anchors {
     uint16_t mask = 0;                 // bit p set => position p is anchored
     Chord chord[kMaxPositions];        // identity for each set bit. bassPc is honoured: kNoBass or a chord tone (else InvalidAnchor)
+    // Structural chords (Task 11): a subset of `mask`. A structural chord is fixed exactly like an anchor; in addition the
+    // Expanded generator plans the free slots before it as a way TO it (approach chords, ii-V). Bits outside `mask` are
+    // ignored. Diatonic generation treats a structural chord as a plain anchor.
+    uint16_t structMask = 0;
 };
 
 // Chord vocabulary the generator may draw from. Orthogonal to adventurousness: the vocabulary decides WHAT material

@@ -226,6 +226,7 @@ int main() {
               if (!sc) continue;
               uint8_t kind, arg;
               if (opt == 0) { kind = 0; arg = 0; } else if (opt == 1) { kind = 1; arg = 0; } else if (opt == 2) { kind = 2; arg = 0; }
+              else if (opt == hc::kAnchorStructural) { kind = 4; arg = 0; }      // Structural: its own kind, not a Lock
               else { kind = 3; arg = static_cast<uint8_t>(((opt - 3) / 2) | (((opt - 3) & 1) ? 8 : 0)); }
               CHECK(sc->payload[11] == kind && sc->payload[12] == arg);
               hm::PersistentState back; CHECK(decodeBytes(img, back) == hp::DecodeStatus::Ok && back.current.anchor[0] == opt && back.current.anchor[11] == opt);

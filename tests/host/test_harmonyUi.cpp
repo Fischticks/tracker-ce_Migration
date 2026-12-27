@@ -526,7 +526,40 @@ int main()
         // option layout
         CHECK(hc::isLockOption(hc::kAnchorLock) && hc::isLockOption(hc::kAnchorLockVoicing) && !hc::isLockOption(hc::kAnchorAuto) && !hc::isLockOption(hc::kAnchorFirstDegree));
         uint8_t dg, fl; CHECK(!hc::anchorStep(hc::kAnchorLockVoicing, dg, fl) && hc::anchorStep(hc::kAnchorFirstDegree, dg, fl) && dg == 0 && fl == 0);
-        CHECK(hc::anchorStep(hc::kAnchorOptions - 1, dg, fl) && dg == 6 && (fl & harmonyEngine::kStepSeventh));
+        CHECK(hc::anchorStep(hc::kAnchorStructural - 1, dg, fl) && dg == 6 && (fl & harmonyEngine::kStepSeventh));
+        CHECK(hc::kAnchorOptions == 18 && hc::kAnchorStructural == 17 && !hc::anchorStep(hc::kAnchorStructural, dg, fl) && hc::isStructuralOption(hc::kAnchorStructural));
+        CHECK(!hc::isLockOption(hc::kAnchorStructural) && hc::capturesChord(hc::kAnchorStructural) && hc::capturesChord(hc::kAnchorLock) && !hc::capturesChord(hc::kAnchorAuto));
+        // Task 11: Structural option and four-chord expansion
+        { resetToDefaults();
+          State sc; sc.value[hc::kLength] = 3; sc.value[hc::kVocab] = 1;          // Length index 3 = 4 chords
+          setSettings(settingsFromConfig(sc)); CHECK(generate() == harmonyEngine::Status::Ok);
+          CHECK(!expandSkeleton(4) && !expandSkeleton(13) && !expandSkeleton(3));            // must grow, and stay within 12
+          char before[4][24]; for (int i = 0; i < 4; ++i) snprintf(before[i], sizeof before[i], "%s", chordLabel(static_cast<uint8_t>(i)));
+          CHECK(lockColumn(1)); State pick = sc; pick.anchor[1] = hc::kAnchorStructural; setSettings(settingsFromConfig(pick));
+          CHECK(chordFieldLabel(1)[0] == '#' && chordFieldLabel(1)[1] != 0);
+          CHECK(expandSkeleton(12));
+          CHECK(getSettings().length == 12);
+          for (uint8_t c = 0; c < 12; ++c) CHECK((getSettings().anchor[c] == hc::kAnchorStructural) == (c == 0 || c == 3 || c == 6 || c == 9));
+          CHECK(generate() == harmonyEngine::Status::Ok);
+          CHECK(progressionLength() == 12);
+          for (int i = 0; i < 4; ++i) CHECK(strcmp(chordLabel(static_cast<uint8_t>(i * 3)), before[i]) == 0);        // the skeleton survives as written
+          CHECK(regenerateSection(4) == EditResult::Ok || lastEditResult() == EditResult::NoAlternative);
+          for (int i = 0; i < 4; ++i) CHECK(strcmp(chordLabel(static_cast<uint8_t>(i * 3)), before[i]) == 0);
+          PersistentState ps; exportState(ps);
+          resetToDefaults(); CHECK(importState(ps)); PersistentState ps2; exportState(ps2);
+          CHECK(getSettings().anchor[3] == hc::kAnchorStructural && strcmp(chordLabel(3), before[1]) == 0);
+          resetToDefaults(); }
+        // Task 10 fix: the influence reaches the voicing stage through the model (it was once reset before use)
+        { long differ = 0;
+          for (uint32_t seedStep = 0; seedStep < 12; ++seedStep) {
+              resetToDefaults(); State a; a.value[hc::kLength] = 5; for (uint32_t k = 0; k < seedStep; ++k) { setSettings(settingsFromConfig(a)); generate(); }
+              setSettings(settingsFromConfig(a)); CHECK(generate() == harmonyEngine::Status::Ok);
+              uint8_t na[8][4]; for (int c = 0; c < 6; ++c) for (int v = 0; v < 4; ++v) na[c][v] = noteAt(static_cast<uint8_t>(c), static_cast<uint8_t>(v));
+              resetToDefaults(); State b = a; b.value[hc::kInfluence] = 1; for (uint32_t k = 0; k < seedStep; ++k) { setSettings(settingsFromConfig(b)); generate(); }
+              setSettings(settingsFromConfig(b)); CHECK(generate() == harmonyEngine::Status::Ok);
+              for (int c = 0; c < 6; ++c) for (int v = 0; v < 4; ++v) differ += na[c][v] != noteAt(static_cast<uint8_t>(c), static_cast<uint8_t>(v));
+          }
+          CHECK(differ > 0); resetToDefaults(); }
         // find a generated progression with a planned slash bass
         State c; c.value[hc::kLength] = 7; c.value[hc::kAdventure] = 4;
         int slashCol = -1;

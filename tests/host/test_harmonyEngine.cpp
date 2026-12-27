@@ -1290,6 +1290,52 @@ int main() {
           Result r2; CHECK(voiceProgression(base.progression, vp, ws, r2) == Status::Ok); for (int v = 0; v < 4; ++v) CHECK(r2.voicing[2].notes[v] == base.voicing[2].notes[v]); }
     }
 
+
+    // ---- Task 11: structural chords
+    {
+        Key kc; kc.tonic = 0; kc.scale = Scale::Major;
+        const Chord skel[4] = {makeChord(kc, 0, Quality::Major, 0, Function::Tonic), makeChord(kc, 7, Quality::Major, 0, Function::Dominant),
+                               makeChord(kc, 9, Quality::Minor, 0, Function::Tonic), makeChord(kc, 5, Quality::Major, 0, Function::Predominant)};
+        long gaps = 0, approachBefore = 0, iiV = 0, runs = 0;
+        for (uint32_t seed = 1; seed <= 200; ++seed) for (uint8_t adv = 0; adv < 5; ++adv) {
+            GeneratorParams g; g.key = kc; g.length = 12; g.adventurousness = adv; g.seed = seed; g.vocabulary = VocabExpanded;
+            for (int i = 0; i < 4; ++i) { const uint8_t col = static_cast<uint8_t>(i * 12 / 4); g.anchors.mask |= 1u << col; g.anchors.chord[col] = skel[i]; g.anchors.structMask |= 1u << col; }
+            Progression p; CHECK(generateProgression(g, p, nullptr) == Status::Ok);
+            for (int i = 0; i < 4; ++i) CHECK(p.chords[i * 3].rootPc == skel[i].rootPc && p.chords[i * 3].quality == skel[i].quality);        // the skeleton is exact
+            Progression q; GeneratorParams g2 = g; CHECK(generateProgression(g2, q, nullptr) == Status::Ok && memcmp(&p, &q, sizeof p) == 0);   // deterministic
+            for (uint8_t i = 1; i < 12; ++i) CHECK(p.chords[i].rootPc != p.chords[i - 1].rootPc);
+            for (int i = 1; i < 4; ++i) {                      // each structural chord (except the first) is approached
+                const uint8_t j = static_cast<uint8_t>(i * 3); const Chord& a = p.chords[j - 1]; ++gaps;
+                const bool appr = a.function == Function::Approach || a.function == Function::TritoneSub;
+                approachBefore += appr; CHECK(appr);
+                const uint8_t t = skel[i].rootPc;
+                CHECK(a.rootPc == (t + 7) % 12 || a.rootPc == (t + 11) % 12 || a.rootPc == (t + 1) % 12);
+                const Chord& b = p.chords[j - 2];
+                if (b.function == Function::Approach && a.rootPc == (t + 7) % 12) { ++iiV; CHECK(b.rootPc == (t + 2) % 12); }
+            }
+            // Diatonic: a structural chord is just an anchor (same output as the same anchors without the flag)
+            GeneratorParams d = g; d.vocabulary = VocabDiatonic; Progression pd, pd2; GeneratorParams d2 = d; d2.anchors.structMask = 0;
+            CHECK(generateProgression(d, pd, nullptr) == Status::Ok && generateProgression(d2, pd2, nullptr) == Status::Ok && memcmp(&pd, &pd2, sizeof pd) == 0);
+            // no structural flag: Expanded output equals the earlier behaviour (plain anchors)
+            GeneratorParams e = g; e.anchors.structMask = 0; Progression pe; CHECK(generateProgression(e, pe, nullptr) == Status::Ok);
+            runs += memcmp(&p, &pe, sizeof p) != 0;
+        }
+        printf("structural: %ld/%ld structural chords approached, %ld two-slot ii-V, %ld of 1000 progressions differ from plain anchors\n", approachBefore, gaps, iiV, runs);
+        CHECK(approachBefore == gaps && iiV > 0 && runs > 500);
+        // bits outside the anchor mask are ignored; a structural chord at position 0 or after a forced tail changes nothing
+        { GeneratorParams g; g.key = kc; g.length = 8; g.seed = 3; g.vocabulary = VocabExpanded; g.anchors.structMask = 0xFF;
+          GeneratorParams h = g; h.anchors.structMask = 0; Progression a, b; CHECK(generateProgression(g, a, nullptr) == Status::Ok && generateProgression(h, b, nullptr) == Status::Ok && memcmp(&a, &b, sizeof a) == 0); }
+        // regenerate keeps structural chords exact and re-plans only the free slots
+        { Request r = mk(0, Scale::Major, 12, 2, 4); r.generator.vocabulary = VocabExpanded;
+          for (int i = 0; i < 4; ++i) { const uint8_t col = static_cast<uint8_t>(i * 3); r.generator.anchors.mask |= 1u << col; r.generator.anchors.chord[col] = skel[i]; r.generator.anchors.structMask |= 1u << col; }
+          Result base; CHECK(generate(r, ws, base) == Status::Ok);
+          GeneratorParams gp = r.generator; gp.anchors = Anchors(); gp.anchors.structMask = 0x249; gp.vocabulary = VocabExpanded; gp.seed = 77;
+          uint16_t freeMask = 0xFFF & ~0x249; Result out; Status st = regenerate(base, static_cast<uint16_t>(freeMask), gp, r.voicing, ws, out);
+          CHECK(st == Status::Ok || st == Status::NoAlternative);
+          if (st == Status::Ok) for (int i = 0; i < 4; ++i) CHECK(out.progression.chords[i * 3].rootPc == skel[i].rootPc);
+          if (st == Status::Ok) for (int i = 1; i < 4; ++i) CHECK(out.progression.chords[i * 3 - 1].function == Function::Approach || out.progression.chords[i * 3 - 1].function == Function::TritoneSub); }
+    }
+
     printf("checks=%d failures=%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }
