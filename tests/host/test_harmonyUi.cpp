@@ -591,6 +591,20 @@ int main()
           CHECK(!expandGenerate());                                                     // already 12 long: refused
           CHECK(getSettings().length == full.length && getSettings().anchor[3] == full.anchor[3] && progressionLength() == 12);
           (void)before; resetToDefaults(); }
+        const uint8_t expTargets[4] = {5, 6, 8, 11};
+        // Task 19: the Length setting is the expansion target when it exceeds the progression on screen
+        for (uint8_t target : expTargets) {
+            resetToDefaults();
+            State sc; sc.value[hc::kLength] = 3; sc.value[hc::kVocab] = 1; setSettings(settingsFromConfig(sc)); CHECK(generate() == harmonyEngine::Status::Ok);
+            char b4[4][24]; for (int i = 0; i < 4; ++i) snprintf(b4[i], sizeof b4[i], "%s", chordLabel(static_cast<uint8_t>(i)));
+            sc.value[hc::kLength] = static_cast<uint8_t>(target - 1); setSettings(settingsFromConfig(sc));       // edit Length in Config
+            CHECK(expandGenerate() && progressionLength() == target && getSettings().length == target);
+            for (int i = 0; i < 4; ++i) CHECK(strcmp(chordLabel(static_cast<uint8_t>(i * target / 4)), b4[i]) == 0 && getSettings().anchor[i * target / 4] == hc::kAnchorStructural);
+            State synced; configFromSettings(getSettings(), synced); CHECK(synced.value[hc::kLength] == target - 1);
+        }
+        { resetToDefaults(); State sc; sc.value[hc::kLength] = 3; setSettings(settingsFromConfig(sc)); CHECK(generate() == harmonyEngine::Status::Ok);
+          CHECK(expandGenerate() && progressionLength() == 12);                          // Length not longer than the progression: 12 as before
+          resetToDefaults(); }
         // Task 15: a preset's chords seed the expansion (Mixolydian, source 10, 4 chords) and the source becomes Generated
         const uint8_t expSrc[3] = {10, 5, 13};
         for (uint8_t src : expSrc) {

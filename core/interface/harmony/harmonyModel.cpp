@@ -484,7 +484,11 @@ bool expandGenerate() {
         for (uint8_t v = 0; v < harmonyEngine::kVoices; ++v) savedNotes[c][v] = lockedNotes[c][v];
     }
     const bool wasDirty = settingsDirty;
-    if (!expandSkeleton(harmonyEngine::kMaxPositions)) return false;
+    // Target length (Task 19): the Length setting when it is longer than the progression on screen (set Length first,
+    // then Shift + Generate); otherwise 12. The skeleton chords are spread evenly over the target.
+    const uint8_t have = generated ? currentResult.progression.length : 0;
+    const uint8_t target = currentSettings.length > have ? currentSettings.length : harmonyEngine::kMaxPositions;
+    if (!expandSkeleton(target)) return false;
     if (generate() == harmonyEngine::Status::Ok) return true;
     currentSettings = savedSettings;                       // a failed expansion leaves the settings and locks as they were
     for (uint8_t c = 0; c < harmonyEngine::kMaxPositions; ++c) {
