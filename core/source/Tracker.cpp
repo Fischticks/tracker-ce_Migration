@@ -85,7 +85,13 @@ TrackerImpl* TrackerImpl::getInstance()
 
 Platform* TrackerImpl::getPlatform()
 {
+#ifdef MODULAR_INSTRUMENT
+    // In the modular build ModularApp owns the platform pointer; this keeps the
+    // existing TrackerImpl::getInstance()->getPlatform() callers working.
+    return ModularApp::getInstance()->getPlatform();
+#else
     return platform;
+#endif
 }
 
 #ifdef FEATURE_SYNTH
