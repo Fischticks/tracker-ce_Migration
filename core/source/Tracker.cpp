@@ -14,6 +14,9 @@
 #include "mtSequencer.h"
 #include "mtSleep.h"
 #include "mtSliceDetector.h"
+#ifdef MODULAR_INSTRUMENT
+#include "../modular/ModularApp.h"
+#endif
 
 #include <cr_section_macros.h>
 
@@ -68,7 +71,11 @@ void startDisplay(Platform* platform)
 
 Tracker* Tracker::getInstance()
 {
+#ifdef MODULAR_INSTRUMENT
+    return ModularApp::getInstance();
+#else
     return &instance;
+#endif
 }
 
 TrackerImpl* TrackerImpl::getInstance()
