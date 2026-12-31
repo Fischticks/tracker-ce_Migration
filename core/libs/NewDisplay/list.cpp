@@ -4,7 +4,7 @@
 #include "displayControls.h"
 #include "list.h"
 
-#include "Tracker.h"
+#include "PlatformServices.h"
 #include <string.h>
 
 #define TEXT_SCROLL_SPEED_DIV 30
@@ -165,7 +165,7 @@ void cList::update()
     if (list == nullptr)
         return;
 
-    Timer* timer = Tracker::getInstance()->getPlatform()->getTimer();
+    Timer* timer = platform_services::timer();
     // int16_t posX = this->posX;
     int16_t posY = this->posY;
 

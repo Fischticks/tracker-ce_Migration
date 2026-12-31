@@ -86,6 +86,12 @@ class PatchModel
     const ConnectionRecord& connectionAt(uint16_t index) const { return connections_[index]; }
     bool getValue(ModuleId id, ValueKey key, float* out) const;
     const char* pageName(uint8_t page) const;
+    // Module whose blocks cover the given cell, or kInvalidModuleId. A module covers blockCount
+    // cells to the right of its origin cell.
+    ModuleId moduleAtCell(uint8_t page, uint8_t column, uint8_t row) const;
+    // Id stored in table slot 0..kMaxModules-1, or kInvalidModuleId for an empty slot. Lets a
+    // caller walk the live modules without scanning every id ever allocated.
+    ModuleId moduleIdAtSlot(uint8_t slot) const;
 
     // Consistency check used by the host self-check: ids unique, every module has layout inside
     // the grid, no overlaps, every connection endpoint exists with the right direction, no

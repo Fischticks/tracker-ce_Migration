@@ -31,6 +31,16 @@ constexpr ModuleTypeDescriptor kTypes[] = {
 
 } // namespace
 
+uint8_t moduleTypeCount()
+{
+    return static_cast<uint8_t>(sizeof(kTypes) / sizeof(kTypes[0]));
+}
+
+const ModuleTypeDescriptor* moduleTypeAt(uint8_t index)
+{
+    return (index < moduleTypeCount()) ? &kTypes[index] : nullptr;
+}
+
 const ModuleTypeDescriptor* findModuleType(ModuleTypeRef ref)
 {
     for (const ModuleTypeDescriptor& t : kTypes)

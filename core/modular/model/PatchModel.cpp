@@ -654,6 +654,31 @@ bool PatchModel::checkInvariants() const
     return true;
 }
 
+ModuleId PatchModel::moduleAtCell(uint8_t page, uint8_t column, uint8_t row) const
+{
+    for (int i = 0; i < kMaxModules; ++i)
+    {
+        const LayoutEntry& l = layout_[i];
+        if (l.id == kInvalidModuleId || l.page != page || l.row != row)
+        {
+            continue;
+        }
+        const ModuleRecord* m = findModule(l.id);
+        const ModuleTypeDescriptor* t = (m != nullptr) ? findModuleType(m->type) : nullptr;
+        unsigned blocks = (t != nullptr) ? t->blockCount : 1u;
+        if (column >= l.column && column < l.column + blocks)
+        {
+            return l.id;
+        }
+    }
+    return kInvalidModuleId;
+}
+
+ModuleId PatchModel::moduleIdAtSlot(uint8_t slot) const
+{
+    return (slot < kMaxModules) ? modules_[slot].id : kInvalidModuleId;
+}
+
 } // namespace modular::model
 
 #endif // MODULAR_INSTRUMENT

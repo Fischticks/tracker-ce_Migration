@@ -13,29 +13,12 @@
 // run from an interrupt, the queue must be revisited.
 #ifdef MODULAR_INSTRUMENT
 
+#include "InputEvent.h"
 #include "Tracker.h"
 #include <stdint.h>
 
 namespace modular::input
 {
-enum class Source : uint8_t
-{
-    kButtonPush,
-    kButtonRelease,
-    kButtonHold,
-    kPadPush,
-    kPadRelease,
-    kPadHold,
-    kPot,
-};
-
-struct Event
-{
-    Source source;
-    uint8_t index;  // button, pad or pot number
-    int16_t delta;  // pot movement; 0 for buttons and pads
-};
-
 constexpr uint32_t kQueueCapacity = 64; // power of two
 
 InputHandlers handlers();

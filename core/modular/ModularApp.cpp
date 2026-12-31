@@ -7,6 +7,9 @@
 #include "Platform.h"
 #include "PlatformServices.h"
 #include "PowerButtonHold.h"
+#include "ui/FirmwareCanvas.h"
+#include "ui/PatcherController.h"
+#include "ui/PatcherView.h"
 #include "elapsedMillis.h"
 
 #include <cstdint>
@@ -16,6 +19,9 @@
 static ModularApp instance;
 static modular::model::PatchModel patchModel;
 static volatile bool modularModelReady = false;
+static modular::ui::PatcherController patcher(patchModel);
+static modular::ui::FirmwareCanvas canvas;
+static bool patcherDirty = true; // first frame is drawn on the first update
 static modular::PowerButtonHold powerButton;
 static bool powerOffIssued = false;
 
@@ -77,6 +83,18 @@ void ModularApp::init(Platform* platform)
 
 void ModularApp::update()
 {
+    // Physical input -> patcher; redraw only when something visible changed.
+    modular::input::Event event;
+    while (modular::input::pop(&event))
+    {
+        patcherDirty |= patcher.handle(event);
+    }
+    if (patcherDirty)
+    {
+        patcherDirty = false;
+        modular::ui::drawPatcher(patcher, canvas);
+    }
+
     if (platform != nullptr && !powerOffIssued &&
         powerButton.powerOffRequested(platform->getTimer()->millis()))
     {

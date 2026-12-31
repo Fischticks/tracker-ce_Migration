@@ -51,6 +51,10 @@ inline constexpr uint16_t kTestTypeWide = 0xFF04;   // 4 blocks, 1 input, 1 outp
 // Returns the descriptor for a type reference, or nullptr if unknown (including version mismatch).
 const ModuleTypeDescriptor* findModuleType(ModuleTypeRef ref);
 
+// Enumeration for placement UIs: types are indexed 0..moduleTypeCount()-1 in registry order.
+uint8_t moduleTypeCount();
+const ModuleTypeDescriptor* moduleTypeAt(uint8_t index);
+
 const PortDescriptor* findPort(const ModuleTypeDescriptor& type, PortKey key);
 const ValueDescriptor* findValue(const ModuleTypeDescriptor& type, ValueKey key);
 

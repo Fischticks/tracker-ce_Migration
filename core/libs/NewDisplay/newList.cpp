@@ -4,7 +4,7 @@
 
 #include "newListControl.h"
 
-#include "Tracker.h"
+#include "PlatformServices.h"
 #include "util_math.h"
 #include <string.h>
 
@@ -506,7 +506,7 @@ void NewList::getRowParamTextScroll(int textSpace,
     {
         autoRefresh = true;
 
-        Timer* timer = Tracker::getInstance()->getPlatform()->getTimer();
+        Timer* timer = platform_services::timer();
         bool switchStage = false;
 
         if (textScrollStage == 1)
