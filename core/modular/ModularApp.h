@@ -24,6 +24,7 @@ class ModularApp final : public Tracker
     void updateInputAudioBuffers(void* dataI2s, void* dataUsb, int length) override;
     void (*getStartDisplayFunc())(Platform*) override;
     Platform* getPlatform() override;
+    InputHandlers getInputHandlers() override;
 
     static ModularApp* getInstance();
 

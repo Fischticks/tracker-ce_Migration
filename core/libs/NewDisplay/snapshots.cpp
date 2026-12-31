@@ -1,6 +1,5 @@
 #include "FT812.h"
 #include "SdPaths.h"
-#include "TrackerImpl.h"
 #include "display.h"
 
 static const uint8_t bytesPerPixel = 4;
@@ -60,8 +59,6 @@ extern uint8_t lcdPclk;
 extern uint8_t lcdRotate;
 void cDisplay::doScreenShot()
 {
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
-
     std::string snapshotsDir = std::string(SdPaths::systemRootRel(fileSystem)) + "/Snapshots";
     SdPaths::ensureDir(fileSystem, snapshotsDir);
 

@@ -7,7 +7,6 @@
 #include "Platform.h"
 #include "SdTextFile.h"
 #include "Themes.h"
-#include "TrackerImpl.h"
 #include "display.h"
 #include "elapsedMillis.h"
 
@@ -442,9 +441,10 @@ void cDisplay::waitForChip()
     swapInFlight = false;
 }
 
-void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer)
+void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer, FileSystem* fileSystem)
 {
     this->displayDriver = displayDriver;
+    this->fileSystem = fileSystem;
     cDisplayControl::setDisplayDriver(displayDriver);
 
     this->timer = timer;
@@ -542,8 +542,6 @@ void cDisplay::update()
 
     if (loadImage) // todo
     {
-        FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
-
         if (!displayDriver->isCoProEmpty())
             return;
 
@@ -1257,8 +1255,6 @@ bool cDisplay::isControlsRefreshProcessIdle()
 //=====================================================================================================
 uint8_t cDisplay::readImgFromSd(char* path, uint32_t address, int16_t max_w, int16_t max_h)
 {
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
-
     strcat(path, ".jpg");
 
     if (!fileSystem->exists(path))

@@ -2,6 +2,7 @@
 
 #ifdef MODULAR_INSTRUMENT
 
+#include "ModularInput.h"
 #include "Platform.h"
 #include "elapsedMillis.h"
 
@@ -28,6 +29,11 @@ ModularApp* ModularApp::getInstance()
 Platform* ModularApp::getPlatform()
 {
     return platform;
+}
+
+InputHandlers ModularApp::getInputHandlers()
+{
+    return modular::input::handlers();
 }
 
 void (*ModularApp::getStartDisplayFunc())(Platform*)

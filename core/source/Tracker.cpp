@@ -41,7 +41,7 @@ void startDisplay(Platform* platform)
 {
     [[maybe_unused]] bool powerButtonState = platform->getPowerButtonState();
 
-    display.begin(platform->getDisplayDriver(), platform->getTimer());
+    display.begin(platform->getDisplayDriver(), platform->getTimer(), platform->getFileSystem());
 #ifdef PLATFORM_IMX
     // delay to hide white screen before driver initialize the screen
     platform->getTimer()->delay(200);
@@ -225,6 +225,20 @@ void TrackerImpl::updateAudioBuffers(void* left, void* right, int length)
 void TrackerImpl::updateInputAudioBuffers(void* dataI2s, void* dataUsb, int length)
 {
     engine.updateInputAudioBuffers(dataI2s, dataUsb, length);
+}
+
+// Tracker application input handlers (defined in mtActions.cpp).
+extern void onPotChange(uint8_t n, int16_t value);
+extern void onButtonPush(uint8_t n);
+extern void onButtonRelease(uint8_t n);
+extern void onButtonHold(uint8_t n);
+extern void onPadPush(uint8_t n);
+extern void onPadRelease(uint8_t n);
+extern void onPadHold(uint8_t n);
+
+InputHandlers TrackerImpl::getInputHandlers()
+{
+    return { onButtonPush, onButtonRelease, onButtonHold, onPadPush, onPadRelease, onPadHold, onPotChange };
 }
 
 void (*TrackerImpl::getStartDisplayFunc())(Platform*)

@@ -3,6 +3,7 @@
 #include "ExternalSdram.h"
 #include "FT812.h"
 #include "PlatformImpl.h"
+#include "Tracker.h"
 #include "fsl_gpio.h"
 #include "fsl_iomuxc.h"
 #include "i2cBus.h"
@@ -10,13 +11,6 @@
 #include "log.h"
 #include "pin_mux.h"
 
-void onPotChange(uint8_t n, int16_t value);
-void onButtonPush(uint8_t n);
-void onButtonRelease(uint8_t n);
-void onButtonHold(uint8_t n);
-void onPadPush(uint8_t n);
-void onPadRelease(uint8_t n);
-void onPadHold(uint8_t n);
 void onBatteryCharging();
 void onBatteryEmpty();
 void onBatteryLow();
@@ -27,7 +21,8 @@ static PlatformImpl* platformImpl;
 void initHardware(PlatformImpl* platform,
                   void (*outputFunct)(void*, void*),
                   void (*inputFunct)(void*),
-                  void (*startDisplayFunc)(Platform*))
+                  void (*startDisplayFunc)(Platform*),
+                  const InputHandlers& input)
 {
     platformImpl = platform;
 
@@ -96,18 +91,18 @@ void initHardware(PlatformImpl* platform,
 
     audioHardware.init(codec, outputFunct, inputFunct);
 
-    buttons->setActionCallback(ButtonsImpl::ActionType::kPress, onButtonPush);
-    buttons->setActionCallback(ButtonsImpl::ActionType::kRelease, onButtonRelease);
-    buttons->setActionCallback(ButtonsImpl::ActionType::kHold, onButtonHold);
+    buttons->setActionCallback(ButtonsImpl::ActionType::kPress, input.buttonPush);
+    buttons->setActionCallback(ButtonsImpl::ActionType::kRelease, input.buttonRelease);
+    buttons->setActionCallback(ButtonsImpl::ActionType::kHold, input.buttonHold);
     buttons->init();
 
 #ifndef TRACKER_MINI
     PadsImpl* pads = (PadsImpl*)platform->getPads();
     i2cBus4.addDevice(pads->getButtonsDriverI2c());
 
-    pads->setActionCallback(PadsImpl::ActionType::kPress, onPadPush);
-    pads->setActionCallback(PadsImpl::ActionType::kRelease, onPadRelease);
-    pads->setActionCallback(PadsImpl::ActionType::kHold, onPadHold);
+    pads->setActionCallback(PadsImpl::ActionType::kPress, input.padPush);
+    pads->setActionCallback(PadsImpl::ActionType::kRelease, input.padRelease);
+    pads->setActionCallback(PadsImpl::ActionType::kHold, input.padHold);
 
     pads->init();
 
@@ -117,7 +112,7 @@ void initHardware(PlatformImpl* platform,
     leds->init();
 
     EncoderImpl* encoder = (EncoderImpl*)platform->getEncoder();
-    encoder->setChangeCallback(onPotChange);
+    encoder->setChangeCallback(input.potChange);
     encoder->init();
 #endif
 }

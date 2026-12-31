@@ -21,7 +21,8 @@
 void initHardware(PlatformImpl* platform,
                   void (*outputFunct)(void*, void*),
                   void (*inputFunct)(void*),
-                  void (*startDisplayFunc)(Platform*));
+                  void (*startDisplayFunc)(Platform*),
+                  const InputHandlers& input);
 void updateHardware(void* unusedParam);
 
 Tracker* trackerInstance;
@@ -139,8 +140,11 @@ int main(void)
 
     trackerInstance = Tracker::getInstance();
 
-    initHardware(
-      &platform, updateBuffers, updateInputBuffers, trackerInstance->getStartDisplayFunc());
+    initHardware(&platform,
+                 updateBuffers,
+                 updateInputBuffers,
+                 trackerInstance->getStartDisplayFunc(),
+                 trackerInstance->getInputHandlers());
 
     platform.init();
     trackerInstance->init(&platform);

@@ -60,7 +60,7 @@ class cDisplay
 
   public:
     cDisplay();
-    void begin(DisplayDriver* displayDriver, Timer* timer);
+    void begin(DisplayDriver* displayDriver, Timer* timer, FileSystem* fileSystem);
     void update();
 
     template<typename controlClass>
@@ -186,6 +186,7 @@ class cDisplay
 
     DisplayDriver* displayDriver;
     Timer* timer;
+    FileSystem* fileSystem = nullptr; // platform service handed in by begin(); not owned
     const Theme* theme;
 
     uint8_t state = 1;

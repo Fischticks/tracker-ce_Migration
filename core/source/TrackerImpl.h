@@ -19,6 +19,7 @@ class TrackerImpl final : public Tracker
 
     static TrackerImpl* getInstance();
     virtual Platform* getPlatform() override;
+    virtual InputHandlers getInputHandlers() override;
 #ifdef FEATURE_SYNTH
     Synth& getSynth();
 #endif
