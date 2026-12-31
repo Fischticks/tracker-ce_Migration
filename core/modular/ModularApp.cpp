@@ -12,6 +12,13 @@
 extern void startDisplay(Platform* platform);
 
 static ModularApp instance;
+static modular::model::PatchModel patchModel;
+static volatile bool modularModelReady = false;
+
+modular::model::PatchModel& ModularApp::getPatch()
+{
+    return patchModel;
+}
 
 ModularApp* ModularApp::getInstance()
 {
@@ -37,6 +44,10 @@ void ModularApp::init(Platform* platform)
     elapsedMillis::init(timer);
     elapsedMicrosAudio::init(timer);
     elapsedMillisAudio::init(timer);
+
+    // The patch model starts empty (all-zero .bss image). Checking it here keeps the model linked
+    // into the image so its real memory cost shows up in the linker report.
+    modularModelReady = patchModel.checkInvariants();
 }
 
 void ModularApp::update()
