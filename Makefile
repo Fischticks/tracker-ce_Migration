@@ -23,7 +23,7 @@ MINI_POSTFIX     ?= $(EDITION_NAME)_$(MINI_VER_MAJOR).$(MINI_VER_MINOR).$(MINI_V
 
 .DEFAULT_GOAL := all
 
-.PHONY: all original plus mini ptfx psyn clean version bump-patch bump-minor
+.PHONY: all original plus plus-modular mini ptfx psyn clean version bump-patch bump-minor
 
 all: original plus mini psyn
 
@@ -79,6 +79,28 @@ plus:
 	@mkdir -p "$(OUT_DIR)"
 	@cp "$(IMX_DIR)/build-PLUS/TrackerPlus_$(PLUS_POSTFIX).ptf" "$(OUT_DIR)/"
 	@echo "-> Output: $(OUT_DIR)/TrackerPlus_$(PLUS_POSTFIX).ptf"
+
+# Modular Instrument firmware for Tracker Plus. Explicitly selected; NOT part of `all`.
+# Re-runs the ordinary `plus` recipe with -DMODULAR_INSTRUMENT (which makes
+# ApplicationSelect.cpp return ModularApp instead of TrackerImpl, enables the modular link order
+# and the link-map guard in platforms/imx/makefile). The Plus object directories are shared with the
+# standard build, so they are wiped before and after to keep modular and standard objects apart.
+# Output goes to build/modular/ (never build/*.ptf), with a _MODULAR postfix in the file name:
+#   build/modular/TrackerPlus_<postfix>_MODULAR.ptf (+ .axf and .map for verification)
+MODULAR_PLUS_POSTFIX ?= $(PLUS_POSTFIX)_MODULAR
+
+plus-modular:
+	@echo "=================================================================="
+	@echo " Building MODULAR INSTRUMENT for Tracker+ (IMX) - $(MODULAR_PLUS_POSTFIX) ($(BUILD_TAG))"
+	@echo "=================================================================="
+	rm -rf "$(CORE_DIR)/build-IMX-PLUS" "$(IMX_DIR)/build-PLUS"
+	$(MAKE) plus CUSTOM_DEFINES="$(CUSTOM_DEFINES) -DMODULAR_INSTRUMENT" PLUS_POSTFIX="$(MODULAR_PLUS_POSTFIX)"
+	@mkdir -p "$(OUT_DIR)/modular"
+	@mv "$(OUT_DIR)/TrackerPlus_$(MODULAR_PLUS_POSTFIX).ptf" "$(OUT_DIR)/modular/"
+	@cp "$(IMX_DIR)/build-PLUS/TrackerPlus.axf" "$(OUT_DIR)/modular/TrackerPlus_$(MODULAR_PLUS_POSTFIX).axf"
+	@cp "$(IMX_DIR)/build-PLUS/TrackerPlus.map" "$(OUT_DIR)/modular/TrackerPlus_$(MODULAR_PLUS_POSTFIX).map"
+	@rm -rf "$(CORE_DIR)/build-IMX-PLUS" "$(IMX_DIR)/build-PLUS"
+	@echo "-> Modular output: $(OUT_DIR)/modular/TrackerPlus_$(MODULAR_PLUS_POSTFIX).ptf"
 
 mini:
 	@echo "=================================================================="

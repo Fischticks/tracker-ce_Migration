@@ -68,6 +68,52 @@ jobs:
           fi
           make all $POSTFIX_ARGS 2>&1 | tee build_output.log
 
+      - name: Verify STANDARD Tracker Plus image selects TrackerImpl
+        run: |
+          set -o pipefail
+          export TOOLCHAIN="$PWD/agt/10.3/bin/arm-none-eabi-"
+          PTF=$(ls build/TrackerPlus_*.ptf | head -n1)
+          sh tools/verify_app_selection.sh standard platforms/imx/build-PLUS/TrackerPlus.axf "$PTF" 2>&1 | tee standard_verify.log
+
+      # Explicit, separate Modular Instrument build (NOT part of `make all`). Defines
+      # MODULAR_INSTRUMENT, which selects ModularApp instead of TrackerImpl, and runs the modular
+      # link-map guard (platforms/imx/tools/check_modular_link_map.sh) as part of the link.
+      # Output goes to build/modular/ so it can never land in the standard firmware artifact.
+      - name: Build MODULAR INSTRUMENT firmware for Tracker Plus
+        run: |
+          set -o pipefail
+          POSTFIX_ARGS=""
+          if [[ "${{ github.ref }}" != refs/tags/v* ]]; then
+            SHORT_SHA=$(git rev-parse --short=7 HEAD)
+            POSTFIX_ARGS="PLUS_POSTFIX=CE_${SHORT_SHA}"
+          fi
+          make plus-modular $POSTFIX_ARGS 2>&1 | tee modular_build_output.log
+          grep -q "check_modular_link_map: OK" modular_build_output.log || { echo "::error::Modular link-map guard did not report OK"; exit 1; }
+
+      - name: Verify MODULAR image selects ModularApp and assemble modular artifact
+        run: |
+          set -o pipefail
+          export TOOLCHAIN="$PWD/agt/10.3/bin/arm-none-eabi-"
+          PTF=$(ls build/modular/TrackerPlus_*_MODULAR.ptf)
+          [ "$(echo "$PTF" | wc -w)" = 1 ] || { echo "::error::expected exactly one modular .ptf"; exit 1; }
+          AXF="${PTF%.ptf}.axf"
+          MAP="${PTF%.ptf}.map"
+          sh tools/verify_app_selection.sh modular "$AXF" "$PTF" 2>&1 | tee modular_verify.log
+          sh platforms/imx/tools/check_modular_link_map.sh "$MAP" 2>&1 | tee -a modular_verify.log
+          rm -rf build/modular-artifact
+          mkdir -p build/modular-artifact
+          cp "$PTF" build/modular-artifact/
+          {
+            echo "MODULAR INSTRUMENT firmware for Polyend Tracker Plus (NOT the standard Tracker)."
+            echo "File: $(basename "$PTF")"
+            echo "Commit: $(git rev-parse HEAD)"
+            echo "Selected application: ModularApp (MODULAR_INSTRUMENT defined)"
+            echo "Verified in CI: image symbol check and link-map guard (below). Not hardware-tested by CI."
+            echo
+            cat modular_verify.log
+          } > build/modular-artifact/MODULAR_BUILD_INFO.txt
+          cp "$MAP" build/modular-artifact/ 
+
       - name: Build reference .ptfx Sample Editor plugins
         run: |
           make ptfx
@@ -89,6 +135,13 @@ jobs:
             echo "### Generated \`.ptf\` Firmware Files"
             echo "\`\`\`text"
             ls -lh build/*.ptf || true
+            echo "\`\`\`"
+            echo ""
+            echo "### MODULAR INSTRUMENT Tracker Plus firmware (separate artifact)"
+            echo "\`\`\`text"
+            ls -lh build/modular/*.ptf || true
+            cat modular_verify.log 2>/dev/null || true
+            cat standard_verify.log 2>/dev/null || true
             echo "\`\`\`"
             echo ""
             echo "### Bundled \`.psyn\` Synth Engines (\`/System/Synths\`)"
@@ -114,6 +167,7 @@ jobs:
             echo ""
             echo "> **Downloads (Bottom of Summary Page)**:"
             echo "> * **\`polyend-tracker-ce-firmware\`**: Ready-to-flash \`.ptf\` firmware files for **Original Tracker**, **Tracker+**, and **Tracker Mini**."
+            echo "> * **\`polyend-tracker-plus-MODULAR-INSTRUMENT-firmware\`**: the **Modular Instrument** Tracker Plus \`.ptf\` (\`TrackerPlus_*_MODULAR.ptf\`). Separate from the standard firmware."
             echo "> * **\`polyend-tracker-ce-sd-card\`**: Unzip and copy the included **\`System/\`** folder directly to the root of your Tracker's microSD card (can optionally be renamed to \`.system/\` to hide it)."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -137,6 +191,14 @@ jobs:
         with:
           name: polyend-tracker-ce-firmware
           path: build/*.ptf
+          if-no-files-found: error
+
+      - name: Upload MODULAR INSTRUMENT Tracker Plus firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: polyend-tracker-plus-MODULAR-INSTRUMENT-firmware
+          path: build/modular-artifact/
+          if-no-files-found: error
 
       - name: Upload SD Card Content Artifact (System/)
         uses: actions/upload-artifact@v4
