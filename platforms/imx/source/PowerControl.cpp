@@ -60,13 +60,15 @@ void PowerControl::update(PlatformImpl* platformImpl)
     }
     else if (state == true)
     {
-        platformImpl->getPowerButtonCallback()(1);
+        if (auto callback = platformImpl->getPowerButtonCallback())
+            callback(1);
         powerButtonLastState = true;
     }
     else if (state == false)
     {
         powerButtonLastState = false;
-        platformImpl->getPowerButtonCallback()(0);
+        if (auto callback = platformImpl->getPowerButtonCallback())
+            callback(0);
     }
 }
 

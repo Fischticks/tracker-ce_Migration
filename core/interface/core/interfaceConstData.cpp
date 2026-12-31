@@ -2,7 +2,7 @@
 
 #include "SdPaths.h"
 #include "SdTextFile.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "cr_section_macros.h"
 #include "interfaceFxDesc.h"
 
@@ -38,9 +38,7 @@ char* InterfaceGlobals::fxDescPtr(int16_t id)
 
     s_fxHintBuf[0] = '\0';
 
-    auto* tracker = TrackerImpl::getInstance();
-    auto* platform = (tracker != nullptr) ? tracker->getPlatform() : nullptr;
-    FileSystem* fs = (platform != nullptr) ? platform->getFileSystem() : nullptr;
+    FileSystem* fs = platform_services::fileSystem();
 
     if (fs != nullptr && fs->isSdCardInserted())
     {

@@ -9,6 +9,7 @@
 #include "songEditor/songEditor.h"
 
 #include "Platform.h"
+#include "PlatformServices.h"
 #include "TrackerImpl.h"
 #include "core/interface.h"
 #include "util_math.h"
@@ -401,7 +402,7 @@ void sendMidiStop()
 {
     if (sequencer.isRenderMode())
         return;
-    if (Platform* platform = TrackerImpl::getInstance()->getPlatform(); platform != nullptr)
+    if (Platform* platform = platform_services::platform(); platform != nullptr)
     {
         platform->getTimer()->cancelMidiClock();
     }
@@ -425,7 +426,7 @@ AUDIO_CORE_RAM void sendMidiClock()
     if (sequencer.isRenderMode() || mtConfig.midi.clkOut == clockOut_Off)
         return;
 
-    Platform* platform = TrackerImpl::getInstance()->getPlatform();
+    Platform* platform = platform_services::platform();
     if (platform == nullptr)
         return;
 

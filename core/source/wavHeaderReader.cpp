@@ -1,5 +1,5 @@
 #include "wavHeaderReader.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 
 #include <limits.h>
 #include <string.h>
@@ -158,6 +158,6 @@ bool readHeader(strWavFileHeader* header, FileSystem* fileSystem, FileSystem::Fi
 
 bool readHeader(strWavFileHeader* header, FileSystem::FileHandle wavfile)
 {
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
     return readHeader(header, fileSystem, wavfile);
 }

@@ -2,7 +2,7 @@
 #include "Profiler.h"
 #include "SdPaths.h"
 #include "SdTextFile.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "configEditor.h"
 #include "cr_section_macros.h"
 #include "mtGridEditor.h"
@@ -469,9 +469,7 @@ void cConfigEditor::showConfigItemDesctription(const char* text)
     bool loaded = false;
     if (text != nullptr && text[0] != '\0')
     {
-        auto* tracker = TrackerImpl::getInstance();
-        auto* platform = (tracker != nullptr) ? tracker->getPlatform() : nullptr;
-        FileSystem* fs = (platform != nullptr) ? platform->getFileSystem() : nullptr;
+        FileSystem* fs = platform_services::fileSystem();
         if (fs != nullptr && fs->isSdCardInserted())
         {
             std::string path = SdPaths::textDir(fs) + "/config_hints.txt";
@@ -648,9 +646,7 @@ void cConfigEditor::showInlineInfoPanel()
     display.refreshControl(blankSpaceCover[1]);
 
     const char* aboutPtr = kAboutFallbackText;
-    auto* tracker = TrackerImpl::getInstance();
-    auto* platform = (tracker != nullptr) ? tracker->getPlatform() : nullptr;
-    FileSystem* fs = (platform != nullptr) ? platform->getFileSystem() : nullptr;
+    FileSystem* fs = platform_services::fileSystem();
     if (fs != nullptr && fs->isSdCardInserted())
     {
         std::string aboutPath = SdPaths::infoFile(fs);

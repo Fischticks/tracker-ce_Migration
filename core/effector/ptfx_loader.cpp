@@ -1,7 +1,7 @@
 #include "ptfx_loader.h"
 #include "mtEffectModular.h"
 #include "Platform.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "mtAudioEngine.h"
 #include "mtStructs.h"
 
@@ -17,13 +17,7 @@ static char s_selectedFilePaths[12][kMaxFilePathLen + 1]{};
 
 static FileSystem* getFileSystem()
 {
-    TrackerImpl* tracker = TrackerImpl::getInstance();
-    if (!tracker)
-        return nullptr;
-    Platform* platform = tracker->getPlatform();
-    if (!platform)
-        return nullptr;
-    return platform->getFileSystem();
+    return platform_services::fileSystem();
 }
 
 static void hostSetExtraSamples(uint32_t prependSamples, uint32_t appendSamples)

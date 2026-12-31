@@ -3,7 +3,7 @@
 #include "AnsiRenderer.h"
 #include "FileBrowser.h"
 #include "SdTextFile.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "core/interface.h"
 #include "core/interfaceMenuPopup.h"
 #include "core/songTimer.h"
@@ -313,7 +313,7 @@ void cInfoViewer::scanSiblingFiles()
     ansiLoadedFont = nullptr;
     ansiRingHead = 0;
 
-    FileSystem* fs = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fs = platform_services::fileSystem();
     if (fs == nullptr)
     {
         filesCount = 0;
@@ -358,7 +358,7 @@ bool cInfoViewer::loadAnsiFont(const char* sauceFontName)
         return true;
     }
 
-    FileSystem* fs = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fs = platform_services::fileSystem();
     if (fs == nullptr)
     {
         return false;
@@ -775,7 +775,7 @@ void cInfoViewer::refreshCurrentFile()
     {
         refreshImageState = 0;
 
-        FileSystem* fs = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+        FileSystem* fs = platform_services::fileSystem();
         char fullPath[kMaxFilePathLen + 1]{};
         size_t rawLen = 0;
         textFileBuf[0] = '\0';

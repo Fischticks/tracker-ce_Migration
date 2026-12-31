@@ -17,7 +17,7 @@
 #include "core/songTimer.h"
 
 #include "Platform.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "log.h"
 
 #include <cr_section_macros.h>
@@ -3756,7 +3756,7 @@ void cPatternEditor::exportSelection()
     uint16_t cnt = 1;
     char keyboardName[MAX_NAME_LENGTH];
 
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
 
     do
     {
@@ -3801,7 +3801,7 @@ static void functConfirmExport()
 
     sprintf(localPatch, "Export/%s/Selection", newFileManager.getCurrentProjectName());
 
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
 
     if (!fileSystem->exists(localPatch))
     {
@@ -3888,7 +3888,7 @@ static void functCancelOverwriteExportFile()
     uint16_t cnt = 1;
     strcpy(keyboardName, PTE->keyboardManager.getName());
 
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
 
     if (strlen(keyboardName) <= 27) // 33 - 1(na zero) - 5 znakow na _%04d
     {

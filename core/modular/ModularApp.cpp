@@ -2,19 +2,33 @@
 
 #ifdef MODULAR_INSTRUMENT
 
+#include "DisplayStartup.h"
 #include "ModularInput.h"
 #include "Platform.h"
+#include "PlatformServices.h"
+#include "PowerButtonHold.h"
 #include "elapsedMillis.h"
 
 #include <cstdint>
 #include <cstring>
 
-// Defined in source/Tracker.cpp; shared display start-up (display driver + turn on).
-extern void startDisplay(Platform* platform);
 
 static ModularApp instance;
 static modular::model::PatchModel patchModel;
 static volatile bool modularModelReady = false;
+static modular::PowerButtonHold powerButton;
+static bool powerOffIssued = false;
+
+// Platform power-button callback. Registered in init(); the platform calls it from its main-loop
+// hardware update (read from PowerControl, not verified at runtime).
+static void modularPowerButtonChange(int value)
+{
+    Platform* platform = platform_services::platform();
+    if (platform != nullptr)
+    {
+        powerButton.onButtonChange(value, platform->getTimer()->millis());
+    }
+}
 
 modular::model::PatchModel& ModularApp::getPatch()
 {
@@ -44,6 +58,11 @@ void (*ModularApp::getStartDisplayFunc())(Platform*)
 void ModularApp::init(Platform* platform)
 {
     this->platform = platform;
+    platform_services::init(platform);
+
+    // The platform calls this callback on every power-button change. Registering it explicitly
+    // means a button press can never reach an unset handler.
+    platform->setPowerButtonCallback(modularPowerButtonChange);
 
     Timer* timer = platform->getTimer();
     elapsedMicros::init(timer);
@@ -58,6 +77,14 @@ void ModularApp::init(Platform* platform)
 
 void ModularApp::update()
 {
+    if (platform != nullptr && !powerOffIssued &&
+        powerButton.powerOffRequested(platform->getTimer()->millis()))
+    {
+        powerOffIssued = true;
+        // Same hardware power-off the Tracker application reaches after its shutdown sequence.
+        // No project is saved because the modular application has no persistence yet.
+        platform->setPowerMode(false);
+    }
 }
 
 void ModularApp::updateAudioBuffers(void* left, void* right, int length)

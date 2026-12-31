@@ -1,5 +1,5 @@
 #include "Recorder.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "core/graphicProcessing.h"
 #include "fileManager.h"
 #include "mtAudioEngine.h"
@@ -1208,7 +1208,7 @@ static void functActionButton6()
 
     if (SR->selectionWindowSaveFlag == 1)
     {
-        FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+        FileSystem* fileSystem = platform_services::fileSystem();
         char localPatch[70];
         uint16_t cnt = 1;
         char localName[MAX_NAME_LENGTH];
@@ -1780,7 +1780,7 @@ static void functActionGoBack()
 
 static void functActionSave()
 {
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
     SR->setCurrentScreenType(cSampleRecorder::screenTypeKeyboard);
     SR->setDefaultScreenFunct();
 
@@ -1835,7 +1835,7 @@ static void functActionSave()
 
 static void functActionConfirmSave()
 {
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
 
     SR->saveOrSaveloadFlag = cSampleRecorder::saveTypeNormal;
 
@@ -1873,7 +1873,7 @@ static void functActionConfirmSaveLoad()
 {
     SR->saveOrSaveloadFlag = cSampleRecorder::saveTypeLoad;
 
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
 
     if ((mtProject.used_memory + recorder.getSize()) > mtProject.max_memory)
     {
@@ -1953,7 +1953,7 @@ static void functActionStopRec()
         return;
     }
 
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
     if (!fileSystem->isSdCardInserted())
     {
         return;

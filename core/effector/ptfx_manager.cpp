@@ -1,7 +1,7 @@
 #include "ptfx_manager.h"
 #include "Platform.h"
 #include "SdPaths.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "sampleEditor/sampleEditor.h"
 #include "util_string.h"
 
@@ -51,9 +51,7 @@ void PtfxManager::initEffectList()
 
     if (!s_effectsDirChecked)
     {
-        TrackerImpl* tracker = TrackerImpl::getInstance();
-        Platform* platform = tracker ? tracker->getPlatform() : nullptr;
-        FileSystem* fs = platform ? platform->getFileSystem() : nullptr;
+        FileSystem* fs = platform_services::fileSystem();
         if (fs && fs->isSdCardInserted())
         {
             SdPaths::ensureDir(fs, SdPaths::effectsDir(fs));

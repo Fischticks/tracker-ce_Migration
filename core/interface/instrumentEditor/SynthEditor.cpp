@@ -1,7 +1,7 @@
 #include "instrumentEditor/instrumentEditor.h"
 #if GUI_HANDLE_SYNTH
 
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "core/interfacePopups.h"
 #include "fileBrowser/GlobalFileBrowser.h"
 #include "mtPadBoard.h"
@@ -483,7 +483,7 @@ void cInstrumentEditor::changeSynthModel(int16_t value, bool deferCommit)
     if (deferCommit)
     {
         pendingSynthModelTimestampMs =
-          TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+          platform_services::timer()->millis();
         return;
     }
 
@@ -497,7 +497,7 @@ void cInstrumentEditor::updatePendingSynthModel()
         return;
     }
 
-    uint32_t nowMs = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+    uint32_t nowMs = platform_services::timer()->millis();
     if (nowMs - pendingSynthModelTimestampMs >= kSynthModelCommitDelayMs)
     {
         commitPendingSynthModel();

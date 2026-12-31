@@ -1,7 +1,7 @@
 #include "RecordingSave.h"
 #include <Recorder.h>
 
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include "fileManager.h"
 #include "fileManagerDefs.h"
 #include "fileTransfer.h"
@@ -87,7 +87,7 @@ bool RecordingSave::updateSave()
 
     if (sdCardFileSaveContext.savedSoundData < sdCardFileSaveContext.soundLength)
     {
-        FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+        FileSystem* fileSystem = platform_services::fileSystem();
         static constexpr uint32_t kBlockLength = 512;
         uint32_t blockLength = std::min(
           kBlockLength, sdCardFileSaveContext.soundLength - sdCardFileSaveContext.savedSoundData);
@@ -137,7 +137,7 @@ bool RecordingSave::updateSave()
 
 void RecordingSave::finishSave()
 {
-    FileSystem* fileSystem = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    FileSystem* fileSystem = platform_services::fileSystem();
 
     uint32_t dataSize = sdCardFileSaveContext.soundAddress.size() *
                         sdCardFileSaveContext.soundLength * sizeof(int16_t);

@@ -1,6 +1,6 @@
 #include "mtSleep.h"
 #include "FT812.h"
-#include "TrackerImpl.h"
+#include "PlatformServices.h"
 #include <Audio.h>
 
 mtSleep lowPower;
@@ -35,17 +35,17 @@ uint8_t mtSleep::getShutdownProgress()
 void mtSleep::wakeUp()
 {
     shutdownState = shutdownStateNone;
-    TrackerImpl::getInstance()->getPlatform()->setPowerMode(true);
+    platform_services::platform()->setPowerMode(true);
 }
 
 void mtSleep::goLowPower()
 {
     shutdownState = shutdownStateSleep;
 
-    TrackerImpl::getInstance()->getPlatform()->setPowerMode(false);
+    platform_services::platform()->setPowerMode(false);
 }
 
 void mtSleep::resetMCU()
 {
-    TrackerImpl::getInstance()->getPlatform()->resetMCU();
+    platform_services::platform()->resetMCU();
 }
