@@ -32,12 +32,36 @@ void buildBank(const PatternData& pattern, Bank& bank)
     }
 }
 
-uint8_t Sequencer::chance(uint8_t percent)
+bool Sequencer::chancePasses(uint8_t track, uint8_t value, uint32_t encounter)
 {
-    rng_ ^= rng_ << 13;
-    rng_ ^= rng_ >> 17;
-    rng_ ^= rng_ << 5;
-    return static_cast<uint8_t>((rng_ >> 8) % 100u) < percent ? 1 : 0;
+    bool fired;
+    if (value <= 100)
+    {
+        rng_ ^= rng_ << 13;
+        rng_ ^= rng_ >> 17;
+        rng_ ^= rng_ << 5;
+        fired = static_cast<uint8_t>((rng_ >> 8) % 100u) < value; // 0 never, 100 always
+    }
+    else if (value == 101) return lastChance_[track];
+    else if (value == 102) return !lastChance_[track];
+    else if (value <= 138)
+    {
+        const uint8_t idx = static_cast<uint8_t>(value - 103);
+        const uint32_t x = 1u + idx / 6u, y = 1u + idx % 6u;
+        fired = (encounter % (x + y)) < x;
+    }
+    else if (value <= 174)
+    {
+        const uint8_t idx = static_cast<uint8_t>(value - 139);
+        const uint32_t x = 1u + idx / 6u, y = 1u + idx % 6u;
+        fired = (encounter % (x + y)) >= x;
+    }
+    else
+    {
+        return true; // values above 174 are not used
+    }
+    lastChance_[track] = fired;
+    return fired;
 }
 
 void Sequencer::start(const PatternData* pattern, const Bank* bank)
@@ -47,6 +71,7 @@ void Sequencer::start(const PatternData* pattern, const Bank* bank)
     queuedPattern_ = nullptr;
     queuedBank_ = nullptr;
     for (Voice& v : voice_) v = Voice();
+    for (bool& l : lastChance_) l = true;
     transport_.start(bank);
 }
 
@@ -116,6 +141,7 @@ uint16_t Sequencer::tick(Event* out)
         queuedPattern_ = nullptr;
         queuedBank_ = nullptr;
         n = allOff(out, n);
+        for (bool& l : lastChance_) l = true;
     }
     const uint8_t tracks = bank_->cfg.tracks;
 
@@ -148,9 +174,16 @@ uint16_t Sequencer::tick(Event* out)
 
         uint8_t gateFx = 0;
         bool play = true;
+        // which pass over this step this is (see the note on Chance counting in the header)
+        uint32_t encounter = transport_.loopCount(t);
+        if (bank_->table[t].direction == Direction::kPingPong && bank_->table[t].length >= 3)
+        {
+            const bool end = p.row == 0 || p.row == bank_->table[t].length - 1;
+            if (!end) encounter = encounter * 2u + (p.dir < 0 ? 1u : 0u);
+        }
         for (const Fx& f : s.fx)
         {
-            if (f.type == static_cast<uint8_t>(FxType::kChance) && !chance(f.value > 100 ? 100 : f.value)) play = false;
+            if (f.type == static_cast<uint8_t>(FxType::kChance) && !chancePasses(t, f.value, encounter)) play = false;
             else if (f.type == static_cast<uint8_t>(FxType::kGate)) gateFx = f.value;
         }
         if (!play) continue;

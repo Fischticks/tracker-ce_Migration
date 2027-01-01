@@ -27,7 +27,9 @@ enum class FxType : uint8_t
     kNone = 0,
     kOff,         // cancels the sticky FX of the track (reserved)
     kRoll,        // reserved
-    kChance,      // value 0..100: probability in percent that the step plays (cycle conditions reserved)
+    kChance,      // value 0..100: probability in percent; 101: same outcome as the last Chance on the track;
+                  // 102: the opposite; 103..138: Play x / Skip y (x,y 1..6, idx = (x-1)*6 + (y-1));
+                  // 139..174: Skip x / Play y. Cycles count this step's own passes (see the note in Sequencer).
     kRandomNote,  // reserved
     kRandomVelocity, // reserved
     kRandomValue, // reserved
@@ -86,6 +88,11 @@ struct Event
     uint8_t velocity; // kNoteOn only, 1..127
 };
 
+// Chance counting: a Play x / Skip y condition counts the encounters of its own step, one per pass over the
+// step whether it played or not (a step visited twice per cycle by a ping-pong track counts twice). The count
+// is derived from the track's loop counter, so tracks of different lengths each count their own passes, a
+// master boundary or pattern change starts the count again, and an instant switch continues it as if the pattern
+// had been playing since the last boundary. No per-step memory is used.
 class Sequencer
 {
   public:
@@ -117,7 +124,7 @@ class Sequencer
     };
     uint16_t startNote(Voice& v, uint8_t track, Event* out, uint16_t n);
     uint16_t allOff(Event* out, uint16_t n);
-    uint8_t chance(uint8_t percent);
+    bool chancePasses(uint8_t track, uint8_t value, uint32_t encounter);
 
     Transport transport_;
     const PatternData* pattern_ = nullptr;
@@ -126,6 +133,8 @@ class Sequencer
     const PatternData* queuedPattern_ = nullptr;
     const Bank* queuedBank_ = nullptr;
     Voice voice_[kMaxTracks];
+    bool lastChance_[kMaxTracks] = { true, true, true, true, true, true, true, true,
+                                     true, true, true, true, true, true, true, true };
     uint32_t rng_ = 0x2545F491u;
     bool clearRequested_ = false;
 };

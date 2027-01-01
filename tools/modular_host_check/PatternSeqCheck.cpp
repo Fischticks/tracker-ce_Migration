@@ -218,6 +218,151 @@ int main()
         CHECK(r.of(EventType::kNoteOn, 3).size() == 2000);
     }
 
+
+    // ---- Chance: Play x / Skip y, Skip x / Play y, counted per step, on tracks of different lengths
+    {
+        // every combination over four cycles, in both arrangements
+        bool ok = true;
+        for (int x = 1; x <= 6; ++x)
+        {
+            for (int y = 1; y <= 6; ++y)
+            {
+                for (int inverse = 0; inverse < 2; ++inverse)
+                {
+                    Rig r;
+                    r.pat->cfg.masterLength = 0;
+                    r.pat->cfg.track[0].length = 1;
+                    r.pat->step[0][0] = note(60);
+                    setFx(r.pat->step[0][0], FxType::kChance, static_cast<uint8_t>((inverse ? 139 : 103) + (x - 1) * 6 + (y - 1)));
+                    r.startPlay();
+                    const int cycles = 4 * (x + y);
+                    r.run(48 * cycles);
+                    auto on = r.of(EventType::kNoteOn);
+                    std::vector<bool> played(cycles, false);
+                    for (const Ev& e : on) played[e.tick / 48] = true;
+                    for (int c = 0; c < cycles; ++c)
+                    {
+                        const int m = c % (x + y);
+                        const bool expect = inverse ? m >= x : m < x;
+                        if (played[c] != expect) ok = false;
+                    }
+                }
+            }
+        }
+        CHECK(ok);
+
+        // tracks of 3 and 4 rows, Play 1 / Skip 2 on row 0: each counts its own loops
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 3;
+        r.pat->cfg.track[1].length = 4;
+        r.pat->step[0][0] = note(60, 0);
+        r.pat->step[1][0] = note(60, 1);
+        setFx(r.pat->step[0][0], FxType::kChance, 103 + 0 * 6 + 1);
+        setFx(r.pat->step[1][0], FxType::kChance, 103 + 0 * 6 + 1);
+        r.startPlay();
+        r.run(48 * 36);
+        auto a = r.of(EventType::kNoteOn, 0), b = r.of(EventType::kNoteOn, 1);
+        // track 0 loops every 3 rows: passes at rows 0, 3, 6, ...; played on passes 0, 3, 6 (every 9 rows)
+        CHECK(a.size() == 4 && a[0].tick == 0 && a[1].tick == 9 * 48 && a[2].tick == 18 * 48 && a[3].tick == 27 * 48);
+        // track 1 loops every 4 rows: played on passes 0, 3, 6 (every 12 rows)
+        CHECK(b.size() == 3 && b[0].tick == 0 && b[1].tick == 12 * 48 && b[2].tick == 24 * 48);
+
+        // a ping-pong middle row is passed twice per cycle, so it counts twice
+        Rig p;
+        p.pat->cfg.masterLength = 0;
+        p.pat->cfg.track[0].length = 4;
+        p.pat->cfg.track[0].direction = Direction::kPingPong;
+        p.pat->step[0][1] = note(62);
+        setFx(p.pat->step[0][1], FxType::kChance, 103 + 0 * 6 + 1); // Play 1 / Skip 2, counted per pass
+        p.startPlay();
+        p.run(48 * 6 * 3); // cycle = 0 1 2 3 2 1
+        auto pp = p.of(EventType::kNoteOn);
+        // row 1 is passed at ticks 48 (pass 0, plays), 240 (pass 1), 336 (pass 2), 528 (pass 3, plays)
+        CHECK(pp.size() == 2 && pp[0].tick == 48 && pp[1].tick == 528);
+
+        // the master boundary starts the count again
+        Rig m;
+        m.pat->cfg.masterLength = 4; // 192 ticks
+        m.pat->cfg.track[0].length = 2;
+        m.pat->step[0][0] = note(60);
+        setFx(m.pat->step[0][0], FxType::kChance, 103 + 0 * 6 + 1); // plays on the first of every three passes
+        m.startPlay();
+        m.run(192 * 3);
+        auto mm = m.of(EventType::kNoteOn);
+        // each master cycle has two passes (0 plays, 1 skipped), and the count restarts: plays on the first pass of each
+        CHECK(mm.size() == 3 && mm[0].tick == 0 && mm[1].tick == 192 && mm[2].tick == 384);
+
+        // group with last / not last follow the previous Chance on the track
+        Rig g;
+        g.pat->cfg.masterLength = 0;
+        g.pat->cfg.track[0].length = 4;
+        g.pat->step[0][0] = note(60);
+        setFx(g.pat->step[0][0], FxType::kChance, 50);
+        g.pat->step[0][1] = note(62);
+        setFx(g.pat->step[0][1], FxType::kChance, 101); // with the last
+        g.pat->step[0][2] = note(64);
+        setFx(g.pat->step[0][2], FxType::kChance, 102); // not the last
+        g.startPlay();
+        g.run(48 * 4 * 200);
+        int agree = 0, opposite = 0, loops = 0;
+        std::vector<bool> l0(200, false), l1(200, false), l2(200, false);
+        for (const Ev& e : g.of(EventType::kNoteOn))
+        {
+            const int loop = e.tick / 192;
+            if (e.note == 60) l0[loop] = true;
+            else if (e.note == 62) l1[loop] = true;
+            else if (e.note == 64) l2[loop] = true;
+        }
+        for (int i = 0; i < 200; ++i)
+        {
+            ++loops;
+            agree += (l1[i] == l0[i]) ? 1 : 0;
+            opposite += (l2[i] == l1[i]) ? 0 : 1; // row 2 is the opposite of row 1's outcome
+        }
+        CHECK(agree == loops && opposite == loops);
+
+        // an instant switch continues the count as if the pattern had played since the last boundary
+        Rig s1, s2;
+        for (Rig* q : { &s1, &s2 })
+        {
+            q->pat->cfg.masterLength = 0;
+            q->pat->cfg.track[0].length = 5;
+            q->pat->step[0][0] = note(60);
+            setFx(q->pat->step[0][0], FxType::kChance, 103 + 1 * 6 + 1); // Play 2 / Skip 2
+            q->pat->step[0][2] = note(62);
+            setFx(q->pat->step[0][2], FxType::kChance, 139 + 0 * 6 + 2); // Skip 1 / Play 3
+            q->build();
+        }
+        Rig from;
+        from.pat->cfg.masterLength = 0;
+        from.pat->cfg.track[0].length = 2;
+        from.startPlay();
+        from.run(5 * 240 + 100); // the switch happens in loop 5 of the new pattern's length
+        from.seq.switchInstant(s2.pat.get(), s2.bank.get());
+        s1.seq.start(s1.pat.get(), s1.bank.get());
+        Event e1[Sequencer::kMaxEvents], e2[Sequencer::kMaxEvents];
+        const int lead = from.seq.transport().masterPhase();
+        for (int i = 0; i <= lead; ++i) s1.seq.tick(e1); // the reference has played from its own start to that position
+        bool same = true;
+        int compared = 0, onCount = 0;
+        for (int i = 0; i < 48 * 5 * 12; ++i)
+        {
+            const uint16_t n1 = s1.seq.tick(e1), n2 = from.seq.tick(e2);
+            // compare the note-ons only: the switch silenced the notes that the reference is still holding
+            std::vector<uint8_t> on1, on2;
+            for (uint16_t k = 0; k < n1; ++k)
+                if (e1[k].type == EventType::kNoteOn) on1.push_back(e1[k].note);
+            for (uint16_t k = 0; k < n2; ++k)
+                if (e2[k].type == EventType::kNoteOn) on2.push_back(e2[k].note);
+            if (on1 != on2) same = false;
+            ++compared;
+            onCount += static_cast<int>(on1.size());
+        }
+        CHECK(onCount > 5);
+        CHECK(same && compared > 0);
+    }
+
     // ---- pattern changes: a queued change ends the old notes and starts the new pattern at its first row
     {
         Rig a, b;
