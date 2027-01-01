@@ -1850,7 +1850,7 @@ void renderPhaser(Ctx& c)
 // and right). Chorus parameter slots: rate, width, tone, mix; flanger: rate, regeneration, width, tone,
 // mix. Inputs: in L, in R, control, then the CVs in parameter order. Options: channels (mono, mono to
 // stereo, stereo), control (rate, tap, CV), type (chorus: single, dual voice; flanger: 1960s, 1970s,
-// thru-zero). Tone is a tilt EQ on the wet signal (50 % = flat, +-6 dB at the ends).
+// thru-zero). Tone is a tilt EQ on the wet signal in dB (0 = flat; the lows move by -dB/2 and the highs by +dB/2).
 void renderModDelay(Ctx& c, bool flanger)
 {
     const int chans = c.n.options[0];
@@ -1907,8 +1907,8 @@ void renderModDelay(Ctx& c, bool flanger)
         centre = dryDelay;
         depthMax = 0.0019f * c.sr;
     }
-    const float tilt = clampf(paramValue(tone, cvTone != nullptr ? cvTone[0] : 0.0f) * 0.01f, 0.0f, 1.0f) * 2.0f - 1.0f;
-    const float gLo = fastExp2(-tilt), gHi = fastExp2(tilt);
+    const float tiltDb = paramValue(tone, cvTone != nullptr ? cvTone[0] : 0.0f); // negative: warmth, positive: highs
+    const float gLo = fastExp2(-tiltDb * 0.08305f), gHi = fastExp2(tiltDb * 0.08305f);
     uint32_t wp = st.fxi[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
@@ -1982,8 +1982,8 @@ void renderFlanger(Ctx& c) { renderModDelay(c, true); }
 
 // Reverb: a Freeverb-style network (eight damped feedback combs into four all-pass filters per side),
 // all in one pool unit of 16-bit samples. Options: channels, type (room, hall, plate: delay lengths
-// and all-pass gain). Parameter slots: decay time (RT60, s), low eq (low cut, Hz), high eq (damping
-// low pass, Hz), mix. The combs' feedback is set from their length so every one decays by 60 dB in the
+// and all-pass gain). Parameter slots: decay time (RT60, s), low eq (low shelf, dB), high eq (damping
+// low pass, Hz; Room and Hall), high eq (high shelf, dB; Plate), mix. The combs' feedback is set from their length so every one decays by 60 dB in the
 // decay time. The right side uses slightly longer lines for a stereo image.
 constexpr uint16_t kRevComb[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 };
 constexpr uint16_t kRevAp[4] = { 556, 441, 341, 225 };
@@ -2018,12 +2018,20 @@ void renderReverb(Ctx& c)
     const Param& decay = c.n.p[0];
     const Param& low = c.n.p[1];
     const Param& high = c.n.p[2];
-    const Param& mixP = c.n.p[3];
+    const Param& highDb = c.n.p[3];
+    const Param& mixP = c.n.p[4];
     const float t60 = clampf(paramValue(decay, c.cv(decay) != nullptr ? c.cv(decay)[0] : 0.0f), 0.05f, 60.0f);
-    const float fLow = paramValue(low, c.cv(low) != nullptr ? c.cv(low)[0] : 0.0f);
-    const float fHigh = paramValue(high, c.cv(high) != nullptr ? c.cv(high)[0] : 0.0f);
+    // Low EQ (dB): a low shelf on the wet signal. High EQ: Room and Hall damp with a low-pass at the set
+    // frequency; Plate damps at a fixed 9 kHz and its High EQ is a high shelf in dB.
+    const float lowDb = clampf(paramValue(low, c.cv(low) != nullptr ? c.cv(low)[0] : 0.0f), -12.0f, 12.0f);
+    const float fHigh = type == 2 ? 9000.0f : paramValue(high, c.cv(high) != nullptr ? c.cv(high)[0] : 0.0f);
+    const float highShelfDb = type == 2 ? clampf(paramValue(highDb, c.cv(highDb) != nullptr ? c.cv(highDb)[0] : 0.0f), -12.0f, 12.0f) : 0.0f;
     const float damp = std::exp(-6.2831853f * clampf(fHigh, 200.0f, 18000.0f) / c.sr);
-    const float hpc = std::exp(-6.2831853f * clampf(fLow, 10.0f, 2000.0f) / c.sr);
+    const float hpc = std::exp(-6.2831853f * 20.0f / c.sr); // fixed 20 Hz input high-pass
+    const float gLowShelf = fastExp2(lowDb * 0.16609640f) - 1.0f;
+    const float gHighShelf = fastExp2(highShelfDb * 0.16609640f) - 1.0f;
+    const float aLow = 1.0f - std::exp(-6.2831853f * 250.0f / c.sr);
+    const float aHigh = 1.0f - std::exp(-6.2831853f * 3000.0f / c.sr);
     const float* cvMix = c.cv(mixP);
     // layout: offsets and lengths of the 12 lines of each side, back to back in the unit
     uint32_t off[2][12], len[2][12];
@@ -2077,8 +2085,15 @@ void renderReverb(Ctx& c)
                 x = held - x;
                 if (++p >= len[side][k]) p = 0;
             }
+            float wet = x * kOut;
+            float& lsLow = st.fx[17 + side];
+            lsLow += (wet - lsLow) * aLow;
+            wet += lsLow * gLowShelf;
+            float& lsHigh = st.fx[44 + side];
+            lsHigh += (wet - lsHigh) * aHigh;
+            wet += (wet - lsHigh) * gHighShelf;
             const float dry = side == 1 && chans == 2 ? xr : xl;
-            c.out[side][i] = dry + (x * kOut - dry) * m;
+            c.out[side][i] = dry + (wet - dry) * m;
         }
     }
 }
@@ -2593,18 +2608,22 @@ void renderAllPass(Ctx& c)
     const int poles = c.n.options[0] + 1 > 8 ? 8 : c.n.options[0] + 1;
     const float f = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 20.0f, c.sr * 0.45f);
     const float w = std::tan(3.14159265f * f / c.sr);
-    const float a = (1.0f - w) / (1.0f + w);
+    const float a = (w - 1.0f) / (1.0f + w); // pole at +|a|: the phase passes -90 degrees at the set frequency
     const float* in = c.in[0];
+    const float* cvGain = c.cv(c.n.p[1]);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        float x = in != nullptr ? in[i] : 0.0f;
+        const float dry = in != nullptr ? in[i] : 0.0f;
+        float x = dry;
         for (int k = 0; k < poles; ++k)
         {
             const float y = a * x + c.st.fx[k];
             c.st.fx[k] = x - a * y;
             x = y;
         }
-        c.out[0][i] = x;
+        // Gain (dB): how much of the phase-shifted signal replaces the dry one (0 dB = all of it)
+        const float w = fastExp2(clampf(paramValue(c.n.p[1], cvGain != nullptr ? cvGain[i] : 0.0f), -60.0f, 0.0f) * 0.16609640f);
+        c.out[0][i] = dry + (x - dry) * w;
     }
 }
 
@@ -2676,6 +2695,9 @@ void renderBitModulator(Ctx& c)
 // the chain. Parameter slots: size, feedback, modulation, mix. Memory: one pool unit.
 void renderDiffuser(Ctx& c)
 {
+    // Four modulated all-pass stages in a loop. Size = the largest delay gap in samples (the others are fixed
+    // fractions of it), Gain (dB) = level of the delayed audio fed back to the input, Width = modulation depth
+    // in samples, Rate = modulation period in seconds (0 = unmodulated), Mix. Slots: size, gain, width, rate, mix.
     State& st = c.st;
     int16_t* buf = c.delay;
     if (buf == nullptr)
@@ -2688,17 +2710,19 @@ void renderDiffuser(Ctx& c)
         st.reserved = 1;
         std::memset(buf, 0, kUnitLength * sizeof(int16_t));
     }
-    static const float kBase[4] = { 142.0f, 107.0f, 379.0f, 277.0f };
-    const float size = 0.5f + clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.01f, 0.0f, 1.0f) * 5.5f;
-    const float fb = clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * 0.01f, 0.0f, 0.9f);
-    const float mod = clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * 0.01f, 0.0f, 1.0f) * 10.0f;
-    const float* cvMix = c.cv(c.n.p[3]);
+    static const float kRatio[4] = { 142.0f / 379.0f, 107.0f / 379.0f, 1.0f, 277.0f / 379.0f };
+    const float size = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 80.0f, 4999.0f);
+    const float fb = clampf(fastExp2(clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), -60.0f, 0.0f) * 0.16609640f), 0.0f, 0.95f);
+    const float width = clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0), 3.0f, 499.0f);
+    const float period = clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0), 0.0f, 5.9f);
+    const float phaseStep = period > 0.01f ? 1.0f / (period * c.sr) : 0.0f;
+    const float* cvMix = c.cv(c.n.p[4]);
     const float* in = c.in[0];
     uint32_t len[4], off[4];
     uint32_t at = 0;
-    for (int k = 0; k < 4; ++k)
+    for (int k = 0; k < 4; ++k) // fixed ring lengths for the largest size and width, so a parameter change never moves them
     {
-        len[k] = static_cast<uint32_t>(kBase[k] * size * 1.2f) + 24;
+        len[k] = static_cast<uint32_t>(kRatio[k] * 4999.0f + 499.0f) + 24;
         off[k] = at;
         at += len[k];
     }
@@ -2706,16 +2730,17 @@ void renderDiffuser(Ctx& c)
     float fbMem = st.fx[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        st.phase += 0.4f / c.sr;
+        st.phase += phaseStep;
         if (st.phase >= 1.0f) st.phase -= 1.0f;
-        const float m = clampf(paramValue(c.n.p[3], cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float m = clampf(paramValue(c.n.p[4], cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
         const float dry = in != nullptr ? in[i] : 0.0f;
         float x = dry + fb * fbMem;
         for (int k = 0; k < 4; ++k)
         {
             int16_t* ring = buf + off[k];
             const uint32_t n = len[k];
-            const float d = clampf(kBase[k] * size + mod * sineOfPhase(wrap01(st.phase + 0.23f * k)), 2.0f, static_cast<float>(n - 2));
+            const float modulation = phaseStep > 0.0f ? width * sineOfPhase(wrap01(st.phase + 0.23f * k)) : 0.0f;
+            const float d = clampf(kRatio[k] * size + modulation, 2.0f, static_cast<float>(n - 2));
             const uint32_t di = static_cast<uint32_t>(d);
             const float fr = d - static_cast<float>(di);
             const uint32_t i0 = (pos[k] + n - di) % n, i1 = (pos[k] + n - di - 1) % n;
@@ -3217,7 +3242,8 @@ void renderCvDelay(Ctx& c)
 // Length parameters in seconds of stored audio; Length 0 = to the end of the recording), restart input,
 // stop/play trigger (replaces the Play gate: each rising edge toggles playback).
 // The CV version stores every 8th sample and interpolates.
-constexpr uint8_t kLooperUnits[4] = { 2, 4, 8, 16 };
+constexpr uint8_t kLooperUnits[6] = { 2, 4, 8, 16, 16, 16 };
+constexpr uint8_t kLooperStep[6] = { 1, 1, 1, 1, 2, 3 }; // the 24 s and 32 s lengths store every 2nd / 3rd sample (averaged)
 constexpr uint8_t kCvLoopUnits[3] = { 1, 2, 4 };
 void renderLoop(Ctx& c, bool cvMode)
 {
@@ -3231,13 +3257,15 @@ void renderLoop(Ctx& c, bool cvMode)
         std::memset(c.out[0], 0, c.frames * sizeof(float));
         return;
     }
-    const uint32_t units = cvMode ? kCvLoopUnits[c.n.options[0] > 2 ? 2 : c.n.options[0]] : kLooperUnits[c.n.options[0] > 3 ? 3 : c.n.options[0]];
+    const uint32_t lengthOption = c.n.options[0] > (cvMode ? 2 : 5) ? (cvMode ? 2 : 5) : c.n.options[0];
+    const uint32_t units = cvMode ? kCvLoopUnits[lengthOption] : kLooperUnits[lengthOption];
     const uint32_t cap = units * kUnitLength;
     const float scale = cvMode ? 8192.0f : 32767.0f;
     const bool once = c.n.options[1] != 0;
     const bool hearRec = c.n.options[2] != 0;
     const bool overdub = c.n.options[3] != 0;
-    const bool speedCtl = c.n.options[4] != 0;
+    const int speedUnit = c.n.options[4] > 3 ? 3 : c.n.options[4]; // 0 off, 1 %, 2 semitones, 3 cents
+    const bool fixedLength = c.n.options[8] != 0;
     const bool lenEdit = c.n.options[5] != 0;
     const bool stopPlay = c.n.options[7] != 0;
     const float* in = c.in[0];
@@ -3247,10 +3275,15 @@ void renderLoop(Ctx& c, bool cvMode)
     const float* clr = c.in[4];
     const float* restart = c.in[5];
     const float* toggle = c.in[6];
-    const float* cvSpeed = speedCtl ? c.cv(c.n.p[0]) : nullptr;
-    const float speedFixed = speedCtl ? paramValue(c.n.p[0], 0.0f) * 0.01f : 1.0f;
-    const float startSec = lenEdit ? paramValue(c.n.p[1], 0.0f) : 0.0f;
-    const float lenSec = lenEdit ? paramValue(c.n.p[2], 0.0f) : 0.0f;
+    // Speed: the p[0] block in %, p[1] in semitones, p[2] in cents (speed and pitch change together)
+    const float* cvSpeed = speedUnit != 0 ? c.cv(c.n.p[speedUnit - 1]) : nullptr;
+    auto speedAt = [&](float cvValue) {
+        const float v = paramValue(c.n.p[speedUnit - 1], cvValue);
+        return speedUnit == 1 ? v * 0.01f : (speedUnit == 2 ? fastExp2(v * (1.0f / 12.0f)) : fastExp2(v * (1.0f / 1200.0f)));
+    };
+    const float speedFixed = speedUnit != 0 ? speedAt(0.0f) : 1.0f;
+    const float startSec = lenEdit ? paramValue(c.n.p[3], 0.0f) : 0.0f;
+    const float lenSec = lenEdit ? paramValue(c.n.p[4], 0.0f) : 0.0f;
     if (st.reserved == 0)
     {
         st.reserved = 1;
@@ -3264,7 +3297,7 @@ void renderLoop(Ctx& c, bool cvMode)
         st.fx[7] = 0.0f;
         st.fx[8] = -1.0f;
     }
-    const int step = cvMode ? 8 : 1;
+    const int step = cvMode ? 8 : kLooperStep[lengthOption];
     const float storedPerSec = c.sr / static_cast<float>(step);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
@@ -3288,6 +3321,20 @@ void renderLoop(Ctx& c, bool cvMode)
         const float x = in != nullptr ? clampf(in[i], cvMode ? -3.99f : -1.0f, cvMode ? 3.99f : 1.0f) : 0.0f;
         const bool tick = (static_cast<int>(st.fx[4]) % step) == 0;
         st.fx[4] = static_cast<float>((static_cast<int>(st.fx[4]) + 1) % step);
+        // reduced-rate storage (the longest looper times): average the samples of each group
+        float stored = x;
+        if (!cvMode && step > 1)
+        {
+            if (tick)
+            {
+                stored = st.fx[10] / static_cast<float>(step); // the group that just ended
+                st.fx[10] = x;
+            }
+            else
+            {
+                st.fx[10] += x;
+            }
+        }
         float y = 0.0f;
         if (st.stage == 0 && recOn)
         {
@@ -3299,7 +3346,7 @@ void renderLoop(Ctx& c, bool cvMode)
         {
             if (tick)
             {
-                buf[st.pos] = toS16(x, scale);
+                buf[st.pos] = toS16(stored, scale);
                 ++st.pos;
                 st.filled = st.pos;
             }
@@ -3329,6 +3376,18 @@ void renderLoop(Ctx& c, bool cvMode)
             {
                 st.phase = back ? static_cast<float>(wlen - 1) : 0.0f;
                 st.fx[6] = 0.0f;
+                st.fx[9] = 0.0f;
+            }
+            if (fixedLength && !once && playOn)
+            {
+                // Fixed: the loop restarts after its original duration, whatever the speed
+                st.fx[9] += 1.0f;
+                if (st.fx[9] >= static_cast<float>(wlen) * static_cast<float>(step))
+                {
+                    st.fx[9] = 0.0f;
+                    st.phase = back ? static_cast<float>(wlen - 1) : 0.0f;
+                    st.fx[6] = 0.0f;
+                }
             }
             float pos = st.phase < static_cast<float>(wlen) ? st.phase : 0.0f;
             const bool finished = st.fx[6] > 0.5f;
@@ -3353,18 +3412,19 @@ void renderLoop(Ctx& c, bool cvMode)
                 }
                 if (playOn)
                 {
-                    const float speed = cvSpeed != nullptr ? paramValue(c.n.p[0], cvSpeed[i]) * 0.01f : speedFixed;
+                    const float speed = cvSpeed != nullptr ? speedAt(cvSpeed[i]) : speedFixed;
                     const float adv = clampf(speed, 0.0f, 16.0f) / static_cast<float>(step);
                     pos += back ? -adv : adv;
+                    const bool stopAtEnd = once || fixedLength; // Fixed: wait (a gap) for the next restart
                     if (pos >= static_cast<float>(wlen))
                     {
-                        pos = once ? static_cast<float>(wlen - 1) : pos - static_cast<float>(wlen);
-                        st.fx[6] = once ? 1.0f : 0.0f;
+                        pos = stopAtEnd ? static_cast<float>(wlen - 1) : pos - static_cast<float>(wlen);
+                        st.fx[6] = stopAtEnd ? 1.0f : 0.0f;
                     }
                     else if (pos < 0.0f)
                     {
-                        pos = once ? 0.0f : pos + static_cast<float>(wlen);
-                        st.fx[6] = once ? 1.0f : 0.0f;
+                        pos = stopAtEnd ? 0.0f : pos + static_cast<float>(wlen);
+                        st.fx[6] = stopAtEnd ? 1.0f : 0.0f;
                     }
                     pos = pos < 0.0f ? 0.0f : (pos >= static_cast<float>(wlen) ? 0.0f : pos);
                     st.phase = pos;
@@ -3514,12 +3574,41 @@ void renderGranular(Ctx& c)
     const float* cvSpread = c.cv(c.n.p[5]);
     const float* cvMix = c.cv(c.n.p[6]);
     const bool wantR = stereo && (c.outMask & 2) != 0;
+    const bool posTap = c.n.options[2] != 0, sizeTap = c.n.options[3] != 0;
+    const float* tapPosIn = posTap ? c.in[3] : nullptr;
+    const float* tapSizeIn = sizeTap ? c.in[4] : nullptr;
     uint32_t wp = st.pos;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float x = in != nullptr ? clampf(in[i], -1.0f, 1.0f) : 0.0f;
         const float xr = stereo ? (inR != nullptr ? clampf(inR[i], -1.0f, 1.0f) : x) : x;
         const bool frozen = freeze != nullptr && freeze[i] > 0.5f;
+        // Tap control: the time between the last two taps sets position or size (fx[30..33] position, fx[34..37] size:
+        // previous tap input, samples since the last tap, tapped interval, a tap has been seen)
+        float sizeMs = paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f);
+        float posMs = paramValue(c.n.p[1], cvPos != nullptr ? cvPos[i] : 0.0f);
+        if (posTap)
+        {
+            st.fx[31] += 1.0f;
+            if (tapPosIn != nullptr && risingEdge(tapPosIn[i], st.fx[30]))
+            {
+                if (st.fx[33] > 0.5f && st.fx[31] > 0.002f * c.sr) st.fx[32] = st.fx[31];
+                st.fx[33] = 1.0f;
+                st.fx[31] = 0.0f;
+            }
+            if (st.fx[32] > 0.0f) posMs = clampf(st.fx[32] * 1000.0f / c.sr, 0.0f, 1400.0f);
+        }
+        if (sizeTap)
+        {
+            st.fx[35] += 1.0f;
+            if (tapSizeIn != nullptr && risingEdge(tapSizeIn[i], st.fx[34]))
+            {
+                if (st.fx[37] > 0.5f && st.fx[35] > 0.002f * c.sr) st.fx[36] = st.fx[35];
+                st.fx[37] = 1.0f;
+                st.fx[35] = 0.0f;
+            }
+            if (st.fx[36] > 0.0f) sizeMs = clampf(st.fx[36] * 1000.0f / c.sr, 10.0f, 1000.0f);
+        }
         if (!frozen)
         {
             buf[wp] = toS16(x, 32767.0f);
@@ -3532,10 +3621,8 @@ void renderGranular(Ctx& c)
             if (st.aux <= 0.0f)
             {
                 const float dens = paramValue(c.n.p[2], cvDens != nullptr ? cvDens[i] : 0.0f);
-                const float sizeMs = paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f);
                 const float semis = paramValue(c.n.p[4], cvPitch != nullptr ? cvPitch[i] : 0.0f);
                 const float spread = clampf(paramValue(c.n.p[5], cvSpread != nullptr ? cvSpread[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
-                const float posMs = paramValue(c.n.p[1], cvPos != nullptr ? cvPos[i] : 0.0f);
                 const float len = std::fmax(64.0f, sizeMs * 0.001f * c.sr);
                 const float rate = fastExp2(semis * (1.0f / 12.0f));
                 const float minOff = std::fmax(len * std::fmax(1.0f, rate) + 8.0f, posMs * 0.001f * c.sr);
@@ -3557,7 +3644,7 @@ void renderGranular(Ctx& c)
         const float semisNow = paramValue(c.n.p[4], cvPitch != nullptr ? cvPitch[i] : 0.0f);
         const float rateNow = fastExp2(semisNow * (1.0f / 12.0f));
         const float overlap = std::fmax(1.0f, paramValue(c.n.p[2], cvDens != nullptr ? cvDens[i] : 0.0f) *
-                                                  paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f) * 0.001f);
+                                                  sizeMs * 0.001f);
         const float texture = clampf(paramValue(c.n.p[3], cvTex != nullptr ? cvTex[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
         const float edge = 0.5f * (1.0f - 0.8f * texture); // fade length at each end, as a fraction of the grain
         float sum = 0.0f, sumR = 0.0f;
@@ -3671,7 +3758,7 @@ inline uint8_t poolUnitsFor(NodeKind k, const uint8_t* options)
         case NodeKind::kGranular: return options[1] != 0 ? 4 : 2;
         case NodeKind::kModDelay:
         case NodeKind::kCvDelay: return k == NodeKind::kModDelay ? 4 : 2;
-        case NodeKind::kLooper: return kLooperUnits[options[0] > 3 ? 3 : options[0]];
+        case NodeKind::kLooper: return kLooperUnits[options[0] > 5 ? 5 : options[0]];
         case NodeKind::kCvLoop: return kCvLoopUnits[options[0] > 2 ? 2 : options[0]];
         default: return 0;
     }

@@ -118,13 +118,13 @@ int main()
             { 0x31, "Aud Inv", 1, 1 }, { 0x32, "Balance", 5, 2 }, { 0x33, "In Sw", 17, 1 }, { 0x34, "Out Sw", 2, 16 },
             { 0x35, "Aud InSw", 17, 1 }, { 0x36, "Aud OutSw", 2, 16 }, { 0x37, "Midi CC", 0, 1 },
             { 0x38, "Ring Mod", 5, 1 }, { 0x39, "Tremolo", 5, 2 }, { 0x3A, "Phaser", 7, 2 }, { 0x3B, "Chorus", 7, 2 },
-            { 0x3C, "Flanger", 8, 2 }, { 0x3D, "Reverb", 6, 2 },
+            { 0x3C, "Flanger", 8, 2 }, { 0x3D, "Reverb", 7, 2 },
             { 0x3E, "Vibrato", 5, 2 }, { 0x3F, "Gate", 6, 2 }, { 0x40, "Env Filt", 6, 2 }, { 0x41, "Fuzz", 3, 1 },
             { 0x42, "OD Dist", 3, 1 }, { 0x43, "Cabinet", 2, 2 }, { 0x44, "Mod Delay", 8, 2 },
-            { 0x45, "Multi Flt", 4, 1 }, { 0x46, "Tone Ctl", 8, 2 }, { 0x47, "All Pass", 2, 1 }, { 0x48, "St Spread", 4, 2 },
-            { 0x49, "Bit Mod", 2, 1 }, { 0x4A, "Diffuser", 5, 1 }, { 0x4B, "Pitch Shf", 2, 1 }, { 0x4C, "Onset", 3, 1 },
-            { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 10, 1 }, { 0x50, "CV Loop", 10, 1 },
-            { 0x51, "Rhythm", 3, 2 }, { 0x52, "Granular", 10, 2 },
+            { 0x45, "Multi Flt", 4, 1 }, { 0x46, "Tone Ctl", 8, 2 }, { 0x47, "All Pass", 3, 1 }, { 0x48, "St Spread", 4, 2 },
+            { 0x49, "Bit Mod", 2, 1 }, { 0x4A, "Diffuser", 6, 1 }, { 0x4B, "Pitch Shf", 2, 1 }, { 0x4C, "Onset", 3, 1 },
+            { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 12, 1 }, { 0x50, "CV Loop", 12, 1 },
+            { 0x51, "Rhythm", 3, 2 }, { 0x52, "Granular", 12, 2 },
             { 0x53, "Midi Bend", 0, 1 }, { 0x54, "Midi Press", 0, 1 }, { 0x55, "CC Out", 1, 0 }, { 0x56, "PC Out", 2, 0 },
             { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 } };
         for (auto& x : t)
@@ -1408,6 +1408,49 @@ int main()
             set(m2, s2, 2, -40.0f); r2.eng.sync(m2); rr2.clear(); l2 = r2.run(40, &rr2);
             CHECK(peak(rr2) < 1e-6f);
         }
+        // All Pass gain, Reverb EQ, Chorus tone tilt, Diffuser, Quantizer CV key
+        {
+            auto runFx = [&](int typeId, std::function<void(PatchModel&, ModuleId)> cfg, std::function<void(Rig&)> feedSet, int blocks = 200) {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), fx = add(m, typeId, 0, 1), out = add(m, kOut, 8, 3);
+                conn(m, in, 20, fx, 10); conn(m, fx, 20, out, 10); cfg(m, fx); feedSet(r); r.eng.sync(m); return r.run(blocks); };
+            auto sine = [](Rig& r) { r.feed = [](float* l, float* rr, int, long p) { for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.4f * std::sin(0.3f * (p + i)); rr[i] = l[i]; } }; };
+            // All Pass: gain -40 dB is nearly the dry signal, 0 dB is the phase-shifted one
+            auto dry = runFx(0x47, [](PatchModel& m, ModuleId f) { set(m, f, 2, -40.0f); }, sine);
+            auto full = runFx(0x47, [](PatchModel& m, ModuleId f) { set(m, f, 2, 0.0f); }, sine);
+            float dd = 0; for (size_t i = 20000; i < dry.size(); ++i) dd = std::fmax(dd, std::fabs(dry[i] - 0.1f * 0.4f * std::sin(0.3f * (float)i)));
+            float df = 0; for (size_t i = 20000; i < full.size(); ++i) df = std::fmax(df, std::fabs(full[i] - 0.1f * 0.4f * std::sin(0.3f * (float)i)));
+            std::printf("allpass gain: dd %.5f df %.5f\n", dd, df); CHECK(finite(full) && dd < 0.002f && df > 0.01f);
+            // Chorus tone tilt: +12 dB gives more high-frequency output than -12 dB (2 kHz sine, 100 % mix)
+            auto hi = [](Rig& r) { r.feed = [](float* l, float* rr, int, long p) { for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.4f * std::sin(0.9f * (p + i)); rr[i] = l[i]; } }; };
+            auto bright = runFx(0x3B, [](PatchModel& m, ModuleId f) { set(m, f, 3, 12.0f); set(m, f, 4, 100.0f); }, hi, 300);
+            auto warm = runFx(0x3B, [](PatchModel& m, ModuleId f) { set(m, f, 3, -12.0f); set(m, f, 4, 100.0f); }, hi, 300);
+            std::printf("chorus tone: +12 dB rms %.4f, -12 dB rms %.4f\n", rms(std::vector<float>(bright.begin() + 20000, bright.end()), 0), rms(std::vector<float>(warm.begin() + 20000, warm.end()), 0));
+            CHECK(finite(bright) && rms(std::vector<float>(bright.begin() + 20000, bright.end()), 0) > 2.0f * rms(std::vector<float>(warm.begin() + 20000, warm.end()), 0));
+            // Reverb: low eq in dB (+12 boosts a low sine against -12); plate high eq in dB
+            auto lowSine = [](Rig& r) { r.feed = [](float* l, float* rr, int, long p) { for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.4f * std::sin(0.02f * (p + i)); rr[i] = l[i]; } }; };
+            auto lowUp = runFx(0x3D, [](PatchModel& m, ModuleId f) { set(m, f, 2, 12.0f); set(m, f, 4, 100.0f); }, lowSine, 300);
+            auto lowDown = runFx(0x3D, [](PatchModel& m, ModuleId f) { set(m, f, 2, -12.0f); set(m, f, 4, 100.0f); }, lowSine, 300);
+            CHECK(finite(lowUp) && rms(std::vector<float>(lowUp.begin() + 20000, lowUp.end()), 0) > 1.5f * rms(std::vector<float>(lowDown.begin() + 20000, lowDown.end()), 0));
+            auto plateUp = runFx(0x3D, [](PatchModel& m, ModuleId f) { set(m, f, 11, 2.0f); set(m, f, 5, 12.0f); set(m, f, 4, 100.0f); }, hi, 300);
+            auto plateDown = runFx(0x3D, [](PatchModel& m, ModuleId f) { set(m, f, 11, 2.0f); set(m, f, 5, -12.0f); set(m, f, 4, 100.0f); }, hi, 300);
+            CHECK(finite(plateUp) && rms(std::vector<float>(plateUp.begin() + 20000, plateUp.end()), 0) > 1.5f * rms(std::vector<float>(plateDown.begin() + 20000, plateDown.end()), 0));
+            // Diffuser: an impulse comes back (finite, with energy after the direct sound) for small and large sizes
+            for (int sz = 0; sz < 2; ++sz)
+            {
+                auto imp = [](Rig& r) { r.feed = [](float* l, float* rr, int, long p) { for (int i = 0; i < kBlockSamples; ++i) { l[i] = (p + i == 1000) ? 0.8f : 0.0f; rr[i] = l[i]; } }; };
+                auto d = runFx(0x4A, [&](PatchModel& m, ModuleId f) { set(m, f, 1, sz ? 4000.0f : 200.0f); set(m, f, 5, 100.0f); set(m, f, 4, sz ? 1.0f : 0.0f); }, imp, 200);
+                CHECK(finite(d) && peak(std::vector<float>(d.begin() + 1500, d.end())) > 0.001f);
+            }
+            // Quantizer: the key can be set by CV (Value 0 = A .. 11/12 = G#)
+            PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), k = add(m, kValue, 0, 2), q = add(m, 0x27, 3, 1), out = add(m, kOut, 8, 3);
+            set(m, q, 2, 1.0f);                                                  // major scale
+            conn(m, v, 20, q, 10); CHECK(conn(m, k, 20, q, 101)); conn(m, q, 20, out, 10);
+            set(m, v, 1, 100.0f * 1.0f / 12.0f);                                 // an A# (1 semitone above A)
+            set(m, k, 1, 0.0f); r.eng.sync(m); const float inA = r.run(4).back();     // key A major: A# snaps to A or B
+            set(m, k, 1, 100.0f * 1.0f / 12.0f); r.eng.sync(m); const float inAs = r.run(4).back(); // key A# major: A# stays
+            std::printf("quantizer key by CV: %.4f (key A), %.4f (key A#)\n", inA * 10.0f, inAs * 10.0f);
+            CHECK(std::fabs(inAs * 10.0f * 12.0f - 1.0f) < 0.05f && std::fabs(inA * 10.0f * 12.0f - 1.0f) > 0.5f);
+        }
         // Bit Modulator on two constants
         {
             float pk[3];
@@ -1539,6 +1582,35 @@ int main()
             set(m, tg, 1, 100.0f); r.eng.sync(m); r.run(2); set(m, tg, 1, 0.0f); r.eng.sync(m); r.run(2);
             auto a3 = r.run(20); CHECK(peak(a3) > 0.03f);                       // and on again
         }
+        // Looper: pitch units, Fixed length, and the reduced-rate 24 s / 32 s lengths
+        {
+            auto make = [&](std::function<void(PatchModel&, ModuleId)> cfg, std::vector<float>& y) {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), pl = add(m, kValue, 3, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 8, 3);
+                set(m, pl, 1, 100.0f); conn(m, in, 20, lp, 10); conn(m, in, 21, lp, 11); conn(m, pl, 20, lp, 12); conn(m, lp, 20, out, 10);
+                cfg(m, lp);
+                r.feed = [](float* l, float* rr, int, long p) {
+                    for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = 0.4f * std::sin(0.01f * t); rr[i] = (t >= 4000 && t < 24000) ? 1.0f : 0.0f; } };
+                r.eng.sync(m); y = r.run(500);
+            };
+            auto want = [](float srcT) { return 0.1f * 0.4f * std::sin(0.01f * srcT); };
+            std::vector<float> y;
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 17, 2.0f); set(m, lp, 21, 12.0f); }, y);        // +12 semitones = double speed
+            float e = 0; for (long k = 100; k < 8000; k += 41) e = std::fmax(e, std::fabs(y[24000 + k] - want(4000.0f + 2.0f * k)));
+            CHECK(finite(y) && e < 0.003f);
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 17, 3.0f); set(m, lp, 22, -1200.0f); }, y);     // -1200 cents = half speed
+            e = 0; for (long k = 100; k < 8000; k += 41) e = std::fmax(e, std::fabs(y[24000 + k] - want(4000.0f + 0.5f * k)));
+            CHECK(finite(y) && e < 0.003f);
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 17, 1.0f); set(m, lp, 11, 200.0f); set(m, lp, 23, 1.0f); }, y); // Fixed, double speed: plays out, then a gap, then restarts
+            CHECK(peak(std::vector<float>(y.begin() + 24000 + 100, y.begin() + 24000 + 9000)) > 0.03f);
+            CHECK(peak(std::vector<float>(y.begin() + 24000 + 11000, y.begin() + 24000 + 19000)) < 1e-5f);   // gap (the loop lasted 10000 samples at double speed)
+            CHECK(peak(std::vector<float>(y.begin() + 24000 + 20500, y.begin() + 24000 + 25000)) > 0.03f);   // restarted after the original 20000 samples
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 10, 4.0f); }, y);                               // "24 s": stored at half the rate
+            e = 0; for (long k = 100; k < 15000; k += 37) e = std::fmax(e, std::fabs(y[24000 + k] - want(4000.0f + k)));
+            std::printf("looper 24 s (half rate): error %.4f\n", e); CHECK(finite(y) && e < 0.004f);
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 10, 5.0f); }, y);                               // "32 s": a third of the rate
+            e = 0; for (long k = 100; k < 15000; k += 37) e = std::fmax(e, std::fabs(y[24000 + k] - want(4000.0f + k)));
+            std::printf("looper 32 s (third rate): error %.4f\n", e); CHECK(finite(y) && e < 0.006f);
+        }
         // Rhythm: two recorded triggers replay every loop
         {
             PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rh = add(m, 0x51, 0, 1), out = add(m, kOut, 6, 3);
@@ -1566,6 +1638,17 @@ int main()
             set(m, pl, 1, 100.0f); r.eng.sync(m); auto y2 = r.run(400, &R);             // play: replays both triggers, then Done
             int e2 = 0; for (size_t i = 1; i < y2.size(); ++i) if (y2[i - 1] < 0.05f && y2[i] >= 0.05f) ++e2;
             CHECK(e2 == 2 && R.back() > 0.05f);
+        }
+        // Granular tap tempo: the tapped interval sets the position (and size)
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), g = add(m, 0x52, 0, 1), tp = add(m, kValue, 6, 0), out = add(m, kOut, 8, 3);
+            set(m, g, 12, 1.0f); set(m, g, 13, 1.0f); set(m, g, 5, 100.0f);
+            conn(m, in, 20, g, 10); CHECK(conn(m, tp, 20, g, 13)); CHECK(conn(m, tp, 20, g, 14)); conn(m, g, 20, out, 10);
+            r.feed = [](float* l, float*, int, long p) { for (int i = 0; i < kBlockSamples; ++i) l[i] = 0.4f * std::sin(0.05f * (p + i)); };
+            r.eng.sync(m);
+            for (int k = 0; k < 4; ++k) { set(m, tp, 1, 100.0f); r.eng.sync(m); r.run(2); set(m, tp, 1, 0.0f); r.eng.sync(m); r.run(60); }
+            auto y = r.run(300);
+            CHECK(finite(y) && rms(std::vector<float>(y.begin() + 4000, y.end()), 0) > 0.002f);
         }
         // Granular: sound comes out, and freeze keeps it going after the input stops
         {

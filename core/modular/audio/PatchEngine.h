@@ -116,7 +116,7 @@ inline constexpr uint8_t kMaxOutputs = 18; // signal outputs per module (registr
 inline constexpr uint16_t kOutBuffers = 256;
 inline constexpr uint8_t kMaxParams = 8;  // parameter blocks per module, in descriptor order (hidden
                                           // blocks keep their slot so indices do not depend on options)
-inline constexpr uint8_t kMaxOptions = 8; // option values per module, in registry value order
+inline constexpr uint8_t kMaxOptions = 10; // option values per module, in registry value order
 inline constexpr uint8_t kNoInput = 0xFF;
 
 // Delay lines live in a separate pool of 16-bit samples (external RAM on the device): a few fixed
