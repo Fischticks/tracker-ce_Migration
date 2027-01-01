@@ -15,3 +15,10 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
     -I"$MODEL" -I"$UI" "$HERE/SessionCheck.cpp" "$UI/PatcherSession.cpp" \
     "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$AOUT"
 "$AOUT"
+
+AUD="$HERE/../../core/modular/audio"
+AUOUT="${TMPDIR:-/tmp}/modular_audio_check"
+g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
+    -I"$MODEL" -I"$AUD" "$HERE/AudioCheck.cpp" "$AUD/PatchEngine.cpp" \
+    "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$AUOUT"
+"$AUOUT"

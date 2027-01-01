@@ -2,6 +2,7 @@
 
 #ifdef MODULAR_INSTRUMENT
 
+#include "../audio/ModularAudio.h"
 #include "../ui/PatcherGridControl.h"
 #include "ModularPages.h"
 #include "core/interface.h"
@@ -180,6 +181,7 @@ void PatcherPage::destroyDisplayControls()
 void PatcherPage::refresh()
 {
     shownRevision = session.revision();
+    audio::sync(patch()); // engine follows every edit (cheap; the UI thread publishes a snapshot)
 
     // Parameter / chooser list.
     uint8_t rows = session.paneRowCount();

@@ -12,7 +12,7 @@ MAP="$1"
 [ -f "$MAP" ] || { echo "check_modular_link_map: no map file '$MAP'"; exit 2; }
 MEMBERS=$(awk '/^Archive member included/{on=1;next} /^Discarded input sections/{on=0} on' "$MAP" \
           | grep -oE 'libTracker\.a\([^)]*\)' | sort -u)
-REQUIRED='TrackerImpl.o fConfigEdit.o gConfigEdit.o connfigMenuActions.o interface.o ModularPages.o PatcherPage.o PatcherSession.o PatcherGridControl.o PatchModel.o'
+REQUIRED='TrackerImpl.o fConfigEdit.o gConfigEdit.o connfigMenuActions.o interface.o ModularPages.o PatcherPage.o PatcherSession.o PatcherGridControl.o PatchModel.o PatchEngine.o ModularAudio.o'
 MISSING=""
 for m in $REQUIRED; do
     printf '%s\n' "$MEMBERS" | grep -q "($m)" || MISSING="$MISSING $m"

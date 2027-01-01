@@ -1,3 +1,6 @@
+#ifdef MODULAR_INSTRUMENT
+#include "../modular/audio/ModularAudio.h"
+#endif
 #include "Platform.h"
 #include "PlatformServices.h"
 #include "DisplayStartup.h"
@@ -66,6 +69,9 @@ void TrackerImpl::init(Platform* platform)
     engine.init(platform, &synth);
 #else
     engine.init(platform, nullptr);
+#endif
+#ifdef MODULAR_INSTRUMENT
+    modular::audio::begin();
 #endif
     sequencer.init();
     sequencer.setCrcCalculator(platform->getCrcCalculator());
