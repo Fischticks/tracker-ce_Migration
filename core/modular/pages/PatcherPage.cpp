@@ -18,6 +18,28 @@ namespace modular::pages
 
 PatcherPage patcher;
 
+// The list control indexes its rows by absolute position, so every row of the parameter / chooser list
+// needs text. With 40+ modules in the chooser that is several KB, which fast RAM (DTC) cannot spare; the
+// buffers are plain text read only while composing the screen, so they live in external RAM. They are
+// not initialised by the loader (noinit): start() sets the pointers and refresh() writes every row that
+// is shown before the control reads it.
+#if defined(__arm__)
+#define MODULAR_ROWS_RAM __attribute__((section(".noinit.$EXTERNAL_RAM")))
+#else
+#define MODULAR_ROWS_RAM
+#endif
+namespace
+{
+struct RowStore
+{
+    char* paramPtr[ui::kMaxPaneRows];
+    char* valuePtr[ui::kMaxPaneRows];
+    char paramBuf[ui::kMaxPaneRows][24];
+    char valueBuf[ui::kMaxPaneRows][24];
+};
+MODULAR_ROWS_RAM RowStore gRows;
+} // namespace
+
 PatcherPage::PatcherPage()
   : session(patch())
 {
@@ -171,11 +193,11 @@ void PatcherPage::initDisplayControls()
     list.linesCount = kVisibleRows;
     for (uint8_t i = 0; i < kMaxRows; ++i)
     {
-        paramPtr[i] = paramBuf[i];
-        valuePtr[i] = valueBuf[i];
+        gRows.paramPtr[i] = gRows.paramBuf[i];
+        gRows.valuePtr[i] = gRows.valueBuf[i];
     }
-    list.params = paramPtr;
-    list.values = valuePtr;
+    list.params = gRows.paramPtr;
+    list.values = gRows.valuePtr;
 
     strControlProperties listProp{};
     listProp.style = controlStyleShow | controlStyleBackground | controlStyleFont1 |
@@ -231,7 +253,7 @@ void PatcherPage::refresh()
     }
     for (uint8_t r = 0; r < rows; ++r)
     {
-        session.paneRow(r, paramBuf[r], sizeof(paramBuf[r]), valueBuf[r], sizeof(valueBuf[r]));
+        session.paneRow(r, gRows.paramBuf[r], sizeof(gRows.paramBuf[r]), gRows.valueBuf[r], sizeof(gRows.valueBuf[r]));
     }
     int8_t cursor = session.paneCursor();
     list.length = rows;

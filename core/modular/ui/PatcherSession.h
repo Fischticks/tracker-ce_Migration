@@ -21,7 +21,7 @@ namespace modular::ui
 inline constexpr uint8_t kPadCount = 48;
 inline constexpr uint8_t kSoftKeyCount = 8;
 // Rows of the parameter list: blocks, then options, then the selected module's connections.
-inline constexpr uint8_t kMaxPaneRows = 48;
+inline constexpr uint8_t kMaxPaneRows = 64;
 
 enum class Arrow : uint8_t
 {

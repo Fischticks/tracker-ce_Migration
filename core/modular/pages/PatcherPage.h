@@ -56,10 +56,7 @@ class PatcherPage : public ModuleBase
     hControl statusBox = -1;
 
     strParamValueList list{};
-    char* paramPtr[kMaxRows] = {};
-    char* valuePtr[kMaxRows] = {};
-    char paramBuf[kMaxRows][24] = {};
-    char valueBuf[kMaxRows][24] = {};
+    // The row texts live in external RAM (see PatcherPage.cpp), not in this object.
     char pageText[16] = {};
     char labelShown[8][12] = {};
 };
