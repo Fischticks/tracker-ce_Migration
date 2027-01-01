@@ -15,6 +15,9 @@
 #include "mtConfig.h"
 #include "mtStructs.h"
 #include "projectEditor/projectEditor.h"
+#ifdef MODULAR_INSTRUMENT
+#include "../../modular/pages/ModularFilePage.h"
+#endif
 #include "util_math.h"
 #include "util_string.h"
 
@@ -2274,5 +2277,9 @@ void cFileManagerModule::exitToProjectEditor()
 {
     stopFilePreview();
     mtInterface.deactivateModule(this);
+#ifdef MODULAR_INSTRUMENT
+    mtInterface.activateModule(&modular::pages::filePage, 0); // the Modular File page replaces the project editor
+#else
     mtInterface.activateModule(&projectEditor, 0);
+#endif
 }

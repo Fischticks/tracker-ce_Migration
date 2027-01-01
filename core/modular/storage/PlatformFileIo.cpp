@@ -68,6 +68,7 @@ class PlatformIo final : public FileIo
 
     bool rename(const char* from, const char* to) override { return fs() != nullptr && fs()->rename(from, to); }
     bool remove(const char* path) override { return fs() != nullptr && fs()->remove(path); }
+    bool removeDirWithFiles(const char* path) override { return fs() != nullptr && fs()->removeDirWithFiles(path); }
 };
 } // namespace
 

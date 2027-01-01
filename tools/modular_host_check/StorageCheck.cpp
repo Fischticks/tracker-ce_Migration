@@ -39,6 +39,12 @@ struct FakeIo : FileIo
         note(a); note(b); auto it = files.find(a); if (it == files.end()) return false; files[b] = it->second; files.erase(it); return true;
     }
     bool remove(const char* p) override { note(p); return files.erase(p) > 0; }
+    bool removeDirWithFiles(const char* p) override
+    {
+        note(p); const std::string pre = std::string(p) + "/"; bool any = dirs.erase(p) > 0;
+        for (auto it = files.begin(); it != files.end();) { if (it->first.rfind(pre, 0) == 0) { it = files.erase(it); any = true; } else ++it; }
+        return any;
+    }
 };
 
 static bool addMod(PatchModel& m, int type, int col, int row, int page = 0)
@@ -131,6 +137,17 @@ int main()
         CHECK(st.saveWorkspace() == StoreResult::kOk);
         PatchModel* q = new PatchModel(); ProjectStore st2(io, *q);
         CHECK(st2.loadWorkspace() == StoreResult::kOk && bytes(*q) == bytes(*p) && std::strcmp(st2.currentName(), "Song One") == 0 && st2.modified());
+        // recent list and delete
+        CHECK(st.saveProject("Second") == StoreResult::kOk && st.recentCount() == 2 && std::strcmp(st.recentName(0), "Second") == 0 &&
+              std::strcmp(st.recentName(1), "Song One") == 0);
+        CHECK(st.loadProject("Song One") == StoreResult::kOk && std::strcmp(st.recentName(0), "Song One") == 0 && st.recentCount() == 2);
+        CHECK(st.deleteProject("Song One") == StoreResult::kBadName); // open project is protected
+        CHECK(st.deleteProject("Second") == StoreResult::kOk && !io.files.count("ModularProjects/Second/patch.mdp") && st.recentCount() == 1);
+        CHECK(st.deleteProject("Second") == StoreResult::kNotFound);
+        { PatchModel* r = new PatchModel(); ProjectStore s3(io, *r); s3.loadRecent(); CHECK(s3.recentCount() == 1 && std::strcmp(s3.recentName(0), "Song One") == 0); delete r; }
+        for (int i = 0; i < 12; ++i) { char nm[16]; std::snprintf(nm, sizeof(nm), "P%02d", i); CHECK(st.saveProject(nm) == StoreResult::kOk); }
+        CHECK(st.recentCount() == ProjectStore::kRecentMax && std::strcmp(st.recentName(0), "P11") == 0);
+        CHECK(st.loadProject("Song One") == StoreResult::kOk);
         // new project
         st2.newProject(); CHECK(q->moduleCount() == 0 && !st2.hasName() && !st2.modified());
         // isolation: nothing outside the two Modular folders was ever touched, in particular not the Tracker CE ones

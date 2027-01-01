@@ -36,6 +36,7 @@ class FileIo
     virtual bool writeAll(const char* path, const uint8_t* data, size_t size) = 0; // creates or replaces
     virtual bool rename(const char* from, const char* to) = 0;
     virtual bool remove(const char* path) = 0;
+    virtual bool removeDirWithFiles(const char* path) = 0;
 };
 
 enum class StoreResult : uint8_t
@@ -65,6 +66,14 @@ class ProjectStore
     StoreResult loadWorkspace();                 // restores patch and current project name
     // Writes the workspace only if the patch changed since the last save/autosave.
     StoreResult autosaveWorkspace();
+    // Deletes /ModularProjects/<name> (the current project cannot be deleted).
+    StoreResult deleteProject(const char* name);
+
+    // Most recently saved or opened projects, newest first (persisted in the workspace folder).
+    static constexpr int kRecentMax = 10;
+    int recentCount() const { return recentCount_; }
+    const char* recentName(int index) const { return index >= 0 && index < recentCount_ ? recent_[index] : ""; }
+    void loadRecent();
 
     // "" when untitled.
     const char* currentName() const { return name_; }
@@ -76,12 +85,17 @@ class ProjectStore
     StoreResult writePatch(const char* path);
     StoreResult readPatch(const char* path);
     void setName(const char* name);
+    void touchRecent(const char* name);
+    void forgetRecent(const char* name);
+    void saveRecent();
 
     FileIo& io_;
     model::PatchModel& patch_;
     char name_[kMaxProjectName + 1] = {};
     uint32_t savedRevision_ = 0;
     uint32_t workspaceRevision_ = 0;
+    char recent_[kRecentMax][kMaxProjectName + 1] = {};
+    int recentCount_ = 0;
 };
 
 } // namespace modular::storage

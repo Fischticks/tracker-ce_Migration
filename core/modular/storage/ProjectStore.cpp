@@ -104,6 +104,7 @@ StoreResult ProjectStore::saveProject(const char* name)
     {
         setName(name);
         savedRevision_ = patch_.revision();
+        touchRecent(name);
         saveWorkspace();
     }
     return r;
@@ -122,9 +123,133 @@ StoreResult ProjectStore::loadProject(const char* name)
     {
         setName(name);
         savedRevision_ = patch_.revision();
+        touchRecent(name);
         saveWorkspace();
     }
     return r;
+}
+
+StoreResult ProjectStore::deleteProject(const char* name)
+{
+    if (!validName(name))
+    {
+        return StoreResult::kBadName;
+    }
+    if (std::strcmp(name, name_) == 0)
+    {
+        return StoreResult::kBadName; // the open project is never deleted
+    }
+    char dir[96];
+    std::snprintf(dir, sizeof(dir), "%s/%s", kProjectsDir, name);
+    if (!io_.exists(dir))
+    {
+        return StoreResult::kNotFound;
+    }
+    if (!io_.removeDirWithFiles(dir))
+    {
+        return StoreResult::kIoError;
+    }
+    forgetRecent(name);
+    return StoreResult::kOk;
+}
+
+void ProjectStore::touchRecent(const char* name)
+{
+    int at = recentCount_;
+    for (int i = 0; i < recentCount_; ++i)
+    {
+        if (std::strcmp(recent_[i], name) == 0)
+        {
+            at = i;
+        }
+    }
+    if (at == recentCount_ && recentCount_ < kRecentMax)
+    {
+        ++recentCount_;
+    }
+    else if (at == recentCount_)
+    {
+        at = kRecentMax - 1;
+    }
+    for (int i = at; i > 0; --i)
+    {
+        std::memcpy(recent_[i], recent_[i - 1], sizeof(recent_[i]));
+    }
+    std::snprintf(recent_[0], sizeof(recent_[0]), "%s", name);
+    saveRecent();
+}
+
+void ProjectStore::forgetRecent(const char* name)
+{
+    int out = 0;
+    for (int i = 0; i < recentCount_; ++i)
+    {
+        if (std::strcmp(recent_[i], name) != 0)
+        {
+            if (out != i)
+            {
+                std::memcpy(recent_[out], recent_[i], sizeof(recent_[out]));
+            }
+            ++out;
+        }
+    }
+    recentCount_ = out;
+    saveRecent();
+}
+
+// recent.txt: one project name per line, newest first.
+void ProjectStore::saveRecent()
+{
+    if (!io_.makeDir(kWorkspaceDir, true))
+    {
+        return;
+    }
+    char text[kRecentMax * (kMaxProjectName + 1) + 1];
+    size_t n = 0;
+    for (int i = 0; i < recentCount_; ++i)
+    {
+        n += static_cast<size_t>(std::snprintf(text + n, sizeof(text) - n, "%s\n", recent_[i]));
+    }
+    char path[96];
+    std::snprintf(path, sizeof(path), "%s/recent.txt", kWorkspaceDir);
+    io_.writeAll(path, reinterpret_cast<const uint8_t*>(text), n);
+}
+
+void ProjectStore::loadRecent()
+{
+    recentCount_ = 0;
+    char path[96];
+    std::snprintf(path, sizeof(path), "%s/recent.txt", kWorkspaceDir);
+    char text[kRecentMax * (kMaxProjectName + 1) + 1] = {};
+    size_t n = 0;
+    if (!io_.exists(path) || !io_.readAll(path, reinterpret_cast<uint8_t*>(text), sizeof(text) - 1, &n))
+    {
+        return;
+    }
+    text[n] = '\0';
+    char* line = text;
+    while (*line != '\0' && recentCount_ < kRecentMax)
+    {
+        char* end = std::strchr(line, '\n');
+        if (end != nullptr)
+        {
+            *end = '\0';
+        }
+        if (validName(line))
+        {
+            char dir[96];
+            std::snprintf(dir, sizeof(dir), "%s/%s", kProjectsDir, line);
+            if (io_.exists(dir)) // projects deleted outside the firmware drop out
+            {
+                std::snprintf(recent_[recentCount_++], sizeof(recent_[0]), "%s", line);
+            }
+        }
+        if (end == nullptr)
+        {
+            break;
+        }
+        line = end + 1;
+    }
 }
 
 void ProjectStore::newProject()
