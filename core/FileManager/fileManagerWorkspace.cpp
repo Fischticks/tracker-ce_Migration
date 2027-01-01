@@ -38,6 +38,15 @@ bool cFileManager::createNewProjectInWorkspace()
 
 bool cFileManager::createWorkspaceDirs()
 {
+#ifdef MODULAR_INSTRUMENT
+    // mkdir() creates one level only (f_mkdir ignores its parents flag), and the modular workspace
+    // root is created later by the modular project store, so make sure it exists before the pool
+    // workspace below it is created.
+    if (!fileSystem->exists("ModularWorkspace"))
+    {
+        fileSystem->mkdir(1, "ModularWorkspace");
+    }
+#endif
     if (!fileSystem->exists(cWorkspacePath))
     {
         fileSystem->mkdir(1, cWorkspacePath);
