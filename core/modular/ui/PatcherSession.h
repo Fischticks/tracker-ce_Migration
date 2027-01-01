@@ -20,6 +20,8 @@ namespace modular::ui
 
 inline constexpr uint8_t kPadCount = 48;
 inline constexpr uint8_t kSoftKeyCount = 8;
+// Rows of the parameter list: blocks, then options, then the selected module's connections.
+inline constexpr uint8_t kMaxPaneRows = 16;
 
 enum class Arrow : uint8_t
 {
@@ -52,6 +54,7 @@ struct Link
 {
     uint8_t fromColumn, fromRow, toColumn, toRow;
     bool touchesSelection; // one end belongs to the selected module
+    bool focused;          // the connection whose strength the knob edits
 };
 
 class PatcherSession
@@ -61,6 +64,9 @@ class PatcherSession
 
     // ---- input (each returns true when anything visible may have changed) ----
     bool padPressed(uint8_t pad);
+    // Releasing a pad ends a hold. While a block's pad is held, pressing another block's pad
+    // connects the two (output to input or parameter) - the ZOIA gesture.
+    bool padReleased(uint8_t pad);
     bool softKey(uint8_t index);
     bool arrow(Arrow direction);
     bool encoder(int delta);
@@ -70,6 +76,9 @@ class PatcherSession
     uint8_t page() const { return page_; }
     model::ModuleId selectedModule() const { return selected_; }
     uint8_t focusedBlock() const { return focus_; }
+    // Index into the patch's connection table of the connection row that has focus, or -1.
+    int focusedConnection() const;
+    bool holding() const { return heldPad_ != 0xFF; }
     bool hasCursor() const { return cursorValid_; }
     uint8_t cursorColumn() const { return cursorColumn_; }
     uint8_t cursorRow() const { return cursorRow_; }
@@ -82,7 +91,7 @@ class PatcherSession
     uint8_t padLevel(uint8_t pad) const;
     // Short value text for a parameter block ("" for connection blocks).
     bool blockValueText(const BlockInfo& block, char* out, size_t size) const;
-    // True when the block is an input/output with at least one connection.
+    // True when the block has at least one connection (output, input, or a CV-driven parameter).
     bool blockConnected(const BlockInfo& block) const;
     // The i-th connection of the patch, if both ends are on the current page.
     bool link(uint16_t connectionIndex, Link* out) const;
@@ -111,6 +120,18 @@ class PatcherSession
                   size_t size) const;
     void describeBlock(model::ModuleId module, uint8_t block, char* out, size_t size) const;
 
+    // Parameter-list rows.
+    struct RowRef
+    {
+        enum Kind : uint8_t { kNone, kBlock, kOption, kConnection } kind = kNone;
+        uint8_t index = 0;      // block index, option ordinal, or connection-table index
+    };
+    RowRef rowRef(uint8_t row) const;
+    int rowOfConnection(int connectionIndex) const;
+    bool holdConnect(const BlockInfo& target);
+    bool setStrength(int connectionIndex, float strength);
+    bool deleteConnectionRow();
+
     bool placeChosenModule();
     bool beginLink(Mode mode);
     bool finishLink(const BlockInfo& target);
@@ -122,7 +143,11 @@ class PatcherSession
     Mode mode_ = Mode::kBrowse;
     uint8_t page_ = 0;
     model::ModuleId selected_ = model::kInvalidModuleId;
-    uint8_t focus_ = 0;
+    uint8_t focus_ = 0; // focused block (pad highlight); follows row_ while row_ is a block row
+    uint8_t row_ = 0;   // parameter-list row
+    uint8_t heldPad_ = 0xFF;
+    model::ModuleId heldModule_ = model::kInvalidModuleId;
+    uint8_t heldBlock_ = 0;
     bool cursorValid_ = false;
     uint8_t cursorColumn_ = 0;
     uint8_t cursorRow_ = 0;

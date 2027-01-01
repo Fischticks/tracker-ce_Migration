@@ -28,9 +28,13 @@ PatcherPage::PatcherPage()
 static void functPads(uint8_t pad, uint8_t state, int16_t velo)
 {
     (void)velo;
-    if (state == 1) // press
+    if (state == buttonPress)
     {
         patcher.onPad(pad);
+    }
+    else if (state == buttonRelease)
+    {
+        patcher.onPadRelease(pad);
     }
 }
 
@@ -46,6 +50,7 @@ static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
 static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 
 void PatcherPage::onPad(uint8_t pad) { session.padPressed(pad); }
+void PatcherPage::onPadRelease(uint8_t pad) { session.padReleased(pad); }
 void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
 void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
@@ -97,15 +102,6 @@ void PatcherPage::initDisplayControls()
 {
     strControlProperties prop{};
 
-    // Tracker's bottom strip with the eight soft-key labels.
-    prop.value = 255;
-    prop.style = controlStyleNoTransparency | controlStyleShow;
-    prop.x = 0;
-    prop.w = 800;
-    prop.y = 425;
-    prop.h = 54;
-    bgLabel = display.createControl<cBgLabel>(&prop);
-
     strControlProperties labelProp{};
     labelProp.colors = display.getTheme().activeLabelsColors;
     labelProp.w = 800 / 8 - 6;
@@ -119,6 +115,18 @@ void PatcherPage::initDisplayControls()
         softLabel[i] = display.createControl<cLabel>(&labelProp);
         labelShown[i] = nullptr;
     }
+
+    // Controls are drawn in reverse creation order, so the strip is created AFTER the labels to sit
+    // underneath them (as the Tracker pages do).
+    prop.value = 255;
+    prop.style = controlStyleNoTransparency | controlStyleShow;
+    prop.x = 0;
+    prop.w = 800;
+    prop.y = 425;
+    prop.h = 54;
+    bgLabel = display.createControl<cBgLabel>(&prop);
+    display.setControlShow(bgLabel);
+    display.refreshControl(bgLabel);
 
     strControlProperties gridProp{};
     gridProp.style = controlStyleShow;

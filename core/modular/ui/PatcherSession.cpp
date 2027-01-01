@@ -62,6 +62,7 @@ void PatcherSession::clearSelection()
 {
     selected_ = kInvalidModuleId;
     focus_ = 0;
+    row_ = 0;
     cursorValid_ = false;
 }
 
@@ -118,17 +119,20 @@ bool PatcherSession::blockValueText(const BlockInfo& block, char* out, size_t si
 
 bool PatcherSession::blockConnected(const BlockInfo& block) const
 {
-    if (!block.occupied || block.desc->role == BlockRole::kParameter)
+    if (!block.occupied)
+    {
+        return false;
+    }
+    const uint16_t port = blockPort(*block.desc);
+    if (port == 0)
     {
         return false;
     }
     for (uint16_t i = 0; i < patch_.connectionCount(); ++i)
     {
         const ConnectionRecord& c = patch_.connectionAt(i);
-        if ((c.srcModule == block.module && c.srcPort == block.desc->key &&
-             block.desc->role == BlockRole::kOutput) ||
-            (c.dstModule == block.module && c.dstPort == block.desc->key &&
-             block.desc->role == BlockRole::kInput))
+        if ((c.srcModule == block.module && c.srcPort == port && blockIsSource(*block.desc)) ||
+            (c.dstModule == block.module && c.dstPort == port && blockIsDestination(*block.desc)))
         {
             return true;
         }
@@ -171,7 +175,8 @@ bool PatcherSession::link(uint16_t index, Link* out) const
     }
     *out = Link{ c1, r1, c2, r2,
                  selected_ != kInvalidModuleId &&
-                   (c.srcModule == selected_ || c.dstModule == selected_) };
+                   (c.srcModule == selected_ || c.dstModule == selected_),
+                 static_cast<int>(index) == focusedConnection() };
     return true;
 }
 
@@ -214,10 +219,8 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
             const ModuleTypeDescriptor* st = typeOf(linkModule_);
             if (st != nullptr && st->blocks != nullptr)
             {
-                BlockRole want = (st->blocks[linkBlock_].role == BlockRole::kOutput)
-                                   ? BlockRole::kInput
-                                   : BlockRole::kOutput;
-                if (b.desc->role == want)
+                const BlockDescriptor& lb = st->blocks[linkBlock_];
+                if (blockIsSource(lb) ? blockIsDestination(*b.desc) : blockIsSource(*b.desc))
                 {
                     return 2;
                 }
@@ -252,20 +255,36 @@ bool PatcherSession::padPressed(uint8_t pad)
     const uint8_t column = pad % kGridColumns, row = pad / kGridColumns;
     const BlockInfo b = blockAt(column, row);
 
+    if (mode_ != Mode::kBrowse)
+    {
+        heldPad_ = 0xFF;
+    }
+
     switch (mode_)
     {
         case Mode::kBrowse:
             message_[0] = '\0';
             if (b.occupied)
             {
+                // Holding one block and pressing another connects them.
+                if (heldPad_ != 0xFF && heldPad_ != pad && heldModule_ != kInvalidModuleId)
+                {
+                    return holdConnect(b);
+                }
                 selected_ = b.module;
                 focus_ = b.blockIndex;
+                row_ = b.blockIndex;
                 cursorValid_ = false;
+                heldPad_ = pad;
+                heldModule_ = b.module;
+                heldBlock_ = b.blockIndex;
             }
             else
             {
+                heldPad_ = 0xFF;
                 selected_ = kInvalidModuleId;
                 focus_ = 0;
+                row_ = 0;
                 cursorValid_ = true;
                 cursorColumn_ = column;
                 cursorRow_ = row;
@@ -288,14 +307,199 @@ bool PatcherSession::padPressed(uint8_t pad)
         case Mode::kMove: return moveTo(column, row);
         case Mode::kConnect:
         case Mode::kDisconnect:
-            if (!b.occupied || b.desc->role == BlockRole::kParameter)
+            if (!b.occupied || (!blockIsSource(*b.desc) && !blockIsDestination(*b.desc)))
             {
-                setMessage("Press an input or output block");
+                setMessage("Press an input, output or CV-capable parameter block");
                 return true;
             }
             return finishLink(b);
     }
     return false;
+}
+
+bool PatcherSession::padReleased(uint8_t pad)
+{
+    if (pad == heldPad_)
+    {
+        heldPad_ = 0xFF;
+        return false;
+    }
+    return false;
+}
+
+int PatcherSession::focusedConnection() const
+{
+    if (mode_ != Mode::kBrowse || selected_ == kInvalidModuleId)
+    {
+        return -1;
+    }
+    RowRef r = rowRef(row_);
+    return r.kind == RowRef::kConnection ? r.index : -1;
+}
+
+// Rows of the parameter list for the selected module: its blocks, its options, then every
+// connection that touches it (up to kMaxPaneRows in total).
+PatcherSession::RowRef PatcherSession::rowRef(uint8_t row) const
+{
+    RowRef ref;
+    const ModuleTypeDescriptor* t = typeOf(selected_);
+    if (t == nullptr)
+    {
+        return ref;
+    }
+    if (row < t->blockCount)
+    {
+        ref.kind = RowRef::kBlock;
+        ref.index = row;
+        return ref;
+    }
+    uint8_t next = t->blockCount;
+    for (uint8_t v = 0; v < t->valueCount && next < kMaxPaneRows; ++v)
+    {
+        if (t->values[v].kind == ValueKind::kOption)
+        {
+            if (row == next)
+            {
+                ref.kind = RowRef::kOption;
+                ref.index = v;
+                return ref;
+            }
+            ++next;
+        }
+    }
+    for (uint16_t i = 0; i < patch_.connectionCount() && next < kMaxPaneRows; ++i)
+    {
+        const ConnectionRecord& c = patch_.connectionAt(i);
+        if (c.srcModule == selected_ || c.dstModule == selected_)
+        {
+            if (row == next)
+            {
+                ref.kind = RowRef::kConnection;
+                ref.index = static_cast<uint8_t>(i);
+                return ref;
+            }
+            ++next;
+        }
+    }
+    return ref;
+}
+
+int PatcherSession::rowOfConnection(int connectionIndex) const
+{
+    for (uint8_t r = 0; r < paneRowCount(); ++r)
+    {
+        RowRef ref = rowRef(r);
+        if (ref.kind == RowRef::kConnection && ref.index == connectionIndex)
+        {
+            return r;
+        }
+    }
+    return -1;
+}
+
+bool PatcherSession::holdConnect(const BlockInfo& target)
+{
+    const ModuleTypeDescriptor* ht = typeOf(heldModule_);
+    if (ht == nullptr || heldBlock_ >= ht->blockCount)
+    {
+        return false;
+    }
+    const BlockDescriptor& hb = ht->blocks[heldBlock_];
+    const BlockDescriptor& tb = *target.desc;
+    const bool heldIsSource = blockIsSource(hb);
+    if (!(heldIsSource ? blockIsDestination(tb) : (blockIsSource(tb) && blockIsDestination(hb))))
+    {
+        setMessage(heldIsSource ? "Connect an output to an input or CV parameter"
+                                : "Hold an output, press an input (or the reverse)");
+        return true;
+    }
+    ConnectionRecord c;
+    c.srcModule = heldIsSource ? heldModule_ : target.module;
+    c.srcPort = heldIsSource ? blockPort(hb) : blockPort(tb);
+    c.dstModule = heldIsSource ? target.module : heldModule_;
+    c.dstPort = heldIsSource ? blockPort(tb) : blockPort(hb);
+    c.strength = 1.0f;
+    Edit edit;
+    edit.kind = EditKind::kConnect;
+    edit.connection = c;
+    EditResult r = patch_.apply(edit);
+    selected_ = heldModule_;
+    focus_ = heldBlock_;
+    row_ = heldBlock_;
+    cursorValid_ = false;
+    if (r == EditResult::kOk || r == EditResult::kDuplicateConnection)
+    {
+        // Focus the connection so the knob sets its strength.
+        for (uint16_t i = patch_.connectionCount(); i-- > 0;)
+        {
+            const ConnectionRecord& e = patch_.connectionAt(i);
+            if (e.srcModule == c.srcModule && e.srcPort == c.srcPort &&
+                e.dstModule == c.dstModule && e.dstPort == c.dstPort)
+            {
+                int rr = rowOfConnection(i);
+                if (rr >= 0)
+                {
+                    row_ = static_cast<uint8_t>(rr);
+                }
+                break;
+            }
+        }
+        char text[56];
+        if (r == EditResult::kOk)
+        {
+            snprintf(text, sizeof(text), "Connected. Knob: strength");
+        }
+        else
+        {
+            snprintf(text, sizeof(text), "Already connected. Knob: strength");
+        }
+        setMessage(text);
+    }
+    else
+    {
+        setMessage(resultText(r));
+    }
+    return true;
+}
+
+bool PatcherSession::setStrength(int connectionIndex, float strength)
+{
+    if (connectionIndex < 0 || connectionIndex >= patch_.connectionCount())
+    {
+        return false;
+    }
+    Edit edit;
+    edit.kind = EditKind::kSetStrength;
+    edit.connection = patch_.connectionAt(static_cast<uint16_t>(connectionIndex));
+    edit.connection.strength = strength;
+    if (patch_.apply(edit) != EditResult::kOk)
+    {
+        return false;
+    }
+    touch();
+    return true;
+}
+
+bool PatcherSession::deleteConnectionRow()
+{
+    const int ci = focusedConnection();
+    if (ci < 0)
+    {
+        return false;
+    }
+    Edit edit;
+    edit.kind = EditKind::kDisconnect;
+    edit.connection = patch_.connectionAt(static_cast<uint16_t>(ci));
+    if (patch_.apply(edit) == EditResult::kOk)
+    {
+        const uint8_t n = paneRowCount();
+        if (row_ >= n && n > 0)
+        {
+            row_ = static_cast<uint8_t>(n - 1);
+        }
+        setMessage("Connection removed");
+    }
+    return true;
 }
 
 bool PatcherSession::softKey(uint8_t index)
@@ -339,7 +543,7 @@ bool PatcherSession::softKey(uint8_t index)
             mode_ = Mode::kMove;
             setMessage("Press the pad to put the selected block on");
             return true;
-        case 2: return deleteSelected();
+        case 2: return focusedConnection() >= 0 ? deleteConnectionRow() : deleteSelected();
         case 3: return beginLink(Mode::kConnect);
         case 4: return beginLink(Mode::kDisconnect);
         default: return false;
@@ -364,18 +568,23 @@ bool PatcherSession::arrow(Arrow direction)
     {
         return false;
     }
+    const int rows = paneRowCount();
+    if (rows == 0)
+    {
+        return false;
+    }
+    int next = static_cast<int>(row_) + step;
+    next = next < 0 ? 0 : (next >= rows ? rows - 1 : next);
+    if (next == row_)
+    {
+        return false;
+    }
+    row_ = static_cast<uint8_t>(next);
     const ModuleTypeDescriptor* t = typeOf(selected_);
-    if (t == nullptr)
+    if (t != nullptr && row_ < t->blockCount)
     {
-        return false;
+        focus_ = row_;
     }
-    int next = static_cast<int>(focus_) + step;
-    next = next < 0 ? 0 : (next >= t->blockCount ? t->blockCount - 1 : next);
-    if (next == focus_)
-    {
-        return false;
-    }
-    focus_ = static_cast<uint8_t>(next);
     touch();
     return true;
 }
@@ -395,18 +604,45 @@ bool PatcherSession::encoder(int delta)
         return false;
     }
     const ModuleTypeDescriptor* t = typeOf(selected_);
-    if (t == nullptr || focus_ >= t->blockCount || t->blocks[focus_].role != BlockRole::kParameter)
+    if (t == nullptr)
     {
         return false;
     }
-    const ValueDescriptor* vd = findValue(*t, t->blocks[focus_].key);
+    const RowRef ref = rowRef(row_);
+    if (ref.kind == RowRef::kConnection)
+    {
+        const ConnectionRecord& c = patch_.connectionAt(ref.index);
+        float next = std::round((c.strength + static_cast<float>(delta) * 0.01f) * 100.0f) / 100.0f;
+        next = next < -1.0f ? -1.0f : (next > 1.0f ? 1.0f : next);
+        return next != c.strength && setStrength(ref.index, next);
+    }
+    const ValueDescriptor* vd = nullptr;
+    if (ref.kind == RowRef::kBlock && t->blocks[ref.index].role == BlockRole::kParameter)
+    {
+        vd = findValue(*t, t->blocks[ref.index].key);
+    }
+    else if (ref.kind == RowRef::kOption)
+    {
+        vd = &t->values[ref.index];
+    }
     float v = 0.0f;
     if (vd == nullptr || !patch_.getValue(selected_, vd->key, &v))
     {
         return false;
     }
-    float next = v + static_cast<float>(delta) * vd->step;
-    next = vd->minValue + std::round((next - vd->minValue) / vd->step) * vd->step;
+    float next;
+    if (vd->law == ValueLaw::kExp && vd->kind == ValueKind::kParameter)
+    {
+        // 1/200 of the range per detent, rounded to three significant digits.
+        next = normToValue(*vd, valueToNorm(*vd, v) + static_cast<float>(delta) * 0.005f);
+        const float mag = std::pow(10.0f, std::floor(std::log10(next)) - 2.0f);
+        next = std::round(next / mag) * mag;
+    }
+    else
+    {
+        next = v + static_cast<float>(delta) * vd->step;
+        next = vd->minValue + std::round((next - vd->minValue) / vd->step) * vd->step;
+    }
     next = next < vd->minValue ? vd->minValue : (next > vd->maxValue ? vd->maxValue : next);
     if (next == v)
     {
@@ -445,6 +681,7 @@ bool PatcherSession::placeChosenModule()
     {
         selected_ = patch_.lastAddedModuleId();
         focus_ = 0;
+        row_ = 0;
         cursorValid_ = false;
         mode_ = Mode::kBrowse;
         char text[56];
@@ -519,15 +756,17 @@ bool PatcherSession::deleteSelected()
 bool PatcherSession::beginLink(Mode mode)
 {
     const ModuleTypeDescriptor* t = typeOf(selected_);
-    if (t == nullptr || focus_ >= t->blockCount || t->blocks[focus_].role == BlockRole::kParameter)
+    if (t == nullptr || focus_ >= t->blockCount ||
+        (!blockIsSource(t->blocks[focus_]) && !blockIsDestination(t->blocks[focus_])))
     {
-        setMessage("Select an input or output block first");
+        setMessage("Select an input, output or CV-capable parameter block first");
         return true;
     }
     linkModule_ = selected_;
     linkBlock_ = focus_;
     mode_ = mode;
-    const bool fromOutput = t->blocks[focus_].role == BlockRole::kOutput;
+    heldPad_ = 0xFF;
+    const bool fromOutput = blockIsSource(t->blocks[focus_]);
     char text[56];
     snprintf(text, sizeof(text), "%s %s: press %s block", mode == Mode::kConnect ? "Connect" : "Disconnect",
              t->blocks[focus_].label, fromOutput ? "an input" : "an output");
@@ -545,18 +784,18 @@ bool PatcherSession::finishLink(const BlockInfo& target)
     }
     const BlockDescriptor& sb = st->blocks[linkBlock_];
     const BlockDescriptor& tb = *target.desc;
-    if (sb.role == tb.role)
+    const bool srcIsOutput = blockIsSource(sb);
+    if (srcIsOutput ? !blockIsDestination(tb) : !(blockIsSource(tb) && blockIsDestination(sb)))
     {
-        setMessage(sb.role == BlockRole::kOutput ? "Connect an output to an input"
-                                                 : "Connect an input to an output");
+        setMessage(srcIsOutput ? "Connect an output to an input or CV parameter"
+                               : "Connect an input to an output");
         return true;
     }
-    const bool srcIsOutput = sb.role == BlockRole::kOutput;
     ConnectionRecord c;
     c.srcModule = srcIsOutput ? linkModule_ : target.module;
-    c.srcPort = srcIsOutput ? sb.key : tb.key;
+    c.srcPort = srcIsOutput ? blockPort(sb) : blockPort(tb);
     c.dstModule = srcIsOutput ? target.module : linkModule_;
-    c.dstPort = srcIsOutput ? tb.key : sb.key;
+    c.dstPort = srcIsOutput ? blockPort(tb) : blockPort(sb);
     c.strength = 1.0f;
     Edit edit;
     edit.kind = (mode_ == Mode::kConnect) ? EditKind::kConnect : EditKind::kDisconnect;
@@ -570,6 +809,7 @@ bool PatcherSession::finishLink(const BlockInfo& target)
         snprintf(text, sizeof(text), "%.10s %.20s > %.20s", mode_ == Mode::kConnect ? "Connected" : "Disconnected", a, b);
         selected_ = linkModule_;
         focus_ = linkBlock_;
+        row_ = linkBlock_;
         mode_ = Mode::kBrowse;
         setMessage(text);
     }
@@ -622,7 +862,7 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
             {
                 case 0: return "Add";
                 case 1: return "Move";
-                case 2: return "Delete";
+                case 2: return focusedConnection() >= 0 ? "Del Con." : "Delete";
                 case 3: return "Connect";
                 case 4: return "Discon.";
                 default: return "";
@@ -650,7 +890,27 @@ uint8_t PatcherSession::paneRowCount() const
         return catalogCount();
     }
     const ModuleTypeDescriptor* t = typeOf(selected_);
-    return t != nullptr ? t->blockCount : 0;
+    if (t == nullptr)
+    {
+        return 0;
+    }
+    uint8_t n = t->blockCount;
+    for (uint8_t v = 0; v < t->valueCount; ++v)
+    {
+        if (t->values[v].kind == ValueKind::kOption && n < kMaxPaneRows)
+        {
+            ++n;
+        }
+    }
+    for (uint16_t i = 0; i < patch_.connectionCount() && n < kMaxPaneRows; ++i)
+    {
+        const ConnectionRecord& c = patch_.connectionAt(i);
+        if (c.srcModule == selected_ || c.dstModule == selected_)
+        {
+            ++n;
+        }
+    }
+    return n;
 }
 
 int8_t PatcherSession::paneCursor() const
@@ -659,7 +919,12 @@ int8_t PatcherSession::paneCursor() const
     {
         return static_cast<int8_t>(chooser_);
     }
-    return selected_ != kInvalidModuleId ? static_cast<int8_t>(focus_) : -1;
+    if (selected_ == kInvalidModuleId)
+    {
+        return -1;
+    }
+    const uint8_t n = paneRowCount();
+    return static_cast<int8_t>(row_ < n ? row_ : (n > 0 ? n - 1 : 0));
 }
 
 void PatcherSession::describeBlock(ModuleId module, uint8_t block, char* out, size_t size) const
@@ -744,24 +1009,67 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
         return;
     }
     const ModuleTypeDescriptor* t = typeOf(selected_);
-    if (t == nullptr || row >= t->blockCount)
+    if (t == nullptr)
     {
         return;
     }
-    const BlockDescriptor& b = t->blocks[row];
-    snprintf(name, nameSize, "%s", b.label);
-    if (b.role == BlockRole::kParameter)
+    const RowRef ref = rowRef(row);
+    switch (ref.kind)
     {
-        BlockInfo info;
-        info.occupied = true;
-        info.module = selected_;
-        info.type = t;
-        info.desc = &b;
-        blockValueText(info, value, valueSize);
-    }
-    else
-    {
-        peerText(selected_, b, value, valueSize);
+        case RowRef::kBlock:
+        {
+            const BlockDescriptor& b = t->blocks[ref.index];
+            snprintf(name, nameSize, "%s", b.label);
+            if (b.role == BlockRole::kParameter)
+            {
+                BlockInfo info;
+                info.occupied = true;
+                info.module = selected_;
+                info.type = t;
+                info.desc = &b;
+                blockValueText(info, value, valueSize);
+                if (blockConnected(info))
+                {
+                    size_t len = strlen(value);
+                    if (len + 2 < valueSize)
+                    {
+                        snprintf(value + len, valueSize - len, " ~");
+                    }
+                }
+            }
+            else
+            {
+                peerText(selected_, b, value, valueSize);
+            }
+            break;
+        }
+        case RowRef::kOption:
+        {
+            const ValueDescriptor& vd = t->values[ref.index];
+            snprintf(name, nameSize, "%s", vd.name != nullptr ? vd.name : "Option");
+            float v = 0.0f;
+            patch_.getValue(selected_, vd.key, &v);
+            int idx = static_cast<int>(v + 0.5f);
+            idx = idx < 0 ? 0 : (idx >= vd.choiceCount ? vd.choiceCount - 1 : idx);
+            snprintf(value, valueSize, "%s", vd.choices[idx]);
+            break;
+        }
+        case RowRef::kConnection:
+        {
+            const ConnectionRecord& c = patch_.connectionAt(ref.index);
+            const bool outgoing = c.srcModule == selected_;
+            const ModuleId peer = outgoing ? c.dstModule : c.srcModule;
+            const PortKey peerPort = outgoing ? c.dstPort : c.srcPort;
+            const PortKey ownPort = outgoing ? c.srcPort : c.dstPort;
+            const ModuleTypeDescriptor* pt = typeOf(peer);
+            const int pb = pt ? findBlockForPort(*pt, peerPort) : -1;
+            const int ob = findBlockForPort(*t, ownPort);
+            snprintf(name, nameSize, "%s %s %s.%s", ob >= 0 ? t->blocks[ob].label : "?",
+                     outgoing ? ">" : "<", pt ? pt->name : "?", pb >= 0 ? pt->blocks[pb].label : "?");
+            snprintf(value, valueSize, "%+d%%", static_cast<int>(std::lround(c.strength * 100.0f)));
+            break;
+        }
+        default: break;
     }
 }
 
@@ -781,7 +1089,11 @@ const char* PatcherSession::statusLine() const
     }
     if (selected_ != kInvalidModuleId)
     {
-        return "Knob edits. Up/Down: parameter. Pads: other blocks";
+        if (focusedConnection() >= 0)
+        {
+            return "Knob: connection strength. Del Con. removes it";
+        }
+        return "Knob edits. Up/Down: row. Hold a pad + press another: connect";
     }
     return cursorValid_ ? "Empty pad selected. Add places a module here"
                         : "Press a pad: a block selects it, an empty pad picks a place";

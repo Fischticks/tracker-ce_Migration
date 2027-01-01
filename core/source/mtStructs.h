@@ -70,9 +70,9 @@ const uint32_t TOTAL_EXTERNAL_MEMORY = (64 * 1024 * 1024); // 64 MB
 const uint32_t PSYN_RAM_POOL_SIZE = (6 * 1024 * 1024);      // 6 MB for .psyn plugins & synth SamplePool
 // ~54 MB: 60 MB minus 64 KB for pattern buffers, 96 KB for the display lists, 32 KB for USB audio TX buffer, and the pool above
 #ifdef MODULAR_INSTRUMENT
-// The modular audio engine's working memory (modular/audio, 64 KB reserved, placed in .noinit.$EXTERNAL_RAM)
+// The modular audio engine's working memory (modular/audio, 128 KB reserved, placed in .noinit.$EXTERNAL_RAM)
 // comes out of sample memory, which the modular build does not use.
-const uint32_t MODULAR_ENGINE_RESERVE = 64 * 1024;
+const uint32_t MODULAR_ENGINE_RESERVE = 128 * 1024;
 #else
 const uint32_t MODULAR_ENGINE_RESERVE = 0;
 #endif

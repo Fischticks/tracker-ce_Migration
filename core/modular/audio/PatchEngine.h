@@ -13,7 +13,9 @@
 //   - every signal is a float, nominally -1..+1, at the audio sample rate
 //   - unconnected inputs read 0; several connections into one input are summed, each scaled by
 //     the connection strength
-//   - Osc FM In and Filter CV In are exponential: 1.0 = one octave
+//   - Osc FM In is exponential: 1.0 = one octave (times the connection strength)
+//   - a connection into a parameter block adds CV to the parameter's normalised position (0..1),
+//     scaled by the connection strength, as on the ZOIA; strength can be negative
 //   - connections that form a cycle are allowed; the edge that closes the cycle reads the source's
 //     output from the previous block (one block of delay)
 #ifdef MODULAR_INSTRUMENT
@@ -29,10 +31,33 @@ inline constexpr uint32_t kBlockSamples = 128; // audio library block size
 
 enum class NodeKind : uint8_t
 {
-    kOsc = 1,
-    kLfo = 2,
-    kFilter = 3,
-    kOutput = 4
+    kOutput = 1,
+    kOsc = 2,
+    kLfo = 3,
+    kSvf = 4,
+    kVca = 5,
+    kAdsr = 6,
+    kNoise = 7,
+    kEnvFollower = 8,
+    kValue = 9,
+    kInvert = 10
+};
+
+inline constexpr uint8_t kMaxInputs = 5;  // signal inputs per module (registry input ports, in order)
+inline constexpr uint8_t kMaxOutputs = 3; // signal outputs per module (registry output ports, in order)
+inline constexpr uint8_t kMaxParams = 4;
+inline constexpr uint8_t kNoInput = 0xFF;
+
+// A parameter block. As on the ZOIA the stored value is the bias: connections add CV to the
+// normalised position and the sum (clamped to 0..1) is mapped back through the law.
+struct Param
+{
+    float norm;    // bias, 0..1
+    float lo;      // value at norm 0
+    float span;    // linear: hi - lo; exponential: log2(hi / lo)
+    uint8_t exp;   // 1 = exponential law
+    uint8_t cvInput; // index of the input that drives it, or kNoInput
+    uint8_t pad[2];
 };
 
 struct Node
@@ -41,25 +66,27 @@ struct Node
     uint16_t stateSerial; // changes when the state slot is handed to a different module
     uint8_t kind;         // NodeKind
     uint8_t stateIndex;   // index into Work::state and Work::out
-    uint8_t option;       // wave / shape / filter type
-    uint8_t reserved;
-    float a, b, c; // parameters, already in engineering units (see PatchEngine.cpp)
+    uint8_t options[2];   // option values in registry order
+    uint8_t reserved[2];
+    Param p[kMaxParams];  // parameter blocks in block order
 };
 
 struct Edge
 {
     uint8_t src;       // node index
+    uint8_t srcOutput; // output ordinal of the source
     uint8_t dst;       // node index
-    uint8_t dstInput;  // 0 or 1: which input of the destination
+    uint8_t dstInput;  // input ordinal of the destination
     uint8_t delayed;   // 1 = closes a cycle, reads the previous block
-    float gain;
+    uint8_t pad[3];
+    float gain;        // connection strength, -1..+1
 };
 
 struct Compiled
 {
     uint8_t nodeCount;
     uint16_t edgeCount;
-    uint8_t order[model::kMaxModules]; // node indices in processing order
+    uint8_t order[model::kMaxModules]; // node indices in processing order, 0xFF terminated
     Node nodes[model::kMaxModules];
     Edge edges[model::kMaxConnections];
 };
@@ -67,9 +94,13 @@ struct Compiled
 struct State
 {
     uint16_t serial;
+    uint8_t stage; // ADSR stage
+    uint8_t reserved;
     float phase;
-    float z1, z2; // filter integrators
+    float z1, z2; // filter integrators / follower level
     float held;   // sample & hold
+    float level;  // ADSR level
+    float aux;    // ADSR release step
     uint32_t rng;
 };
 
@@ -79,8 +110,8 @@ struct Work
 {
     Compiled config[3];
     State state[model::kMaxModules];
-    float out[model::kMaxModules][kBlockSamples];
-    float in[2][kBlockSamples];
+    float out[model::kMaxModules][kMaxOutputs][kBlockSamples];
+    float in[kMaxInputs][kBlockSamples];
     // mailbox (see class comment)
     volatile uint8_t published;
     volatile uint8_t inUse;
@@ -90,6 +121,11 @@ struct Work
     model::ModuleId stateOwner[model::kMaxModules];
     volatile uint32_t blocksRendered;
 };
+
+// Output calibration: a module signal of +-1 leaves the Output module at 0 dB gain as this
+// fraction of full scale (-20 dB), so that patches are usable at the default gain and the
+// Output's +20 dB gain reaches full scale.
+inline constexpr float kOutputCalibration = 0.1f;
 
 class PatchEngine
 {

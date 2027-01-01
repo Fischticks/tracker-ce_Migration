@@ -70,13 +70,19 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
         for (int col = 0; col < 12; ++col)
         {
             BlockInfo b = s.blockAt(static_cast<uint8_t>(col), static_cast<uint8_t>(row));
-            if (!b.occupied || b.desc->role == BlockRole::kParameter)
+            if (!b.occupied)
+            {
+                continue;
+            }
+            // A parameter block is also a CV input: its marker shows only when it is connected.
+            const bool cvParam = b.desc->role == BlockRole::kParameter;
+            if (cvParam && (b.desc->cvPort == 0 || !s.blockConnected(b)))
             {
                 continue;
             }
             const int w = s.blockConnected(b) ? 7 : 3;
             const int y0 = cellY(row) + kInset + 8, y1 = cellY(row + 1) - kInset - 8;
-            if (b.desc->role == BlockRole::kInput)
+            if (b.desc->role != BlockRole::kOutput)
             {
                 c.fillRect(cellX(col) + kInset, y0, cellX(col) + kInset + w, y1, k.input);
             }
@@ -148,7 +154,8 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
             const int y0 = cellY(l.fromRow) + kCellH / 2;
             const int x1 = cellX(l.toColumn) + kInset;
             const int y1 = cellY(l.toRow) + kCellH / 2;
-            c.line(x0, y0, x1, y1, pass == 1 ? 2 : 1, pass == 1 ? k.linkActive : k.link);
+            c.line(x0, y0, x1, y1, l.focused ? 4 : (pass == 1 ? 2 : 1),
+                   l.focused ? k.focus : (pass == 1 ? k.linkActive : k.link));
         }
     }
 

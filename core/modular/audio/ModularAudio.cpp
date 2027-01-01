@@ -18,7 +18,7 @@ constexpr int kModularInstrumentMixerInput = 2;
 
 // Working memory lives in external RAM (space reserved out of sample memory, see mtStructs.h).
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) Work gWork;
-static_assert(sizeof(Work) <= 64 * 1024, "engine working memory exceeds the reserved space");
+static_assert(sizeof(Work) <= 128 * 1024, "engine working memory exceeds the reserved space");
 
 PatchEngine gEngine;
 

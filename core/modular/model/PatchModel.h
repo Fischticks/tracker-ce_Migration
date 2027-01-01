@@ -25,6 +25,7 @@ enum class EditKind : uint8_t
     kConnect,       // connection
     kDisconnect,    // connection endpoints (strength/flags ignored when matching)
     kSetValue,      // moduleId, key, value
+    kSetStrength,   // connection endpoints + strength (-1..+1); flags untouched
     kSetPageName    // page, name
 };
 

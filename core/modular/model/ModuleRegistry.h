@@ -22,6 +22,14 @@ struct PortDescriptor
     PortDirection direction;
 };
 
+// How a parameter's 0..1 normalised position maps to its value. Connections add CV to the
+// normalised position (ZOIA behaviour), so the law decides how a CV swing is heard.
+enum class ValueLaw : uint8_t
+{
+    kLinear = 0,
+    kExp = 1 // min * (max/min)^n; min must be > 0
+};
+
 struct ValueDescriptor
 {
     ValueKey key;
@@ -35,6 +43,9 @@ struct ValueDescriptor
     const char* const* choices = nullptr;
     uint8_t choiceCount = 0;
     const char* unit = "";
+    ValueLaw law = ValueLaw::kLinear;
+    // Options only: the name shown in the parameter list (parameters use their block's label).
+    const char* name = nullptr;
 };
 
 // A module is a row of independently selectable blocks (D-020). Each block is one function or
@@ -52,7 +63,23 @@ struct BlockDescriptor
     const char* label; // short, shown on the block (<= 7 characters)
     BlockRole role;
     uint16_t key;
+    // Parameter blocks only: the input port that lets a connection drive this parameter (as on
+    // the ZOIA, a parameter block is also a CV input), or 0 for none. The port is declared in the
+    // module's ports[] like any other input.
+    uint16_t cvPort = 0;
 };
+
+// True when a connection can end on this block (an input block, or a parameter with a CV port).
+inline bool blockIsDestination(const BlockDescriptor& b)
+{
+    return b.role == BlockRole::kInput || (b.role == BlockRole::kParameter && b.cvPort != 0);
+}
+inline bool blockIsSource(const BlockDescriptor& b) { return b.role == BlockRole::kOutput; }
+// The port a connection uses on this block (0 for a plain parameter).
+inline uint16_t blockPort(const BlockDescriptor& b)
+{
+    return b.role == BlockRole::kParameter ? b.cvPort : b.key;
+}
 
 struct ModuleTypeDescriptor
 {
@@ -83,7 +110,7 @@ inline bool isTestType(uint16_t typeId) { return typeId >= 0xFF00; }
 uint8_t catalogCount();
 const ModuleTypeDescriptor* catalogAt(uint8_t index);
 
-// Index of the block that carries `port` / `value`, or -1.
+// Index of the block that carries `port` (including a parameter's CV port) / `value`, or -1.
 int findBlockForPort(const ModuleTypeDescriptor& type, PortKey port);
 int findBlockForValue(const ModuleTypeDescriptor& type, ValueKey value);
 
@@ -97,6 +124,11 @@ const ModuleTypeDescriptor* moduleTypeAt(uint8_t index);
 
 const PortDescriptor* findPort(const ModuleTypeDescriptor& type, PortKey key);
 const ValueDescriptor* findValue(const ModuleTypeDescriptor& type, ValueKey key);
+// Ordinal of `port` among the type's ports of the same direction, in ports[] order, or -1.
+int portOrdinal(const ModuleTypeDescriptor& type, PortKey port);
+// Normalised position (0..1) of a parameter value and back, following the descriptor's law.
+float valueToNorm(const ValueDescriptor& v, float value);
+float normToValue(const ValueDescriptor& v, float norm);
 
 } // namespace modular::model
 

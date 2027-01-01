@@ -517,6 +517,28 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
             return EditResult::kOk;
         }
 
+        case EditKind::kSetStrength:
+        {
+            int idx = findConnection(edit.connection);
+            if (idx < 0)
+            {
+                return EditResult::kNoSuchConnection;
+            }
+            const float st = edit.connection.strength;
+            if (isNaN(st) || st < -1.0f || st > 1.0f)
+            {
+                return EditResult::kInvalidValue;
+            }
+            if (inverse != nullptr)
+            {
+                resetEdit(inverse);
+                inverse->kind = EditKind::kSetStrength;
+                inverse->connection = connections_[idx];
+            }
+            connections_[idx].strength = st;
+            return EditResult::kOk;
+        }
+
         case EditKind::kSetValue:
         {
             int slot = findModuleSlot(edit.moduleId);

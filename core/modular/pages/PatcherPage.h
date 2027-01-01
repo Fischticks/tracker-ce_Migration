@@ -31,12 +31,13 @@ class PatcherPage : public ModuleBase
 
     // Input entry points (static handlers forward here).
     void onPad(uint8_t pad);
+    void onPadRelease(uint8_t pad);
     void onSoftKey(uint8_t index);
     void onArrow(ui::Arrow direction);
     void onEncoder(int16_t delta);
 
   private:
-    static constexpr uint8_t kMaxRows = 8;
+    static constexpr uint8_t kMaxRows = ui::kMaxPaneRows;
     static constexpr uint8_t kVisibleRows = 6;
 
     void refresh();
@@ -55,8 +56,8 @@ class PatcherPage : public ModuleBase
     strParamValueList list{};
     char* paramPtr[kMaxRows] = {};
     char* valuePtr[kMaxRows] = {};
-    char paramBuf[kMaxRows][20] = {};
-    char valueBuf[kMaxRows][28] = {};
+    char paramBuf[kMaxRows][24] = {};
+    char valueBuf[kMaxRows][24] = {};
     char pageText[16] = {};
     const char* labelShown[8] = {};
 };

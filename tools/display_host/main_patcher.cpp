@@ -34,17 +34,12 @@ struct PageView
     PatcherSession* session = nullptr;
     hControl bg, labels[8], grid, pane, paneTitle, statusBox;
     strParamValueList list{};
-    char* pp[8];
-    char* vp[8];
-    char pb[8][20], vb[8][28];
+    char* pp[16];
+    char* vp[16];
+    char pb[16][24], vb[16][24];
     hControl createAll(PatcherSession* s)
     {
         session = s;
-        strControlProperties prop{};
-        prop.value = 255;
-        prop.style = controlStyleNoTransparency | controlStyleShow;
-        prop.x = 0; prop.w = 800; prop.y = 425; prop.h = 54;
-        bg = display.createControl<cBgLabel>(&prop);
         strControlProperties lp{};
         lp.colors = display.getTheme().activeLabelsColors;
         lp.w = 800 / 8 - 6; lp.y = 424; lp.h = 55;
@@ -55,12 +50,19 @@ struct PageView
             lp.style = controlStyleShow | controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
             labels[i] = display.createControl<cLabel>(&lp);
         }
+        strControlProperties prop{};
+        prop.value = 255;
+        prop.style = controlStyleNoTransparency | controlStyleShow;
+        prop.x = 0; prop.w = 800; prop.y = 425; prop.h = 54;
+        bg = display.createControl<cBgLabel>(&prop);
+        display.setControlShow(bg);
+        display.refreshControl(bg);
         strControlProperties gp{};
         gp.style = controlStyleShow;
         gp.data = s;
         grid = display.createControl<cPatcherGrid>(&gp);
         list.valueEditActive = 0; list.start = -1; list.length = 0; list.linesCount = 6;
-        for (int i = 0; i < 8; ++i) { pp[i] = pb[i]; vp[i] = vb[i]; }
+        for (int i = 0; i < 16; ++i) { pp[i] = pb[i]; vp[i] = vb[i]; }
         list.params = pp; list.values = vp;
         strControlProperties lsp{};
         lsp.style = controlStyleShow | controlStyleBackground | controlStyleFont1 |
@@ -83,7 +85,7 @@ struct PageView
     void refresh()
     {
         uint8_t rows = session->paneRowCount();
-        if (rows > 8) rows = 8;
+        if (rows > 16) rows = 16;
         for (uint8_t r = 0; r < rows; ++r) session->paneRow(r, pb[r], sizeof pb[r], vb[r], sizeof vb[r]);
         int8_t cur = session->paneCursor();
         list.length = rows;
@@ -120,6 +122,7 @@ static void render(const char* dir, const char* name)
 static bool place(PatcherSession& s, int typeIndex, int col, int row)
 {
     s.padPressed(pad(col, row));
+    s.padReleased(pad(col, row));
     s.softKey(0);
     if (s.mode() != Mode::kChoose) return false;
     while (s.chooserIndex() < typeIndex) s.arrow(Arrow::kDown);
@@ -127,7 +130,16 @@ static bool place(PatcherSession& s, int typeIndex, int col, int row)
     s.softKey(0);
     return s.mode() == Mode::kBrowse;
 }
-enum { kOsc = 0, kLfo = 1, kFilter = 2, kOutput = 3 };
+static void tap(PatcherSession& s, int col, int row) { s.padPressed(pad(col, row)); s.padReleased(pad(col, row)); }
+// Hold the block at (c1,r1), press the block at (c2,r2), release.
+static void holdConnect(PatcherSession& s, int c1, int r1, int c2, int r2)
+{
+    s.padPressed(pad(c1, r1));
+    s.padPressed(pad(c2, r2));
+    s.padReleased(pad(c2, r2));
+    s.padReleased(pad(c1, r1));
+}
+enum { kOutput = 0, kOsc = 1, kLfo = 2, kSvf = 3, kVca = 4, kAdsr = 5, kNoise = 6, kEnv = 7, kValue = 8, kInvert = 9 };
 
 int main(int argc, char** argv)
 {
@@ -142,94 +154,96 @@ int main(int argc, char** argv)
     view.createAll(&s);
 
     render(dir, "01_empty_page");
-    s.padPressed(pad(1, 1));
+    tap(s, 1, 1);
     render(dir, "02_cursor_on_empty_pad");
 
     CHECK(place(s, kOsc, 0, 0));
     render(dir, "03_osc_placed");
-    CHECK(place(s, kFilter, 5, 0));
+    CHECK(place(s, kSvf, 4, 0));
     CHECK(place(s, kOutput, 0, 1));
     CHECK(place(s, kLfo, 0, 2));
-    s.padPressed(pad(1, 0)); // Osc Freq
-    for (int i = 0; i < 5; i++) s.encoder(1);
-    render(dir, "04_four_modules_osc_freq_focused");
-    s.padPressed(pad(7, 3));
+    CHECK(place(s, kVca, 3, 2));
+    CHECK(place(s, kAdsr, 6, 2));
+    CHECK(place(s, kValue, 0, 3));
+    tap(s, 0, 0);
+    s.softKey(0);
+    render(dir, "04_seven_modules_placed");
+    tap(s, 7, 3);
     s.softKey(0);
     CHECK(s.mode() == Mode::kChoose);
+    for (int i = 0; i < 6; i++) s.arrow(Arrow::kDown);
     render(dir, "05_choose_module");
-    s.softKey(2); // cancel
+    s.softKey(2);
     CHECK(s.mode() == Mode::kBrowse);
 
-    // Osc.Out -> Filter.In, Filter.Out -> Output.In, LFO.Out -> Filter.CV In
-    s.padPressed(pad(4, 0));
+    // Connect with the ZOIA gesture: hold a block, press another.
+    holdConnect(s, 3, 0, 4, 0);  // Osc Out -> SV Filter In
+    CHECK(patch.connectionCount() == 1);
+    holdConnect(s, 7, 0, 0, 1);  // SVF LP -> Output In L
+    holdConnect(s, 7, 0, 1, 1);  // SVF LP -> Output In R
+    holdConnect(s, 1, 2, 5, 0);  // LFO Out -> SVF Freq (a parameter block takes CV)
+    CHECK(patch.connectionCount() == 4);
+    render(dir, "06_svf_selected_strength_focused");
+    s.encoder(-30); // connection strength 70 %
+    render(dir, "07_strength_edited");
+
+    // Hold gesture in progress + the connection list of another module
+    tap(s, 5, 0);
+    render(dir, "08_svf_freq_cv_connected");
+    s.arrow(Arrow::kDown);
+    for (int i = 0; i < 6; i++) s.arrow(Arrow::kDown);
+    render(dir, "09_svf_connection_rows");
+    tap(s, 0, 0);
+    for (int i = 0; i < 6; i++) s.arrow(Arrow::kDown);
+    render(dir, "10_osc_option_row");
+    s.encoder(-1);
+
+    // Soft-key connect mode
+    tap(s, 3, 2);  // VCA Out? (VCA blocks at cols 3..5, Out = col 5)
+    tap(s, 5, 2);
     s.softKey(3);
     CHECK(s.mode() == Mode::kConnect);
-    render(dir, "06_connect_mode_targets");
-    s.padPressed(pad(5, 0));
-    CHECK(patch.connectionCount() == 1);
-    s.padPressed(pad(10, 0)); // Filter Out
-    s.softKey(3);
-    s.padPressed(pad(0, 1)); // Output In
-    CHECK(patch.connectionCount() == 2);
-    s.padPressed(pad(3, 2)); // LFO Out
-    s.softKey(3);
-    s.padPressed(pad(7, 0)); // Filter CV In
-    CHECK(patch.connectionCount() == 3);
-    s.padPressed(pad(8, 0)); // Filter Reso
-    render(dir, "07_connected_patch");
-
-    // Move mode
-    s.padPressed(pad(0, 2));
-    s.softKey(1);
-    s.padPressed(pad(2, 3));
-    render(dir, "09_move_mode");
+    render(dir, "11_connect_mode_targets");
     s.softKey(2);
 
-    // Cross-page link: move LFO to page 2 then show both pages
-    s.padPressed(pad(0, 2));
+    // Move mode
+    tap(s, 0, 3);
     s.softKey(1);
-    s.softKey(7);
-    s.padPressed(pad(2, 1));
-    render(dir, "10_page2_after_move");
-    s.softKey(6);
-    render(dir, "11_page1_cross_page_link");
+    CHECK(s.mode() == Mode::kMove);
+    s.padPressed(pad(2, 3));
+    render(dir, "12_after_move");
     CHECK(patch.checkInvariants());
 
-    // Worst case: all 48 cells filled with Filters (6 blocks x 2 per row x 4 rows), max links.
+    // Worst case: all 48 cells filled with SV Filters (6 blocks, 2 per row, 4 rows), 128 links.
     {
         static PatchModel stress;
         static PatcherSession ss(stress);
         view.session = &ss;
         display.setControlData(view.grid, &ss);
         for (int r = 0; r < 4; r++)
-            for (int c = 0; c < 12; c += 6) CHECK(place(ss, kFilter, c, r));
-        std::vector<std::pair<ModuleId, PortKey>> outs, ins;
-        const ModuleTypeDescriptor* fd = catalogAt(kFilter);
+            for (int c = 0; c < 12; c += 6) CHECK(place(ss, kSvf, c, r));
+        std::vector<ModuleId> ids;
         for (int r = 0; r < 4; r++)
-            for (int c = 0; c < 12; c += 6)
-            {
-                ModuleId id = ss.blockAt(c, r).module;
-                for (uint8_t b = 0; b < fd->blockCount; b++)
-                {
-                    if (fd->blocks[b].role == BlockRole::kOutput) outs.push_back({ id, fd->blocks[b].key });
-                    if (fd->blocks[b].role == BlockRole::kInput) ins.push_back({ id, fd->blocks[b].key });
-                }
-            }
+            for (int c = 0; c < 12; c += 6) ids.push_back(ss.blockAt(c, r).module);
         int made = 0;
-        for (auto& o : outs)
-            for (auto& i : ins)
-            {
-                if (made >= 128) break;
-                Edit e;
-                e.kind = EditKind::kConnect;
-                e.connection.srcModule = o.first; e.connection.srcPort = o.second;
-                e.connection.dstModule = i.first; e.connection.dstPort = i.second;
-                e.connection.strength = 1.0f;
-                if (stress.apply(e) == EditResult::kOk) ++made;
-            }
+        const uint16_t outs[] = { 20, 21, 22 }, ins[] = { 10, 101, 102 };
+        for (ModuleId a : ids)
+            for (ModuleId b : ids)
+                for (uint16_t o : outs)
+                    for (uint16_t i : ins)
+                    {
+                        if (made >= 128) break;
+                        Edit e;
+                        e.kind = EditKind::kConnect;
+                        e.connection.srcModule = a; e.connection.srcPort = o;
+                        e.connection.dstModule = b; e.connection.dstPort = i;
+                        e.connection.strength = 1.0f;
+                        if (stress.apply(e) == EditResult::kOk) ++made;
+                    }
         std::printf("stress: %u modules, %u connections\n", stress.moduleCount(), stress.connectionCount());
-        ss.padPressed(pad(7, 1));
-        render(dir, "12_worst_case_48_cells");
+        tap(ss, 7, 1);
+        for (int i = 0; i < 9; i++) ss.arrow(Arrow::kDown);
+        render(dir, "13_worst_case_48_cells");
         CHECK(stress.checkInvariants());
     }
 

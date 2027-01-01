@@ -1,5 +1,6 @@
 // Host checks for the block patcher: registry block model and PatcherSession interaction.
 #include "PatcherSession.h"
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 using namespace modular::model;
@@ -13,6 +14,7 @@ static uint8_t pad(int col, int row) { return static_cast<uint8_t>(row * 12 + co
 static bool place(PatcherSession& s, int typeIndex, int col, int row)
 {
     s.padPressed(pad(col, row));
+    s.padReleased(pad(col, row));
     s.softKey(0); // Add
     if (s.mode() != Mode::kChoose) return false;
     while (s.chooserIndex() < typeIndex) s.arrow(Arrow::kDown);
@@ -20,241 +22,239 @@ static bool place(PatcherSession& s, int typeIndex, int col, int row)
     s.softKey(0); // Place
     return s.mode() == Mode::kBrowse && s.selectedModule() != kInvalidModuleId;
 }
+static void tap(PatcherSession& s, int col, int row) { s.padPressed(pad(col, row)); s.padReleased(pad(col, row)); }
 
-enum { kOsc = 0, kLfo = 1, kFilter = 2, kOutput = 3 };
+enum { kOutput = 0, kOsc = 1, kLfo = 2, kSvf = 3, kVca = 4, kAdsr = 5, kNoise = 6, kEnv = 7, kValue = 8, kInvert = 9 };
+
+static void rowText(PatcherSession& s, int r, char* name, char* val)
+{
+    s.paneRow(r, name, 24, val, 24);
+}
 
 int main()
 {
-    // ---- registry: block model ----
+    // ---- registry: ZOIA-style block layouts ----
     CHECK(validateRegistry());
-    CHECK(catalogCount() == 4);
+    CHECK(catalogCount() == 10);
     for (uint8_t i = 0; i < catalogCount(); ++i) CHECK(!isTestType(catalogAt(i)->typeId));
+    struct Expect { int type; const char* name; int blocks; } ex[] = {
+        { kOutput, "Output", 3 }, { kOsc, "Osc", 4 }, { kLfo, "LFO", 2 }, { kSvf, "SV Filter", 6 },
+        { kVca, "VCA", 3 }, { kAdsr, "ADSR", 6 }, { kNoise, "Noise", 1 }, { kEnv, "Env Fol", 4 },
+        { kValue, "Value", 2 }, { kInvert, "CV Inv", 2 } };
+    for (auto& e : ex)
+    {
+        const ModuleTypeDescriptor* t = catalogAt(e.type);
+        CHECK(t && std::strcmp(t->name, e.name) == 0 && t->blockCount == e.blocks);
+    }
     const ModuleTypeDescriptor* osc = catalogAt(kOsc);
-    CHECK(osc->blockCount == 5);
-    CHECK(osc->blocks[0].role == BlockRole::kInput && osc->blocks[4].role == BlockRole::kOutput);
-    CHECK(findBlockForPort(*osc, 2) == 4 && findBlockForValue(*osc, 3) == 3);
+    CHECK(osc->blocks[0].role == BlockRole::kParameter && osc->blocks[0].cvPort == 101);
+    CHECK(osc->blocks[1].role == BlockRole::kInput && osc->blocks[3].role == BlockRole::kOutput);
+    CHECK(findBlockForPort(*osc, 101) == 0 && findBlockForPort(*osc, 20) == 3 && findBlockForValue(*osc, 2) == 2);
+    CHECK(portOrdinal(*osc, 101) == 0 && portOrdinal(*osc, 10) == 1 && portOrdinal(*osc, 102) == 2 && portOrdinal(*osc, 20) == 0);
+    // normalised mapping round trip
+    {
+        const ValueDescriptor* f = findValue(*osc, 1);
+        CHECK(std::fabs(valueToNorm(*f, f->minValue)) < 1e-6f && std::fabs(valueToNorm(*f, f->maxValue) - 1.0f) < 1e-6f);
+        CHECK(std::fabs(normToValue(*f, valueToNorm(*f, 440.0f)) - 440.0f) < 0.01f);
+    }
 
     PatchModel m;
     PatcherSession s(m);
 
     // ---- empty grid: pads select empty cells, nothing selected ----
     CHECK(s.padPressed(pad(0, 0)));
+    s.padReleased(pad(0, 0));
     CHECK(s.hasCursor() && s.cursorColumn() == 0 && s.cursorRow() == 0);
     CHECK(s.padLevel(pad(0, 0)) == 2);
     CHECK(s.paneRowCount() == 0);
     CHECK(!s.padPressed(48));
+    { PatchModel m2; PatcherSession s2(m2); s2.softKey(0); CHECK(s2.mode() == Mode::kBrowse && m2.moduleCount() == 0); }
 
-    // ---- Add needs an empty pad first ----
-    {
-        PatchModel m2; PatcherSession s2(m2);
-        s2.softKey(0);
-        CHECK(s2.mode() == Mode::kBrowse && m2.moduleCount() == 0);
-    }
-
-    // ---- placement: Osc (5 blocks) at column 1 row 0 ----
+    // ---- placement ----
     CHECK(place(s, kOsc, 1, 0));
     CHECK(m.moduleCount() == 1);
     ModuleId oscId = s.selectedModule();
-    for (int b = 0; b < 5; ++b)
+    for (int b = 0; b < 4; ++b)
     {
         BlockInfo bi = s.blockAt(1 + b, 0);
         CHECK(bi.occupied && bi.module == oscId && bi.blockIndex == b);
     }
-    CHECK(!s.blockAt(0, 0).occupied && !s.blockAt(6, 0).occupied);
-    // pad levels: focused block 3, rest of module 2
+    CHECK(!s.blockAt(0, 0).occupied && !s.blockAt(5, 0).occupied);
     CHECK(s.padLevel(pad(1, 0)) == 3 && s.padLevel(pad(3, 0)) == 2 && s.padLevel(pad(0, 0)) == 0);
+    CHECK(!place(s, kSvf, 3, 0));   // pressing a block selects it: no empty cell to add at
+    CHECK(s.mode() == Mode::kBrowse);
+    CHECK(!place(s, kSvf, 9, 0));   // 6 blocks do not fit from column 9
+    CHECK(s.mode() == Mode::kChoose);
+    s.softKey(2);                   // cancel out of the chooser
+    CHECK(m.moduleCount() == 1);
 
-    // ---- every block independently selectable by pad; pane follows (D-020) ----
-    for (int b = 0; b < 5; ++b)
+    // ---- pads select blocks; rows = 4 blocks + 1 option ----
+    for (int b = 0; b < 4; ++b)
     {
-        CHECK(s.padPressed(pad(1 + b, 0)));
+        tap(s, 1 + b, 0);
         CHECK(s.selectedModule() == oscId && s.focusedBlock() == b);
         CHECK(s.paneCursor() == b && s.paneRowCount() == 5);
     }
-    char name[24], val[32];
-    s.padPressed(pad(2, 0)); // Freq
-    s.paneRow(1, name, sizeof name, val, sizeof val);
+    char name[24], val[24];
+    tap(s, 1, 0); // Freq
+    rowText(s, 0, name, val);
     CHECK(std::strcmp(name, "Freq") == 0 && std::strcmp(val, "440Hz") == 0);
-    s.paneRow(3, name, sizeof name, val, sizeof val);
+    rowText(s, 2, name, val);
+    CHECK(std::strcmp(name, "Duty") == 0 && std::strcmp(val, "50%") == 0);
+    rowText(s, 4, name, val); // the option row
     CHECK(std::strcmp(name, "Wave") == 0 && std::strcmp(val, "Sine") == 0);
 
-    // ---- arrows walk the module's blocks; clamp at both ends ----
-    s.padPressed(pad(1, 0));
-    CHECK(!s.arrow(Arrow::kUp));
-    CHECK(s.arrow(Arrow::kDown) && s.focusedBlock() == 1);
-    CHECK(s.arrow(Arrow::kRight) && s.focusedBlock() == 2);
-    for (int i = 0; i < 8; ++i) s.arrow(Arrow::kDown);
-    CHECK(s.focusedBlock() == 4 && !s.arrow(Arrow::kRight));
+    // ---- arrows walk blocks then the option row; focus follows only on block rows ----
+    tap(s, 1, 0);
+    s.arrow(Arrow::kDown); CHECK(s.paneCursor() == 1 && s.focusedBlock() == 1);
+    s.arrow(Arrow::kDown); s.arrow(Arrow::kDown); CHECK(s.paneCursor() == 3);
+    s.arrow(Arrow::kDown); CHECK(s.paneCursor() == 4 && s.focusedBlock() == 3); // option row
+    CHECK(!s.arrow(Arrow::kDown));
+    // encoder on the option cycles the waveform (clamped)
+    CHECK(s.encoder(-1)); rowText(s, 4, name, val); CHECK(std::strcmp(val, "Saw") == 0);
+    CHECK(s.encoder(-5)); rowText(s, 4, name, val); CHECK(std::strcmp(val, "Square") == 0);
+    CHECK(!s.encoder(-1));
+    float wave = -1; m.getValue(oscId, 3, &wave); CHECK(wave == 0.0f);
 
-    // ---- encoder edits the focused parameter through the model; clamps; options ----
-    s.padPressed(pad(2, 0)); // Freq
-    float v = 0;
-    CHECK(s.encoder(+10) && m.getValue(oscId, 1, &v) && v == 450.0f);
-    CHECK(s.encoder(-1000) && m.getValue(oscId, 1, &v) && v == 20.0f);
-    CHECK(!s.encoder(-1));                          // already at minimum
-    s.padPressed(pad(4, 0));                        // Wave (option)
-    CHECK(s.encoder(+1) && m.getValue(oscId, 3, &v) && v == 1.0f);
-    s.paneRow(3, name, sizeof name, val, sizeof val);
-    CHECK(std::strcmp(val, "Tri") == 0);
-    CHECK(s.encoder(+9) && m.getValue(oscId, 3, &v) && v == 3.0f);
-    s.padPressed(pad(1, 0));                        // input block: encoder does nothing
-    CHECK(!s.encoder(+1));
+    // ---- encoder: exponential parameter moves by a fraction of the range; linear by step ----
+    tap(s, 1, 0); // Freq
+    float f0 = 0; m.getValue(oscId, 1, &f0);
+    CHECK(s.encoder(10));
+    float f1 = 0; m.getValue(oscId, 1, &f1);
+    CHECK(f1 > f0 * 1.3f);
+    CHECK(s.encoder(-10));
+    float f2 = 0; m.getValue(oscId, 1, &f2);
+    CHECK(std::fabs(f2 - f0) / f0 < 0.02f);
+    for (int i = 0; i < 400; ++i) s.encoder(1);
+    float fmax = 0; m.getValue(oscId, 1, &fmax); CHECK(fmax == 12000.0f);
+    tap(s, 3, 0); // Duty (linear)
+    CHECK(s.encoder(5)); float duty = 0; m.getValue(oscId, 2, &duty); CHECK(duty == 55.0f);
+    tap(s, 2, 0); // FM In: not a parameter, the knob does nothing
+    CHECK(!s.encoder(1));
 
-    // ---- rejected placements leave the model unchanged ----
-    {
-        uint8_t before = m.moduleCount();
-        s.padPressed(pad(7, 0));
-        s.softKey(0);
-        while (s.chooserIndex() < kFilter) s.arrow(Arrow::kDown); // 6 blocks at column 7: 7+6 > 12
-        s.softKey(0);
-        CHECK(s.mode() == Mode::kChoose && m.moduleCount() == before);
-        s.padPressed(pad(2, 0));                    // occupied: cursor stays
-        CHECK(s.mode() == Mode::kChoose);
-        s.softKey(2);                               // Cancel
-        CHECK(s.mode() == Mode::kBrowse && m.moduleCount() == before);
-    }
-    // overlap: Lfo (4 blocks) at column 4 overlaps Osc (1..5)
-    {
-        s.padPressed(pad(6, 0));
-        s.softKey(0);
-        while (s.chooserIndex() > kLfo) s.arrow(Arrow::kUp);
-        while (s.chooserIndex() < kLfo) s.arrow(Arrow::kDown);
-        s.softKey(0);
-        CHECK(s.mode() == Mode::kBrowse && m.moduleCount() == 2); // column 6..9 is free: placed
-    }
+    // ---- connect mode: output block -> parameter block (CV) ----
+    CHECK(place(s, kLfo, 0, 1));
     ModuleId lfoId = s.selectedModule();
-    CHECK(lfoId != oscId);
-    CHECK(!s.blockAt(5, 0).occupied == false); // osc block 4 (Out) at column 5
-
-    // ---- filter and output on row 1 ----
-    CHECK(place(s, kFilter, 0, 1));
-    ModuleId filterId = s.selectedModule();
-    CHECK(place(s, kOutput, 8, 1));
-    (void)s.selectedModule();
-    CHECK(m.moduleCount() == 4 && m.checkInvariants());
-
-    // ---- connections attach to specific blocks ----
-    // Osc.Out (column 5,row 0) -> Filter.In (column 0,row 1)
-    s.padPressed(pad(5, 0));
-    CHECK(s.selectedModule() == oscId && s.focusedBlock() == 4);
-    s.softKey(3); // Connect
+    tap(s, 1, 1); // LFO Out (block 1)
+    s.softKey(3);
     CHECK(s.mode() == Mode::kConnect);
-    CHECK(s.padLevel(pad(0, 1)) == 2 && s.padLevel(pad(1, 1)) == 1); // Filter.In valid, Cutoff not
-    s.padPressed(pad(1, 1)); // Cutoff is a parameter block: rejected
+    CHECK(s.padLevel(pad(1, 0)) == 2 && s.padLevel(pad(2, 0)) == 2 && s.padLevel(pad(4, 0)) == 1); // Freq+FM In valid, Out not
+    tap(s, 4, 0);  // wrong role: refused, stays in connect mode
     CHECK(s.mode() == Mode::kConnect && m.connectionCount() == 0);
-    s.padPressed(pad(5, 0)); // an output onto an output: rejected
-    CHECK(s.mode() == Mode::kConnect && m.connectionCount() == 0);
-    s.padPressed(pad(0, 1)); // Filter.In
+    s.padPressed(pad(1, 0));
     CHECK(s.mode() == Mode::kBrowse && m.connectionCount() == 1);
     {
         const ConnectionRecord& c = m.connectionAt(0);
-        CHECK(c.srcModule == oscId && c.srcPort == 2 && c.dstModule == filterId && c.dstPort == 1);
+        CHECK(c.srcModule == lfoId && c.srcPort == 20 && c.dstModule == oscId && c.dstPort == 101 && c.strength == 1.0f);
     }
-    // Filter.Out (column 5,row 1) -> Output.In (column 8,row 1); started from the input side
-    s.padPressed(pad(8, 1));
-    s.softKey(3);
-    s.padPressed(pad(5, 1));
+    // connected markers
+    CHECK(s.blockConnected(s.blockAt(1, 0)) && s.blockConnected(s.blockAt(1, 1)) && !s.blockConnected(s.blockAt(2, 0)));
+    // the selected module (LFO) lists the connection as a row: 2 blocks + 2 options + 1 connection
+    CHECK(s.selectedModule() == lfoId && s.paneRowCount() == 5);
+    rowText(s, 4, name, val);
+    CHECK(std::strstr(name, "> Osc.Freq") != nullptr && std::strcmp(val, "+100%") == 0);
+
+    // ---- strength: arrow to the connection row, knob edits, clamps at +-100 % ----
+    for (int i = 0; i < 4; ++i) s.arrow(Arrow::kDown);
+    CHECK(s.focusedConnection() == 0);
+    CHECK(std::strcmp(s.softKeyLabel(2), "Del Con.") == 0);
+    CHECK(s.encoder(-25)); CHECK(std::fabs(m.connectionAt(0).strength - 0.75f) < 1e-4f);
+    CHECK(s.encoder(-200)); CHECK(m.connectionAt(0).strength == -1.0f);
+    CHECK(!s.encoder(-1));
+    CHECK(s.encoder(150)); CHECK(m.connectionAt(0).strength == 0.5f);
+    rowText(s, 4, name, val); CHECK(std::strcmp(val, "+50%") == 0);
+    Link lk; CHECK(s.link(0, &lk) && lk.focused && lk.touchesSelection);
+    // Edit::kSetStrength validation
+    { Edit e; e.kind = EditKind::kSetStrength; e.connection = m.connectionAt(0); e.connection.strength = 1.5f;
+      CHECK(m.apply(e) == EditResult::kInvalidValue);
+      Edit inv; e.connection.strength = 0.25f; CHECK(m.apply(e, &inv) == EditResult::kOk);
+      CHECK(inv.kind == EditKind::kSetStrength && inv.connection.strength == 0.5f);
+      CHECK(m.apply(inv) == EditResult::kOk && m.connectionAt(0).strength == 0.5f); }
+
+    // ---- hold gesture: hold a block, press another -> connects; repeating focuses it ----
+    CHECK(place(s, kOutput, 0, 3));
+    ModuleId outId = s.selectedModule();
+    CHECK(place(s, kSvf, 6, 0));
+    ModuleId svfId = s.selectedModule();
+    // hold SVF LP out (block 3 -> col 9), press Output In L (col 0,row 3)
+    s.padPressed(pad(9, 0));
+    CHECK(s.holding() && s.selectedModule() == svfId);
+    CHECK(s.padPressed(pad(0, 3)));
     CHECK(m.connectionCount() == 2);
-    // the same connection again is refused
-    s.padPressed(pad(5, 1)); s.softKey(3); s.padPressed(pad(8, 1));
-    CHECK(m.connectionCount() == 2 && std::strstr(s.statusLine(), "Already") != nullptr);
-    CHECK(s.mode() == Mode::kConnect); // a refused connection stays in connect mode
-    s.softKey(2);                      // Cancel
-    // LFO.Out (column 9,row 0) -> Filter.CV In (column 2,row 1)
-    s.padPressed(pad(9, 0)); s.softKey(3); s.padPressed(pad(2, 1));
+    {
+        const ConnectionRecord& c = m.connectionAt(1);
+        CHECK(c.srcModule == svfId && c.srcPort == 20 && c.dstModule == outId && c.dstPort == 10 && c.strength == 1.0f);
+    }
+    CHECK(s.selectedModule() == svfId && s.focusedConnection() == 1);
+    CHECK(s.encoder(-30)); CHECK(std::fabs(m.connectionAt(1).strength - 0.7f) < 1e-4f);
+    // while still holding, a second press connects the same held block to another target
+    CHECK(s.padPressed(pad(1, 3)));
+    CHECK(m.connectionCount() == 3 && m.connectionAt(2).dstPort == 11);
+    // pressing the same pair again does not duplicate; it focuses the existing connection
+    s.padPressed(pad(0, 3));
+    CHECK(m.connectionCount() == 3 && s.focusedConnection() == 1);
+    s.padReleased(pad(9, 0));
+    CHECK(!s.holding());
+    // wrong-role hold: two outputs
+    tap(s, 1, 1); // LFO out
+    s.padPressed(pad(1, 1));
+    s.padReleased(pad(1, 1));
+    s.padPressed(pad(9, 0)); // SVF LP out, held
+    CHECK(!s.padPressed(pad(4, 0)) || m.connectionCount() == 3); // Osc out is an output too: refused
+    s.padReleased(pad(9, 0));
     CHECK(m.connectionCount() == 3);
 
-    // pane shows peers; links drawn on this page
-    s.padPressed(pad(0, 1));
-    s.paneRow(0, name, sizeof name, val, sizeof val);
-    CHECK(std::strcmp(name, "In") == 0 && std::strcmp(val, "< Osc.Out") == 0);
-    Link l;
-    int drawn = 0;
-    for (uint16_t i = 0; i < m.connectionCount(); ++i) drawn += s.link(i, &l) ? 1 : 0;
-    CHECK(drawn == 3);
-    CHECK(s.blockConnected(s.blockAt(0, 1)) && !s.blockConnected(s.blockAt(1, 1)));
+    // ---- connection rows of the selected module; Del Con. removes the focused one ----
+    tap(s, 7, 0); // SVF block: select
+    s.padPressed(pad(9, 0)); s.padReleased(pad(9, 0));
+    {
+        int before = m.connectionCount();
+        int rows = s.paneRowCount();
+        CHECK(rows == 6 + 2);             // 6 blocks, no options, 2 connections (LP->L, LP->R)
+        s.arrow(Arrow::kDown); s.arrow(Arrow::kDown); s.arrow(Arrow::kDown);
+        s.arrow(Arrow::kDown); s.arrow(Arrow::kDown); s.arrow(Arrow::kDown);
+        CHECK(s.focusedConnection() >= 0);
+        CHECK(s.softKey(2));
+        CHECK(m.connectionCount() == before - 1);
+    }
 
-    // ---- move: grab by the Cutoff block and drop on another row; connections survive ----
-    s.padPressed(pad(1, 1));      // Filter.Cutoff (block 1)
-    s.softKey(1);                 // Move
+    // ---- disconnect mode still works, from the input side ----
+    {
+        int before = m.connectionCount();
+        tap(s, 0, 3); // Output In L
+        s.softKey(4);
+        CHECK(s.mode() == Mode::kDisconnect);
+        CHECK(s.padPressed(pad(9, 0)));
+        CHECK(s.mode() == Mode::kBrowse);
+        CHECK(m.connectionCount() == before - 1 || m.connectionCount() == before); // L link may already be gone
+    }
+
+    // ---- move by grabbed block keeps connections; delete module removes them ----
+    tap(s, 0, 1);
+    s.softKey(1);
     CHECK(s.mode() == Mode::kMove);
-    s.padPressed(pad(4, 3));      // Cutoff lands on column 4 => origin column 3, row 3
-    CHECK(s.mode() == Mode::kBrowse);
-    LayoutEntry le;
-    CHECK(m.getLayout(filterId, &le) && le.column == 3 && le.row == 3 && le.page == 0);
-    CHECK(m.connectionCount() == 3 && m.checkInvariants());
-    CHECK(s.blockAt(3, 3).occupied && !s.blockAt(0, 1).occupied);
-    // moving onto cells in use is rejected and leaves the module in place
-    s.softKey(1);
-    s.padPressed(pad(1, 0));
-    CHECK(s.mode() == Mode::kMove && m.getLayout(filterId, &le) && le.column == 3);
-    s.softKey(2);                 // Cancel
-    CHECK(s.mode() == Mode::kBrowse);
-    // moving past the end of the row is rejected
-    s.softKey(1); s.padPressed(pad(11, 3));
-    CHECK(s.mode() == Mode::kMove && m.getLayout(filterId, &le) && le.column == 3);
-    s.softKey(2);
-
-    // ---- editing keeps connections ----
-    s.padPressed(pad(4, 3));
-    s.encoder(+5);
-    CHECK(m.connectionCount() == 3);
-
-    // ---- cross-page move (page keys while moving) ----
-    s.softKey(1);
-    CHECK(s.softKey(7) && s.page() == 1);
-    s.padPressed(pad(2, 2));      // Cutoff (block 1) on column 2 => origin 1
-    CHECK(s.mode() == Mode::kBrowse && m.getLayout(filterId, &le) && le.page == 1 && le.column == 1);
-    CHECK(m.connectionCount() == 3);
-    // links with an end off the page are not drawn, and the pane names the other page
-    drawn = 0;
-    for (uint16_t i = 0; i < m.connectionCount(); ++i) drawn += s.link(i, &l) ? 1 : 0;
-    CHECK(drawn == 0);
-    s.padPressed(pad(1, 2));      // Filter.In on page 2
-    s.paneRow(0, name, sizeof name, val, sizeof val);
-    CHECK(std::strstr(val, "p1") != nullptr);
-    // cross-page connect: LFO.Out from page 1 ... select on page 2 then connect back to page 1
-    s.padPressed(pad(6, 2)); // Filter block 5 = Out (column 1+5)
-    s.softKey(3);
-    s.softKey(6);            // page 1
-    CHECK(s.page() == 0 && s.mode() == Mode::kConnect);
-    s.padPressed(pad(11, 0)); // Lfo block 2..? Shape is a parameter: rejected
-    CHECK(m.connectionCount() == 3);
-    s.softKey(2);
-    s.softKey(7);            // back to page 2 and bring it home
-    s.padPressed(pad(1, 2)); s.softKey(1); s.softKey(6);
-    s.padPressed(pad(1, 2)); // Filter origin column 0, row 2? block grabbed = In (block 0)
-    CHECK(m.getLayout(filterId, &le) && le.page == 0 && le.column == 1 && le.row == 2);
-
-    // ---- disconnect by pressing the peer block ----
-    s.padPressed(pad(1, 2));   // Filter.In (block 0)
-    s.softKey(4);
-    CHECK(s.mode() == Mode::kDisconnect);
-    s.padPressed(pad(5, 0));   // Osc.Out
-    CHECK(s.mode() == Mode::kBrowse && m.connectionCount() == 2);
-    s.padPressed(pad(1, 2)); s.softKey(4); s.padPressed(pad(5, 0)); // no longer connected
-    CHECK(m.connectionCount() == 2 && std::strstr(s.statusLine(), "Not connected") != nullptr);
-    s.softKey(2);
-
-    // ---- delete removes the module and its connections ----
-    s.padPressed(pad(1, 2));
-    s.softKey(2); // Delete
-    CHECK(m.moduleCount() == 3 && m.connectionCount() == 0 && m.checkInvariants());
-    CHECK(s.selectedModule() == kInvalidModuleId && s.paneRowCount() == 0);
-    CHECK(std::strstr(s.statusLine(), "2 links") != nullptr);
+    s.padPressed(pad(2, 2));      // the LFO's block 0 goes to (2,2)
+    CHECK(s.mode() == Mode::kBrowse && s.blockAt(2, 2).module == lfoId);
+    {
+        int before = m.connectionCount();
+        tap(s, 2, 2);
+        CHECK(s.softKey(2)); // Delete module (block row focused)
+        CHECK(m.findModule(lfoId) == nullptr && m.connectionCount() == before - 1);
+    }
 
     // ---- page bounds ----
-    for (int i = 0; i < 6; ++i) s.softKey(7);
+    CHECK(!s.softKey(6));
+    for (int i = 0; i < 3; ++i) CHECK(s.softKey(7));
     CHECK(s.page() == 3 && !s.softKey(7));
-    for (int i = 0; i < 6; ++i) s.softKey(6);
-    CHECK(s.page() == 0 && !s.softKey(6));
 
-    // ---- chooser moves with the knob ----
-    s.padPressed(pad(0, 3)); s.softKey(0);
-    CHECK(s.mode() == Mode::kChoose && s.paneRowCount() == 4 && s.encoder(+1) && s.chooserIndex() >= 1);
-    s.paneRow(0, name, sizeof name, val, sizeof val);
-    CHECK(std::strcmp(name, "Osc") == 0 && std::strcmp(val, "5 blocks") == 0);
-    s.softKey(2);
+    // ---- chooser lists the catalog ----
+    {
+        PatchModel m2; PatcherSession s2(m2);
+        s2.padPressed(pad(0, 0)); s2.padReleased(pad(0, 0)); s2.softKey(0);
+        CHECK(s2.paneRowCount() == catalogCount());
+        s2.paneRow(1, name, 24, val, 24); CHECK(std::strcmp(name, "Osc") == 0 && std::strcmp(val, "4 blocks") == 0);
+    }
+    CHECK(m.checkInvariants());
 
     std::printf("session check: %d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;

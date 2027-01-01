@@ -15,36 +15,35 @@ using namespace model;
 namespace
 {
 
-constexpr float kTwoPi = 6.28318530718f;
-
-// ---- module type / key knowledge. These mirror the catalog in ModuleRegistry.cpp; the host test
-// ---- (AudioCheck) asserts that every catalog value key exists with the range used here.
-constexpr uint16_t kTypeOsc = 1, kTypeLfo = 2, kTypeFilter = 3, kTypeOutput = 4;
-
-float valueOf(const PatchModel& patch, ModuleId id, ValueKey key, float fallback)
-{
-    float v = fallback;
-    return patch.getValue(id, key, &v) ? v : fallback;
-}
-
-// Which of the node's two signal inputs a destination port feeds, or -1.
-int inputIndex(NodeKind kind, PortKey port)
-{
-    switch (kind)
-    {
-        case NodeKind::kOsc: return port == 1 ? 0 : -1;    // FM In
-        case NodeKind::kFilter: return port == 1 ? 0 : (port == 2 ? 1 : -1); // In, CV In
-        case NodeKind::kOutput: return port == 1 ? 0 : -1; // In
-        default: return -1;
-    }
-}
+// Catalog type ids (mirror ModuleRegistry.cpp; AudioCheck asserts the mapping by name).
+constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
+                   kTypeVca = 0x14, kTypeAdsr = 0x15, kTypeNoise = 0x16, kTypeEnv = 0x17,
+                   kTypeValue = 0x18, kTypeInvert = 0x19;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+float valueOf(const PatchModel& patch, ModuleId id, const ValueDescriptor& vd)
+{
+    float v = vd.defaultValue;
+    patch.getValue(id, vd.key, &v);
+    return v;
+}
+
+// Engineering value of a parameter for the bias plus an optional CV sample.
+inline float paramValue(const Param& p, float cv)
+{
+    const float n = clampf(p.norm + cv, 0.0f, 1.0f);
+    return p.exp ? p.lo * std::exp2(p.span * n) : p.lo + p.span * n;
+}
+inline float paramValueAt(const Param& p, const float* cv, uint32_t i)
+{
+    return paramValue(p, cv != nullptr ? cv[i] : 0.0f);
+}
 
 // sin(2*pi*p) for p in [0,1): parabola with one refinement step, |error| < 0.002.
 inline float sineOfPhase(float p)
 {
-    float t = 2.0f * p - 1.0f; // -1..1
+    float t = 2.0f * p - 1.0f;
     float y = 4.0f * t * (1.0f - std::fabs(t));
     y = 0.225f * (y * std::fabs(y) - y) + y;
     return -y;
@@ -80,87 +79,117 @@ void resetState(State& st, ModuleId id, uint16_t serial)
     st.rng = (static_cast<uint32_t>(id) * 2654435761u) | 1u;
 }
 
+// Everything a module needs to render one block.
+struct Ctx
+{
+    const Node& n;
+    State& st;
+    const float* in[kMaxInputs];
+    float* out[kMaxOutputs];
+    uint32_t frames;
+    float sr;
+    const float* cv(const Param& p) const { return p.cvInput == kNoInput ? nullptr : in[p.cvInput]; }
+};
+
 // ---------------------------------------------------------------------------- DSP blocks
 
-void renderOsc(const Node& n, State& st, const float* fm, float* out, uint32_t frames, float sr)
+// Waveform option order follows the ZOIA list: square, triangle, sawtooth, sine.
+void renderOsc(Ctx& c)
 {
-    const float level = n.b;
-    const float baseDt = n.a / sr;
-    for (uint32_t i = 0; i < frames; ++i)
+    const Param& freq = c.n.p[0];
+    const Param& duty = c.n.p[1];
+    const float* fm = c.in[1];
+    const float* cvFreq = c.cv(freq);
+    const float* cvDuty = c.cv(duty);
+    const float fixedDt = paramValue(freq, 0.0f) / c.sr;
+    const float fixedPw = clampf(paramValue(duty, 0.0f) * 0.01f, 0.05f, 0.95f);
+    State& st = c.st;
+    float* out = c.out[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
     {
-        float dt = baseDt;
+        float dt = cvFreq ? paramValue(freq, cvFreq[i]) / c.sr : fixedDt;
         if (fm != nullptr)
         {
             dt *= std::exp2(clampf(fm[i], -8.0f, 4.0f));
         }
         dt = clampf(dt, 0.0f, 0.45f);
+        const float pw = cvDuty ? clampf(paramValue(duty, cvDuty[i]) * 0.01f, 0.05f, 0.95f) : fixedPw;
         float p = st.phase;
         float y;
-        switch (n.option)
+        switch (c.n.options[0])
         {
-            case 1: y = 1.0f - 4.0f * std::fabs(p - 0.5f); break; // triangle
-            case 2: y = 2.0f * p - 1.0f - polyBlep(p, dt); break; // saw
-            case 3:                                               // square
+            case 0: // square (pulse width = duty cycle)
             {
-                float p2 = p + 0.5f;
-                if (p2 >= 1.0f) p2 -= 1.0f;
-                y = (p < 0.5f ? 1.0f : -1.0f) + polyBlep(p, dt) - polyBlep(p2, dt);
+                float p2 = p - pw;
+                if (p2 < 0.0f) p2 += 1.0f;
+                y = (p < pw ? 1.0f : -1.0f) + polyBlep(p, dt) - polyBlep(p2, dt);
                 break;
             }
-            default: y = sineOfPhase(p); break; // sine
+            case 1: y = 1.0f - 4.0f * std::fabs(p - 0.5f); break;  // triangle
+            case 2: y = 2.0f * p - 1.0f - polyBlep(p, dt); break;  // sawtooth
+            default: y = sineOfPhase(p); break;                    // sine
         }
-        out[i] = y * level;
+        out[i] = y;
         p += dt;
         if (p >= 1.0f) p -= 1.0f;
         st.phase = p;
     }
 }
 
-void renderLfo(const Node& n, State& st, float* out, uint32_t frames, float sr)
+// Waveform option order follows the ZOIA list: square, sine, triangle, sawtooth, ramp, random.
+// Range option: 0 = 0..1, 1 = -1..1.
+void renderLfo(Ctx& c)
 {
-    const float dt = clampf(n.a / sr, 0.0f, 0.25f);
-    const float depth = n.b;
-    for (uint32_t i = 0; i < frames; ++i)
+    const Param& freq = c.n.p[0];
+    const float* cvFreq = c.cv(freq);
+    const float fixedDt = clampf(paramValue(freq, 0.0f) / c.sr, 0.0f, 0.25f);
+    const bool bipolar = c.n.options[1] != 0;
+    State& st = c.st;
+    float* out = c.out[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
     {
-        float p = st.phase;
+        const float dt = cvFreq ? clampf(paramValue(freq, cvFreq[i]) / c.sr, 0.0f, 0.25f) : fixedDt;
+        const float p = st.phase;
         float y;
-        switch (n.option)
+        switch (c.n.options[0])
         {
-            case 1: y = 1.0f - 4.0f * std::fabs(p - 0.5f); break;
-            case 2: y = 2.0f * p - 1.0f; break;
-            case 3: y = st.held; break; // sample & hold
-            default: y = sineOfPhase(p); break;
+            case 0: y = p < 0.5f ? 1.0f : -1.0f; break;
+            case 1: y = sineOfPhase(p); break;
+            case 2: y = 1.0f - 4.0f * std::fabs(p - 0.5f); break;
+            case 3: y = 2.0f * p - 1.0f; break;
+            case 4: y = 1.0f - 2.0f * p; break;
+            default: y = st.held; break; // random (sample & hold)
         }
-        out[i] = y * depth;
-        p += dt;
-        if (p >= 1.0f)
+        out[i] = bipolar ? y : 0.5f * (y + 1.0f);
+        float np = p + dt;
+        if (np >= 1.0f)
         {
-            p -= 1.0f;
+            np -= 1.0f;
             st.held = xorshift(st.rng);
         }
-        st.phase = p;
+        st.phase = np;
     }
 }
 
-// Topology-preserving state variable filter. Coefficients update every kControlRate samples.
-void renderFilter(const Node& n, State& st, const float* in, const float* cv, float* out,
-                  uint32_t frames, float sr)
+// Topology-preserving state variable filter; outputs: 0 lowpass, 1 highpass, 2 bandpass.
+void renderSvf(Ctx& c)
 {
     constexpr uint32_t kControlRate = 16;
-    const float k = 2.0f - 1.96f * n.b; // reso 0..1 -> damping 2 (Q 0.5) .. 0.04
-    float a1 = 0, a2 = 0, a3 = 0;
-    float z1 = st.z1, z2 = st.z2;
-    for (uint32_t i = 0; i < frames; ++i)
+    const Param& freq = c.n.p[0];
+    const Param& reso = c.n.p[1];
+    const float* cvFreq = c.cv(freq);
+    const float* cvReso = c.cv(reso);
+    const float* in = c.in[0];
+    float a1 = 0, a2 = 0, a3 = 0, k = 1.0f;
+    float z1 = c.st.z1, z2 = c.st.z2;
+    for (uint32_t i = 0; i < c.frames; ++i)
     {
         if ((i % kControlRate) == 0)
         {
-            float fc = n.a;
-            if (cv != nullptr)
-            {
-                fc *= std::exp2(clampf(cv[i], -8.0f, 8.0f));
-            }
-            fc = clampf(fc, 20.0f, 0.45f * sr);
-            const float g = std::tan(3.14159265f * fc / sr);
+            const float fc = clampf(paramValueAt(freq, cvFreq, i), 20.0f, 0.45f * c.sr);
+            const float r = clampf(paramValueAt(reso, cvReso, i) * 0.01f, 0.0f, 1.0f);
+            k = 2.0f - 1.96f * r; // damping: 2 (Q 0.5) .. 0.04
+            const float g = std::tan(3.14159265f * fc / c.sr);
             a1 = 1.0f / (1.0f + g * (g + k));
             a2 = g * a1;
             a3 = g * a2;
@@ -171,26 +200,176 @@ void renderFilter(const Node& n, State& st, const float* in, const float* cv, fl
         const float v2 = z2 + a2 * z1 + a3 * v3;
         z1 = 2.0f * v1 - z1;
         z2 = 2.0f * v2 - z2;
-        float y;
-        switch (n.option)
-        {
-            case 1: y = x - k * v1 - v2; break; // high-pass
-            case 2: y = v1; break;              // band-pass
-            default: y = v2; break;             // low-pass
-        }
-        out[i] = y;
+        c.out[0][i] = v2;
+        c.out[1][i] = x - k * v1 - v2;
+        c.out[2][i] = v1;
     }
-    // flush denormals / runaway
     if (!(std::fabs(z1) > 1e-15f) || !(std::fabs(z1) < 1e6f)) z1 = 0.0f;
     if (!(std::fabs(z2) > 1e-15f) || !(std::fabs(z2) < 1e6f)) z2 = 0.0f;
-    st.z1 = z1;
-    st.z2 = z2;
+    c.st.z1 = z1;
+    c.st.z2 = z2;
+}
+
+// Level control: 0..100 % is amplitude 0..1. With nothing connected it is a plain gain.
+void renderVca(Ctx& c)
+{
+    const Param& level = c.n.p[0];
+    const float* cvLevel = c.cv(level);
+    const float* in = c.in[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float g = clampf(paramValueAt(level, cvLevel, i) * 0.01f, 0.0f, 1.0f);
+        c.out[0][i] = (in != nullptr ? in[i] : 0.0f) * g;
+    }
+}
+
+enum AdsrStage : uint8_t { kIdle = 0, kAttack, kDecay, kSustain, kRelease };
+
+// CV input is the gate (on above 0.5). Linear segments. Output 0..1.
+void renderAdsr(Ctx& c)
+{
+    const float* gateIn = c.in[0];
+    State& st = c.st;
+    const float msToSamples = c.sr * 0.001f;
+    const float attack = std::fmax(1.0f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * msToSamples);
+    const float decay = std::fmax(1.0f, paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * msToSamples);
+    const float sustain =
+      clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * 0.01f, 0.0f, 1.0f);
+    const float release = std::fmax(1.0f, paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * msToSamples);
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const bool gate = gateIn != nullptr && gateIn[i] > 0.5f;
+        if (gate && (st.stage == kIdle || st.stage == kRelease))
+        {
+            st.stage = kAttack;
+        }
+        else if (!gate && st.stage != kIdle && st.stage != kRelease)
+        {
+            st.stage = kRelease;
+            st.aux = st.level / release;
+        }
+        switch (st.stage)
+        {
+            case kAttack:
+                st.level += 1.0f / attack;
+                if (st.level >= 1.0f)
+                {
+                    st.level = 1.0f;
+                    st.stage = kDecay;
+                }
+                break;
+            case kDecay:
+                st.level -= (1.0f - sustain) / decay;
+                if (st.level <= sustain)
+                {
+                    st.level = sustain;
+                    st.stage = kSustain;
+                }
+                break;
+            case kSustain: st.level = sustain; break;
+            case kRelease:
+                st.level -= st.aux;
+                if (st.level <= 0.0f)
+                {
+                    st.level = 0.0f;
+                    st.stage = kIdle;
+                }
+                break;
+            default: break;
+        }
+        c.out[0][i] = st.level;
+    }
+}
+
+void renderNoise(Ctx& c)
+{
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        c.out[0][i] = xorshift(c.st.rng);
+    }
+}
+
+// Rectifying one-pole follower with separate rise and fall times (seconds).
+void renderEnvFollower(Ctx& c)
+{
+    const float* in = c.in[0];
+    const float rise = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0005f, 5.0f);
+    const float fall = clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.0005f, 5.0f);
+    const float cr = 1.0f - std::exp(-1.0f / (rise * c.sr));
+    const float cf = 1.0f - std::exp(-1.0f / (fall * c.sr));
+    float y = c.st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float x = in != nullptr ? std::fabs(in[i]) : 0.0f;
+        y += (x > y ? cr : cf) * (x - y);
+        c.out[0][i] = y;
+    }
+    c.st.z1 = (std::fabs(y) > 1e-15f) ? y : 0.0f;
+}
+
+// Value: the parameter is 0..100 % (plus CV); range option 0 gives 0..1, option 1 gives -1..1.
+void renderValue(Ctx& c)
+{
+    const Param& v = c.n.p[0];
+    const float* cv = c.cv(v);
+    const bool bipolar = c.n.options[0] != 0;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float n = clampf(paramValueAt(v, cv, i) * 0.01f, 0.0f, 1.0f);
+        c.out[0][i] = bipolar ? 2.0f * n - 1.0f : n;
+    }
+}
+
+void renderInvert(Ctx& c)
+{
+    const float* in = c.in[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        c.out[0][i] = in != nullptr ? -in[i] : 0.0f;
+    }
 }
 
 inline float softClip(float x)
 {
     x = clampf(x, -1.5f, 1.5f);
     return x - (4.0f / 27.0f) * x * x * x; // reaches exactly +-1 at +-1.5
+}
+
+// Output: in L, in R, gain (dB). Adds to the engine's stereo bus.
+void renderOutput(Ctx& c, float* left, float* right)
+{
+    constexpr uint32_t kControlRate = 16;
+    const Param& gain = c.n.p[0];
+    const float* cvGain = c.cv(gain);
+    float g = 0.0f;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if ((i % kControlRate) == 0)
+        {
+            const float db = paramValueAt(gain, cvGain, i);
+            g = db <= -99.5f ? 0.0f : kOutputCalibration * std::pow(10.0f, db * 0.05f);
+        }
+        if (c.in[0] != nullptr) left[i] += c.in[0][i] * g;
+        if (c.in[1] != nullptr) right[i] += c.in[1][i] * g;
+    }
+}
+
+bool kindFor(uint16_t typeId, NodeKind* kind)
+{
+    switch (typeId)
+    {
+        case kTypeOutput: *kind = NodeKind::kOutput; return true;
+        case kTypeOsc: *kind = NodeKind::kOsc; return true;
+        case kTypeLfo: *kind = NodeKind::kLfo; return true;
+        case kTypeSvf: *kind = NodeKind::kSvf; return true;
+        case kTypeVca: *kind = NodeKind::kVca; return true;
+        case kTypeAdsr: *kind = NodeKind::kAdsr; return true;
+        case kTypeNoise: *kind = NodeKind::kNoise; return true;
+        case kTypeEnv: *kind = NodeKind::kEnvFollower; return true;
+        case kTypeValue: *kind = NodeKind::kValue; return true;
+        case kTypeInvert: *kind = NodeKind::kInvert; return true;
+        default: return false;
+    }
 }
 
 } // namespace
@@ -202,9 +381,6 @@ void PatchEngine::begin(Work* work, float sampleRate)
     work_ = work;
     sampleRate_ = sampleRate;
     std::memset(work_, 0, sizeof(Work));
-    work_->published = 0;
-    work_->inUse = 0;
-    work_->hasPublished = 0;
 }
 
 const Compiled* PatchEngine::published() const
@@ -227,8 +403,7 @@ void PatchEngine::sync(const PatchModel& patch)
     Compiled& c = work_->config[w];
     std::memset(&c, 0, sizeof(c));
 
-    // ---- nodes: one per module whose type has DSP
-    // Free state slots whose module is gone, then assign.
+    // Release state slots whose module is gone.
     bool stillPresent[kMaxModules] = {};
     for (uint8_t slot = 0; slot < kMaxModules; ++slot)
     {
@@ -253,7 +428,9 @@ void PatchEngine::sync(const PatchModel& patch)
         }
     }
 
+    // ---- nodes: one per module whose type has DSP
     ModuleId nodeIds[kMaxModules];
+    const ModuleTypeDescriptor* nodeTypes[kMaxModules];
     for (uint8_t slot = 0; slot < kMaxModules; ++slot)
     {
         const ModuleId id = patch.moduleIdAtSlot(slot);
@@ -262,20 +439,12 @@ void PatchEngine::sync(const PatchModel& patch)
             continue;
         }
         const ModuleRecord* rec = patch.findModule(id);
-        if (rec == nullptr)
-        {
-            continue;
-        }
+        const ModuleTypeDescriptor* type = rec ? findModuleType(rec->type) : nullptr;
         NodeKind kind;
-        switch (rec->type.typeId)
+        if (type == nullptr || !kindFor(type->typeId, &kind))
         {
-            case kTypeOsc: kind = NodeKind::kOsc; break;
-            case kTypeLfo: kind = NodeKind::kLfo; break;
-            case kTypeFilter: kind = NodeKind::kFilter; break;
-            case kTypeOutput: kind = NodeKind::kOutput; break;
-            default: continue; // no DSP for this type
+            continue; // no DSP for this type
         }
-        // state slot
         int s = -1;
         for (uint8_t i = 0; i < kMaxModules; ++i)
         {
@@ -307,28 +476,39 @@ void PatchEngine::sync(const PatchModel& patch)
         n.kind = static_cast<uint8_t>(kind);
         n.stateIndex = static_cast<uint8_t>(s);
         n.stateSerial = work_->stateOwnerSerial[s];
-        switch (kind)
+        // parameter blocks in block order, options in value order
+        uint8_t pi = 0;
+        for (uint8_t b = 0; b < type->blockCount && pi < kMaxParams; ++b)
         {
-            case NodeKind::kOsc:
-                n.a = clampf(valueOf(patch, id, 1, 440.0f), 1.0f, 20000.0f);
-                n.b = clampf(valueOf(patch, id, 2, 80.0f) * 0.01f, 0.0f, 1.0f);
-                n.option = static_cast<uint8_t>(clampf(valueOf(patch, id, 3, 0.0f), 0.0f, 3.0f));
-                break;
-            case NodeKind::kLfo:
-                n.a = clampf(valueOf(patch, id, 1, 1.0f), 0.001f, 100.0f);
-                n.b = clampf(valueOf(patch, id, 2, 100.0f) * 0.01f, 0.0f, 1.0f);
-                n.option = static_cast<uint8_t>(clampf(valueOf(patch, id, 3, 0.0f), 0.0f, 3.0f));
-                break;
-            case NodeKind::kFilter:
-                n.a = clampf(valueOf(patch, id, 1, 2000.0f), 20.0f, 20000.0f);
-                n.b = clampf(valueOf(patch, id, 2, 10.0f) * 0.01f, 0.0f, 1.0f);
-                n.option = static_cast<uint8_t>(clampf(valueOf(patch, id, 3, 0.0f), 0.0f, 2.0f));
-                break;
-            case NodeKind::kOutput:
-                n.a = clampf(valueOf(patch, id, 1, 80.0f) * 0.01f, 0.0f, 1.0f);
-                break;
+            const BlockDescriptor& bd = type->blocks[b];
+            if (bd.role != BlockRole::kParameter)
+            {
+                continue;
+            }
+            const ValueDescriptor* vd = findValue(*type, bd.key);
+            if (vd == nullptr)
+            {
+                continue;
+            }
+            Param& p = n.p[pi++];
+            p.norm = valueToNorm(*vd, valueOf(patch, id, *vd));
+            p.lo = vd->minValue;
+            p.exp = vd->law == ValueLaw::kExp;
+            p.span = p.exp ? std::log2(vd->maxValue / vd->minValue) : vd->maxValue - vd->minValue;
+            const int ord = bd.cvPort != 0 ? portOrdinal(*type, bd.cvPort) : -1;
+            p.cvInput = (ord >= 0 && ord < kMaxInputs) ? static_cast<uint8_t>(ord) : kNoInput;
+        }
+        uint8_t oi = 0;
+        for (uint8_t v = 0; v < type->valueCount && oi < 2; ++v)
+        {
+            if (type->values[v].kind == ValueKind::kOption)
+            {
+                n.options[oi++] = static_cast<uint8_t>(
+                  clampf(valueOf(patch, id, type->values[v]), 0.0f, type->values[v].maxValue));
+            }
         }
         nodeIds[c.nodeCount] = id;
+        nodeTypes[c.nodeCount] = type;
         ++c.nodeCount;
     }
 
@@ -353,15 +533,17 @@ void PatchEngine::sync(const PatchModel& patch)
         {
             continue;
         }
-        const int input = inputIndex(static_cast<NodeKind>(c.nodes[d].kind), cr.dstPort);
-        if (input < 0)
+        const int out = portOrdinal(*nodeTypes[s], cr.srcPort);
+        const int in = portOrdinal(*nodeTypes[d], cr.dstPort);
+        if (out < 0 || out >= kMaxOutputs || in < 0 || in >= kMaxInputs)
         {
             continue;
         }
         Edge& e = c.edges[c.edgeCount++];
         e.src = static_cast<uint8_t>(s);
+        e.srcOutput = static_cast<uint8_t>(out);
         e.dst = static_cast<uint8_t>(d);
-        e.dstInput = static_cast<uint8_t>(input);
+        e.dstInput = static_cast<uint8_t>(in);
         e.gain = cr.strength;
     }
 
@@ -416,14 +598,11 @@ void PatchEngine::sync(const PatchModel& patch)
             }
         }
     }
-    // Store the order length in the first unused slot marker: nodes not in `order` are skipped.
-    // (edgeCount / nodeCount stay as compiled; render() walks order[] until a sentinel.)
     for (uint8_t i = orderCount; i < kMaxModules; ++i)
     {
         c.order[i] = 0xFF;
     }
 
-    // Publish.
     __atomic_store_n(&work_->published, w, __ATOMIC_RELEASE);
     __atomic_store_n(&work_->hasPublished, static_cast<uint8_t>(1), __ATOMIC_RELEASE);
 }
@@ -448,30 +627,29 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
     } while (idx != __atomic_load_n(&work_->published, __ATOMIC_SEQ_CST));
 
     const Compiled& c = work_->config[idx];
-    float* const sum[2] = { work_->in[0], work_->in[1] };
 
     for (uint8_t oi = 0; oi < kMaxModules && c.order[oi] != 0xFF; ++oi)
     {
-        const Node& n = c.nodes[c.order[oi]];
+        const uint8_t ni = c.order[oi];
+        const Node& n = c.nodes[ni];
         State& st = work_->state[n.stateIndex];
-        if (st.serial != n.stateSerial || (st.rng == 0))
+        if (st.serial != n.stateSerial || st.rng == 0)
         {
             resetState(st, n.id, n.stateSerial);
             std::memset(work_->out[n.stateIndex], 0, sizeof(work_->out[0]));
         }
-        float* out = work_->out[n.stateIndex];
 
-        // gather inputs
-        bool have[2] = { false, false };
+        Ctx ctx{ n, st, {}, {}, frames, sampleRate_ };
+        bool have[kMaxInputs] = {};
         for (uint16_t ei = 0; ei < c.edgeCount; ++ei)
         {
             const Edge& e = c.edges[ei];
-            if (e.dst != c.order[oi])
+            if (e.dst != ni)
             {
                 continue;
             }
-            const float* src = work_->out[c.nodes[e.src].stateIndex];
-            float* acc = sum[e.dstInput];
+            const float* src = work_->out[c.nodes[e.src].stateIndex][e.srcOutput];
+            float* acc = work_->in[e.dstInput];
             if (!have[e.dstInput])
             {
                 std::memset(acc, 0, frames * sizeof(float));
@@ -482,28 +660,27 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
                 acc[i] += src[i] * e.gain;
             }
         }
+        for (uint8_t k = 0; k < kMaxInputs; ++k)
+        {
+            ctx.in[k] = have[k] ? work_->in[k] : nullptr;
+        }
+        for (uint8_t k = 0; k < kMaxOutputs; ++k)
+        {
+            ctx.out[k] = work_->out[n.stateIndex][k];
+        }
 
         switch (static_cast<NodeKind>(n.kind))
         {
-            case NodeKind::kOsc:
-                renderOsc(n, st, have[0] ? sum[0] : nullptr, out, frames, sampleRate_);
-                break;
-            case NodeKind::kLfo: renderLfo(n, st, out, frames, sampleRate_); break;
-            case NodeKind::kFilter:
-                renderFilter(n, st, have[0] ? sum[0] : nullptr, have[1] ? sum[1] : nullptr, out,
-                             frames, sampleRate_);
-                break;
-            case NodeKind::kOutput:
-                if (have[0])
-                {
-                    for (uint32_t i = 0; i < frames; ++i)
-                    {
-                        const float y = sum[0][i] * n.a;
-                        left[i] += y;
-                        right[i] += y;
-                    }
-                }
-                break;
+            case NodeKind::kOutput: renderOutput(ctx, left, right); break;
+            case NodeKind::kOsc: renderOsc(ctx); break;
+            case NodeKind::kLfo: renderLfo(ctx); break;
+            case NodeKind::kSvf: renderSvf(ctx); break;
+            case NodeKind::kVca: renderVca(ctx); break;
+            case NodeKind::kAdsr: renderAdsr(ctx); break;
+            case NodeKind::kNoise: renderNoise(ctx); break;
+            case NodeKind::kEnvFollower: renderEnvFollower(ctx); break;
+            case NodeKind::kValue: renderValue(ctx); break;
+            case NodeKind::kInvert: renderInvert(ctx); break;
         }
     }
     for (uint32_t i = 0; i < frames; ++i)
