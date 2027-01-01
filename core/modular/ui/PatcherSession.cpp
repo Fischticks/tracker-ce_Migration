@@ -802,8 +802,19 @@ bool PatcherSession::encoder(int delta)
     }
     else
     {
-        next = v + static_cast<float>(delta) * vd->step;
-        next = vd->minValue + std::round((next - vd->minValue) / vd->step) * vd->step;
+        // A very large linear range (an oscillator's Hz): slow turning moves one step, and faster turning
+        // (a larger delta per event) jumps progressively further.
+        float d = static_cast<float>(delta);
+        const bool wide = vd->kind == ValueKind::kParameter && (vd->maxValue - vd->minValue) >= 1000.0f * vd->step &&
+                          vd->step >= 1.0f;
+        if (wide)
+        {
+            d *= std::fabs(d);
+        }
+        next = v + d * vd->step;
+        // Whole-unit ranges snap to whole units (a range that starts at 27.5 Hz still steps 440, 441, ...).
+        next = wide ? std::round(next / vd->step) * vd->step
+                    : vd->minValue + std::round((next - vd->minValue) / vd->step) * vd->step;
     }
     next = next < vd->minValue ? vd->minValue : (next > vd->maxValue ? vd->maxValue : next);
     if (next == v)

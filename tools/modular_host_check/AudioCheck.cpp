@@ -237,7 +237,7 @@ int main()
         conn(m, o, 20, v, 10); conn(m, e, 20, v, 101); conn(m, g, 20, e, 10);
         conn(m, v, 20, out, 10); conn(m, v, 20, out, 11);
         set(m, o, 1, 500.0f); set(m, e, 1, 20.0f); set(m, e, 2, 50.0f); set(m, e, 3, 50.0f); set(m, e, 4, 100.0f);
-        set(m, out, 1, 20.0f);
+        set(m, out, 1, 20.0f); set(m, v, 1, 0.0f); // VCA level 0: the envelope alone sets the gain
         r.eng.sync(m); auto silent = r.run(20); CHECK(peak(silent) == 0.0f);      // gate off
         set(m, g, 1, 100.0f); r.eng.sync(m);                                       // gate on
         auto on = r.run(60);
@@ -250,7 +250,7 @@ int main()
         // Value bipolar + Invert: -1 -> +1 after inversion
         PatchModel m2; Rig r2; ModuleId v2 = add(m2, kValue, 0, 0), iv = add(m2, kInv, 3, 0), out2 = add(m2, kOut, 6, 1);
         conn(m2, v2, 20, iv, 10); conn(m2, iv, 20, out2, 10); conn(m2, iv, 20, out2, 11);
-        set(m2, v2, 2, 1.0f); set(m2, v2, 1, -100.0f); r2.eng.sync(m2); auto inv = r2.run(4); // -10 V bipolar = -1.0
+        set(m2, v2, 1, -100.0f); r2.eng.sync(m2); auto inv = r2.run(4); // -10 V bipolar = -1.0
         CHECK(inv[200] > 0.08f && inv[200] < 0.1f);
     }
 
@@ -595,7 +595,7 @@ int main()
         // Osc frequency CV is 1 V/oct: 0.1 CV = one octave
         {
             float f[3];
-            const float cvs[3] = { 0.0f, 10.0f, 20.0f };      // Value percent: 0 %, 10 %, 20 % = 0, +1, +2 octaves
+            const float cvs[3] = { 0.0f, 100.0f, 200.0f };     // Value 0, 1.0, 2.0 (set() takes percent) = 0, +1, +2 octaves
             for (int k = 0; k < 3; ++k)
             {
                 PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), o = add(m, kOsc, 0, 0), out = add(m, kOut, 6, 3);
@@ -607,7 +607,7 @@ int main()
             std::printf("osc vOct: %.1f %.1f %.1f Hz\n", f[0], f[1], f[2]);
             CHECK(std::fabs(f[1] / f[0] - 2.0f) < 0.05f && std::fabs(f[2] / f[0] - 4.0f) < 0.1f);
         }
-        // Delay pitch mode: the delay is 1/f, and 0.1 of CV moves it an octave
+        // Delay pitch mode: the delay is 1/f, and 1.0 of CV moves it an octave
         {
             int at[2] = { 0, 0 };
             for (int k = 0; k < 2; ++k)
@@ -615,7 +615,7 @@ int main()
                 PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), d = add(m, 0x21, 3, 0), out = add(m, kOut, 6, 3), v = add(m, kValue, 0, 1);
                 conn(m, in, 20, d, 10); conn(m, d, 20, out, 10);
                 set(m, d, 5, 1.0f); set(m, d, 6, 200.0f);       // pitch mode, 200 Hz -> 5 ms
-                if (k) { CHECK(conn(m, v, 20, d, 102, 1.0f)); set(m, v, 1, 10.0f); }   // +1 octave -> 2.5 ms
+                if (k) { CHECK(conn(m, v, 20, d, 102, 1.0f)); set(m, v, 1, 100.0f); }   // +1 octave (CV 1.0) -> 2.5 ms
                 r.feed = [](float* l, float* rr, int, long p) {
                     for (int i = 0; i < kBlockSamples; ++i) { l[i] = (p + i == 1000) ? 0.8f : 0.0f; rr[i] = l[i]; } };
                 r.eng.sync(m);
@@ -649,13 +649,13 @@ int main()
             float sec2 = (w.size() - 20000) / kSr;
             CHECK(std::abs(e2 - (int)(sec2 * 90.0f / 60.0f)) <= 1);
         }
-        // Quantizer: the note CV has A = 0 (A0 = 0, 0.1 per octave); key choices start at A, so key 3 = C.
+        // Quantizer: the note CV has A = 0 (A0 = 0, 1.0 per octave); key choices start at A, so key 3 = C.
         {
             auto quant = [&](float semitone, int key, int scale) {
                 PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), q = add(m, 0x27, 0, 0), out = add(m, kOut, 6, 3);
                 conn(m, v, 20, q, 10); conn(m, q, 20, out, 10);
-                set(m, q, 1, (float)key); set(m, q, 2, (float)scale); set(m, v, 1, 100.0f * semitone / 120.0f);
-                r.eng.sync(m); auto y = r.run(4); return y.back() * 10.0f * 120.0f;   // semitones (output calibration 0.1)
+                set(m, q, 1, (float)key); set(m, q, 2, (float)scale); set(m, v, 1, 100.0f * semitone / 12.0f);
+                r.eng.sync(m); auto y = r.run(4); return y.back() * 10.0f * 12.0f;   // semitones (output calibration 0.1)
             };
             // semitone numbers count from A: 0 A, 1 A#, 2 B, 3 C, 4 C#, 5 D, 6 D#, 7 E, 8 F, 9 F#, 10 G, 11 G#
             CHECK(std::fabs(quant(1.0f, 3, 0) - 1.0f) < 0.05f);                         // chromatic passes notes
@@ -676,12 +676,12 @@ int main()
             ModuleId mn = add(m, 0x2C, 0, 0), out = add(m, kOut, 6, 3);
             set(m, mn, 2, 1.0f);               // 2 voices
             set(m, mn, 7, 1.0f);               // trigger out
-            conn(m, mn, 20, out, 10); conn(m, mn, 21, out, 11);   // note 1, gate 1
+            conn(m, mn, 20, out, 10, 0.1f); conn(m, mn, 21, out, 11);   // note 1 (strength 0.1 keeps the output stage linear), gate 1
             r.eng.sync(m);
             // the note CV at the module output is visible through the Output module scaled by 0.1
             auto last = [&](float* l) { std::vector<float> rr2; auto y = r.run(2, &rr2); *l = y.back(); return rr2.back(); };
             float nv = 0, gv = 0;
-            note(r.eng, 1, 69, 100, true);      // A4 = 69: (69-21)/120 = 0.4
+            note(r.eng, 1, 69, 100, true);      // A4 = 69: (69-21)/12 = 4.0
             gv = last(&nv);
             std::printf("midi: note cv %.4f (out scaled 0.1), gate %.4f\n", nv, gv);
             CHECK(std::fabs(nv - 0.04f) < 1e-4f && gv > 0.09f);
@@ -707,7 +707,7 @@ int main()
         {
             PatchModel m; Rig r; ModuleId mn = add(m, 0x2C, 0, 0), out = add(m, kOut, 6, 3);
             set(m, mn, 2, 1.0f); set(m, mn, 3, (float)prio);
-            conn(m, mn, 20, out, 10); conn(m, mn, 22, out, 11); r.eng.sync(m);
+            conn(m, mn, 20, out, 10, 0.1f); conn(m, mn, 22, out, 11, 0.1f); r.eng.sync(m);
             auto cv = [&](int n) { return 0.1f * (n - 21) / 120.0f; };
             auto play = [&](int n, bool on) { r.eng.midiNote(1, (uint8_t)n, 100, on); };
             auto read = [&](float* a, float* b) { std::vector<float> rr; auto y = r.run(2, &rr); *a = y.back(); *b = rr.back(); };
@@ -1324,8 +1324,8 @@ int main()
                 r.eng.sync(m); auto y = r.run(300); double a = 0; int n = 0; for (size_t i = 20000; i < y.size(); ++i) { a += y[i]; ++n; }
                 v[k] = (float)(a / n) * 10.0f;
             }
-            std::printf("pitch detector: 220 Hz -> %.3f (0.300), 110 Hz -> %.3f (0.200)\n", v[0], v[1]);
-            CHECK(std::fabs(v[0] - 0.3f) < 0.01f && std::fabs(v[1] - 0.2f) < 0.01f);
+            std::printf("pitch detector: 220 Hz -> %.3f (3.0), 110 Hz -> %.3f (2.0)\n", v[0], v[1]);
+            CHECK(std::fabs(v[0] - 3.0f) < 0.05f && std::fabs(v[1] - 2.0f) < 0.05f);
         }
         // CV Delay: a square CV edge arrives 200 ms later
         {
@@ -1410,11 +1410,11 @@ int main()
         {
             // Note Out: note CV 0.3 is MIDI note 57; gate on sends note on, gate off sends note off, a new note re-triggers
             PatchModel m; Rig r; ModuleId n = add(m, kValue, 0, 0), g = add(m, kValue, 2, 0), no = add(m, 0x57, 4, 0);
-            set(m, n, 1, 30.0f); set(m, g, 1, 0.0f); conn(m, n, 20, no, 10); conn(m, g, 20, no, 11);
+            set(m, n, 1, 300.0f); set(m, g, 1, 0.0f); conn(m, n, 20, no, 10); conn(m, g, 20, no, 11);
             r.eng.sync(m); r.run(4); MidiOut o; CHECK(!r.eng.popMidiOut(&o));
             set(m, g, 1, 100.0f); r.eng.sync(m); r.run(2);
             CHECK(r.eng.popMidiOut(&o) && o.kind == 0 && o.channel == 1 && o.d1 == 57 && o.d2 == 100);
-            set(m, n, 1, 35.0f); r.eng.sync(m); r.run(2); // 0.35 * 120 + 21 = 63
+            set(m, n, 1, 350.0f); r.eng.sync(m); r.run(2); // 3.5 * 12 + 21 = 63
             CHECK(r.eng.popMidiOut(&o) && o.kind == 1 && o.d1 == 57);
             CHECK(r.eng.popMidiOut(&o) && o.kind == 0 && o.d1 == 63);
             set(m, g, 1, 0.0f); r.eng.sync(m); r.run(2);
@@ -1481,9 +1481,9 @@ int main()
             set(m, v, 1, 5.0f); r.eng.sync(m); auto half = r.run(40); const float ph = peak(half, 2000);
             std::printf("vca: unity %.4f -6dB %.4f\n", pu, ph);
             CHECK(pu > 0.02f && std::fabs(ph / pu - 0.5f) < 0.02f);
-            conn(m, g, 20, v, 101); set(m, g, 1, 50.0f); // Value 0.5 = control 0.5
+            conn(m, g, 20, v, 101); set(m, g, 1, 5.0f); // Value 0.05 adds to the 5 % level: gain 0.10
              r.eng.sync(m); auto cvd = r.run(40); // control 0.5 on top of 5 %
-            CHECK(std::fabs(peak(cvd, 2000) / pu - 0.25f) < 0.02f);
+            CHECK(std::fabs(peak(cvd, 2000) / pu - 1.0f) < 0.03f);
         }
         {
             // 16-way switches and 8 MIDI note voices
@@ -1492,7 +1492,7 @@ int main()
             CHECK(m.moduleAtCell(0, 5, 1) == sw && m.moduleAtCell(0, 6, 1) == kInvalidModuleId); // 18 blocks wrap 12 + 6
             CHECK(conn(m, v16, 20, sw, 35) && conn(m, sw, 20, out, 10)); // input 16
             PatchModel m2; Rig r2; ModuleId n = add(m2, 0x2C, 0, 0), o2 = add(m2, kOut, 6, 3); set(m2, n, 2, 7.0f); // 8 voices
-            CHECK(conn(m2, n, 34, o2, 10) && conn(m2, n, 35, o2, 11)); r2.eng.sync(m2);
+            CHECK(conn(m2, n, 34, o2, 10, 0.1f) && conn(m2, n, 35, o2, 11)); r2.eng.sync(m2);
             for (int k = 0; k < 8; ++k) r2.eng.midiNote(1, (uint8_t)(60 + k), 100, true);
             std::vector<float> rr; auto y = r2.run(6, &rr);
             std::printf("8 voices: voice 8 note %.4f gate %.4f\n", y.back() * 10.0f, rr.back() * 10.0f);

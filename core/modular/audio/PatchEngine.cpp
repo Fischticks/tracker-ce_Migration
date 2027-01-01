@@ -149,7 +149,7 @@ void renderOsc(Ctx& c)
     const Param& duty = c.n.p[1];
     const float* fm = c.in[1];
     const float* cvFreq = c.cv(freq);
-    const float fixedDt = paramValue(freq, 0.0f) / c.sr;
+    const float baseHz = paramValue(freq, 0.0f);
     const bool dutyOn = c.n.options[2] != 0; // Duty Ctl off = 50 %
     const float* cvDuty = dutyOn ? c.cv(duty) : nullptr;
     const float fixedPw = dutyOn ? clampf(paramValue(duty, 0.0f) * 0.01f, 0.05f, 0.95f) : 0.5f;
@@ -157,7 +157,8 @@ void renderOsc(Ctx& c)
     float* out = c.out[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        float dt = cvFreq ? paramValue(freq, cvFreq[i]) / c.sr : fixedDt;
+        // Pitch CV is 1.0 per octave: the Freq knob is the frequency at CV 0, CV 1.0 doubles it.
+        float dt = (cvFreq ? baseHz * fastExp2(clampf(cvFreq[i], -10.0f, 10.0f)) : baseHz) / c.sr;
         if (fm != nullptr)
         {
             dt *= std::exp2(clampf(fm[i], -8.0f, 4.0f));
@@ -284,12 +285,13 @@ void renderVca(Ctx& c)
     const float* in = c.in[0];
     const float* in2 = c.in[1]; // second channel (Channels option); unconnected when hidden
     const bool wantOut2 = (c.outMask & 2) != 0;
-    // The Level knob is a linear gain, 0..100 % (100 % = unity); a connected control multiplies it, so
-    // modulation can take the gain above unity (an envelope 0..1 sweeps silence to the knob's gain).
+    // The VCA is a multiplier whose second factor is the Level knob (0..100 % = 0..1, so the knob itself
+    // stops at unity) plus the connected control: an ADSR peaking at 1.0 into a Level of 0 % gives a gain
+    // of 1.0, a control scaled to 2.0 gives 2.0.
     const float knob = clampf(paramValue(level, 0.0f), 0.0f, 100.0f) * 0.01f;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float g = knob * (cvLevel != nullptr ? clampf(cvLevel[i], -4.0f, 4.0f) : 1.0f);
+        const float g = knob + (cvLevel != nullptr ? clampf(cvLevel[i], -16.0f, 16.0f) : 0.0f);
         c.out[0][i] = (in != nullptr ? in[i] : 0.0f) * g;
         if (wantOut2) c.out[1][i] = (in2 != nullptr ? in2[i] : 0.0f) * g;
     }
@@ -418,12 +420,10 @@ void renderValue(Ctx& c)
 {
     const Param& v = c.n.p[0];
     const float* cv = c.cv(v);
-    const bool bipolar = c.n.options[0] != 0;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        // The knob is the output level itself; a connected control adds to it. Range (unipolar) is a floor at zero.
-        const float x = paramValue(v, 0.0f) + (cv != nullptr ? cv[i] : 0.0f);
-        c.out[0][i] = clampf(x, bipolar ? -10.0f : 0.0f, 10.0f);
+        // The knob is the output level itself; a connected control adds to it.
+        c.out[0][i] = paramValue(v, 0.0f) + (cv != nullptr ? cv[i] : 0.0f);
     }
 }
 
@@ -701,7 +701,7 @@ void renderDelay(Ctx& c)
     const float* mod = c.in[3];
     const float* tapIn = c.in[4];
     const bool tap = c.n.options[1] != 0;
-    const bool pitch = c.n.options[3] != 0; // Time Mode: delay = 1 / frequency, CV is 1 V/oct
+    const bool pitch = c.n.options[3] != 0; // Time Mode: delay = 1 / frequency, CV is 1.0 per octave
     const bool interp = c.n.options[2] != 0;
     const float maxDelay = std::fmin(kDelayMaxMs[c.n.options[0] > 7 ? 7 : c.n.options[0]] * 0.001f * c.sr,
                                      static_cast<float>(kDelayLength - 4));
@@ -712,7 +712,8 @@ void renderDelay(Ctx& c)
     }
     else if (pitch)
     {
-        target = c.sr / clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 1.0f, 20000.0f);
+        const float* pcv = c.cv(c.n.p[1]); // pitch CV: 1.0 per octave above the Pitch knob
+        target = c.sr / clampf(paramValue(c.n.p[1], 0.0f) * fastExp2(clampf(pcv != nullptr ? pcv[0] : 0.0f, -10.0f, 10.0f)), 1.0f, 20000.0f);
     }
     else
     {
@@ -894,7 +895,7 @@ void renderSlew(Ctx& c)
 }
 
 
-// Quantizer: the CV is 0.1 per octave (12 semitones = 0.1). Key (A..G#) and Scale are parameters with
+// Quantizer: the pitch CV is 1.0 per octave (1 semitone = 1/12). Key (A..G#) and Scale are parameters with
 // CV. The output is the nearest note that is in the scale.
 void renderQuantizer(Ctx& c)
 {
@@ -919,7 +920,7 @@ void renderQuantizer(Ctx& c)
         const float x = in != nullptr ? in[i] : 0.0f;
         if (x != last)
         {
-            const float semis = x * 120.0f;
+            const float semis = x * 12.0f;
             const int n0 = static_cast<int>(std::floor(semis + 0.5f));
             int best = n0;
             for (int k = 0; k <= 6; ++k)
@@ -932,7 +933,7 @@ void renderQuantizer(Ctx& c)
                 if (okHi) { best = hi; break; }
             }
             last = x;
-            lastOut = static_cast<float>(best) * (1.0f / 120.0f);
+            lastOut = static_cast<float>(best) * (1.0f / 12.0f);
         }
         c.out[0][i] = lastOut;
     }
@@ -995,7 +996,7 @@ void renderCvFilter(Ctx& c)
 
 // MIDI Notes In. Options (value order): 0 channel (0 = Omni), 1 voices - 1, 2 priority (newest, oldest,
 // highest, lowest, round robin), 3 velocity out, 4 low note, 5 high note, 6 trigger out. Outputs:
-// note k = 2k, gate k = 2k + 1 (k = 0..7), 16 velocity, 17 trigger. Note CV = (note - 21) / 120 (A0 = 0).
+// note k = 2k, gate k = 2k + 1 (k = 0..7), 16 velocity, 17 trigger. Note CV = (note - 21) / 12 (A0 = 0, 1.0 per octave).
 // Events take effect at the start of the block. A voice that is taken over while held drops its gate
 // for 16 samples so that envelopes retrigger.
 void renderMidiNotes(Ctx& c)
@@ -1087,7 +1088,7 @@ void renderMidiNotes(Ctx& c)
         }
         if (c.outMask & (1u << (2 * v)))
         {
-            const float cv = (static_cast<float>(st.vnote[v]) - 21.0f) * (1.0f / 120.0f);
+            const float cv = (static_cast<float>(st.vnote[v]) - 21.0f) * (1.0f / 12.0f);
             for (uint32_t i = 0; i < c.frames; ++i) c.out[2 * v][i] = cv;
         }
         if (c.outMask & (1u << (2 * v + 1)))
@@ -2657,7 +2658,7 @@ void renderOnset(Ctx& c)
 }
 
 // Pitch Detector: a low-passed copy is measured between rising zero crossings (with hysteresis);
-// the last four periods are averaged. Outputs: pitch CV (A0 = 27.5 Hz = 0, 0.1 per octave, held while
+// the last four periods are averaged. Outputs: pitch CV (A0 = 27.5 Hz = 0, 1.0 per octave, held while
 // the signal is below the threshold) and a gate that is high while it is above. Parameter slot:
 // threshold (dB).
 void renderPitchDetector(Ctx& c)
@@ -2691,7 +2692,7 @@ void renderPitchDetector(Ctx& c)
                 if (st.fxi[0] >= 4)
                 {
                     const float avg = 0.25f * (st.fx[8] + st.fx[9] + st.fx[10] + st.fx[11]);
-                    const float target = 0.1f * fastLog2((c.sr / avg) / 27.5f);
+                    const float target = fastLog2((c.sr / avg) / 27.5f);
                     st.fx[12] = st.fx[12] == 0.0f ? target : st.fx[12] + (target - st.fx[12]) * 0.5f;
                 }
             }
@@ -2813,7 +2814,7 @@ void renderMidiPcOut(Ctx& c)
     }
 }
 
-// MIDI Note Out: inputs note CV (0.1 per octave, A0 = 0), gate, velocity (0..1, when the option is on).
+// MIDI Note Out: inputs note CV (1.0 per octave, A0 = 0), gate, velocity (0..1, when the option is on).
 // A rising gate sends a note on, a falling gate the note off; a new note while the gate stays high
 // sends off and on. One decision per block. Options: 0 channel (value + 1), 1 velocity input.
 void renderMidiNoteOut(Ctx& c)
@@ -2844,7 +2845,7 @@ void renderMidiNoteOut(Ctx& c)
     const bool highEnd = gate[c.frames - 1] > 0.5f;
     auto noteAt = [&](uint32_t i) {
         const float cv = note != nullptr ? note[i] : 0.0f;
-        return static_cast<uint8_t>(clampf(cv * 120.0f + 21.0f + 0.5f, 0.0f, 127.0f));
+        return static_cast<uint8_t>(clampf(cv * 12.0f + 21.0f + 0.5f, 0.0f, 127.0f));
     };
     auto velAt = [&](uint32_t i) {
         return vel != nullptr ? static_cast<uint8_t>(clampf(vel[i] * 127.0f + 0.5f, 1.0f, 127.0f)) : static_cast<uint8_t>(100);

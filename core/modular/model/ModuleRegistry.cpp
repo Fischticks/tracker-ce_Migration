@@ -81,7 +81,7 @@ constexpr BlockDescriptor kOutputBlocks[] = {
 // Oscillator: frequency, FM input*, duty cycle*, audio out. Options: waveform, FM in, duty cycle.
 constexpr PortDescriptor kOscPorts[] = { { 101, kIn }, { 10, kIn }, { 102, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kOscValues[] = {
-    { 1, kPar, 440.0f, 0.1f, 12000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
+    { 1, kPar, 440.0f, 27.5f, 23999.0f, 1.0f, nullptr, 0, "Hz", kLin },
     { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 3, kOpt, 3.0f, 0.0f, 3.0f, 1.0f, kWaveChoices, 4, "", kLin, "Wave" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "FM In" },
@@ -182,7 +182,6 @@ constexpr BlockDescriptor kEnvBlocks[] = { { "In", BlockRole::kInput, 10 },
 constexpr PortDescriptor kValuePorts[] = { { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kValueValues[] = {
     { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
-    { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kRangeChoices, 2, "", kLin, "Range" },
 };
 constexpr BlockDescriptor kValueBlocks[] = { { "Value", BlockRole::kParameter, 1, 101 },
                                              { "Out", BlockRole::kOutput, 20 } };
@@ -307,10 +306,10 @@ constexpr ValueDescriptor kDelayValues[] = {
     { 2, kOpt, 3.0f, 0.0f, 7.0f, 1.0f, kMaxTimeChoices, 8, "", kLin, "Max Time" },
     { 3, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Tap Tempo" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Interp" },
-    // Pitch mode: the delay is 1 / frequency, and its CV is 1 V/oct (0.1 per octave), so the
+    // Pitch mode: the delay is 1 / frequency, and its CV is 1.0 per octave above the Pitch knob, so the
     // delay tracks a pitch CV (comb and Karplus-Strong tuning, pitch sweeps).
     { 5, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kTimePitch, 2, "", kLin, "Time Mode" },
-    { 6, kPar, 261.63f, 16.35f, 8372.0f, 0.01f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
+    { 6, kPar, 261.63f, 16.35f, 8372.0f, 0.01f, nullptr, 0, "Hz", kExp },
 };
 constexpr BlockDescriptor kDelayBlocks[] = { { "In", BlockRole::kInput, 10 },
                                              { "Time", BlockRole::kParameter, 1, 101, 3, kWhenOff, 5, kWhenOff },
@@ -395,7 +394,7 @@ constexpr BlockDescriptor kSlewBlocks[] = { { "In", BlockRole::kInput, 10 },
                                             { "Out", BlockRole::kOutput, 20 } };
 
 
-// Quantizer: snaps a pitch CV (0.1 per octave, so 12 semitones = 0.1 and C is a multiple of 0.1) to
+// Quantizer: snaps a pitch CV (1.0 per octave, so a semitone is 1/12) to
 // the nearest note of a key and scale. Key (A..G#) and Scale can both be set or driven by CV.
 // The ZOIA's "key/scale jacks" option is not needed here: every parameter block already takes CV.
 constexpr const char* kKeyChoices[] = { "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#" };
@@ -443,7 +442,7 @@ constexpr BlockDescriptor kCvFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
                                               { "Out", BlockRole::kOutput, 20 } };
 
 // MIDI Notes In: the notes arriving on the Tracker's MIDI input (jack and/or USB as set in the MIDI
-// config), each as a note CV and a gate. Note CV = (MIDI note - 21) / 120, so A0 = 0 and it is 0.1 per
+// config), each as a note CV and a gate. Note CV = (MIDI note - 21) / 12, so A0 = 0 and it is 1.0 per
 // octave (the same convention as the pitch CV inputs); set an oscillator's Freq to 27.5 Hz to play
 // concert pitch. Options: channel (Omni or 1-16), number of voices (1-8), priority
 // for when more notes are held than there are voices, velocity and trigger outputs, and the note range.
@@ -1205,7 +1204,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeAdsr, 1, "ADSR", 8, 8, kAdsrPorts, 7, kAdsrValues, kAdsrBlocks },
     { kTypeNoise, 1, "Noise", 1, 1, kNoisePorts, 0, nullptr, kNoiseBlocks },
     { kTypeEnv, 1, "Env Fol", 4, 4, kEnvPorts, 4, kEnvValues, kEnvBlocks },
-    { kTypeValue, 1, "Value", 2, 2, kValuePorts, 2, kValueValues, kValueBlocks },
+    { kTypeValue, 1, "Value", 2, 2, kValuePorts, 1, kValueValues, kValueBlocks },
     { kTypeInvert, 1, "Inverter", 3, 3, kInvBiasPorts, 1, kBiasValues, kInvBiasBlocks },
     { kTypeClock, 1, "Clk Div", 7, 7, kClockPorts, 5, kClockValues, kClockBlocks },
     { kTypeSeq, 1, "Seq", 12, 4, kSeqPorts, 12, kSeqValues, kSeqBlocks },

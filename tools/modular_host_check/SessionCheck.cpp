@@ -144,12 +144,13 @@ int main()
     float f0 = 0; m.getValue(oscId, 1, &f0);
     CHECK(s.encoder(10));
     float f1 = 0; m.getValue(oscId, 1, &f1);
-    CHECK(f1 > f0 * 1.3f);
+    CHECK(f1 == f0 + 100.0f); // linear Hz: 10 detents at once = 100 Hz (faster turning jumps further)
     CHECK(s.encoder(-10));
     float f2 = 0; m.getValue(oscId, 1, &f2);
     CHECK(std::fabs(f2 - f0) / f0 < 0.02f);
-    for (int i = 0; i < 400; ++i) s.encoder(1);
-    float fmax = 0; m.getValue(oscId, 1, &fmax); CHECK(fmax == 12000.0f);
+    CHECK(s.encoder(1)); float fs1 = 0; m.getValue(oscId, 1, &fs1); CHECK(fs1 == f0 + 1.0f); // slow turning: one Hz
+    CHECK(s.encoder(200));
+    float fmax = 0; m.getValue(oscId, 1, &fmax); CHECK(fmax == 23999.0f);
     // fine key: exponential parameters move 1/2000 of the range per detent instead of 1/200
     tap(s, 1, 0); CHECK(s.encoder(-400));
     float fa = 0; m.getValue(oscId, 1, &fa);
