@@ -1335,7 +1335,7 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
             const int ob = findBlockForPort(*t, ownPort);
             snprintf(name, nameSize, "%s %s %s.%s", ob >= 0 ? t->blocks[ob].label : "?",
                      outgoing ? ">" : "<", pt ? pt->name : "?", pb >= 0 ? pt->blocks[pb].label : "?");
-            snprintf(value, valueSize, "%+.2f V", static_cast<double>(c.strength));
+            snprintf(value, valueSize, "%+.2fx", static_cast<double>(c.strength));
             break;
         }
         default: break;
