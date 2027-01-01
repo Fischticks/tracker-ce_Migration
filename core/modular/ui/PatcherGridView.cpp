@@ -132,8 +132,10 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
     }
 
     // 6. Connections: cables from the right edge of the source block to the left edge of the
-    //    destination block. Other connections first and thin, those of the selected module on top.
-    for (int pass = 0; pass < 2; ++pass)
+    //    destination block. Only the selected module's connections are drawn (less clutter);
+    //    a contextual "show all" toggle may be added later (pass 0 draws the others, thin/grey).
+    constexpr bool kShowAllLinks = false;
+    for (int pass = kShowAllLinks ? 0 : 1; pass < 2; ++pass)
     {
         for (uint16_t i = 0; i < 128; ++i)
         {
