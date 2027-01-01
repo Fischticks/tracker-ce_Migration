@@ -1,0 +1,139 @@
+#ifndef MODULAR_UI_PATCHERSESSION_H_
+#define MODULAR_UI_PATCHERSESSION_H_
+
+// Interaction state of the block patcher. Pure logic: no display, no platform. The Tracker page
+// (PatcherPage) feeds it pad / soft-key / arrow / encoder events and draws from its accessors;
+// every change to the patch goes through PatchModel::apply.
+//
+// Model (D-020): a module is a row of independently selectable blocks on the 4x12 pad grid. Pad
+// index n is column n % 12, row n / 12 (row 0 is the top row, as in the Tracker pad map).
+#ifdef MODULAR_INSTRUMENT
+
+#include "../model/ModuleRegistry.h"
+#include "../model/PatchModel.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace modular::ui
+{
+
+inline constexpr uint8_t kPadCount = 48;
+inline constexpr uint8_t kSoftKeyCount = 8;
+
+enum class Arrow : uint8_t
+{
+    kUp,
+    kDown,
+    kLeft,
+    kRight
+};
+
+enum class Mode : uint8_t
+{
+    kBrowse,     // pads select blocks / empty cells
+    kChoose,     // choosing a module type to place at the selected empty cell
+    kMove,       // next pad press is the new place of the grabbed block
+    kConnect,    // next block pad press completes a connection
+    kDisconnect  // next block pad press removes the connection to it
+};
+
+struct BlockInfo
+{
+    bool occupied = false;
+    model::ModuleId module = model::kInvalidModuleId;
+    uint8_t blockIndex = 0;
+    const model::ModuleTypeDescriptor* type = nullptr;
+    const model::BlockDescriptor* desc = nullptr;
+};
+
+// A connection drawn on the current page (both ends on it), in grid cells.
+struct Link
+{
+    uint8_t fromColumn, fromRow, toColumn, toRow;
+    bool touchesSelection; // one end belongs to the selected module
+};
+
+class PatcherSession
+{
+  public:
+    explicit PatcherSession(model::PatchModel& patch);
+
+    // ---- input (each returns true when anything visible may have changed) ----
+    bool padPressed(uint8_t pad);
+    bool softKey(uint8_t index);
+    bool arrow(Arrow direction);
+    bool encoder(int delta);
+
+    // ---- state ----
+    Mode mode() const { return mode_; }
+    uint8_t page() const { return page_; }
+    model::ModuleId selectedModule() const { return selected_; }
+    uint8_t focusedBlock() const { return focus_; }
+    bool hasCursor() const { return cursorValid_; }
+    uint8_t cursorColumn() const { return cursorColumn_; }
+    uint8_t cursorRow() const { return cursorRow_; }
+    // Incremented on every change that may alter what is drawn.
+    uint32_t revision() const { return revision_; }
+
+    // ---- grid ----
+    BlockInfo blockAt(uint8_t column, uint8_t row) const;
+    // 0 empty cell, 1 block, 2 block of the selected module / valid target, 3 focused / source.
+    uint8_t padLevel(uint8_t pad) const;
+    // Short value text for a parameter block ("" for connection blocks).
+    bool blockValueText(const BlockInfo& block, char* out, size_t size) const;
+    // True when the block is an input/output with at least one connection.
+    bool blockConnected(const BlockInfo& block) const;
+    // The i-th connection of the patch, if both ends are on the current page.
+    bool link(uint16_t connectionIndex, Link* out) const;
+
+    // ---- soft keys ----
+    const char* softKeyLabel(uint8_t index) const;
+
+    // ---- pane (list under the grid) ----
+    const char* paneTitle() const;
+    uint8_t paneRowCount() const;
+    void paneRow(uint8_t row, char* name, size_t nameSize, char* value, size_t valueSize) const;
+    int8_t paneCursor() const; // row to highlight, -1 none
+    const char* statusLine() const;
+
+    uint8_t chooserIndex() const { return chooser_; }
+
+  private:
+    const model::ModuleTypeDescriptor* typeOf(model::ModuleId id) const;
+    bool endpointCell(model::ModuleId module, model::PortKey port, uint8_t* page, uint8_t* column,
+                      uint8_t* row) const;
+    void setMessage(const char* text);
+    void setResult(const char* okText, model::EditResult result);
+    void touch() { ++revision_; }
+    void clearSelection();
+    void peerText(model::ModuleId module, const model::BlockDescriptor& block, char* out,
+                  size_t size) const;
+    void describeBlock(model::ModuleId module, uint8_t block, char* out, size_t size) const;
+
+    bool placeChosenModule();
+    bool beginLink(Mode mode);
+    bool finishLink(const BlockInfo& target);
+    bool moveTo(uint8_t column, uint8_t row);
+    bool deleteSelected();
+    bool changePage(int delta);
+
+    model::PatchModel& patch_;
+    Mode mode_ = Mode::kBrowse;
+    uint8_t page_ = 0;
+    model::ModuleId selected_ = model::kInvalidModuleId;
+    uint8_t focus_ = 0;
+    bool cursorValid_ = false;
+    uint8_t cursorColumn_ = 0;
+    uint8_t cursorRow_ = 0;
+    uint8_t chooser_ = 0;
+    model::ModuleId linkModule_ = model::kInvalidModuleId;
+    uint8_t linkBlock_ = 0;
+    uint32_t revision_ = 1;
+    char message_[56] = {};
+};
+
+} // namespace modular::ui
+
+#endif // MODULAR_INSTRUMENT
+#endif /* MODULAR_UI_PATCHERSESSION_H_ */

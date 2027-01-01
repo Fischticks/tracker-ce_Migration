@@ -2,7 +2,7 @@
 #define MODULAR_UI_CANVAS_H_
 
 // Minimal drawing surface used by the modular UI. The firmware implements it on the existing
-// display stack (FirmwareCanvas); host tests implement it to record what was drawn. Screens
+// display stack (ControlCanvas); host tests implement it to record what was drawn. Screens
 // describe their picture through this interface and never touch display-list calls directly.
 #include <stdint.h>
 

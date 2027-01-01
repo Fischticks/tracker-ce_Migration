@@ -10,8 +10,8 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
 
 
 UI="$HERE/../../core/modular/ui"
-AOUT="${TMPDIR:-/tmp}/modular_patcher_check"
+AOUT="${TMPDIR:-/tmp}/modular_session_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$HERE/../../core/modular" -I"$MODEL" -I"$UI" "$HERE/PatcherCheck.cpp" "$UI/PatcherController.cpp" \
-    "$UI/PatcherView.cpp" "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$AOUT"
+    -I"$MODEL" -I"$UI" "$HERE/SessionCheck.cpp" "$UI/PatcherSession.cpp" \
+    "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$AOUT"
 "$AOUT"

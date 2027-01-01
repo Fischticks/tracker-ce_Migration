@@ -1,25 +1,25 @@
-// Host render of the patcher screens through the firmware's real display stack.
+// Host render of the Patcher page through the firmware's real display stack.
 // Usage: patcher <output-directory>
-// Drives PatcherController with key events, draws with FirmwareCanvas (display-list calls into the
-// real cDisplay), rasterises the display lists and writes PNGs. Also checks frame budgets.
-#include "FT812.h"
+// Drives PatcherSession with pad / soft-key / arrow / encoder events, builds the same controls the
+// firmware PatcherPage builds (cPatcherGrid, cParamValueList, soft-key labels, status text), renders
+// the display lists with the software rasteriser and writes PNGs. Also checks frame budgets.
+// NOTE: the control layout below mirrors PatcherPage::initDisplayControls (core/modular/pages).
+#include "DisplayList.h"
 #include "HostDisplayDriver.h"
 #include "HostTimer.h"
-#include "InputEvent.h"
-#include "PatcherController.h"
-#include "PatcherView.h"
-#include "FirmwareCanvas.h"
+#include "PatcherGridControl.h"
+#include "PatcherSession.h"
 #include "Rasterizer.h"
-#include "DisplayList.h"
+#include "commonControls.h"
 #include "display.h"
+#include "paramValueList.h"
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 using namespace modular;
 using namespace modular::model;
 using namespace modular::ui;
-using input::Event;
-using input::Source;
 
 static HostDisplayDriver driver;
 static HostTimer timer;
@@ -27,34 +27,107 @@ static Rasterizer* raster;
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
 
-static PatchModel patch;
-static PatcherController controller(patch);
-static FirmwareCanvas canvas;
+static uint8_t pad(int col, int row) { return static_cast<uint8_t>(row * 12 + col); }
 
-static void press(uint8_t button)
+struct PageView
 {
-    controller.handle(Event{ Source::kButtonPush, button, 0 });
-    controller.handle(Event{ Source::kButtonRelease, button, 0 });
-}
-static void pressShift(uint8_t button)
-{
-    controller.handle(Event{ Source::kButtonPush, input::key::kShift, 0 });
-    press(button);
-    controller.handle(Event{ Source::kButtonRelease, input::key::kShift, 0 });
-}
-static void knob(int delta) { controller.handle(Event{ Source::kPot, 0, (int16_t)delta }); }
+    PatcherSession* session = nullptr;
+    hControl bg, labels[8], grid, pane, paneTitle, statusBox;
+    strParamValueList list{};
+    char* pp[8];
+    char* vp[8];
+    char pb[8][20], vb[8][28];
+    hControl createAll(PatcherSession* s)
+    {
+        session = s;
+        strControlProperties prop{};
+        prop.value = 255;
+        prop.style = controlStyleNoTransparency | controlStyleShow;
+        prop.x = 0; prop.w = 800; prop.y = 425; prop.h = 54;
+        bg = display.createControl<cBgLabel>(&prop);
+        strControlProperties lp{};
+        lp.colors = display.getTheme().activeLabelsColors;
+        lp.w = 800 / 8 - 6; lp.y = 424; lp.h = 55;
+        for (int i = 0; i < 8; ++i)
+        {
+            lp.x = (800 / 8) * i + (800 / 16);
+            lp.text = "";
+            lp.style = controlStyleShow | controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
+            labels[i] = display.createControl<cLabel>(&lp);
+        }
+        strControlProperties gp{};
+        gp.style = controlStyleShow;
+        gp.data = s;
+        grid = display.createControl<cPatcherGrid>(&gp);
+        list.valueEditActive = 0; list.start = -1; list.length = 0; list.linesCount = 6;
+        for (int i = 0; i < 8; ++i) { pp[i] = pb[i]; vp[i] = vb[i]; }
+        list.params = pp; list.values = vp;
+        strControlProperties lsp{};
+        lsp.style = controlStyleShow | controlStyleBackground | controlStyleFont1 |
+                    (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+        lsp.x = 16; lsp.y = 226; lsp.w = 480; lsp.h = 6 * 27 + 8;
+        lsp.data = &list;
+        pane = display.createControl<cParamValueList>(&lsp);
+        strControlProperties tp{};
+        tp.colors = display.getTheme().activeLabelsColors; tp.w = 270; tp.h = 24;
+        tp.style = controlStyleShow | controlStyleFont3;
+        tp.x = 516; tp.y = 240; tp.text = "";
+        paneTitle = display.createControl<cLabel>(&tp);
+        strControlProperties xp{};
+        xp.style = controlStyleShow | controlStyleFont5;
+        xp.colors = display.getTheme().configItemEditorTextLabelColors;
+        xp.value = 3; xp.x = 516; xp.y = 262; xp.w = 270; xp.h = 150;
+        statusBox = display.createControl<cTextBox>(&xp);
+        return grid;
+    }
+    void refresh()
+    {
+        uint8_t rows = session->paneRowCount();
+        if (rows > 8) rows = 8;
+        for (uint8_t r = 0; r < rows; ++r) session->paneRow(r, pb[r], sizeof pb[r], vb[r], sizeof vb[r]);
+        int8_t cur = session->paneCursor();
+        list.length = rows;
+        list.start = (rows == 0 || cur < 0) ? -1 : (cur >= rows ? rows - 1 : cur);
+        display.setControlData(pane, &list);
+        display.refreshControl(pane);
+        display.refreshControl(grid);
+        display.setControlText(paneTitle, session->paneTitle());
+        display.refreshControl(paneTitle);
+        display.setControlText(statusBox, session->statusLine());
+        display.refreshControl(statusBox);
+        for (int i = 0; i < 8; ++i)
+        {
+            display.setControlText(labels[i], session->softKeyLabel(i));
+            display.refreshControl(labels[i]);
+        }
+    }
+};
 
-static uint32_t lastWords = 0;
+static PageView view;
 static void render(const char* dir, const char* name)
 {
-    uint32_t overflowsBefore = displayList::overflows;
-    drawPatcher(controller, canvas);
-    display.composedFrame(lastWords);
-    CHECK(displayList::overflows == overflowsBefore);
+    uint32_t before = displayList::overflows;
+    view.refresh();
+    for (int i = 0; i < 200; i++) { timer.advanceMs(2); display.update(); }
+    uint32_t words = 0;
+    display.composedFrame(words);
+    CHECK(displayList::overflows == before);
     std::string path = std::string(dir) + "/" + name + ".png";
     raster->writePng(path.c_str());
-    std::printf("%-28s words %4u\n", name, lastWords);
+    std::printf("%-30s words %4u overflows %u\n", name, words, displayList::overflows - before);
 }
+
+static bool place(PatcherSession& s, int typeIndex, int col, int row)
+{
+    s.padPressed(pad(col, row));
+    s.softKey(0);
+    if (s.mode() != Mode::kChoose) return false;
+    while (s.chooserIndex() < typeIndex) s.arrow(Arrow::kDown);
+    while (s.chooserIndex() > typeIndex) s.arrow(Arrow::kUp);
+    s.softKey(0);
+    return s.mode() == Mode::kBrowse;
+}
+enum { kOsc = 0, kLfo = 1, kFilter = 2, kOutput = 3 };
 
 int main(int argc, char** argv)
 {
@@ -64,145 +137,104 @@ int main(int argc, char** argv)
     display.begin(&driver, &timer, nullptr);
     display.turnOn();
 
-    // 1. Empty page
+    static PatchModel patch;
+    static PatcherSession s(patch);
+    view.createAll(&s);
+
     render(dir, "01_empty_page");
+    s.padPressed(pad(1, 1));
+    render(dir, "02_cursor_on_empty_pad");
 
-    // 2. Build a small patch with the keys: source (1 block) at (1,1), gain (2) at (4,1),
-    //    sink (1) at (8,1), wide (4) at (2,3).
-    auto addAt = [&](int col, int row, int chooserSteps) {
-        while (controller.column() < col) press(input::key::kRight);
-        while (controller.column() > col) press(input::key::kLeft);
-        while (controller.row() < row) press(input::key::kDown);
-        while (controller.row() > row) press(input::key::kUp);
-        press(input::key::kInsert);
-        CHECK(controller.mode() == PatcherMode::kChooseModule);
-        while (controller.chooserIndex() != chooserSteps) press(input::key::kDown); // chooser remembers its last type
-        press(input::key::kInsert);
-        CHECK(controller.mode() == PatcherMode::kNavigate);
-    };
-    addAt(1, 1, 0);
-    render(dir, "02_one_module");
-    press(input::key::kRight);
-    press(input::key::kRight); // an empty cell (the module occupies the cell the cursor left)
-    press(input::key::kInsert);
-    CHECK(controller.mode() == PatcherMode::kChooseModule);
-    render(dir, "03_chooser");
-    press(input::key::kDelete); // cancel
-    CHECK(controller.mode() == PatcherMode::kNavigate);
-    CHECK(patch.moduleCount() == 1);
-    addAt(4, 1, 1);
-    addAt(8, 1, 2);
-    addAt(2, 3, 3);
-    CHECK(patch.moduleCount() == 4);
-    render(dir, "04_four_modules");
+    CHECK(place(s, kOsc, 0, 0));
+    render(dir, "03_osc_placed");
+    CHECK(place(s, kFilter, 5, 0));
+    CHECK(place(s, kOutput, 0, 1));
+    CHECK(place(s, kLfo, 0, 2));
+    s.padPressed(pad(1, 0)); // Osc Freq
+    for (int i = 0; i < 5; i++) s.encoder(1);
+    render(dir, "04_four_modules_osc_freq_focused");
+    s.padPressed(pad(7, 3));
+    s.softKey(0);
+    CHECK(s.mode() == Mode::kChoose);
+    render(dir, "05_choose_module");
+    s.softKey(2); // cancel
+    CHECK(s.mode() == Mode::kBrowse);
 
-    // 3. Connect source -> gain -> sink
-    auto toCell = [&](int col, int row) {
-        while (controller.column() < col) press(input::key::kRight);
-        while (controller.column() > col) press(input::key::kLeft);
-        while (controller.row() < row) press(input::key::kDown);
-        while (controller.row() > row) press(input::key::kUp);
-    };
-    toCell(1, 1);
-    press(input::key::kRec);
-    CHECK(controller.mode() == PatcherMode::kConnect);
-    toCell(4, 1);
-    render(dir, "05_connecting");
-    press(input::key::kRec);
-    CHECK(controller.mode() == PatcherMode::kNavigate);
+    // Osc.Out -> Filter.In, Filter.Out -> Output.In, LFO.Out -> Filter.CV In
+    s.padPressed(pad(4, 0));
+    s.softKey(3);
+    CHECK(s.mode() == Mode::kConnect);
+    render(dir, "06_connect_mode_targets");
+    s.padPressed(pad(5, 0));
     CHECK(patch.connectionCount() == 1);
-    toCell(4, 1);
-    press(input::key::kRec);
-    knob(1); // still on the source module: choose its (only) output
-    toCell(8, 1);
-    press(input::key::kRec);
+    s.padPressed(pad(10, 0)); // Filter Out
+    s.softKey(3);
+    s.padPressed(pad(0, 1)); // Output In
     CHECK(patch.connectionCount() == 2);
-    render(dir, "06_connected");
+    s.padPressed(pad(3, 2)); // LFO Out
+    s.softKey(3);
+    s.padPressed(pad(7, 0)); // Filter CV In
+    CHECK(patch.connectionCount() == 3);
+    s.padPressed(pad(8, 0)); // Filter Reso
+    render(dir, "07_connected_patch");
 
-    // 4. Move the wide module to page 2 via Copy / Shift+Right / Copy
-    toCell(2, 3);
-    press(input::key::kCopy);
-    CHECK(controller.mode() == PatcherMode::kMoveModule);
-    press(input::key::kUp);
-    render(dir, "07_moving");
-    pressShift(input::key::kRight);
-    CHECK(controller.page() == 1);
-    render(dir, "08_moving_other_page");
-    press(input::key::kCopy);
-    CHECK(controller.mode() == PatcherMode::kNavigate);
-    render(dir, "09_page2");
-    pressShift(input::key::kLeft);
-    render(dir, "10_page1_after_move");
+    // Move mode
+    s.padPressed(pad(0, 2));
+    s.softKey(1);
+    s.padPressed(pad(2, 3));
+    render(dir, "09_move_mode");
+    s.softKey(2);
 
-    // 5. Cross-page connection marker: source on page 1 -> wide on page 2
-    toCell(1, 1);
-    press(input::key::kRec);
-    pressShift(input::key::kRight); // Shift is ignored for page change while connecting
-    CHECK(controller.page() == 0);
-    press(input::key::kDelete);
+    // Cross-page link: move LFO to page 2 then show both pages
+    s.padPressed(pad(0, 2));
+    s.softKey(1);
+    s.softKey(7);
+    s.padPressed(pad(2, 1));
+    render(dir, "10_page2_after_move");
+    s.softKey(6);
+    render(dir, "11_page1_cross_page_link");
     CHECK(patch.checkInvariants());
 
-    // 6. Frame budget: 32 modules on one page and 128 connections
-    PatchModel stress;
+    // Worst case: all 48 cells filled with Filters (6 blocks x 2 per row x 4 rows), max links.
     {
-        Edit e;
-        for (int i = 0; i < 16; i++)
-        {
-            e.kind = EditKind::kAddModule;
-            e.type = ModuleTypeRef{ kTestTypeSource, 1 };
-            e.page = 3;
-            e.column = i % 12;
-            e.row = i / 12;
-            if (e.column > 11) continue;
-            stress.apply(e);
-        }
-        for (int i = 0; i < 16; i++)
-        {
-            e.kind = EditKind::kAddModule;
-            e.type = ModuleTypeRef{ kTestTypeSink, 1 };
-            e.page = 3;
-            e.column = i % 12;
-            e.row = 2 + i / 12;
-            stress.apply(e);
-        }
-        int made = 0;
-        for (int s = 1; s <= 16 && made < 128; s++)
-            for (int d = 17; d <= 32 && made < 128; d++)
+        static PatchModel stress;
+        static PatcherSession ss(stress);
+        view.session = &ss;
+        display.setControlData(view.grid, &ss);
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 12; c += 6) CHECK(place(ss, kFilter, c, r));
+        std::vector<std::pair<ModuleId, PortKey>> outs, ins;
+        const ModuleTypeDescriptor* fd = catalogAt(kFilter);
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 12; c += 6)
             {
-                Edit c;
-                c.kind = EditKind::kConnect;
-                c.connection.srcModule = s;
-                c.connection.srcPort = 1;
-                c.connection.dstModule = d;
-                c.connection.dstPort = 1;
-                c.connection.strength = 1.0f;
-                if (stress.apply(c) == EditResult::kOk) ++made;
+                ModuleId id = ss.blockAt(c, r).module;
+                for (uint8_t b = 0; b < fd->blockCount; b++)
+                {
+                    if (fd->blocks[b].role == BlockRole::kOutput) outs.push_back({ id, fd->blocks[b].key });
+                    if (fd->blocks[b].role == BlockRole::kInput) ins.push_back({ id, fd->blocks[b].key });
+                }
             }
-        std::printf("stress patch: %u modules, %u connections\n", stress.moduleCount(),
-                    stress.connectionCount());
-        PatcherController stressController(stress);
-        // Move the stress controller to page 3 (index 3) with Shift+Right x3.
-        for (int i = 0; i < 3; i++)
-        {
-            stressController.handle(Event{ Source::kButtonPush, input::key::kShift, 0 });
-            stressController.handle(Event{ Source::kButtonPush, input::key::kRight, 0 });
-            stressController.handle(Event{ Source::kButtonRelease, input::key::kShift, 0 });
-        }
-        uint32_t overflowsBefore = displayList::overflows;
-        drawPatcher(stressController, canvas);
-        uint32_t words;
-        display.composedFrame(words);
-        std::printf("worst-case frame: %u of 2047 words, overflows %u\n", words,
-                    displayList::overflows - overflowsBefore);
-        CHECK(displayList::overflows == overflowsBefore);
-        std::string path = std::string(dir) + "/11_stress.png";
-        raster->writePng(path.c_str());
+        int made = 0;
+        for (auto& o : outs)
+            for (auto& i : ins)
+            {
+                if (made >= 128) break;
+                Edit e;
+                e.kind = EditKind::kConnect;
+                e.connection.srcModule = o.first; e.connection.srcPort = o.second;
+                e.connection.dstModule = i.first; e.connection.dstPort = i.second;
+                e.connection.strength = 1.0f;
+                if (stress.apply(e) == EditResult::kOk) ++made;
+            }
+        std::printf("stress: %u modules, %u connections\n", stress.moduleCount(), stress.connectionCount());
+        ss.padPressed(pad(7, 1));
+        render(dir, "12_worst_case_48_cells");
         CHECK(stress.checkInvariants());
     }
 
-    std::printf("rasteriser: executed %u, unsupported %u (mask %08x); dropped commands %u\n",
-                raster->executed, raster->unsupported, raster->unsupportedMask,
-                displayList::droppedCommands);
+    std::printf("rasteriser: executed %u, unsupported %u; dropped commands %u\n", raster->executed,
+                raster->unsupported, displayList::droppedCommands);
     CHECK(displayList::droppedCommands == 0);
     std::printf(failures == 0 ? "patcher harness: all checks passed\n" : "patcher harness: %d failures\n", failures);
     return failures == 0 ? 0 : 1;

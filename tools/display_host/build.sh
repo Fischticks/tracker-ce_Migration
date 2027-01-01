@@ -21,7 +21,7 @@ SRCS="$(ls "$OUT"/ov/NewDisplay/*.cpp) $CORE/libs/FT812/FT812.cpp $CORE/libs/FT8
 MODULAR="$CORE/modular"
 CXXFLAGS="$CXXFLAGS -DMODULAR_INSTRUMENT"
 INC="$INC -I$MODULAR -I$MODULAR/model -I$MODULAR/ui"
-MSRCS="$MODULAR/model/PatchModel.cpp $MODULAR/model/ModuleRegistry.cpp $MODULAR/ui/PatcherController.cpp $MODULAR/ui/PatcherView.cpp $MODULAR/ui/FirmwareCanvas.cpp"
+MSRCS="$MODULAR/model/PatchModel.cpp $MODULAR/model/ModuleRegistry.cpp $MODULAR/ui/PatcherSession.cpp $MODULAR/ui/PatcherGridView.cpp $MODULAR/ui/PatcherGridControl.cpp $MODULAR/ui/ControlCanvas.cpp"
 for s in $SRCS $MSRCS $HERE/Rasterizer.cpp; do
     o="$OUT/obj/$(basename "$s" .cpp).o"
     g++ $CXXFLAGS $INC -c "$s" -o "$o" &

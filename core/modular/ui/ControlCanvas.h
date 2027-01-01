@@ -1,17 +1,16 @@
-#ifndef MODULAR_UI_FIRMWARECANVAS_H_
-#define MODULAR_UI_FIRMWARECANVAS_H_
+#ifndef MODULAR_UI_CONTROLCANVAS_H_
+#define MODULAR_UI_CONTROLCANVAS_H_
 
-// Canvas implemented on the firmware's existing display stack: a frame is drawn with the display
-// stack's own API_* calls between cDisplay::beginScreen() and showScreen() (the same route the
-// test screens use) and is displayed before end() returns. The same class runs unchanged in the
-// host display harness, where the display driver is a recording one.
+// Canvas on the display stack's control framework: draws into the display list of the control
+// currently being built (cDisplayControl::update). Saves and restores the graphics context so the
+// control cannot disturb the controls drawn after it.
 #ifdef MODULAR_INSTRUMENT
 
 #include "Canvas.h"
 
 namespace modular::ui
 {
-class FirmwareCanvas : public Canvas
+class ControlCanvas : public Canvas
 {
   public:
     void begin() override;
@@ -24,6 +23,7 @@ class FirmwareCanvas : public Canvas
     void usePrimitive(uint8_t primitive);
     void useColor(uint32_t rgb);
     void setLineWidth(int units);
+
     uint8_t primitive_ = 0;
     int lineWidth_ = -1;
     uint32_t color_ = 0xFFFFFFFFu;
@@ -31,4 +31,4 @@ class FirmwareCanvas : public Canvas
 } // namespace modular::ui
 
 #endif // MODULAR_INSTRUMENT
-#endif /* MODULAR_UI_FIRMWARECANVAS_H_ */
+#endif /* MODULAR_UI_CONTROLCANVAS_H_ */

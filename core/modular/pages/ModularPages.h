@@ -6,11 +6,12 @@
 // In a MODULAR_INSTRUMENT build the Tracker application (TrackerImpl / Interface) runs unchanged,
 // including the Config editor (firmware update, USB options, USB disk mode). Every page except
 // Config is replaced in Interface::modules[] by a page from this file:
-//   - the Params page slot hosts the Patcher page;
+//   - the Params page slot hosts the Patcher page (PatcherPage.h);
 //   - all other Tracker pages are placeholders.
 #ifdef MODULAR_INSTRUMENT
 
 #include "core/modulesBase.h"
+#include "PatcherPage.h"
 
 namespace modular::model
 {
@@ -57,22 +58,12 @@ class PlaceholderPage : public PageBase
     const char* headline() override { return "Not available in Modular Instrument"; }
 };
 
-// Params-page slot. Stage 2: shows that the patch model is wired in; the pad-driven patcher
-// replaces this in Stage 3.
-class PatcherPage : public PageBase
-{
-  public:
-    PatcherPage() : PageBase("Patcher") {}
-    void update() override;
-
-  protected:
-    const char* headline() override { return "Patcher - redesign in progress"; }
-    const char* detailText() override;
-};
+// The page-switch buttons every page registers; `self` is the page that is on screen.
+void registerPageSwitchButtons(ModuleBase* self);
+void unregisterPageSwitchOwner(ModuleBase* self);
 
 extern PlaceholderPage file, sampleLoad, pattern, samplePlay, song, sampleEdit, sampleRec,
   performance, info, browser, master, fileManager;
-extern PatcherPage patcher;
 
 } // namespace modular::pages
 

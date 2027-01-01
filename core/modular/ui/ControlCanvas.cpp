@@ -1,4 +1,4 @@
-#include "FirmwareCanvas.h"
+#include "ControlCanvas.h"
 
 #ifdef MODULAR_INSTRUMENT
 
@@ -7,24 +7,21 @@
 
 namespace modular::ui
 {
-void FirmwareCanvas::begin()
+void ControlCanvas::begin()
 {
-    display.beginScreen();
+    API_SAVE_CONTEXT();
     primitive_ = 0;
     lineWidth_ = -1;
     color_ = 0xFFFFFFFFu;
-    API_VERTEX_FORMAT(0); // whole-pixel vertex coordinates
-    API_CLEAR_COLOR(0x000000);
-    API_CLEAR(1, 1, 1);
 }
 
-void FirmwareCanvas::end()
+void ControlCanvas::end()
 {
     usePrimitive(0);
-    display.showScreen();
+    API_RESTORE_CONTEXT();
 }
 
-void FirmwareCanvas::usePrimitive(uint8_t primitive)
+void ControlCanvas::usePrimitive(uint8_t primitive)
 {
     if (primitive == primitive_)
         return;
@@ -35,7 +32,7 @@ void FirmwareCanvas::usePrimitive(uint8_t primitive)
     primitive_ = primitive;
 }
 
-void FirmwareCanvas::useColor(uint32_t rgb)
+void ControlCanvas::useColor(uint32_t rgb)
 {
     if (rgb != color_)
     {
@@ -44,7 +41,7 @@ void FirmwareCanvas::useColor(uint32_t rgb)
     }
 }
 
-void FirmwareCanvas::setLineWidth(int units)
+void ControlCanvas::setLineWidth(int units)
 {
     if (lineWidth_ != units)
     {
@@ -55,7 +52,7 @@ void FirmwareCanvas::setLineWidth(int units)
     }
 }
 
-void FirmwareCanvas::fillRect(int x0, int y0, int x1, int y1, uint32_t rgb)
+void ControlCanvas::fillRect(int x0, int y0, int x1, int y1, uint32_t rgb)
 {
     if (x1 <= x0 || y1 <= y0)
         return;
@@ -68,7 +65,7 @@ void FirmwareCanvas::fillRect(int x0, int y0, int x1, int y1, uint32_t rgb)
     API_VERTEX2F(x1 - 1, y1 - 1);
 }
 
-void FirmwareCanvas::line(int x0, int y0, int x1, int y1, int widthPx, uint32_t rgb)
+void ControlCanvas::line(int x0, int y0, int x1, int y1, int widthPx, uint32_t rgb)
 {
     useColor(rgb);
     setLineWidth(widthPx * 8); // the register holds the half-width in 1/16 px
@@ -77,7 +74,7 @@ void FirmwareCanvas::line(int x0, int y0, int x1, int y1, int widthPx, uint32_t 
     API_VERTEX2F(x1, y1);
 }
 
-void FirmwareCanvas::text(int x, int y, uint8_t font, uint16_t options, const char* s, uint32_t rgb)
+void ControlCanvas::text(int x, int y, uint8_t font, uint16_t options, const char* s, uint32_t rgb)
 {
     usePrimitive(0);
     useColor(rgb);

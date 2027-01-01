@@ -1,0 +1,243 @@
+#include "PatcherPage.h"
+
+#ifdef MODULAR_INSTRUMENT
+
+#include "../ui/PatcherGridControl.h"
+#include "ModularPages.h"
+#include "core/interface.h"
+#include "core/songTimer.h"
+#include "mtConfig.h"
+#include "mtPadsBacklight.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace modular::pages
+{
+
+PatcherPage patcher;
+
+PatcherPage::PatcherPage()
+  : session(patch())
+{
+}
+
+// ---------------------------------------------------------------------------- input handlers
+
+static void functPads(uint8_t pad, uint8_t state, int16_t velo)
+{
+    (void)velo;
+    if (state == 1) // press
+    {
+        patcher.onPad(pad);
+    }
+}
+
+static void functSoftKey(uint8_t button)
+{
+    patcher.onSoftKey(static_cast<uint8_t>(button - interfaceButton0));
+}
+
+static void functUp(uint8_t) { patcher.onArrow(ui::Arrow::kUp); }
+static void functDown(uint8_t) { patcher.onArrow(ui::Arrow::kDown); }
+static void functLeft(uint8_t) { patcher.onArrow(ui::Arrow::kLeft); }
+static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
+static void functEncoder(int16_t value) { patcher.onEncoder(value); }
+
+void PatcherPage::onPad(uint8_t pad) { session.padPressed(pad); }
+void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
+void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
+void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
+
+// ------------------------------------------------------------------------------------ module
+
+void PatcherPage::start(uint32_t options)
+{
+    (void)options;
+    moduleRefresh = 1;
+    songTimer.hide();
+
+    titleBar->show(true);
+    titleBar->setTitle("Patcher");
+    titleBar->showRightLabel(true);
+
+    registerPageSwitchButtons(this);
+    for (uint8_t i = 0; i < 8; ++i)
+    {
+        ip->setButtonObj(static_cast<uint8_t>(interfaceButton0 + i), buttonPress, functSoftKey);
+    }
+    ip->setButtonObj(interfaceButtonUp, buttonPress, functUp);
+    ip->setButtonObj(interfaceButtonDown, buttonPress, functDown);
+    ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
+    ip->setButtonObj(interfaceButtonRight, buttonPress, functRight);
+    ip->setPotObj(interfacePot0, functEncoder);
+    ip->setPadsGlobal(functPads);
+
+    shownRevision = 0; // force the first refresh
+    refresh();
+}
+
+void PatcherPage::stop()
+{
+    moduleRefresh = 0;
+    unregisterPageSwitchOwner(this);
+    padsBacklight.clearGlobalPads(1, 1, 1);
+}
+
+void PatcherPage::update()
+{
+    if (session.revision() != shownRevision)
+    {
+        refresh();
+    }
+}
+
+void PatcherPage::initDisplayControls()
+{
+    strControlProperties prop{};
+
+    // Tracker's bottom strip with the eight soft-key labels.
+    prop.value = 255;
+    prop.style = controlStyleNoTransparency | controlStyleShow;
+    prop.x = 0;
+    prop.w = 800;
+    prop.y = 425;
+    prop.h = 54;
+    bgLabel = display.createControl<cBgLabel>(&prop);
+
+    strControlProperties labelProp{};
+    labelProp.colors = display.getTheme().activeLabelsColors;
+    labelProp.w = 800 / 8 - 6;
+    labelProp.y = 424;
+    labelProp.h = 55;
+    for (uint8_t i = 0; i < 8; ++i)
+    {
+        labelProp.x = (800 / 8) * i + (800 / 16);
+        labelProp.text = "";
+        labelProp.style = controlStyleShow | controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
+        softLabel[i] = display.createControl<cLabel>(&labelProp);
+        labelShown[i] = nullptr;
+    }
+
+    strControlProperties gridProp{};
+    gridProp.style = controlStyleShow;
+    gridProp.data = &session;
+    grid = display.createControl<cPatcherGrid>(&gridProp);
+
+    list.valueEditActive = 0;
+    list.start = -1;
+    list.length = 0;
+    list.linesCount = kVisibleRows;
+    for (uint8_t i = 0; i < kMaxRows; ++i)
+    {
+        paramPtr[i] = paramBuf[i];
+        valuePtr[i] = valueBuf[i];
+    }
+    list.params = paramPtr;
+    list.values = valuePtr;
+
+    strControlProperties listProp{};
+    listProp.style = controlStyleShow | controlStyleBackground | controlStyleFont1 |
+                     (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+    listProp.x = 16;
+    listProp.y = 226;
+    listProp.w = 480;
+    listProp.h = 6 * 27 + 8;
+    listProp.data = &list;
+    pane = display.createControl<cParamValueList>(&listProp);
+
+    strControlProperties titleProp{};
+    titleProp.colors = display.getTheme().activeLabelsColors;
+    titleProp.w = 270;
+    titleProp.h = 24;
+    titleProp.style = controlStyleShow | controlStyleFont3;
+    titleProp.x = 516;
+    titleProp.y = 240;
+    titleProp.text = "";
+    paneTitle = display.createControl<cLabel>(&titleProp);
+
+    strControlProperties textProp{};
+    textProp.style = controlStyleShow | controlStyleFont5;
+    textProp.colors = display.getTheme().configItemEditorTextLabelColors;
+    textProp.value = 3;
+    textProp.x = 516;
+    textProp.y = 262;
+    textProp.w = 270;
+    textProp.h = 150;
+    statusBox = display.createControl<cTextBox>(&textProp);
+}
+
+void PatcherPage::destroyDisplayControls()
+{
+    // Controls are destroyed in bulk by Interface::deactivateModule.
+    bgLabel = grid = pane = paneTitle = statusBox = -1;
+    for (hControl& h : softLabel)
+    {
+        h = -1;
+    }
+}
+
+void PatcherPage::refresh()
+{
+    shownRevision = session.revision();
+
+    // Parameter / chooser list.
+    uint8_t rows = session.paneRowCount();
+    if (rows > kMaxRows)
+    {
+        rows = kMaxRows;
+    }
+    for (uint8_t r = 0; r < rows; ++r)
+    {
+        session.paneRow(r, paramBuf[r], sizeof(paramBuf[r]), valueBuf[r], sizeof(valueBuf[r]));
+    }
+    int8_t cursor = session.paneCursor();
+    list.length = rows;
+    list.start = (rows == 0 || cursor < 0) ? -1 : (cursor >= rows ? rows - 1 : cursor);
+    display.setControlData(pane, &list);
+    display.refreshControl(pane);
+
+    display.refreshControl(grid);
+
+    display.setControlText(paneTitle, session.paneTitle());
+    display.refreshControl(paneTitle);
+    display.setControlText(statusBox, session.statusLine());
+    display.refreshControl(statusBox);
+
+    for (uint8_t i = 0; i < 8; ++i)
+    {
+        const char* text = session.softKeyLabel(i);
+        if (text != labelShown[i])
+        {
+            labelShown[i] = text;
+            display.setControlText(softLabel[i], text);
+            display.refreshControl(softLabel[i]);
+        }
+    }
+
+    snprintf(pageText, sizeof(pageText), "Page %u/%u", static_cast<unsigned>(session.page() + 1),
+             static_cast<unsigned>(model::kMaxPages));
+    titleBar->setRightLabel(pageText);
+
+    applyPadLeds();
+}
+
+// D-020: blocks slightly brighter than empty pads, the selected module's blocks brighter, the
+// focused block brightest. No blinking.
+void PatcherPage::applyPadLeds()
+{
+    for (uint8_t pad = 0; pad < ui::kPadCount; ++pad)
+    {
+        switch (session.padLevel(pad))
+        {
+            case 0: padsBacklight.setBackLayer(0, 0, pad); break;
+            case 1: padsBacklight.setBackLayer(1, mtConfig.values.padsLightBackDim, pad); break;
+            case 2: padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, pad); break;
+            default: padsBacklight.setBackLayer(1, mtConfig.values.padsLightFront, pad); break;
+        }
+    }
+}
+
+} // namespace modular::pages
+
+#endif // MODULAR_INSTRUMENT

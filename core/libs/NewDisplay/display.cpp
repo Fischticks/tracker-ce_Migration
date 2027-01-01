@@ -1436,6 +1436,7 @@ void cDisplay::controlIdToString(uint8_t id, char* string)
         case controlIdSpectrum: strcpy(string, "waveform"); break;
         case controlIdStartScreen: strcpy(string, "startScreen"); break;
         case controlIdTemplate: strcpy(string, "template"); break;
+        case controlIdPatcherGrid: strcpy(string, "patcherGrid"); break;
         case controlIdTextBox: strcpy(string, "textBox"); break;
         case controlIdTextPopup: strcpy(string, "textPopup"); break;
         case controlIdTracker: strcpy(string, "tracker"); break;

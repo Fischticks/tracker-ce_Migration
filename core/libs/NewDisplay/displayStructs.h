@@ -152,6 +152,7 @@ typedef enum enControlId
     controlIdImgGrid,
     controlIdSimpleBox,
     controlIdNotesKeyboardLabel,
+    controlIdPatcherGrid, // modular patcher block grid (core/modular/ui)
 
     /*
      *

@@ -12,7 +12,7 @@ namespace modular::pages
 {
 
 static model::PatchModel patchInstance;
-static PageBase* activePage = nullptr;
+static ModuleBase* activePage = nullptr;
 
 model::PatchModel& patch()
 {
@@ -29,17 +29,9 @@ static void functSwitchModule(uint8_t button)
     }
 }
 
-void PageBase::start(uint32_t options)
+void registerPageSwitchButtons(ModuleBase* self)
 {
-    (void)options;
-    activePage = this;
-    moduleRefresh = 1;
-    songTimer.hide();
-
-    titleBar->show();
-    titleBar->showRightLabel(false);
-    titleBar->setTitle(title);
-
+    activePage = self;
     static const uint8_t pageButtons[] = {
         interfaceButtonPerformance, interfaceButtonParams,  interfaceButtonFile,
         interfaceButtonConfig,      interfaceButtonMaster,  interfaceButtonSamplePlay,
@@ -48,18 +40,36 @@ void PageBase::start(uint32_t options)
     };
     for (uint8_t button : pageButtons)
     {
-        ip->setButtonObj(button, buttonPress, functSwitchModule);
+        ModuleBase::ip->setButtonObj(button, buttonPress, functSwitchModule);
     }
+}
+
+void unregisterPageSwitchOwner(ModuleBase* self)
+{
+    if (activePage == self)
+    {
+        activePage = nullptr;
+    }
+}
+
+void PageBase::start(uint32_t options)
+{
+    (void)options;
+    moduleRefresh = 1;
+    songTimer.hide();
+
+    titleBar->show();
+    titleBar->showRightLabel(false);
+    titleBar->setTitle(title);
+
+    registerPageSwitchButtons(this);
     refreshText();
 }
 
 void PageBase::stop()
 {
     moduleRefresh = 0;
-    if (activePage == this)
-    {
-        activePage = nullptr;
-    }
+    unregisterPageSwitchOwner(this);
 }
 
 void PageBase::initDisplayControls()
@@ -99,24 +109,10 @@ void PageBase::refreshText()
     }
 }
 
-const char* PatcherPage::detailText()
-{
-    const model::PatchModel& model = patch();
-    snprintf(detailBuffer, sizeof(detailBuffer), "%u modules, %u connections",
-             (unsigned)model.moduleCount(), (unsigned)model.connectionCount());
-    return detailBuffer;
-}
-
-void PatcherPage::update()
-{
-    // Nothing changes yet; Stage 3 redraws the patch here.
-}
-
 PlaceholderPage file("File"), sampleLoad("Sample Load"), pattern("Pattern"),
   samplePlay("Sample Play"), song("Song"), sampleEdit("Sample Edit"), sampleRec("Sample Rec"),
   performance("Performance"), info("Info"), browser("File Browser"), master("Master"),
   fileManager("File Manager");
-PatcherPage patcher;
 
 } // namespace modular::pages
 
