@@ -34,6 +34,22 @@ int decimalsFor(float step)
     return step >= 1.0f ? 0 : (step >= 0.1f ? 1 : 2);
 }
 
+// Decimals to show for a value: the step's own, plus as many more (up to 3) as fine edits need.
+int decimalsForValue(float step, float v)
+{
+    int d = decimalsFor(step);
+    while (d < 3)
+    {
+        const float scale = std::pow(10.0f, static_cast<float>(d));
+        if (std::fabs(v * scale - std::round(v * scale)) < 0.02f)
+        {
+            break;
+        }
+        ++d;
+    }
+    return d;
+}
+
 } // namespace
 
 PatcherSession::PatcherSession(PatchModel& patch)
@@ -153,7 +169,7 @@ bool PatcherSession::blockValueText(const BlockInfo& block, char* out, size_t si
     }
     else
     {
-        snprintf(out, size, "%.*f%s", decimalsFor(vd->step), static_cast<double>(v), vd->unit);
+        snprintf(out, size, "%.*f%s", decimalsForValue(vd->step, v), static_cast<double>(v), vd->unit);
     }
     return true;
 }
@@ -748,10 +764,18 @@ bool PatcherSession::encoder(int delta)
     float next;
     if (vd->law == ValueLaw::kExp && vd->kind == ValueKind::kParameter)
     {
-        // 1/200 of the range per detent, rounded to three significant digits.
-        next = normToValue(*vd, valueToNorm(*vd, v) + static_cast<float>(delta) * 0.005f);
-        const float mag = std::pow(10.0f, std::floor(std::log10(next)) - 2.0f);
+        // 1/200 of the range per detent (1/2000 while the fine key is held), rounded to three
+        // (four) significant digits.
+        next = normToValue(*vd, valueToNorm(*vd, v) + static_cast<float>(delta) * (fine_ ? 0.0005f : 0.005f));
+        const float mag = std::pow(10.0f, std::floor(std::log10(next)) - (fine_ ? 3.0f : 2.0f));
         next = std::round(next / mag) * mag;
+    }
+    else if (fine_ && vd->kind == ValueKind::kParameter && (vd->maxValue - vd->minValue) >= 50.0f * vd->step)
+    {
+        // A large linear range: a tenth of the step while the fine key is held.
+        const float fineStep = vd->step * 0.1f;
+        next = v + static_cast<float>(delta) * fineStep;
+        next = vd->minValue + std::round((next - vd->minValue) / fineStep) * fineStep;
     }
     else
     {

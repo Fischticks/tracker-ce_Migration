@@ -46,6 +46,9 @@ struct ValueDescriptor
     ValueLaw law = ValueLaw::kLinear;
     // Options only: the name shown in the parameter list (parameters use their block's label).
     const char* name = nullptr;
+    // Exponential parameters only: octaves moved per 1.0 of CV (0 = the CV sweeps the whole range).
+    // 10 gives the 1 V/oct convention over a 10 V range (0.1 CV per octave, 12 semitones = 0.1).
+    float cvOctaves = 0.0f;
 };
 
 // A module is a row of independently selectable blocks (D-020). Each block is one function or

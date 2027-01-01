@@ -97,9 +97,11 @@ int main()
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
             { kInv, "CV Inv", 1, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
             { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 },
-            { 0x1F, "Trk Clk", 0, 4 }, { 0x20, "Audio In", 0, 2 }, { 0x21, "Delay", 4, 1 },
+            { 0x1F, "Trk Clk", 0, 4 }, { 0x20, "Audio In", 0, 2 }, { 0x21, "Delay", 5, 1 },
             { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
-            { 0x25, "Multiply", 8, 1 }, { 0x26, "Compress", 7, 2 } };
+            { 0x25, "Multiply", 8, 1 }, { 0x26, "Compress", 7, 2 },
+            { 0x27, "Quantize", 3, 1 }, { 0x28, "Compare", 2, 1 }, { 0x29, "Flip Flop", 1, 1 },
+            { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -538,6 +540,132 @@ int main()
         }
     }
 
+
+    // ---- Round 2 stage 8: pitch CV, delay pitch mode, MIDI-pulse locked Tracker Clock, new CV modules
+    {
+        auto freqOf = [](const std::vector<float>& v, size_t from) {
+            int n = 0; for (size_t i = from + 1; i < v.size(); ++i) n += (v[i - 1] < 0 && v[i] >= 0);
+            return n * kSr / (float)(v.size() - from); };
+        // Osc frequency CV is 1 V/oct: 0.1 CV = one octave
+        {
+            float f[3];
+            const float cvs[3] = { 0.0f, 10.0f, 20.0f };      // Value percent: 0 %, 10 %, 20 % = 0, +1, +2 octaves
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), o = add(m, kOsc, 0, 0), out = add(m, kOut, 6, 3);
+                set(m, o, 1, 200.0f); set(m, o, 3, 0.0f);       // sine-ish/first wave
+                CHECK(conn(m, v, 20, o, 101, 1.0f)); set(m, v, 1, cvs[k]);
+                conn(m, o, 20, out, 10); r.eng.sync(m);
+                auto y = r.run(400); f[k] = freqOf(y, 2000);
+            }
+            std::printf("osc vOct: %.1f %.1f %.1f Hz\n", f[0], f[1], f[2]);
+            CHECK(std::fabs(f[1] / f[0] - 2.0f) < 0.05f && std::fabs(f[2] / f[0] - 4.0f) < 0.1f);
+        }
+        // Delay pitch mode: the delay is 1/f, and 0.1 of CV moves it an octave
+        {
+            int at[2] = { 0, 0 };
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), d = add(m, 0x21, 3, 0), out = add(m, kOut, 6, 3), v = add(m, kValue, 0, 1);
+                conn(m, in, 20, d, 10); conn(m, d, 20, out, 10);
+                set(m, d, 5, 1.0f); set(m, d, 6, 200.0f);       // pitch mode, 200 Hz -> 5 ms
+                if (k) { CHECK(conn(m, v, 20, d, 102, 1.0f)); set(m, v, 1, 10.0f); }   // +1 octave -> 2.5 ms
+                r.feed = [](float* l, float* rr, int, long p) {
+                    for (int i = 0; i < kBlockSamples; ++i) { l[i] = (p + i == 1000) ? 0.8f : 0.0f; rr[i] = l[i]; } };
+                r.eng.sync(m);
+                auto y = r.run(20); float best = 0;
+                for (size_t i = 0; i < y.size(); ++i) if (std::fabs(y[i]) > best) { best = std::fabs(y[i]); at[k] = (int)i - 1000; }
+            }
+            std::printf("delay pitch: %d and %d samples (expected %.0f and %.0f)\n", at[0], at[1], kSr / 200.0f, kSr / 400.0f);
+            CHECK(std::abs(at[0] - (int)(kSr / 200.0f)) <= 4 && std::abs(at[1] - (int)(kSr / 400.0f)) <= 4);
+        }
+        // Tracker Clock locks to MIDI pulses: pulses at 24 per quarter at 150 BPM although the tempo says 90
+        {
+            PatchModel m; Rig r; ModuleId t = add(m, 0x1F, 0, 0), out = add(m, kOut, 6, 0);
+            conn(m, t, 20, out, 10); r.eng.sync(m);
+            const float blocksPerPulse = kSr * 60.0f / (150.0f * 24.0f) / kBlockSamples; // 2.45 blocks
+            uint32_t pulses = 0; float acc = 0; std::vector<float> v;
+            r.eng.setTransport(90.0f, true, pulses, 1);
+            for (int b = 0; b < 1200; ++b)
+            {
+                acc += 1.0f; while (acc >= blocksPerPulse) { acc -= blocksPerPulse; ++pulses; }
+                r.eng.setTransport(90.0f, true, pulses, 1);
+                auto y = r.run(1); v.insert(v.end(), y.begin(), y.end());
+            }
+            const float seconds = v.size() / kSr;
+            int e = 0; for (size_t i = 1; i < v.size(); ++i) e += (v[i - 1] <= 0.05f && v[i] > 0.05f);
+            std::printf("trk clk locked: %d quarter edges in %.2f s (150 BPM = %.1f)\n", e, seconds, seconds * 150.0f / 60.0f);
+            CHECK(std::abs(e - (int)(seconds * 150.0f / 60.0f)) <= 1);
+            // pulses stop: falls back to the tempo (90 BPM) after half a second
+            int e2 = 0; std::vector<float> w;
+            for (int b = 0; b < 1200; ++b) { r.eng.setTransport(90.0f, true, pulses, 1); auto y = r.run(1); w.insert(w.end(), y.begin(), y.end()); }
+            for (size_t i = 20000; i < w.size(); ++i) e2 += (w[i - 1] <= 0.05f && w[i] > 0.05f);
+            float sec2 = (w.size() - 20000) / kSr;
+            CHECK(std::abs(e2 - (int)(sec2 * 90.0f / 60.0f)) <= 1);
+        }
+        // Quantizer: C major, A minor, chromatic; CV 0.1 = an octave
+        {
+            auto quant = [&](float cv, int key, int scale) {
+                PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), q = add(m, 0x27, 0, 0), out = add(m, kOut, 6, 3);
+                conn(m, v, 20, q, 10); conn(m, q, 20, out, 10);
+                set(m, q, 1, (float)key); set(m, q, 2, (float)scale); set(m, v, 1, cv);
+                r.eng.sync(m); auto y = r.run(4); return y.back() * 10.0f * 120.0f;   // in semitones (output calibration 0.1)
+            };
+            // CV is a percent on the Value module: 100 % = 1.0 = 120 semitones
+            // C major: semitone 1 -> 0 or 2; 3 -> 2 or 4; 6 -> 5 or 7 ; chromatic passes whole semitones
+            const float semi2 = quant(100.0f * 1.0f / 120.0f, 3, 0);   // exactly 1 semitone, chromatic
+            CHECK(std::fabs(semi2 - 1.0f) < 0.05f);
+            const float inMajor = quant(100.0f * 1.0f / 120.0f, 3, 1); // C# in C major: to C or D
+            CHECK(std::fabs(inMajor - 0.0f) < 0.05f || std::fabs(inMajor - 2.0f) < 0.05f);
+            const float eb = quant(100.0f * 3.0f / 120.0f, 3, 1);      // Eb in C major: to D or E
+            CHECK(std::fabs(eb - 2.0f) < 0.05f || std::fabs(eb - 4.0f) < 0.05f);
+            const float eb2 = quant(100.0f * 3.0f / 120.0f, 3, 2);     // Eb is in C natural minor
+            CHECK(std::fabs(eb2 - 3.0f) < 0.05f);
+            const float aMin = quant(100.0f * 1.0f / 120.0f, 0, 2);    // A minor = the C major notes: C# -> C or D
+            CHECK(std::fabs(aMin - 0.0f) < 0.05f || std::fabs(aMin - 2.0f) < 0.05f);
+            const float gs = quant(100.0f * 11.0f / 120.0f, 0, 2);     // G# is not in A natural minor: to G or A
+            CHECK(std::fabs(gs - 10.0f) < 0.05f || std::fabs(gs - 9.0f) < 0.05f || std::fabs(gs - 11.0f) < 0.05f);
+            const float ghm = quant(100.0f * 11.0f / 120.0f, 0, 3);    // ... but it is in A harmonic minor
+            CHECK(std::fabs(ghm - 11.0f) < 0.05f);
+        }
+        // Comparator, flip flop, rectify, CV filter
+        {
+            PatchModel m; Rig r; ModuleId a = add(m, kOsc, 0, 0), c = add(m, 0x28, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, a, 1, 100.0f); set(m, a, 3, 0.0f);
+            conn(m, a, 20, c, 10); conn(m, c, 20, out, 10); r.eng.sync(m);
+            auto y = r.run(100); float mn = 1, mx = -1; for (float x : y) { mn = std::fmin(mn, x); mx = std::fmax(mx, x); }
+            CHECK(mx > 0.09f && mn > -0.001f);                   // 0 / 1 signal at -20 dB
+            set(m, c, 1, 1.0f); r.eng.sync(m); y = r.run(100); mn = 1; for (float x : y) mn = std::fmin(mn, x);
+            CHECK(mn < -0.09f);                                   // -1 .. 1
+        }
+        {
+            PatchModel m; Rig r; ModuleId clk = add(m, kClock, 0, 0), f = add(m, 0x29, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, clk, 1, 240.0f); conn(m, clk, 20, f, 10); conn(m, f, 20, out, 10); r.eng.sync(m);
+            auto y = r.run(1400);
+            int ce = 0; for (size_t i = 1; i < y.size(); ++i) ce += (y[i - 1] <= 0.05f && y[i] > 0.05f);
+            PatchModel m2; Rig r2; ModuleId clk2 = add(m2, kClock, 0, 0), out2 = add(m2, kOut, 6, 3);
+            set(m2, clk2, 1, 240.0f); conn(m2, clk2, 20, out2, 10); r2.eng.sync(m2);
+            auto y2 = r2.run(1400); int ce2 = 0; for (size_t i = 1; i < y2.size(); ++i) ce2 += (y2[i - 1] <= 0.05f && y2[i] > 0.05f);
+            std::printf("flip flop: %d edges vs clock %d\n", ce, ce2);
+            CHECK(ce > 0 && std::abs(ce * 2 - ce2) <= 2);        // half the rate
+        }
+        {
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), rc = add(m, 0x2A, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, o, 20, rc, 10); conn(m, rc, 20, out, 10); r.eng.sync(m);
+            auto y = r.run(60); float mn = 1; for (size_t i = 1280; i < y.size(); ++i) mn = std::fmin(mn, y[i]);
+            CHECK(mn > -1e-5f && peak(y, 1280) > 0.01f);
+            float lvl[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m2; Rig r2; ModuleId o2 = add(m2, kOsc, 0, 0), f2 = add(m2, 0x2B, 0, 1), out2 = add(m2, kOut, 6, 3);
+                set(m2, o2, 1, 2000.0f);
+                conn(m2, o2, 20, f2, 10); conn(m2, f2, 20, out2, 10); set(m2, f2, 1, k ? 0.05f : 0.001f); r2.eng.sync(m2);
+                lvl[k] = rms(r2.run(60), 1280);
+            }
+            CHECK(lvl[1] < 0.2f * lvl[0] && lvl[0] > 0.005f);
+        }
+    }
+
     // Randomised edit / render stress over the whole catalog: always finite and within +-1
     {
         PatchModel m; Rig r; std::srand(11);
@@ -546,7 +674,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 23, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 28, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];

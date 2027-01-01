@@ -33,6 +33,7 @@ class PatcherPage : public ModuleBase
     void onPad(uint8_t pad);
     void onPadRelease(uint8_t pad);
     void onSoftKey(uint8_t index);
+    void onFine(bool fine);
     void onSoftKeyRelease(uint8_t index);
     void onArrow(ui::Arrow direction);
     void onEncoder(int16_t delta);

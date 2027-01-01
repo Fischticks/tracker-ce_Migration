@@ -21,7 +21,7 @@ namespace modular::ui
 inline constexpr uint8_t kPadCount = 48;
 inline constexpr uint8_t kSoftKeyCount = 8;
 // Rows of the parameter list: blocks, then options, then the selected module's connections.
-inline constexpr uint8_t kMaxPaneRows = 24;
+inline constexpr uint8_t kMaxPaneRows = 32;
 
 enum class Arrow : uint8_t
 {
@@ -84,6 +84,9 @@ class PatcherSession
     int focusedConnection() const;
     bool holding() const { return heldPad_ != 0xFF; }
     bool pageSelecting() const { return pageSelect_; }
+    // The fine key (Shift) is held: knob steps become a tenth of their size on large ranges.
+    void setFine(bool fine) { fine_ = fine; }
+    bool fine() const { return fine_; }
     bool pageHasModules(uint8_t page) const;
     bool hasCursor() const { return cursorValid_; }
     uint8_t cursorColumn() const { return cursorColumn_; }
@@ -161,6 +164,7 @@ class PatcherSession
     bool cursorValid_ = false;
     uint8_t cursorColumn_ = 0;
     uint8_t cursorRow_ = 0;
+    bool fine_ = false;
     bool pageSelect_ = false; // the page button is held: pads pick the page
     uint8_t chooser_ = 0;
     bool moveValid_ = false; // a target pad has been chosen in Move mode

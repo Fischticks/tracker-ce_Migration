@@ -56,7 +56,12 @@ enum class NodeKind : uint8_t
     kPanner = 20,
     kSlew = 21,
     kMultiply = 22,
-    kCompressor = 23
+    kCompressor = 23,
+    kQuantizer = 24,
+    kComparator = 25,
+    kFlipFlop = 26,
+    kRectify = 27,
+    kCvFilter = 28
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
@@ -82,6 +87,7 @@ struct Param
     uint8_t exp;   // 1 = exponential law
     uint8_t cvInput; // index of the input that drives it, or kNoInput
     uint8_t pad[2];
+    float cvScale;   // normalised position moved per unit of CV (1 = the CV sweeps the whole range)
 };
 
 struct Node
@@ -151,6 +157,8 @@ struct Work
     float audioIn[2][kBlockSamples];
     volatile float extBpm;         // the Tracker's current tempo (its own BPM or measured MIDI clock)
     volatile uint8_t extRunning;   // the Tracker transport is playing
+    volatile uint32_t extPulses;   // MIDI clock pulses received so far (24 per quarter note)
+    volatile uint8_t extStartSerial; // changes whenever a MIDI Start / Continue arrives
     model::ModuleId delayOwner[kDelaySlots];
 };
 
@@ -167,7 +175,9 @@ class PatchEngine
     // Delay modules are silent.
     void begin(Work* work, float sampleRate, int16_t* delayPool = nullptr);
     // Firmware, before each render(): the Tracker's tempo and transport state, and the line input.
-    void setTransport(float bpm, bool running);
+    // `pulses` is the running count of MIDI clock pulses and `startSerial` changes on every MIDI
+    // Start / Continue; the Tracker Clock locks to them while pulses arrive.
+    void setTransport(float bpm, bool running, uint32_t pulses = 0, uint8_t startSerial = 0);
     float* audioInput(int channel) { return work_->audioIn[channel & 1]; }
     // UI thread: compile the patch and publish it. Cheap enough to call after every edit.
     void sync(const model::PatchModel& patch);
@@ -183,6 +193,17 @@ class PatchEngine
     Work* work_ = nullptr;
     float sampleRate_ = 44100.0f;
     int16_t* delayPool_ = nullptr;
+    // Tracker Clock timeline (24 ticks per quarter note), advanced once per block.
+    void advanceClock(uint32_t frames);
+    double tick_ = 0.0;          // tick position at the start of the block being rendered
+    double pulseTick_ = 0.0;     // tick of the most recent MIDI pulse
+    uint32_t lastPulses_ = 0, pulseBase_ = 0, idleBlocks_ = 0;
+    uint8_t lastSerial_ = 0;
+    bool clockInit_ = false, lastRunning_ = false, extActive_ = false;
+    float resetLeft_ = 0.0f;     // samples left of the reset pulse
+    double publishedTick_ = 0.0;  // the timeline as the nodes of this block see it
+    float publishedReset_ = 0.0f;
+    float tickRate_ = 0.0f;      // ticks per sample
 };
 
 } // namespace modular::audio

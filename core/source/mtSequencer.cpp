@@ -3855,6 +3855,9 @@ void Sequencer::handleMidiInSongPosition(uint16_t beats)
 
 void Sequencer::handleMidiInStart(bool continuePlay, bool songMode)
 {
+#ifdef MODULAR_INSTRUMENT
+    modularMidiStartSerial = static_cast<uint8_t>(modularMidiStartSerial + 1);
+#endif
     // Clock 0 (the first 0xF8 right after Start/Continue) immediately plays step uStep 1..8
     externalClockPulses = 0;
     externalClocksToPlay = 0;
@@ -3954,6 +3957,9 @@ void Sequencer::handleMidiInStop()
 
 void Sequencer::handleMidiInClock()
 {
+#ifdef MODULAR_INSTRUMENT
+    modularMidiPulses = modularMidiPulses + 1;
+#endif
     externalClockPulses++;
     timeWithoutClockPulse = 0;
 }

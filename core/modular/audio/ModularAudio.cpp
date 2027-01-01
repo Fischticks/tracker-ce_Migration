@@ -60,7 +60,8 @@ class ModularAudioStream : public AudioStream
                 release(blocks[ch]);
             }
         }
-        gEngine.setTransport(sequencer.getCurrentTempo(), sequencer.isPlay());
+        gEngine.setTransport(sequencer.getCurrentTempo(), sequencer.isPlay(), sequencer.modularMidiPulses,
+                             sequencer.modularMidiStartSerial);
 
         audio_block_t* left = allocate();
         audio_block_t* right = allocate();

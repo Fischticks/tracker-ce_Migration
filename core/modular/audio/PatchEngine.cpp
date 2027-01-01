@@ -21,7 +21,8 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypeValue = 0x18, kTypeInvert = 0x19, kTypeClock = 0x1A, kTypeSeq = 0x1B,
                    kTypeTrigger = 0x1C, kTypeSampleHold = 0x1D, kTypeRandom = 0x1E, kTypeTrkClk = 0x1F,
                    kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22, kTypePanner = 0x23,
-                   kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
+                   kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26,
+                   kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -35,7 +36,7 @@ float valueOf(const PatchModel& patch, ModuleId id, const ValueDescriptor& vd)
 // Engineering value of a parameter for the bias plus an optional CV sample.
 inline float paramValue(const Param& p, float cv)
 {
-    const float n = clampf(p.norm + cv, 0.0f, 1.0f);
+    const float n = clampf(p.norm + cv * p.cvScale, 0.0f, 1.0f);
     return p.exp ? p.lo * std::exp2(p.span * n) : p.lo + p.span * n;
 }
 inline float paramValueAt(const Param& p, const float* cv, uint32_t i)
@@ -117,6 +118,9 @@ struct Ctx
     int16_t* delay = nullptr;    // this module's delay slot
     float bpm = 120.0f;          // the Tracker's tempo
     bool running = false;        // the Tracker transport
+    double tick = 0.0;           // Tracker Clock position in ticks (24 per quarter), wrapped at 288
+    float tickRate = 0.0f;       // ticks per sample
+    float resetLeft = 0.0f;      // samples left of the transport-start pulse
     const float* cv(const Param& p) const { return p.cvInput == kNoInput ? nullptr : in[p.cvInput]; }
 };
 
@@ -602,25 +606,16 @@ void renderRandom(Ctx& c)
 // Tracker Clock (the ZOIA's MIDI Clock In layout). Follows the Tracker's tempo (its own BPM, or the
 // tempo it measures from incoming MIDI clock). Outputs: 0 quarter (beat x modifier, 50 % duty), 1 clock
 // (24 per beat), 2 reset (5 ms pulse when the transport starts), 3 run (high while playing). The clock
-// free-runs at the Tracker's tempo and restarts in phase when the transport starts; it is not locked
-// to individual MIDI clock pulses.
+// follows one timeline per block (PatchEngine::advanceClock): free-running at the Tracker's tempo, and
+// locked to the individual MIDI clock pulses (24 per quarter) while they arrive; it restarts from tick 0
+// when the transport starts.
 void renderTrackerClock(Ctx& c)
 {
     static const float kBeat[11] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 12.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 1.0f / 12.0f };
-    State& st = c.st; // phase: quarter, z1: clock, stage: was running, aux: reset pulse samples left
-    const float bpm = clampf(c.bpm, 20.0f, 400.0f);
     const float mult = kBeat[c.n.options[3] > 10 ? 10 : c.n.options[3]];
-    const float dtQuarter = bpm / 60.0f * mult / c.sr;
-    const float dtClock = bpm / 60.0f * 24.0f / c.sr;
-    if (c.running && st.stage == 0)
-    {
-        st.phase = 0.0f;
-        st.z1 = 0.0f;
-        st.aux = 0.005f * c.sr;
-    }
-    st.stage = c.running ? 1 : 0;
+    const float dtQuarter = c.tickRate * mult * (1.0f / 24.0f);
     const bool wantClock = (c.outMask & 2) != 0, wantReset = (c.outMask & 4) != 0, wantRun = (c.outMask & 8) != 0;
-    float p = st.phase, q = st.z1;
+    float p = static_cast<float>(std::fmod(c.tick * static_cast<double>(mult) * (1.0 / 24.0), 1.0));
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         c.out[0][i] = p < 0.5f ? 1.0f : 0.0f;
@@ -629,34 +624,26 @@ void renderTrackerClock(Ctx& c)
     }
     if (wantClock)
     {
+        float q = static_cast<float>(std::fmod(c.tick, 1.0));
         for (uint32_t i = 0; i < c.frames; ++i)
         {
             c.out[1][i] = q < 0.5f ? 1.0f : 0.0f;
-            q += dtClock;
+            q += c.tickRate;
             if (q >= 1.0f) q -= 1.0f;
         }
-    }
-    else
-    {
-        q += dtClock * static_cast<float>(c.frames);
-        q -= std::floor(q);
     }
     if (wantReset)
     {
         for (uint32_t i = 0; i < c.frames; ++i)
         {
-            c.out[2][i] = st.aux > 0.0f ? 1.0f : 0.0f;
-            st.aux -= 1.0f;
+            c.out[2][i] = static_cast<float>(i) < c.resetLeft ? 1.0f : 0.0f;
         }
     }
-    if (st.aux < 0.0f) st.aux = 0.0f;
     if (wantRun)
     {
         const float v = c.running ? 1.0f : 0.0f;
         for (uint32_t i = 0; i < c.frames; ++i) c.out[3][i] = v;
     }
-    st.phase = p;
-    st.z1 = q;
 }
 
 // Audio Input: the Tracker's line input (staged into Work::audioIn by the firmware).
@@ -686,13 +673,26 @@ void renderDelay(Ctx& c)
     State& st = c.st; // pos/filled: ring state; z1: current delay (samples); z2: previous tap level;
                       // held: tap interval (samples); aux: samples since the last tap; reserved: init
     const float* in = c.in[0];
-    const float* mod = c.in[2];
-    const float* tapIn = c.in[3];
+    const float* mod = c.in[3];
+    const float* tapIn = c.in[4];
     const bool tap = c.n.options[1] != 0;
+    const bool pitch = c.n.options[3] != 0; // Time Mode: delay = 1 / frequency, CV is 1 V/oct
     const bool interp = c.n.options[2] != 0;
     const float maxDelay = std::fmin(kDelayMaxMs[c.n.options[0] > 7 ? 7 : c.n.options[0]] * 0.001f * c.sr,
                                      static_cast<float>(kDelayLength - 4));
-    float target = tap ? st.held : paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.001f * c.sr;
+    float target;
+    if (tap)
+    {
+        target = st.held;
+    }
+    else if (pitch)
+    {
+        target = c.sr / clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 1.0f, 20000.0f);
+    }
+    else
+    {
+        target = paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.001f * c.sr;
+    }
     if (st.reserved == 0)
     {
         st.reserved = 1;
@@ -860,6 +860,105 @@ void renderSlew(Ctx& c)
     c.st.z1 = y;
 }
 
+
+// Quantizer: the CV is 0.1 per octave (12 semitones = 0.1). Key (A..G#) and Scale are parameters with
+// CV. The output is the nearest note that is in the scale.
+void renderQuantizer(Ctx& c)
+{
+    static const uint16_t kScaleMask[5] = {
+        0xFFF,                                                   // chromatic
+        (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11),  // major
+        (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 10),  // natural minor
+        (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 11),  // harmonic minor
+        (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11) }; // melodic minor (up)
+    const int key = static_cast<int>(clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0f, 11.0f) + 0.5f);
+    const int scale = static_cast<int>(clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.0f, 4.0f) + 0.5f);
+    const int root = (9 + key) % 12; // choices start at A
+    uint16_t mask = 0;
+    for (int d = 0; d < 12; ++d)
+    {
+        if (kScaleMask[scale] & (1 << d)) mask |= static_cast<uint16_t>(1 << ((d + root) % 12));
+    }
+    const float* in = c.in[0];
+    float last = 1e9f, lastOut = 0.0f;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float x = in != nullptr ? in[i] : 0.0f;
+        if (x != last)
+        {
+            const float semis = x * 120.0f;
+            const int n0 = static_cast<int>(std::floor(semis + 0.5f));
+            int best = n0;
+            for (int k = 0; k <= 6; ++k)
+            {
+                const int lo = n0 - k, hi = n0 + k;
+                const bool okLo = (mask >> (((lo % 12) + 12) % 12)) & 1;
+                const bool okHi = (mask >> (((hi % 12) + 12) % 12)) & 1;
+                if (okLo && okHi) { best = (semis - static_cast<float>(lo) <= static_cast<float>(hi) - semis) ? lo : hi; break; }
+                if (okLo) { best = lo; break; }
+                if (okHi) { best = hi; break; }
+            }
+            last = x;
+            lastOut = static_cast<float>(best) * (1.0f / 120.0f);
+        }
+        c.out[0][i] = lastOut;
+    }
+}
+
+// Comparator: high while In + is above In -.
+void renderComparator(Ctx& c)
+{
+    const float* a = c.in[0];
+    const float* b = c.in[1];
+    const float low = c.n.options[0] != 0 ? -1.0f : 0.0f;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        c.out[0][i] = (a != nullptr ? a[i] : 0.0f) > (b != nullptr ? b[i] : 0.0f) ? 1.0f : low;
+    }
+}
+
+// Flip Flop: toggles on every rising edge of the input. State: z1 previous input, z2 output.
+void renderFlipFlop(Ctx& c)
+{
+    const float* in = c.in[0];
+    float prev = c.st.z1, y = c.st.z2;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (in != nullptr && risingEdge(in[i], prev))
+        {
+            y = y > 0.5f ? 0.0f : 1.0f;
+        }
+        c.out[0][i] = y;
+    }
+    c.st.z1 = prev;
+    c.st.z2 = y;
+}
+
+void renderRectify(Ctx& c)
+{
+    const float* in = c.in[0];
+    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = in != nullptr ? std::fabs(in[i]) : 0.0f;
+}
+
+// CV Filter: one-pole low-pass, time constant in seconds (linked, or separate rise and fall).
+void renderCvFilter(Ctx& c)
+{
+    const bool separate = c.n.options[0] != 0;
+    const float* in = c.in[0];
+    const float tUp = clampf(paramValueAt(c.n.p[separate ? 1 : 0], c.cv(c.n.p[separate ? 1 : 0]), 0), 0.001f, 10.0f);
+    const float tDown = separate ? clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0), 0.001f, 10.0f) : tUp;
+    const float up = 1.0f - std::exp(-1.0f / (tUp * c.sr)), down = 1.0f - std::exp(-1.0f / (tDown * c.sr));
+    float y = c.st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float x = in != nullptr ? in[i] : 0.0f;
+        y += (x - y) * (x > y ? up : down);
+        c.out[0][i] = y;
+    }
+    if (!(std::fabs(y) > 1e-15f) || !(std::fabs(y) < 1e6f)) y = 0.0f;
+    c.st.z1 = y;
+}
+
 // Multiplier: the product of the connected inputs (0 when none is connected).
 void renderMultiply(Ctx& c)
 {
@@ -997,6 +1096,11 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeSlew: *kind = NodeKind::kSlew; return true;
         case kTypeMult: *kind = NodeKind::kMultiply; return true;
         case kTypeComp: *kind = NodeKind::kCompressor; return true;
+        case kTypeQuant: *kind = NodeKind::kQuantizer; return true;
+        case kTypeCmp: *kind = NodeKind::kComparator; return true;
+        case kTypeFlip: *kind = NodeKind::kFlipFlop; return true;
+        case kTypeRect: *kind = NodeKind::kRectify; return true;
+        case kTypeCvFilt: *kind = NodeKind::kCvFilter; return true;
         default: return false;
     }
 }
@@ -1014,13 +1118,71 @@ void PatchEngine::begin(Work* work, float sampleRate, int16_t* delayPool)
     work_->extBpm = 120.0f;
 }
 
-void PatchEngine::setTransport(float bpm, bool running)
+void PatchEngine::setTransport(float bpm, bool running, uint32_t pulses, uint8_t startSerial)
 {
     if (work_ != nullptr)
     {
         work_->extBpm = bpm;
         work_->extRunning = running ? 1 : 0;
+        work_->extPulses = pulses;
+        work_->extStartSerial = startSerial;
     }
+}
+
+// One clock timeline for every Tracker Clock module. It free-runs at the Tracker's tempo; when MIDI
+// clock pulses arrive it is pinned to the pulse count (tick = pulses since the last Start - 1, plus
+// half a block for the unknown arrival time inside the previous block) and never runs ahead of the
+// next pulse, so a module locks to the individual pulses with at most one block (2.9 ms) of jitter.
+// The position is published wrapped at 288 ticks, a whole number of periods of every beat modifier.
+void PatchEngine::advanceClock(uint32_t frames)
+{
+    const float bpm = clampf(work_->extBpm, 20.0f, 400.0f);
+    tickRate_ = bpm * (24.0f / 60.0f) / sampleRate_;
+    const bool running = work_->extRunning != 0;
+    const uint32_t pulses = work_->extPulses;
+    const uint8_t serial = work_->extStartSerial;
+    if (!clockInit_)
+    {
+        clockInit_ = true;
+        lastPulses_ = pulseBase_ = pulses;
+        lastSerial_ = serial;
+    }
+    if ((running && !lastRunning_) || serial != lastSerial_)
+    {
+        tick_ = 0.0;
+        pulseTick_ = 0.0;
+        pulseBase_ = pulses;
+        resetLeft_ = 0.005f * sampleRate_;
+    }
+    lastRunning_ = running;
+    lastSerial_ = serial;
+    if (pulses != lastPulses_)
+    {
+        lastPulses_ = pulses;
+        extActive_ = true;
+        idleBlocks_ = 0;
+        const uint32_t since = pulses - pulseBase_;
+        pulseTick_ = since >= 1 ? static_cast<double>(since - 1) : 0.0;
+        tick_ = pulseTick_ + 0.5 * tickRate_ * static_cast<double>(frames);
+    }
+    else if (extActive_ && ++idleBlocks_ * frames > sampleRate_ * 0.5f)
+    {
+        extActive_ = false;
+    }
+    // the blocks below see the tick at the start of this block
+    publishedTick_ = std::fmod(tick_, 288.0);
+    publishedReset_ = resetLeft_;
+    // advance to the next block
+    tick_ += static_cast<double>(tickRate_) * frames;
+    if (extActive_ && tick_ > pulseTick_ + 0.999)
+    {
+        tick_ = pulseTick_ + 0.999;
+    }
+    if (!extActive_ && tick_ > 1.0e9)
+    {
+        tick_ = std::fmod(tick_, 288.0);
+    }
+    resetLeft_ = resetLeft_ > static_cast<float>(frames) ? resetLeft_ - static_cast<float>(frames) : 0.0f;
 }
 
 const Compiled* PatchEngine::published() const
@@ -1166,6 +1328,7 @@ void PatchEngine::sync(const PatchModel& patch)
             p.span = p.exp ? std::log2(vd->maxValue / vd->minValue) : vd->maxValue - vd->minValue;
             const int ord = bd.cvPort != 0 ? portOrdinal(*type, bd.cvPort) : -1;
             p.cvInput = (ord >= 0 && ord < kMaxInputs) ? static_cast<uint8_t>(ord) : kNoInput;
+            p.cvScale = (p.exp && vd->cvOctaves > 0.0f && p.span > 0.0f) ? vd->cvOctaves / p.span : 1.0f;
         }
         uint8_t oi = 0;
         for (uint8_t v = 0; v < type->valueCount && oi < kMaxOptions; ++v)
@@ -1298,6 +1461,8 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
 
     const Compiled& c = work_->config[idx];
 
+    advanceClock(frames);
+
     for (uint8_t oi = 0; oi < kMaxModules && c.order[oi] != 0xFF; ++oi)
     {
         const uint8_t ni = c.order[oi];
@@ -1312,6 +1477,9 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         Ctx ctx{ n, st, {}, {}, frames, sampleRate_ };
         ctx.outMask = n.outMask;
         ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + n.slot * kDelayLength : nullptr;
+        ctx.tick = publishedTick_;
+        ctx.tickRate = tickRate_;
+        ctx.resetLeft = publishedReset_;
         ctx.bpm = work_->extBpm;
         ctx.running = work_->extRunning != 0;
         bool have[kMaxInputs] = {};
@@ -1360,6 +1528,11 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kTrigger: renderTrigger(ctx); break;
             case NodeKind::kSampleHold: renderSampleHold(ctx); break;
             case NodeKind::kRandom: renderRandom(ctx); break;
+            case NodeKind::kQuantizer: renderQuantizer(ctx); break;
+            case NodeKind::kComparator: renderComparator(ctx); break;
+            case NodeKind::kFlipFlop: renderFlipFlop(ctx); break;
+            case NodeKind::kRectify: renderRectify(ctx); break;
+            case NodeKind::kCvFilter: renderCvFilter(ctx); break;
             case NodeKind::kTrackerClock: renderTrackerClock(ctx); break;
             case NodeKind::kAudioIn: renderAudioIn(ctx, work_->audioIn[0], work_->audioIn[1]); break;
             case NodeKind::kDelay: renderDelay(ctx); break;

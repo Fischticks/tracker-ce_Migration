@@ -937,6 +937,12 @@ class Sequencer
 
     void setExternalClockComp(uint8_t configValue);
 
+#ifdef MODULAR_INSTRUMENT
+    // Read by the modular instrument's Tracker Clock module: a running count of incoming MIDI clock
+    // pulses and a serial that changes on every MIDI Start / Continue. Never reset.
+    volatile uint32_t modularMidiPulses = 0;
+    volatile uint8_t modularMidiStartSerial = 0;
+#endif
     void handleMidiInClock();
     void handleMidiInStart(bool continuePlay = false, bool songMode = false);
     void handleMidiInStop();

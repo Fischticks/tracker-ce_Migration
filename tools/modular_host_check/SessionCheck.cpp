@@ -31,7 +31,8 @@ static void tap(PatcherSession& s, int col, int row) { s.padPressed(pad(col, row
 
 enum { kOutput = 0, kOsc = 1, kLfo = 2, kSvf = 3, kVca = 4, kAdsr = 5, kNoise = 6, kEnv = 7, kValue = 8, kInvert = 9,
        kClock = 10, kSeq = 11, kTrigger = 12, kSampleHold = 13, kRandom = 14,
-       kTrkClk = 15, kAudioIn = 16, kDelay = 17, kMixer = 18, kPanner = 19, kSlew = 20, kMult = 21, kComp = 22 };
+       kTrkClk = 15, kAudioIn = 16, kDelay = 17, kMixer = 18, kPanner = 19, kSlew = 20, kMult = 21, kComp = 22,
+       kQuant = 23, kCmp = 24, kFlip = 25, kRect = 26, kCvFilt = 27 };
 
 static void rowText(PatcherSession& s, int r, char* name, char* val)
 {
@@ -42,7 +43,7 @@ int main()
 {
     // ---- registry: ZOIA-style block layouts ----
     CHECK(validateRegistry());
-    CHECK(catalogCount() == 23);
+    CHECK(catalogCount() == 28);
     for (uint8_t i = 0; i < catalogCount(); ++i) CHECK(!isTestType(catalogAt(i)->typeId));
     struct Expect { int type; const char* name; int blocks; } ex[] = {
         { kOutput, "Output", 3 }, { kOsc, "Osc", 4 }, { kLfo, "LFO", 2 }, { kSvf, "SV Filter", 6 },
@@ -51,7 +52,9 @@ int main()
         { kSeq, "Seq", 6 }, { kTrigger, "Trigger", 2 }, { kSampleHold, "S and H", 3 },
         { kRandom, "Random", 2 }, { kTrkClk, "Trk Clk", 1 }, { kAudioIn, "Audio In", 2 },
         { kDelay, "Delay", 3 }, { kMixer, "Mixer", 5 }, { kPanner, "Panner", 4 }, { kSlew, "Slew", 3 },
-        { kMult, "Multiply", 3 }, { kComp, "Compress", 3 } };
+        { kMult, "Multiply", 3 }, { kComp, "Compress", 3 },
+        { kQuant, "Quantize", 4 }, { kCmp, "Compare", 3 }, { kFlip, "Flip Flop", 2 }, { kRect, "Rectify", 2 },
+        { kCvFilt, "CV Filter", 3 } };
     // blocks = width of a new module with default options; blockCount = widest layout
     for (auto& e : ex)
     {
@@ -142,6 +145,17 @@ int main()
     CHECK(std::fabs(f2 - f0) / f0 < 0.02f);
     for (int i = 0; i < 400; ++i) s.encoder(1);
     float fmax = 0; m.getValue(oscId, 1, &fmax); CHECK(fmax == 12000.0f);
+    // fine key: exponential parameters move 1/2000 of the range per detent instead of 1/200
+    tap(s, 1, 0); CHECK(s.encoder(-400));
+    float fa = 0; m.getValue(oscId, 1, &fa);
+    s.setFine(true); CHECK(s.encoder(10)); s.setFine(false);
+    float fb = 0; m.getValue(oscId, 1, &fb);
+    CHECK(fb > fa && fb < fa * 1.2f);                                  // 10 fine detents: well under 2 semitones
+    float fcoarse;
+    s.encoder(-400); CHECK(s.encoder(10)); m.getValue(oscId, 1, &fcoarse);
+    CHECK(fcoarse > fb * 1.3f);
+    { char n2[24], v2[24]; s.paneRow(static_cast<uint8_t>(s.paneCursor()), n2, 24, v2, 24); CHECK(std::strstr(v2, "Hz") != nullptr); }
+    for (int i = 0; i < 400; ++i) s.encoder(1);
     tap(s, 3, 0); // Duty (linear)
     CHECK(s.encoder(5)); float duty = 0; m.getValue(oscId, 2, &duty); CHECK(duty == 55.0f);
     tap(s, 2, 0); // FM In: not a parameter, the knob does nothing
@@ -377,6 +391,19 @@ int main()
         CHECK(setOpt(q, 20, 0.0f) == EditResult::kOk);           // 1 step
         CHECK(s3.blockAt(0, 3).desc && std::strcmp(s3.blockAt(1, 3).desc->label, "Gate In") == 0);
         CHECK(m3.checkInvariants());
+    }
+
+    // ---- fine key on a large linear range (Value: 0..100 %, step 1) ----
+    {
+        PatchModel m2; PatcherSession s2(m2);
+        CHECK(place(s2, kValue, 0, 0));
+        ModuleId v = s2.selectedModule();
+        tap(s2, 0, 0);
+        s2.setFine(true); CHECK(s2.encoder(3)); s2.setFine(false);
+        float x = 0; m2.getValue(v, 1, &x); CHECK(std::fabs(x - 0.3f) < 1e-4f);
+        char n2[24], v2[24]; s2.paneRow(static_cast<uint8_t>(s2.paneCursor()), n2, 24, v2, 24);
+        CHECK(std::strstr(v2, "0.3") != nullptr);
+        CHECK(s2.encoder(2)); m2.getValue(v, 1, &x); CHECK(std::fabs(x - 2.0f) < 1e-3f || std::fabs(x - 2.3f) < 1e-3f);
     }
 
     // ---- chooser lists the catalog ----

@@ -43,9 +43,31 @@ static void functSoftKey(uint8_t button)
     patcher.onSoftKey(static_cast<uint8_t>(button - interfaceButton0));
 }
 
-static void functSoftKeyRelease(uint8_t button)
+// The page button reports both states through one binding (a button holds a single handler).
+static void functPageButton(uint8_t button, uint8_t state)
 {
-    patcher.onSoftKeyRelease(static_cast<uint8_t>(button - interfaceButton0));
+    const uint8_t index = static_cast<uint8_t>(button - interfaceButton0);
+    if (state == buttonPress)
+    {
+        patcher.onSoftKey(index);
+    }
+    else if (state == buttonRelease)
+    {
+        patcher.onSoftKeyRelease(index);
+    }
+}
+
+// Shift is the fine key: held while turning the knob it makes large-range steps a tenth the size.
+static void functShift(uint8_t, uint8_t state)
+{
+    if (state == buttonPress)
+    {
+        patcher.onFine(true);
+    }
+    else if (state == buttonRelease)
+    {
+        patcher.onFine(false);
+    }
 }
 
 static void functUp(uint8_t) { patcher.onArrow(ui::Arrow::kUp); }
@@ -58,6 +80,7 @@ void PatcherPage::onPad(uint8_t pad) { session.padPressed(pad); }
 void PatcherPage::onPadRelease(uint8_t pad) { session.padReleased(pad); }
 void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
 void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(index); }
+void PatcherPage::onFine(bool fine) { session.setFine(fine); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
 void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
 
@@ -78,7 +101,8 @@ void PatcherPage::start(uint32_t options)
     {
         ip->setButtonObj(static_cast<uint8_t>(interfaceButton0 + i), buttonPress, functSoftKey);
     }
-    ip->setButtonObj(interfaceButton7, buttonRelease, functSoftKeyRelease); // the page button is held
+    ip->setButtonObj(interfaceButton7, functPageButton); // the page button is held: press and release
+    ip->setButtonObj(interfaceButtonShift, functShift);
     ip->setButtonObj(interfaceButtonUp, buttonPress, functUp);
     ip->setButtonObj(interfaceButtonDown, buttonPress, functDown);
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);

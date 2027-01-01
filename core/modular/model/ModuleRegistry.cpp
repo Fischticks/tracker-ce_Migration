@@ -81,7 +81,7 @@ constexpr BlockDescriptor kOutputBlocks[] = {
 // Oscillator: frequency, FM input*, duty cycle*, audio out. Options: waveform, FM in, duty cycle.
 constexpr PortDescriptor kOscPorts[] = { { 101, kIn }, { 10, kIn }, { 102, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kOscValues[] = {
-    { 1, kPar, 440.0f, 0.1f, 12000.0f, 1.0f, nullptr, 0, "Hz", kExp },
+    { 1, kPar, 440.0f, 0.1f, 12000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
     { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 3, kOpt, 3.0f, 0.0f, 3.0f, 1.0f, kWaveChoices, 4, "", kLin, "Wave" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "FM In" },
@@ -290,15 +290,21 @@ constexpr BlockDescriptor kAinBlocks[] = { { "In L", BlockRole::kOutput, 20, 0, 
 // Delay Line: audio in, delay time (ms) | modulation in + tap tempo in, audio out. Options: max
 // time, tap tempo in, interpolation. (The ZOIA's linear CV option is not implemented.)
 constexpr const char* kMaxTimeChoices[] = { "100 ms", "250 ms", "500 ms", "1 s", "2 s", "4 s", "8 s", "11.8 s" };
-constexpr PortDescriptor kDelayPorts[] = { { 10, kIn }, { 101, kIn }, { 11, kIn }, { 12, kIn }, { 20, kOut } };
+constexpr const char* kTimePitch[] = { "Time", "Pitch" };
+constexpr PortDescriptor kDelayPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 11, kIn }, { 12, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kDelayValues[] = {
     { 1, kPar, 250.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 2, kOpt, 3.0f, 0.0f, 7.0f, 1.0f, kMaxTimeChoices, 8, "", kLin, "Max Time" },
     { 3, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Tap Tempo" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Interp" },
+    // Pitch mode: the delay is 1 / frequency, and its CV is 1 V/oct (0.1 per octave), so the
+    // delay tracks a pitch CV (comb and Karplus-Strong tuning, pitch sweeps).
+    { 5, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kTimePitch, 2, "", kLin, "Time Mode" },
+    { 6, kPar, 261.63f, 16.35f, 8372.0f, 0.01f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
 };
 constexpr BlockDescriptor kDelayBlocks[] = { { "In", BlockRole::kInput, 10 },
-                                             { "Time", BlockRole::kParameter, 1, 101, 3, kWhenOff },
+                                             { "Time", BlockRole::kParameter, 1, 101, 3, kWhenOff, 5, kWhenOff },
+                                             { "Pitch", BlockRole::kParameter, 6, 102, 3, kWhenOff, 5, kWhenOn },
                                              { "Mod", BlockRole::kInput, 11, 0, 3, kWhenOn },
                                              { "Tap", BlockRole::kInput, 12, 0, 3, kWhenOn },
                                              { "Out", BlockRole::kOutput, 20 } };
@@ -376,6 +382,54 @@ constexpr BlockDescriptor kSlewBlocks[] = { { "In", BlockRole::kInput, 10 },
                                             { "Falling", BlockRole::kParameter, 3, 103, 4, kWhenOn },
                                             { "Out", BlockRole::kOutput, 20 } };
 
+
+// Quantizer: snaps a pitch CV (0.1 per octave, so 12 semitones = 0.1 and C is a multiple of 0.1) to
+// the nearest note of a key and scale. Key (A..G#) and Scale can both be set or driven by CV.
+// The ZOIA's "key/scale jacks" option is not needed here: every parameter block already takes CV.
+constexpr const char* kKeyChoices[] = { "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#" };
+constexpr const char* kScaleChoices[] = { "Chromatic", "Major", "Minor", "Harm Minor", "Mel Minor" };
+constexpr PortDescriptor kQuantPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kQuantValues[] = {
+    { 1, kPar, 3.0f, 0.0f, 11.0f, 1.0f, kKeyChoices, 12, "", kLin },
+    { 2, kPar, 1.0f, 0.0f, 4.0f, 1.0f, kScaleChoices, 5, "", kLin },
+};
+constexpr BlockDescriptor kQuantBlocks[] = { { "CV In", BlockRole::kInput, 10 },
+                                             { "Key", BlockRole::kParameter, 1, 101 },
+                                             { "Scale", BlockRole::kParameter, 2, 102 },
+                                             { "Out", BlockRole::kOutput, 20 } };
+
+// Comparator: output is high while In + is above In -. An unconnected input reads 0, so one input
+// alone is a zero-crossing detector; a Value module on the other sets a threshold.
+constexpr const char* kCmpRange[] = { "0 to 1", "-1 to 1" };
+constexpr PortDescriptor kCmpPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kCmpValues[] = {
+    { 1, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kCmpRange, 2, "", kLin, "Output" } };
+constexpr BlockDescriptor kCmpBlocks[] = { { "In +", BlockRole::kInput, 10 },
+                                           { "In -", BlockRole::kInput, 11 },
+                                           { "Out", BlockRole::kOutput, 20 } };
+
+// CV Flip Flop: toggles between 0 and 1 on every rising edge (above 0.5).
+constexpr PortDescriptor kFlipPorts[] = { { 10, kIn }, { 20, kOut } };
+constexpr BlockDescriptor kFlipBlocks[] = { { "In", BlockRole::kInput, 10 }, { "Out", BlockRole::kOutput, 20 } };
+
+// CV Rectify: the absolute value (negative values flip positive). The ZOIA's bias input is omitted.
+constexpr BlockDescriptor kRectBlocks[] = { { "In", BlockRole::kInput, 10 }, { "Out", BlockRole::kOutput, 20 } };
+
+// CV Filter: a one-pole low-pass on a control signal, time constant in seconds; linked or separate
+// rise and fall constants.
+constexpr PortDescriptor kCvFiltPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kCvFiltValues[] = {
+    { 1, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
+    { 2, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
+    { 3, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
+    { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kLinkedSeparate, 2, "", kLin, "Control" },
+};
+constexpr BlockDescriptor kCvFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                              { "Time", BlockRole::kParameter, 1, 101, 4, kWhenOff },
+                                              { "Rising", BlockRole::kParameter, 2, 102, 4, kWhenOn },
+                                              { "Falling", BlockRole::kParameter, 3, 103, 4, kWhenOn },
+                                              { "Out", BlockRole::kOutput, 20 } };
+
 // Multiplier: CV inputs 1..8, CV out. Option: number of inputs (2-8).
 constexpr const char* kMultInputs[] = { "2", "3", "4", "5", "6", "7", "8" };
 constexpr PortDescriptor kMultPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn },
@@ -421,6 +475,7 @@ constexpr BlockDescriptor kCompBlocks[] = {
     { "Out", BlockRole::kOutput, 20 },
     { "Out R", BlockRole::kOutput, 21, 0, 13, 0x2 } };
 
+constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -447,12 +502,17 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeRandom, 1, "Random", 2, 2, kRandPorts, 2, kRandValues, kRandBlocks },
     { kTypeTrkClk, 1, "Trk Clk", 4, 4, kTrkPorts, 4, kTrkValues, kTrkBlocks },
     { kTypeAudioIn, 1, "Audio In", 2, 2, kAinPorts, 1, kAinValues, kAinBlocks },
-    { kTypeDelay, 1, "Delay", 5, 5, kDelayPorts, 4, kDelayValues, kDelayBlocks },
+    { kTypeDelay, 1, "Delay", 6, 6, kDelayPorts, 6, kDelayValues, kDelayBlocks },
     { kTypeMixer, 1, "Mixer", 18, 18, kMixPorts, 11, kMixValues, kMixBlocks },
     { kTypePanner, 1, "Panner", 5, 5, kPanPorts, 3, kPanValues, kPanBlocks },
     { kTypeSlew, 1, "Slew", 5, 5, kSlewPorts, 4, kSlewValues, kSlewBlocks },
     { kTypeMult, 1, "Multiply", 9, 9, kMultPorts, 1, kMultValues, kMultBlocks },
     { kTypeComp, 1, "Compress", 9, 9, kCompPorts, 9, kCompValues, kCompBlocks },
+    { kTypeQuant, 1, "Quantize", 4, 4, kQuantPorts, 2, kQuantValues, kQuantBlocks },
+    { kTypeCmp, 1, "Compare", 3, 3, kCmpPorts, 1, kCmpValues, kCmpBlocks },
+    { kTypeFlip, 1, "Flip Flop", 2, 2, kFlipPorts, 0, nullptr, kFlipBlocks },
+    { kTypeRect, 1, "Rectify", 2, 2, kFlipPorts, 0, nullptr, kRectBlocks },
+    { kTypeCvFilt, 1, "CV Filter", 5, 5, kCvFiltPorts, 4, kCvFiltValues, kCvFiltBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },
