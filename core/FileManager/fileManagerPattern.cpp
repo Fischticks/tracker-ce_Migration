@@ -647,7 +647,7 @@ bool cFileManager::loadPerformanceTrackToBuffer(uint8_t pattIndex, uint8_t track
     assert(trackIndex < kPerformanceTracks);
 
     char patternToLoad[PATCH_SIZE]{ 0 };
-    sprintf(patternToLoad, "Workspace/patterns/pattern_%02d.mtp", pattIndex);
+    sprintf(patternToLoad, cWorkspacePatternFileFormat, pattIndex);
 
     Sequencer::strPattern* patternFrom =
       (Sequencer::strPattern*)sequencer.getPatternToLoadFromFile();

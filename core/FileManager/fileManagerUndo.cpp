@@ -139,7 +139,7 @@ void cFileManager::storeSongUndoRevision(uint8_t patternIndex)
     }
 
     char patternToLoad[PATCH_SIZE]{ 0 };
-    snprintf(patternToLoad, PATCH_SIZE, "Workspace/patterns/pattern_%02d.mtp", patternIndex);
+    snprintf(patternToLoad, PATCH_SIZE, cWorkspacePatternFileFormat, patternIndex);
     if (!readPatternFile(patternToLoad, &undoSongBuffer[undoIndex]))
     {
         sequencer.clearPattern(&undoSongBuffer[undoIndex]);
@@ -191,7 +191,7 @@ void cFileManager::undoSongPattern()
 
     char filePath[PATCH_SIZE]{ 0 };
     uint8_t bufferedPatternNumber = undoSongBufferIndexes[undoIndex];
-    snprintf(filePath, PATCH_SIZE, "Workspace/patterns/pattern_%02d.mtp", bufferedPatternNumber);
+    snprintf(filePath, PATCH_SIZE, cWorkspacePatternFileFormat, bufferedPatternNumber);
 
     writePatternFile(filePath, &undoSongBuffer[undoIndex]);
     if (updatePatternBitmask(bufferedPatternNumber, &undoSongBuffer[undoIndex]))

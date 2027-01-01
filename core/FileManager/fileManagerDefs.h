@@ -53,16 +53,24 @@ enum enFileManagerErrorSource
 
 const char cNewProjectName[] = "New Project";
 
-const char cWorkspacePath[] = "Workspace";
-const char cProjectFileNameInWorkspace[] = "Workspace/project.mt";
-const char cWorkspacePatternsPath[] = "Workspace/patterns";
-const char cWorkspacePatternFileFormat[] = "Workspace/patterns/pattern_%02d.mtp";
-const char cWorkspaceInstrumentsPath[] = "Workspace/instruments";
-const char cWorkspaceInstrumentFileFormatOld[] = "Workspace/instruments/instrument_%02d.mti";
-const char cWorkspaceInstrumentFileFormatNew[] = "Workspace/instruments/instrument_%02d.pti";
-const char cWorkspaceSamplesPath[] = "Workspace/samples";
-const char cWorkspaceSamplesFilesFormat[] = "Workspace/samples/instr%02d.wav";
-const char cWorkspacePatternsMetadataFilePath[] = "Workspace/patterns/patternsMetadata";
+// Workspace root. The Modular Instrument firmware keeps the sample pool's working files in its own
+// hidden folder and never touches the Tracker CE "Workspace" folder.
+#ifdef MODULAR_INSTRUMENT
+#define FM_WORKSPACE_ROOT "ModularWorkspace/pool"
+#else
+#define FM_WORKSPACE_ROOT "Workspace"
+#endif
+
+const char cWorkspacePath[] = FM_WORKSPACE_ROOT "";
+const char cProjectFileNameInWorkspace[] = FM_WORKSPACE_ROOT "/project.mt";
+const char cWorkspacePatternsPath[] = FM_WORKSPACE_ROOT "/patterns";
+const char cWorkspacePatternFileFormat[] = FM_WORKSPACE_ROOT "/patterns/pattern_%02d.mtp";
+const char cWorkspaceInstrumentsPath[] = FM_WORKSPACE_ROOT "/instruments";
+const char cWorkspaceInstrumentFileFormatOld[] = FM_WORKSPACE_ROOT "/instruments/instrument_%02d.mti";
+const char cWorkspaceInstrumentFileFormatNew[] = FM_WORKSPACE_ROOT "/instruments/instrument_%02d.pti";
+const char cWorkspaceSamplesPath[] = FM_WORKSPACE_ROOT "/samples";
+const char cWorkspaceSamplesFilesFormat[] = FM_WORKSPACE_ROOT "/samples/instr%02d.wav";
+const char cWorkspacePatternsMetadataFilePath[] = FM_WORKSPACE_ROOT "/patterns/patternsMetadata";
 
 const char cDefaultProjectsPath[] = "Projects";
 const char cProjectsPathFormat[] = "%s/%s";
@@ -94,8 +102,16 @@ const char cProjectFileName[] = "project.mt";
 
 const char cProjectsRecentFilePath[] = "Projects/recents";
 
+#ifdef MODULAR_INSTRUMENT
+const uint8_t WORKSPACE_SAMPLES_FORMAT_MAX_LENGTH = 64;
+#else
 const uint8_t WORKSPACE_SAMPLES_FORMAT_MAX_LENGTH = 38;
+#endif
 
+#ifdef MODULAR_INSTRUMENT
+const uint8_t WORKSPACE_INSTRUMENTS_FORMAT_MAX_LENGTH = 80;
+#else
 const uint8_t WORKSPACE_INSTRUMENTS_FORMAT_MAX_LENGTH = 47;
+#endif
 
 #endif /* FILEMANAGER_FILEMANAGERDEFS_H_ */

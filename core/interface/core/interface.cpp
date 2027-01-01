@@ -64,17 +64,18 @@ extern uint8_t isAudioOutMuted();
 const uint8_t Interface::modulesCount = 14;
 #ifdef MODULAR_INSTRUMENT
 // Modular Instrument: the Tracker shell is kept, but only the Config page is a Tracker page. The
-// Params slot hosts the Patcher; every other page is a placeholder (core/modular/pages).
+// Params slot hosts the Patcher. The Sample Load/Edit/Rec pages are the Tracker CE pages working on the
+// sample pool (core/modular/pool); every other page is a placeholder (core/modular/pages).
 const hModule Interface::modules[modulesCount] = {
     &modular::pages::filePage,    // 0 (File button)
-    &modular::pages::sampleLoad,  // 1
+    &sampleImporter,              // 1 (Tracker CE Sample Load page, pool slots)
     &modular::pages::pattern,     // 2
     &modular::pages::samplePlay,  // 3
     &modular::pages::song,        // 4
     &modular::pages::patcher,     // 5 (Params button)
-    &modular::pages::sampleEdit,  // 6
+    &sampleEditor,                // 6 (Tracker CE Sample Edit page)
     &configEditor,                // 7
-    &modular::pages::sampleRec,   // 8
+    &sampleRecorder,              // 8 (Tracker CE Sample Rec page)
     &modular::pages::performance, // 9
     &modular::pages::info,        // 10
     &modular::pages::browser,     // 11
