@@ -75,6 +75,8 @@ class PatcherSession
     bool softKeyReleased(uint8_t index);
     bool arrow(Arrow direction);
     bool encoder(int delta);
+    // Delete key (as in Tracker CE): restores the focused parameter, option or connection strength to its default.
+    bool resetToDefault();
 
     // ---- state ----
     Mode mode() const { return mode_; }

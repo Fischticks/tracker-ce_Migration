@@ -98,6 +98,7 @@ static void functDown(uint8_t) { patcher.onArrow(ui::Arrow::kDown); }
 static void functLeft(uint8_t) { patcher.onArrow(ui::Arrow::kLeft); }
 static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
 static void functEncoder(int16_t value) { patcher.onEncoder(value); }
+static void functDelete(uint8_t) { patcher.onDelete(); }
 
 // A UI Button module is "pressed" while its pad is held: the press also selects the block, as for any
 // other module, and the engine drives the module's output high until the pad is released.
@@ -135,6 +136,7 @@ void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(inde
 void PatcherPage::onFine(bool fine) { session.setFine(fine); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
 void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
+void PatcherPage::onDelete() { session.resetToDefault(); }
 
 // ------------------------------------------------------------------------------------ module
 
@@ -165,6 +167,7 @@ void PatcherPage::start(uint32_t options)
     ip->setButtonObj(interfaceButtonDown, buttonPress, functDown);
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
     ip->setButtonObj(interfaceButtonRight, buttonPress, functRight);
+    ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
     ip->setPotObj(interfacePot0, functEncoder);
     ip->setPadsGlobal(functPads);
 
@@ -179,6 +182,7 @@ void PatcherPage::stop()
     {
         store().autosaveWorkspace(); // working copy; a failure is not fatal
     }
+    ip->clearButton(interfaceButtonDelete);
     unregisterPageSwitchOwner(this);
     padsBacklight.clearGlobalPads(1, 1, 1);
 }

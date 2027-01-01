@@ -681,13 +681,13 @@ int main()
             // the note CV at the module output is visible through the Output module scaled by 0.1
             auto last = [&](float* l) { std::vector<float> rr2; auto y = r.run(2, &rr2); *l = y.back(); return rr2.back(); };
             float nv = 0, gv = 0;
-            note(r.eng, 1, 69, 100, true);      // A4 = 69: (69-21)/12 = 4.0
+            note(r.eng, 1, 81, 100, true);      // A5 = 81: (81-69)/12 = 1.0 (A4 = 69 is 0)
             gv = last(&nv);
             std::printf("midi: note cv %.4f (out scaled 0.1), gate %.4f\n", nv, gv);
-            CHECK(std::fabs(nv - 0.04f) < 1e-4f && gv > 0.09f);
-            note(r.eng, 1, 69, 0, false);
+            CHECK(std::fabs(nv - 0.01f) < 1e-4f && gv > 0.09f);
+            note(r.eng, 1, 81, 0, false);
             gv = last(&nv);
-            CHECK(std::fabs(nv - 0.04f) < 1e-4f && gv < 0.001f);                  // the note CV holds, the gate drops
+            CHECK(std::fabs(nv - 0.01f) < 1e-4f && gv < 0.001f);                  // the note CV holds, the gate drops
             // two voices: second note goes to voice 2 (newest priority); third steals the oldest
             note(r.eng, 1, 60, 90, true); note(r.eng, 1, 64, 90, true);
             last(&nv);
@@ -696,11 +696,11 @@ int main()
             note(r.eng, 1, 72, 100, true); gv = last(&nv);
             CHECK(std::fabs(nv - 0.04f) >= 0 ); // no crash; the module keeps its old note
             note(r.eng, 3, 72, 100, true); gv = last(&nv);
-            CHECK(std::fabs(nv - (72.0f - 21.0f) / 1200.0f) < 1e-4f && gv > 0.09f);
+            CHECK(std::fabs(nv - (72.0f - 69.0f) / 1200.0f) < 1e-4f && gv > 0.09f);
             // note range: notes outside low..high are ignored
             set(m, mn, 5, 80.0f); r.eng.sync(m);
             note(r.eng, 3, 40, 100, true); last(&nv);
-            CHECK(std::fabs(nv - (72.0f - 21.0f) / 1200.0f) < 1e-4f);
+            CHECK(std::fabs(nv - (72.0f - 69.0f) / 1200.0f) < 1e-4f);
         }
         // MIDI voices: 2 voices; note 1 to the left channel, note 2 to the right
         for (int prio = 0; prio < 4; ++prio)
@@ -708,7 +708,7 @@ int main()
             PatchModel m; Rig r; ModuleId mn = add(m, 0x2C, 0, 0), out = add(m, kOut, 6, 3);
             set(m, mn, 2, 1.0f); set(m, mn, 3, (float)prio);
             conn(m, mn, 20, out, 10, 0.1f); conn(m, mn, 22, out, 11, 0.1f); r.eng.sync(m);
-            auto cv = [&](int n) { return 0.1f * (n - 21) / 120.0f; };
+            auto cv = [&](int n) { return 0.1f * (n - 69) / 120.0f; };
             auto play = [&](int n, bool on) { r.eng.midiNote(1, (uint8_t)n, 100, on); };
             auto read = [&](float* a, float* b) { std::vector<float> rr; auto y = r.run(2, &rr); *a = y.back(); *b = rr.back(); };
             float a, b;
@@ -1324,8 +1324,8 @@ int main()
                 r.eng.sync(m); auto y = r.run(300); double a = 0; int n = 0; for (size_t i = 20000; i < y.size(); ++i) { a += y[i]; ++n; }
                 v[k] = (float)(a / n) * 10.0f;
             }
-            std::printf("pitch detector: 220 Hz -> %.3f (3.0), 110 Hz -> %.3f (2.0)\n", v[0], v[1]);
-            CHECK(std::fabs(v[0] - 3.0f) < 0.05f && std::fabs(v[1] - 2.0f) < 0.05f);
+            std::printf("pitch detector: 220 Hz -> %.3f (-1.0), 110 Hz -> %.3f (-2.0)\n", v[0], v[1]);
+            CHECK(std::fabs(v[0] + 1.0f) < 0.05f && std::fabs(v[1] + 2.0f) < 0.05f);
         }
         // CV Delay: a square CV edge arrives 200 ms later
         {
@@ -1408,13 +1408,13 @@ int main()
             CHECK(r.eng.popMidiOut(&o) && o.kind == 3);
         }
         {
-            // Note Out: note CV 0.3 is MIDI note 57; gate on sends note on, gate off sends note off, a new note re-triggers
+            // Note Out: note CV -1.0 is MIDI note 57; gate on sends note on, gate off sends note off, a new note re-triggers
             PatchModel m; Rig r; ModuleId n = add(m, kValue, 0, 0), g = add(m, kValue, 2, 0), no = add(m, 0x57, 4, 0);
-            set(m, n, 1, 300.0f); set(m, g, 1, 0.0f); conn(m, n, 20, no, 10); conn(m, g, 20, no, 11);
+            set(m, n, 1, -100.0f); set(m, g, 1, 0.0f); conn(m, n, 20, no, 10); conn(m, g, 20, no, 11);
             r.eng.sync(m); r.run(4); MidiOut o; CHECK(!r.eng.popMidiOut(&o));
             set(m, g, 1, 100.0f); r.eng.sync(m); r.run(2);
             CHECK(r.eng.popMidiOut(&o) && o.kind == 0 && o.channel == 1 && o.d1 == 57 && o.d2 == 100);
-            set(m, n, 1, 350.0f); r.eng.sync(m); r.run(2); // 3.5 * 12 + 21 = 63
+            set(m, n, 1, -50.0f); r.eng.sync(m); r.run(2); // -0.5 * 12 + 69 = 63
             CHECK(r.eng.popMidiOut(&o) && o.kind == 1 && o.d1 == 57);
             CHECK(r.eng.popMidiOut(&o) && o.kind == 0 && o.d1 == 63);
             set(m, g, 1, 0.0f); r.eng.sync(m); r.run(2);
@@ -1496,7 +1496,7 @@ int main()
             for (int k = 0; k < 8; ++k) r2.eng.midiNote(1, (uint8_t)(60 + k), 100, true);
             std::vector<float> rr; auto y = r2.run(6, &rr);
             std::printf("8 voices: voice 8 note %.4f gate %.4f\n", y.back() * 10.0f, rr.back() * 10.0f);
-            CHECK(std::fabs(y.back() * 10.0f - (67.0f - 21.0f) / 120.0f) < 0.002f && rr.back() * 10.0f > 0.99f);
+            CHECK(std::fabs(y.back() * 10.0f - (67.0f - 69.0f) / 120.0f) < 0.002f && rr.back() * 10.0f > 0.99f);
         }
         {
             // Env Follower log scale reads higher than linear for a quiet signal

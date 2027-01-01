@@ -128,7 +128,7 @@ constexpr BlockDescriptor kSvfBlocks[] = { { "In", BlockRole::kInput, 10 },
 constexpr PortDescriptor kVcaPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn },
                                          { 20, kOut }, { 21, kOut } };
 constexpr ValueDescriptor kVcaValues[] = {
-    { 1, kPar, 100.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 1, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kVcaChannels, 2, "", kLin, "Channels" },
 };
 constexpr BlockDescriptor kVcaBlocks[] = { { "In", BlockRole::kInput, 10 },
@@ -442,9 +442,8 @@ constexpr BlockDescriptor kCvFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
                                               { "Out", BlockRole::kOutput, 20 } };
 
 // MIDI Notes In: the notes arriving on the Tracker's MIDI input (jack and/or USB as set in the MIDI
-// config), each as a note CV and a gate. Note CV = (MIDI note - 21) / 12, so A0 = 0 and it is 1.0 per
-// octave (the same convention as the pitch CV inputs); set an oscillator's Freq to 27.5 Hz to play
-// concert pitch. Options: channel (Omni or 1-16), number of voices (1-8), priority
+// config), each as a note CV and a gate. Note CV = (MIDI note - 69) / 12, so A4 = 0 and it is 1.0 per
+// octave (the same convention as the pitch CV inputs); an oscillator at 440 Hz plays concert pitch. Options: channel (Omni or 1-16), number of voices (1-8), priority
 // for when more notes are held than there are voices, velocity and trigger outputs, and the note range.
 // (The ZOIA's "greedy" option is not implemented.)
 constexpr const char* kMidiChannels[] = { "Omni", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };

@@ -138,6 +138,9 @@ int main()
     CHECK(s.encoder(-5)); rowText(s, 4, name, val); CHECK(std::strcmp(val, "Square") == 0);
     CHECK(!s.encoder(-1));
     float wave = -1; m.getValue(oscId, 3, &wave); CHECK(wave == 0.0f);
+    // Delete restores the option / parameter under the cursor to its default (Tracker CE convention)
+    CHECK(s.resetToDefault()); wave = -1; m.getValue(oscId, 3, &wave); CHECK(wave == 3.0f);
+    CHECK(!s.resetToDefault()); // already at the default
 
     // ---- encoder: exponential parameter moves by a fraction of the range; linear by step ----
     tap(s, 1, 0); // Freq
@@ -148,6 +151,7 @@ int main()
     CHECK(s.encoder(-10));
     float f2 = 0; m.getValue(oscId, 1, &f2);
     CHECK(std::fabs(f2 - f0) / f0 < 0.02f);
+    CHECK(s.encoder(3)); CHECK(s.resetToDefault()); { float fd = 0; m.getValue(oscId, 1, &fd); CHECK(fd == 440.0f); } // Delete on Freq
     CHECK(s.encoder(1)); float fs1 = 0; m.getValue(oscId, 1, &fs1); CHECK(fs1 == f0 + 1.0f); // slow turning: one Hz
     CHECK(s.encoder(200));
     float fmax = 0; m.getValue(oscId, 1, &fmax); CHECK(fmax == 23999.0f);

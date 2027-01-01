@@ -193,7 +193,8 @@ void renderLfo(Ctx& c)
 {
     const Param& freq = c.n.p[0];
     const float* cvFreq = c.cv(freq);
-    const float fixedDt = clampf(paramValue(freq, 0.0f) / c.sr, 0.0f, 0.25f);
+    const float baseHz = paramValue(freq, 0.0f); // CV multiplies it: base * 2^cv (1.0 per octave)
+    const float fixedDt = clampf(baseHz / c.sr, 0.0f, 0.25f);
     const bool bipolar = c.n.options[1] != 0;
     const float* phaseIn = c.in[1]; // Phase In block (option): offset in cycles
     const float* resetIn = c.in[2]; // Reset In block (option): rising edge restarts the cycle
@@ -201,7 +202,7 @@ void renderLfo(Ctx& c)
     float* out = c.out[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float dt = cvFreq ? clampf(paramValue(freq, cvFreq[i]) / c.sr, 0.0f, 0.25f) : fixedDt;
+        const float dt = cvFreq ? clampf(baseHz * fastExp2(clampf(cvFreq[i], -10.0f, 10.0f)) / c.sr, 0.0f, 0.25f) : fixedDt;
         if (resetIn != nullptr)
         {
             if (resetIn[i] > 0.5f && st.z1 <= 0.5f)
@@ -996,7 +997,7 @@ void renderCvFilter(Ctx& c)
 
 // MIDI Notes In. Options (value order): 0 channel (0 = Omni), 1 voices - 1, 2 priority (newest, oldest,
 // highest, lowest, round robin), 3 velocity out, 4 low note, 5 high note, 6 trigger out. Outputs:
-// note k = 2k, gate k = 2k + 1 (k = 0..7), 16 velocity, 17 trigger. Note CV = (note - 21) / 12 (A0 = 0, 1.0 per octave).
+// note k = 2k, gate k = 2k + 1 (k = 0..7), 16 velocity, 17 trigger. Note CV = (note - 69) / 12 (A4 = 0, 1.0 per octave: an oscillator at 440 Hz plays concert pitch).
 // Events take effect at the start of the block. A voice that is taken over while held drops its gate
 // for 16 samples so that envelopes retrigger.
 void renderMidiNotes(Ctx& c)
@@ -1088,7 +1089,7 @@ void renderMidiNotes(Ctx& c)
         }
         if (c.outMask & (1u << (2 * v)))
         {
-            const float cv = (static_cast<float>(st.vnote[v]) - 21.0f) * (1.0f / 12.0f);
+            const float cv = (static_cast<float>(st.vnote[v]) - 69.0f) * (1.0f / 12.0f);
             for (uint32_t i = 0; i < c.frames; ++i) c.out[2 * v][i] = cv;
         }
         if (c.outMask & (1u << (2 * v + 1)))
@@ -2658,7 +2659,7 @@ void renderOnset(Ctx& c)
 }
 
 // Pitch Detector: a low-passed copy is measured between rising zero crossings (with hysteresis);
-// the last four periods are averaged. Outputs: pitch CV (A0 = 27.5 Hz = 0, 1.0 per octave, held while
+// the last four periods are averaged. Outputs: pitch CV (A4 = 440 Hz = 0, 1.0 per octave, held while
 // the signal is below the threshold) and a gate that is high while it is above. Parameter slot:
 // threshold (dB).
 void renderPitchDetector(Ctx& c)
@@ -2692,7 +2693,7 @@ void renderPitchDetector(Ctx& c)
                 if (st.fxi[0] >= 4)
                 {
                     const float avg = 0.25f * (st.fx[8] + st.fx[9] + st.fx[10] + st.fx[11]);
-                    const float target = fastLog2((c.sr / avg) / 27.5f);
+                    const float target = fastLog2((c.sr / avg) / 440.0f);
                     st.fx[12] = st.fx[12] == 0.0f ? target : st.fx[12] + (target - st.fx[12]) * 0.5f;
                 }
             }
@@ -2845,7 +2846,7 @@ void renderMidiNoteOut(Ctx& c)
     const bool highEnd = gate[c.frames - 1] > 0.5f;
     auto noteAt = [&](uint32_t i) {
         const float cv = note != nullptr ? note[i] : 0.0f;
-        return static_cast<uint8_t>(clampf(cv * 12.0f + 21.0f + 0.5f, 0.0f, 127.0f));
+        return static_cast<uint8_t>(clampf(cv * 12.0f + 69.0f + 0.5f, 0.0f, 127.0f));
     };
     auto velAt = [&](uint32_t i) {
         return vel != nullptr ? static_cast<uint8_t>(clampf(vel[i] * 127.0f + 0.5f, 1.0f, 127.0f)) : static_cast<uint8_t>(100);

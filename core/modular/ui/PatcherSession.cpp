@@ -857,6 +857,62 @@ bool PatcherSession::encoder(int delta)
     return true;
 }
 
+bool PatcherSession::resetToDefault()
+{
+    if (mode_ != Mode::kBrowse || selected_ == kInvalidModuleId || pageSelect_)
+    {
+        return false;
+    }
+    const ModuleTypeDescriptor* t = typeOf(selected_);
+    if (t == nullptr)
+    {
+        return false;
+    }
+    const RowRef ref = rowRef(row_);
+    if (ref.kind == RowRef::kConnection)
+    {
+        const ConnectionRecord& c = patch_.connectionAt(ref.index);
+        return c.strength != 1.0f && setStrength(ref.index, 1.0f);
+    }
+    const ValueDescriptor* vd = nullptr;
+    if (ref.kind == RowRef::kBlock && t->blocks[ref.index].role == BlockRole::kParameter)
+    {
+        vd = findValue(*t, t->blocks[ref.index].key);
+    }
+    else if (ref.kind == RowRef::kOption)
+    {
+        vd = &t->values[ref.index];
+    }
+    float v = 0.0f;
+    if (vd == nullptr || !patch_.getValue(selected_, vd->key, &v) || v == vd->defaultValue)
+    {
+        return false;
+    }
+    Edit edit;
+    edit.kind = EditKind::kSetValue;
+    edit.moduleId = selected_;
+    edit.key = vd->key;
+    edit.value = vd->defaultValue;
+    const EditResult r = patch_.apply(edit);
+    if (r != EditResult::kOk)
+    {
+        setMessage(resultText(r));
+        return true;
+    }
+    if (vd->kind == ValueKind::kOption)
+    {
+        uint8_t optionOrdinal = 0;
+        for (uint8_t i = 0; i < t->valueCount && &t->values[i] != vd; ++i)
+        {
+            optionOrdinal += t->values[i].kind == ValueKind::kOption ? 1 : 0;
+        }
+        row_ = static_cast<uint8_t>(widthOf(selected_) + optionOrdinal);
+        repairSelection();
+    }
+    setMessage("Default restored");
+    return true;
+}
+
 // -------------------------------------------------------------------------------- actions
 
 bool PatcherSession::placeChosenModule()
