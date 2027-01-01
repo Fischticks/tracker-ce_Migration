@@ -10,6 +10,7 @@
 #include "core/songTimer.h"
 #include "mtConfig.h"
 #include "mtPadsBacklight.h"
+#include "mtSequencer.h"
 
 #include <cstdio>
 #include <cstring>
@@ -100,6 +101,18 @@ static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
 static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 static void functDelete(uint8_t) { patcher.onDelete(); }
 static void functRec(uint8_t) { patcher.onToggleInteraction(); }
+// Play starts and stops the Tracker transport, which drives the pattern sequencer (Pattern Notes modules).
+static void functPlay(uint8_t)
+{
+    if (sequencer.getSeqState() == Sequencer::SEQ_STATE_STOP)
+    {
+        sequencer.playPattern();
+    }
+    else
+    {
+        sequencer.stop();
+    }
+}
 
 // A UI Button module is "pressed" while its pad is held, and only in Interaction mode (Record key). The press
 // also selects the block, as for any other module. Momentary: the output is high until the pad is released;
@@ -198,6 +211,7 @@ void PatcherPage::start(uint32_t options)
     ip->setButtonObj(interfaceButtonRight, buttonPress, functRight);
     ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
     ip->setButtonObj(interfaceButtonRec, buttonPress, functRec);
+    ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlay);
     ip->setPotObj(interfacePot0, functEncoder);
     ip->setPadsGlobal(functPads);
 
@@ -214,6 +228,7 @@ void PatcherPage::stop()
     }
     ip->clearButton(interfaceButtonDelete);
     ip->clearButton(interfaceButtonRec);
+    ip->clearButton(interfaceButtonPlay);
     releaseUiButton();
     titleBar->setTitleAccent(false);
     unregisterPageSwitchOwner(this);

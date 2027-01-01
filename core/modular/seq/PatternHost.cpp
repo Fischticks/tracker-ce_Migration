@@ -15,6 +15,17 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
                                      e[k].slot, e[k].note, e[k].velocity };
         }
     };
+    if (__atomic_load_n(&pending_, __ATOMIC_ACQUIRE) != 0)
+    {
+        if (running_ && pattern_ != nullptr)
+        {
+            if (reqInstant_) seq_.switchInstant(reqPattern_, reqBank_);
+            else seq_.hotSwap(reqPattern_, reqBank_);
+        }
+        pattern_ = reqPattern_;
+        bank_ = reqBank_;
+        __atomic_store_n(&pending_, static_cast<uint8_t>(0), __ATOMIC_RELEASE);
+    }
     if (pattern_ == nullptr || bank_ == nullptr)
     {
         return 0;

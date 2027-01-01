@@ -20,11 +20,28 @@ class PatternHost
         bank_ = bank;
     }
 
+    // Hand over a rebuilt pattern from the main thread. It is applied at the start of the next block: an instant
+    // switch to a different pattern (ends the notes), or a hot swap of an edited one (notes go on). Returns false if the
+    // previous request has not been taken yet; the caller must not touch the data of a pending or active request.
+    bool request(const PatternData* pattern, const Bank* bank, bool instant)
+    {
+        if (pending_ != 0) return false;
+        reqPattern_ = pattern;
+        reqBank_ = bank;
+        reqInstant_ = instant;
+        __atomic_store_n(&pending_, static_cast<uint8_t>(1), __ATOMIC_RELEASE);
+        return true;
+    }
+    bool requestPending() const { return pending_ != 0; }
+    const PatternData* activePattern() const { return pattern_; }
+
     // Advance by one audio block. `playing` follows the transport; the pattern starts on a rising edge and all
     // notes are ended on a falling edge. Returns the number of events written to `out` (at most `max`).
     uint16_t runBlock(float bpm, bool playing, uint32_t frames, float sampleRate, PatternEvent* out, uint16_t max);
 
     bool running() const { return running_; }
+    // Row a track is on (for the editor's playhead); valid while running().
+    uint16_t playheadRow(uint8_t track) const { return seq_.transport().player(track).row; }
     Sequencer& sequencer() { return seq_; }
 
   private:
@@ -33,6 +50,10 @@ class PatternHost
     const Bank* bank_ = nullptr;
     bool running_ = false;
     uint64_t phase_ = 0; // samples until the next tick, in 1/65536 sample units
+    volatile uint8_t pending_ = 0;
+    const PatternData* reqPattern_ = nullptr;
+    const Bank* reqBank_ = nullptr;
+    bool reqInstant_ = false;
 };
 } // namespace modular::seq
 

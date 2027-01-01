@@ -535,6 +535,48 @@ int main()
         CHECK(none.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents) == 0);
     }
 
+    {
+        // An edit while playing: the host takes a rebuilt pattern at the next block, notes keep sounding, and the
+        // new rows are played from the position the pattern was at.
+        std::unique_ptr<PatternData> a(new PatternData()), b(new PatternData());
+        std::unique_ptr<Bank> ba(new Bank()), bb(new Bank());
+        a->cfg.tracks = 1;
+        a->cfg.track[0].length = 4;
+        a->step[0][0].note = 60; a->step[0][0].slot = 1;
+        *b = *a;
+        b->step[0][2].note = 72; b->step[0][2].slot = 1; // an edit: a note on row 2
+        buildBank(*a, *ba);
+        buildBank(*b, *bb);
+        PatternHost host;
+        host.setPattern(a.get(), ba.get());
+        PatternEvent ev[kMaxBlockEvents];
+        int ons = 0, offs = 0, seventyTwo = 0;
+        bool accepted = true;
+        for (int blk = 0; blk < 700; ++blk) // 2 s at 120 BPM: a 4 row pattern is 1 s long
+        {
+            if (blk == 100) accepted = host.request(b.get(), bb.get(), false);
+            const uint16_t n = host.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+            for (uint16_t k = 0; k < n; ++k)
+            {
+                if (blk >= 100 && blk < 104 && !ev[k].on) ++offs;
+                if (ev[k].on) { ++ons; if (ev[k].note == 72) ++seventyTwo; }
+            }
+        }
+        CHECK(accepted);
+        CHECK(!host.requestPending());
+        CHECK(host.activePattern() == b.get());
+        CHECK(seventyTwo >= 1);           // the edited row plays
+        CHECK(host.playheadRow(0) < 4);
+        // the swap itself ends no note: no note ends in the blocks around the swap
+        CHECK(offs == 0);
+        (void)ons;
+        // a second request is refused until the first one was taken, and is taken at the next block
+        CHECK(host.request(a.get(), ba.get(), true));
+        CHECK(!host.request(b.get(), bb.get(), true));
+        host.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+        CHECK(!host.requestPending() && host.activePattern() == a.get());
+    }
+
     std::printf("pattern seq check: %d checks, %d failures\n", gChecks, gFails);
     return gFails == 0 ? 0 : 1;
 }

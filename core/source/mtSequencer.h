@@ -931,6 +931,18 @@ class Sequencer
                                  enFxValLabelAlign align);
 
     uint8_t getActualPos() { return player.track[0].actual_pos; }
+#ifdef MODULAR_INSTRUMENT
+    // The modular pattern sequencer (core/modular/seq) plays the patterns; the Tracker sequencer only keeps the
+    // transport state and the editor's playhead, which the modular audio mirrors here.
+    void modularSetPlayhead(uint8_t track, uint16_t row)
+    {
+        if (track < kAllTracks)
+        {
+            player.track[track].actual_pos = static_cast<int16_t>(row);
+            player.track[track].actual_pos_absolute = static_cast<int16_t>(row);
+        }
+    }
+#endif
     uint8_t getPatternLength() { return getActualPattern()->track[0].length + 1; }
 
     void alignToGlobalPos(uint8_t);

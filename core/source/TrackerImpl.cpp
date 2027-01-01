@@ -131,6 +131,7 @@ void TrackerImpl::update()
     newFileManager.update();
 #ifdef MODULAR_INSTRUMENT
     modular::pool::update();
+    modular::audio::updatePattern();
 #endif
     mtInterface.update();
     engine.updateSdStream();

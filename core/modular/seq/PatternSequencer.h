@@ -103,6 +103,9 @@ class Sequencer
     void stop();
     void queue(const PatternData* pattern, const Bank* bank);
     void switchInstant(const PatternData* pattern, const Bank* bank);
+    // Replace the data of the pattern being played (an edit) without ending notes: the position on the master grid
+    // is kept and each track continues from the row that position maps to.
+    void hotSwap(const PatternData* pattern, const Bank* bank);
 
     // One tick. Fills `out` (at most kMaxEvents) and returns the number of events.
     uint16_t tick(Event* out);

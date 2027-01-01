@@ -28,6 +28,9 @@ bool popMidiOut(MidiOut* out);
 // UI thread: a UI Button module is pressed or released.
 void uiButton(model::ModuleId id, bool down);
 
+// Main loop: follow edits of the Tracker pattern editor's pattern (converted for the pattern sequencer).
+void updatePattern();
+
 } // namespace modular::audio
 
 #endif // MODULAR_INSTRUMENT

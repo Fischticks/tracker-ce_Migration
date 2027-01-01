@@ -97,6 +97,16 @@ void Sequencer::switchInstant(const PatternData* pattern, const Bank* bank)
     transport_.switchInstant(bank);
 }
 
+void Sequencer::hotSwap(const PatternData* pattern, const Bank* bank)
+{
+    pattern_ = pattern;
+    bank_ = bank;
+    seenBank_ = bank; // not a pattern change: the sounding notes stay
+    queuedPattern_ = nullptr;
+    queuedBank_ = nullptr;
+    transport_.switchInstant(bank);
+}
+
 uint16_t Sequencer::allOff(Event* out, uint16_t n)
 {
     for (uint8_t t = 0; t < kMaxTracks; ++t)

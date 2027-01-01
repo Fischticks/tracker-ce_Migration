@@ -69,7 +69,7 @@ const uint8_t Interface::modulesCount = 14;
 const hModule Interface::modules[modulesCount] = {
     &modular::pages::filePage,    // 0 (File button)
     &sampleImporter,              // 1 (Tracker CE Sample Load page, pool slots)
-    &modular::pages::pattern,     // 2
+    &patternEditor,              // 2 (Tracker CE Pattern page; plays through the modular pattern sequencer)
     &modular::pages::samplePlay,  // 3
     &modular::pages::song,        // 4
     &modular::pages::patcher,     // 5 (Params button)

@@ -10,6 +10,7 @@
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
+#include "../seq/TrackerPatternAdapter.h"
 
 namespace modular::audio
 {
@@ -27,59 +28,31 @@ __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) int16_t gDe
 // The pattern sequencer: the pattern being played and its timing tables (the pattern editor and storage come later).
 // (raw storage, because the types have default member values and the noinit section cannot be initialised;
 // they are constructed in begin()).
-__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternMem[sizeof(seq::PatternData)];
-__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternBankMem[sizeof(seq::Bank)];
+// Two copies: the editor's pattern is converted into the idle one and handed to the audio side (see updatePattern).
+__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternMem[2][sizeof(seq::PatternData)];
+__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternBankMem[2][sizeof(seq::Bank)];
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternHostMem[sizeof(seq::PatternHost)];
 static_assert(sizeof(Work) + sizeof(gDelayPool) + sizeof(gPatternMem) + sizeof(gPatternBankMem) + sizeof(gPatternHostMem) + 128 <=
                 MODULAR_ENGINE_RESERVE,
               "engine working memory exceeds the reserved space");
+seq::PatternData* gPatternData[2] = { nullptr, nullptr };
+seq::Bank* gPatternBank[2] = { nullptr, nullptr };
+uint8_t gPatternShown = 0; // the copy the audio side plays
+uint32_t gPatternHash = 0;
+uint8_t gPatternPoll = 0;
+
+uint32_t hashPattern(const Sequencer::strPattern& p)
+{
+    const uint8_t* b = reinterpret_cast<const uint8_t*>(&p);
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < sizeof(p); ++i)
+    {
+        h = (h ^ b[i]) * 16777619u;
+    }
+    return h;
+}
 seq::PatternHost* gPatternHost = nullptr; // in external RAM (gPatternHostMem), keeps the tightly packed DTC free
 
-// TEMPORARY TEST SCAFFOLDING until the Pattern screen exists: a built-in polymetric demo pattern on instrument
-// slots 1-4, played when the Tracker transport plays. Add Pattern Notes modules for slots 1-4 to hear it.
-void buildDemoPattern(seq::PatternData& p)
-{
-    using namespace seq;
-    p = PatternData();
-    p.cfg.tracks = 4;
-    p.cfg.masterLength = 64; // 4 bars of 16th notes
-    auto set = [&](uint8_t t, uint16_t row, uint8_t note, uint8_t slot, uint8_t gate = 0, uint8_t vel = kVelocityDefault) {
-        Step& s = p.step[t][row];
-        s.note = note;
-        s.slot = slot;
-        s.velocity = vel;
-        if (gate != 0)
-        {
-            s.fx[0].type = static_cast<uint8_t>(FxType::kGate);
-            s.fx[0].value = gate;
-        }
-    };
-    // Track 1 (slot 1): a bass line over 16 rows.
-    p.cfg.track[0].length = 16;
-    const uint8_t bass[16] = { 36, 0, 0, 36, 0, 39, 0, 0, 41, 0, 0, 43, 0, 0, 39, 0 };
-    for (uint16_t r = 0; r < 16; ++r)
-        if (bass[r] != 0) set(0, r, bass[r], 0, 48, r % 4 == 0 ? 120 : 96);
-    // Track 2 (slot 2): an arpeggio over 12 rows (against 16: the patterns realign every 48 rows).
-    p.cfg.track[1].length = 12;
-    const uint8_t arp[12] = { 60, 63, 67, 72, 67, 63, 60, 63, 67, 70, 67, 63 };
-    for (uint16_t r = 0; r < 12; ++r) set(1, r, arp[r], 1, 32, 80);
-    // Track 3 (slot 3): a held chime every 5 rows, at 3/4 scale.
-    p.cfg.track[2].length = 5;
-    p.cfg.track[2].scale = 4;
-    set(2, 0, 79, 2, 0, 90);
-    set(2, 3, 76, 2, 0, 70);
-    // Track 4 (slot 4): a ping-pong melody with Chance.
-    p.cfg.track[3].length = 8;
-    p.cfg.track[3].direction = Direction::kPingPong;
-    const uint8_t mel[8] = { 72, 0, 74, 0, 76, 79, 0, 76 };
-    for (uint16_t r = 0; r < 8; ++r)
-    {
-        if (mel[r] == 0) continue;
-        set(3, r, mel[r], 3, 40, 85);
-        p.step[3][r].fx[1].type = static_cast<uint8_t>(FxType::kChance);
-        p.step[3][r].fx[1].value = 75;
-    }
-}
 
 PatchEngine gEngine;
 
@@ -156,6 +129,14 @@ class ModularAudioStream : public AudioStream
                                                             AUDIO_BLOCK_SAMPLES, AUDIO_SAMPLE_RATE_EXACT, patternEvents,
                                                             seq::kMaxBlockEvents) : uint16_t(0));
         gEngine.setPatternEvents(patternEvents, patternCount);
+        if (gPatternHost != nullptr && gPatternHost->running())
+        {
+            // The pattern editor's playhead follows the modular sequencer.
+            for (uint8_t t = 0; t < kAllTracks; ++t)
+            {
+                sequencer.modularSetPlayhead(t, gPatternHost->playheadRow(t));
+            }
+        }
 
         audio_block_t* left = allocate();
         audio_block_t* right = allocate();
@@ -186,16 +167,47 @@ AudioConnection* gInputConnections[2];
 
 } // namespace
 
+void updatePattern()
+{
+    if (gPatternHost == nullptr || gPatternHost->requestPending())
+    {
+        return;
+    }
+    if ((++gPatternPoll & 7) != 0) // the editor changes slowly; hashing the pattern every call is not needed
+    {
+        return;
+    }
+    const uint32_t h = hashPattern(*sequencer.getActualPattern());
+    if (h == gPatternHash)
+    {
+        return;
+    }
+    const uint8_t idle = gPatternShown ^ 1;
+    seq::convertTrackerPattern(*sequencer.getActualPattern(), *gPatternData[idle]);
+    seq::buildBank(*gPatternData[idle], *gPatternBank[idle]);
+    if (gPatternHost->request(gPatternData[idle], gPatternBank[idle], false))
+    {
+        gPatternShown = idle;
+        gPatternHash = h;
+    }
+}
+
 void begin()
 {
     gEngine.begin(&gWork, AUDIO_SAMPLE_RATE_EXACT, gDelayPool);
     setSampleLookup(lookupPoolSample);
-    seq::PatternData* pattern = new (gPatternMem) seq::PatternData();
-    seq::Bank* bank = new (gPatternBankMem) seq::Bank();
-    buildDemoPattern(*pattern);
-    seq::buildBank(*pattern, *bank);
+    for (int i = 0; i < 2; ++i)
+    {
+        gPatternData[i] = new (gPatternMem[i]) seq::PatternData();
+        gPatternBank[i] = new (gPatternBankMem[i]) seq::Bank();
+    }
+    // The pattern is the one of the Tracker's pattern editor, converted by updatePattern(); start from its current state.
+    seq::convertTrackerPattern(*sequencer.getActualPattern(), *gPatternData[0]);
+    seq::buildBank(*gPatternData[0], *gPatternBank[0]);
+    gPatternShown = 0;
+    gPatternHash = hashPattern(*sequencer.getActualPattern());
     gPatternHost = new (gPatternHostMem) seq::PatternHost();
-    gPatternHost->setPattern(pattern, bank);
+    gPatternHost->setPattern(gPatternData[0], gPatternBank[0]);
 
     gStream.start();
 

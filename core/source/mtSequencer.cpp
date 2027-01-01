@@ -231,6 +231,19 @@ AUDIO_CORE_RAM void Sequencer::tick_uStep(void)
         player.extRecMetronomeStep = 0;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    // The modular pattern sequencer does the playing (see Sequencer::modularSetPlayhead); the Tracker's own
+    // per-track stepping would trigger the Tracker's sample voices, so it does not run here.
+    if (player.isPlay)
+    {
+        timerTicks++;
+        if (timerTicks % 12 == 1)
+        {
+            inc_uStepGlobal();
+        }
+    }
+    return;
+#endif
     if (player.isPlay)
     {
         timerTicks++;
