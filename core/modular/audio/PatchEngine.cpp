@@ -193,7 +193,7 @@ void renderLfo(Ctx& c)
 {
     const Param& freq = c.n.p[0];
     const float* cvFreq = c.cv(freq);
-    const float baseHz = paramValue(freq, 0.0f); // CV multiplies it: base * 2^cv (1.0 per octave)
+    const float baseHz = paramValue(freq, 0.0f); // CV adds to an internal 1.0: base * (1 + cv); cv -1 stops it
     const float fixedDt = clampf(baseHz / c.sr, 0.0f, 0.25f);
     const bool bipolar = c.n.options[1] != 0;
     const float* phaseIn = c.in[1]; // Phase In block (option): offset in cycles
@@ -202,7 +202,7 @@ void renderLfo(Ctx& c)
     float* out = c.out[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float dt = cvFreq ? clampf(baseHz * fastExp2(clampf(cvFreq[i], -10.0f, 10.0f)) / c.sr, 0.0f, 0.25f) : fixedDt;
+        const float dt = cvFreq ? clampf(baseHz * clampf(1.0f + cvFreq[i], 0.0f, 100.0f) / c.sr, 0.0f, 0.25f) : fixedDt;
         if (resetIn != nullptr)
         {
             if (resetIn[i] > 0.5f && st.z1 <= 0.5f)

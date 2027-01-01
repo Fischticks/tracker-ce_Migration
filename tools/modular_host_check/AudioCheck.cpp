@@ -625,6 +625,33 @@ int main()
             std::printf("delay pitch: %d and %d samples (expected %.0f and %.0f)\n", at[0], at[1], kSr / 200.0f, kSr / 400.0f);
             CHECK(std::abs(at[0] - (int)(kSr / 200.0f)) <= 4 && std::abs(at[1] - (int)(kSr / 400.0f)) <= 4);
         }
+        // LFO Freq CV acts as base * (1 + cv): +1 doubles the rate, -1 stops it
+        {
+            float f[3]; const float cvs[3] = { 0.0f, 100.0f, -100.0f };
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId l = add(m, kLfo, 0, 0), v = add(m, kValue, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, l, 1, 50.0f); CHECK(conn(m, v, 20, l, 101, 1.0f)); set(m, v, 1, cvs[k]);
+                conn(m, l, 20, out, 10); r.eng.sync(m);
+                auto y = r.run(400); f[k] = freqOf(y, 2000);
+            }
+            std::printf("lfo cv: %.1f %.1f %.1f Hz\n", f[0], f[1], f[2]);
+            CHECK(std::fabs(f[1] / f[0] - 2.0f) < 0.05f && f[2] < 1.0f);
+        }
+        // SVF cutoff CV is 1.0 per octave: base 1 kHz + CV 1.0 behaves like a 2 kHz knob
+        {
+            float pk[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), f = add(m, kSvf, 0, 1), v = add(m, kValue, 0, 3), out = add(m, kOut, 8, 3);
+                set(m, o, 1, 3000.0f); conn(m, o, 20, f, 10); conn(m, f, 20, out, 10);
+                if (k == 0) { set(m, f, 1, 1000.0f); CHECK(conn(m, v, 20, f, 101, 1.0f)); set(m, v, 1, 100.0f); }
+                else set(m, f, 1, 2000.0f);
+                set(m, out, 1, 20.0f); r.eng.sync(m); auto y = r.run(100); pk[k] = peak(y, 2000);
+            }
+            std::printf("svf cv: %.4f vs %.4f\n", pk[0], pk[1]);
+            CHECK(pk[1] > 0.0f && std::fabs(pk[0] / pk[1] - 1.0f) < 0.03f);
+        }
         // Tracker Clock locks to MIDI pulses: pulses at 24 per quarter at 150 BPM although the tempo says 90
         {
             PatchModel m; Rig r; ModuleId t = add(m, 0x1F, 0, 0), out = add(m, kOut, 6, 0);

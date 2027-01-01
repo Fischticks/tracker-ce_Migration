@@ -111,7 +111,7 @@ constexpr BlockDescriptor kLfoBlocks[] = { { "Freq", BlockRole::kParameter, 1, 1
 constexpr PortDescriptor kSvfPorts[] = { { 10, kIn },  { 101, kIn }, { 102, kIn },
                                          { 20, kOut }, { 21, kOut }, { 22, kOut } };
 constexpr ValueDescriptor kSvfValues[] = {
-    { 1, kPar, 2000.0f, 20.0f, 20000.0f, 1.0f, nullptr, 0, "Hz", kExp },
+    { 1, kPar, 2000.0f, 20.0f, 20000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 1.0f },
     { 2, kPar, 20.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 3, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "LP Out" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "HP Out" },
@@ -700,7 +700,7 @@ constexpr uint32_t kTwoOut = 0x6;      // channels option 1 or 2
 // Ring Modulator: audio in, frequency | ext in, duty cycle*, mix, audio out.
 constexpr PortDescriptor kRingPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kRingValues[] = {
-    { 1, kPar, 440.0f, 0.1f, 10000.0f, 0.01f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
+    { 1, kPar, 440.0f, 0.1f, 10000.0f, 0.01f, nullptr, 0, "Hz", kExp, nullptr, 1.0f },
     { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 3, kPar, 100.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 10, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kWave4, 4, "", kLin, "Waveform" },
@@ -964,7 +964,7 @@ constexpr const char* kCvLoopLengths[] = { "6 s", "12 s", "24 s" };
 constexpr PortDescriptor kMFiltPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kMFiltValues[] = {
     { 1, kPar, 0.0f, -24.0f, 24.0f, 0.1f, nullptr, 0, "dB", kLin },
-    { 2, kPar, 1000.0f, 20.0f, 20000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
+    { 2, kPar, 1000.0f, 20.0f, 20000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 1.0f },
     { 3, kPar, 1.0f, 0.1f, 100.0f, 0.01f, nullptr, 0, "", kExp },
     { 10, kOpt, 1.0f, 0.0f, 5.0f, 1.0f, kFilterShapes, 6, "", kLin, "Shape" },
 };
@@ -1001,7 +1001,7 @@ constexpr BlockDescriptor kToneCtlBlocks[] = { { "In L", BlockRole::kInput, 10 }
 // All Pass Filter: audio in, frequency, audio out. Option: poles.
 constexpr PortDescriptor kAllPassPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kAllPassValues[] = {
-    { 1, kPar, 1000.0f, 20.0f, 10000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
+    { 1, kPar, 1000.0f, 20.0f, 10000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 1.0f },
     { 10, kOpt, 1.0f, 0.0f, 7.0f, 1.0f, kStepCounts, 8, "", kLin, "Poles" },
 };
 constexpr BlockDescriptor kAllPassBlocks[] = { { "In", BlockRole::kInput, 10 },
