@@ -51,6 +51,8 @@ struct ValueDescriptor
     float cvOctaves = 0.0f;
     // Options only: the value is a MIDI note number (0..127) shown as a note name (C4 = 60).
     bool noteName = false;
+    // Options only: shown as the plain integer (for example a MIDI controller number).
+    bool numeric = false;
 };
 
 // A module is a row of independently selectable blocks (D-020). Each block is one function or

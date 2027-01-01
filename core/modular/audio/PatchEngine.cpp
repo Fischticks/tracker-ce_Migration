@@ -22,7 +22,10 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypeTrigger = 0x1C, kTypeSampleHold = 0x1D, kTypeRandom = 0x1E, kTypeTrkClk = 0x1F,
                    kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22, kTypePanner = 0x23,
                    kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26,
-                   kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C;
+                   kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C,
+                   kTypeSteps = 0x2D, kTypeCvMix = 0x2E, kTypeTapCv = 0x2F, kTypeCrush = 0x30, kTypeAudInv = 0x31,
+                   kTypeBalance = 0x32, kTypeInSw = 0x33, kTypeOutSw = 0x34, kTypeAudInSw = 0x35,
+                   kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -977,7 +980,7 @@ void renderMidiNotes(Ctx& c)
     for (uint8_t e = 0; e < c.eventCount; ++e)
     {
         const MidiEvent& ev = c.events[e];
-        if ((channel != 0 && ev.channel != channel) || ev.note < low || ev.note > high)
+        if (ev.kind != 0 || (channel != 0 && ev.channel != channel) || ev.note < low || ev.note > high)
         {
             continue;
         }
@@ -1075,6 +1078,220 @@ void renderMidiNotes(Ctx& c)
         for (uint32_t i = 0; i < c.frames; ++i) c.out[9][i] = static_cast<float>(i) < st.vtrig ? 1.0f : 0.0f;
     }
     st.vtrig = st.vtrig > static_cast<float>(c.frames) ? st.vtrig - static_cast<float>(c.frames) : 0.0f;
+}
+
+// Steps: an input quantised to 2..63 evenly spaced levels across 0..1 (or -1..1).
+void renderSteps(Ctx& c)
+{
+    const float* in = c.in[0];
+    const bool bipolar = c.n.options[0] != 0;
+    const float* cv = c.cv(c.n.p[0]);
+    float n = clampf(std::floor(paramValueAt(c.n.p[0], cv, 0) + 0.5f), 2.0f, 63.0f);
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (cv != nullptr && (i & 15) == 0)
+        {
+            n = clampf(std::floor(paramValueAt(c.n.p[0], cv, i) + 0.5f), 2.0f, 63.0f);
+        }
+        float x = in != nullptr ? in[i] : 0.0f;
+        const float u = bipolar ? clampf((x + 1.0f) * 0.5f, 0.0f, 1.0f) : clampf(x, 0.0f, 1.0f);
+        const float q = std::fmin(std::floor(u * n), n - 1.0f) / (n - 1.0f);
+        c.out[0][i] = bipolar ? 2.0f * q - 1.0f : q;
+    }
+}
+
+// CV Mixer: up to 5 inputs with attenuators (-100..100 %); summed, or divided by the channel count.
+void renderCvMixer(Ctx& c)
+{
+    const int n = c.n.options[0] + 1;
+    const float norm = c.n.options[1] != 0 ? 1.0f / static_cast<float>(n) : 1.0f;
+    std::memset(c.out[0], 0, c.frames * sizeof(float));
+    for (int k = 0; k < n; ++k)
+    {
+        const float* x = c.in[k];
+        if (x == nullptr)
+        {
+            continue;
+        }
+        const float* cv = c.cv(c.n.p[k]);
+        if (cv == nullptr)
+        {
+            const float g = clampf(paramValueAt(c.n.p[k], nullptr, 0) * 0.01f, -1.0f, 1.0f) * norm;
+            for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] += x[i] * g;
+        }
+        else
+        {
+            for (uint32_t i = 0; i < c.frames; ++i)
+            {
+                c.out[0][i] += x[i] * clampf(paramValueAt(c.n.p[k], cv, i) * 0.01f, -1.0f, 1.0f) * norm;
+            }
+        }
+    }
+}
+
+// Tap to CV: the interval between two rising edges mapped to 0..1 over a min..max time range.
+// State: z1 previous input, aux samples since the last tap, stage 1 once a tap has been seen, level output.
+void renderTapCv(Ctx& c)
+{
+    State& st = c.st;
+    const float* in = c.in[0];
+    const bool range = c.n.options[0] != 0;
+    const bool expo = c.n.options[1] != 0;
+    const float tMin = range ? clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.01f, 10.0f) : 0.05f;
+    float tMax = range ? clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.01f, 10.0f) : 2.0f;
+    if (tMax <= tMin * 1.001f) tMax = tMin * 1.001f;
+    float prev = st.z1, level = st.level, since = st.aux;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        since += 1.0f;
+        if (in != nullptr && risingEdge(in[i], prev))
+        {
+            if (st.stage != 0)
+            {
+                const float t = since / c.sr;
+                level = expo ? std::log(clampf(t, tMin, tMax) / tMin) / std::log(tMax / tMin)
+                             : clampf((t - tMin) / (tMax - tMin), 0.0f, 1.0f);
+            }
+            st.stage = 1;
+            since = 0.0f;
+        }
+        c.out[0][i] = level;
+    }
+    st.z1 = prev;
+    st.level = level;
+    st.aux = since > 1.0e7f ? 1.0e7f : since;
+}
+
+// Bit Crusher: rounds the signal to 2^bits levels across -1..1 (0 bits: silence below full scale).
+void renderBitCrusher(Ctx& c)
+{
+    const float* in = c.in[0];
+    const bool fractions = c.n.options[0] != 0;
+    const float* cv = c.cv(c.n.p[0]);
+    float step = 0.0f;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (i == 0 || (cv != nullptr && (i & 15) == 0))
+        {
+            float bits = clampf(paramValueAt(c.n.p[0], cv, i), 0.0f, 31.0f);
+            if (!fractions) bits = std::floor(bits + 0.5f);
+            step = 2.0f / std::exp2(bits);
+        }
+        const float x = in != nullptr ? in[i] : 0.0f;
+        c.out[0][i] = step < 1.0e-6f ? x : std::floor(x / step + 0.5f) * step;
+    }
+}
+
+// Audio Balance: a linear crossfade between source 1 and source 2, mono or stereo (L/R pairs).
+void renderBalance(Ctx& c)
+{
+    const bool stereo = c.n.options[0] != 0;
+    const float* cv = c.cv(c.n.p[0]);
+    const float* a[2] = { c.in[0], stereo ? c.in[1] : nullptr };
+    const float* b[2] = { c.in[2], stereo ? c.in[3] : nullptr };
+    const int chans = stereo ? 2 : 1;
+    for (int ch = 0; ch < chans; ++ch)
+    {
+        if (ch == 1 && (c.outMask & 2) == 0)
+        {
+            break;
+        }
+        for (uint32_t i = 0; i < c.frames; ++i)
+        {
+            const float m = clampf(paramValueAt(c.n.p[0], cv, cv != nullptr ? i : 0) * 0.01f, 0.0f, 1.0f);
+            const float x = a[ch] != nullptr ? a[ch][i] : 0.0f;
+            const float y = b[ch] != nullptr ? b[ch][i] : 0.0f;
+            c.out[ch][i] = x + (y - x) * m;
+        }
+    }
+}
+
+// Selection of an In/Out Switch: the index from Select (0..100 %, split evenly), per sample.
+inline int switchIndex(float selectPercent, int n)
+{
+    const int idx = static_cast<int>(clampf(selectPercent * 0.01f, 0.0f, 0.99999f) * static_cast<float>(n));
+    return idx >= n ? n - 1 : idx;
+}
+
+// In Switch: passes one of 2-8 inputs. The audio version cross-fades over 32 samples (state: sw[k] gains).
+void renderInSwitch(Ctx& c, bool audio)
+{
+    State& st = c.st;
+    const int n = c.n.options[0] + 2;
+    const float* cv = c.cv(c.n.p[0]);
+    const float rate = audio ? 1.0f / 32.0f : 1.0f;
+    int idx = switchIndex(paramValueAt(c.n.p[0], cv, 0), n);
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (cv != nullptr)
+        {
+            idx = switchIndex(paramValueAt(c.n.p[0], cv, i), n);
+        }
+        float y = 0.0f;
+        for (int k = 0; k < n; ++k)
+        {
+            float& g = st.sw[k];
+            const float target = k == idx ? 1.0f : 0.0f;
+            g += g < target ? (target - g < rate ? target - g : rate) : -(g - target < rate ? g - target : rate);
+            if (g != 0.0f && c.in[k] != nullptr) y += c.in[k][i] * g;
+        }
+        c.out[0][i] = y;
+    }
+}
+
+// Out Switch: routes the input to one of 2-8 outputs; the others are 0.
+void renderOutSwitch(Ctx& c, bool audio)
+{
+    State& st = c.st;
+    const int n = c.n.options[0] + 2;
+    const float* in = c.in[0];
+    const float* cv = c.cv(c.n.p[0]);
+    const float rate = audio ? 1.0f / 32.0f : 1.0f;
+    int idx = switchIndex(paramValueAt(c.n.p[0], cv, 0), n);
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (cv != nullptr)
+        {
+            idx = switchIndex(paramValueAt(c.n.p[0], cv, i), n);
+        }
+        const float x = in != nullptr ? in[i] : 0.0f;
+        for (int k = 0; k < n; ++k)
+        {
+            float& g = st.sw[k];
+            const float target = k == idx ? 1.0f : 0.0f;
+            g += g < target ? (target - g < rate ? target - g : rate) : -(g - target < rate ? g - target : rate);
+            if (c.outMask & (1u << k)) c.out[k][i] = x * g;
+        }
+    }
+}
+
+// MIDI CC In: the value of one controller as a CV, ramped across the block. Options: channel
+// (0 = Omni), controller, range (0 to 1 or -1 to 1). State: sw[0] the last value (0..1), z1 the last output.
+void renderMidiCc(Ctx& c)
+{
+    State& st = c.st;
+    const uint8_t channel = c.n.options[0], controller = c.n.options[1];
+    const bool bipolar = c.n.options[2] != 0;
+    float target = st.sw[0];
+    for (uint8_t e = 0; e < c.eventCount; ++e)
+    {
+        const MidiEvent& ev = c.events[e];
+        if (ev.kind == 1 && ev.note == controller && (channel == 0 || ev.channel == channel))
+        {
+            target = static_cast<float>(ev.velocity) * (1.0f / 127.0f);
+        }
+    }
+    st.sw[0] = target;
+    const float from = st.z1;
+    const float to = bipolar ? 2.0f * target - 1.0f : target;
+    const float inc = (to - from) / static_cast<float>(c.frames);
+    float y = from;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        y += inc;
+        c.out[0][i] = y;
+    }
+    st.z1 = to;
 }
 
 // Multiplier: the product of the connected inputs (0 when none is connected).
@@ -1220,6 +1437,17 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeRect: *kind = NodeKind::kRectify; return true;
         case kTypeCvFilt: *kind = NodeKind::kCvFilter; return true;
         case kTypeMidiNote: *kind = NodeKind::kMidiNotes; return true;
+        case kTypeSteps: *kind = NodeKind::kSteps; return true;
+        case kTypeCvMix: *kind = NodeKind::kCvMixer; return true;
+        case kTypeTapCv: *kind = NodeKind::kTapCv; return true;
+        case kTypeCrush: *kind = NodeKind::kBitCrusher; return true;
+        case kTypeAudInv: *kind = NodeKind::kInvert; return true;
+        case kTypeBalance: *kind = NodeKind::kBalance; return true;
+        case kTypeInSw: *kind = NodeKind::kInSwitch; return true;
+        case kTypeOutSw: *kind = NodeKind::kOutSwitch; return true;
+        case kTypeAudInSw: *kind = NodeKind::kAudInSwitch; return true;
+        case kTypeAudOutSw: *kind = NodeKind::kAudOutSwitch; return true;
+        case kTypeMidiCc: *kind = NodeKind::kMidiCc; return true;
         default: return false;
     }
 }
@@ -1249,7 +1477,23 @@ void PatchEngine::midiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool
     {
         return; // full
     }
-    work_->midiRing[head] = MidiEvent{ channel, note, velocity, static_cast<uint8_t>(on ? 1 : 0) };
+    work_->midiRing[head] = MidiEvent{ channel, note, velocity, static_cast<uint8_t>(on ? 1 : 0), 0 };
+    __atomic_store_n(&work_->midiHead, next, __ATOMIC_RELEASE);
+}
+
+void PatchEngine::midiCc(uint8_t channel, uint8_t controller, uint8_t value)
+{
+    if (work_ == nullptr)
+    {
+        return;
+    }
+    const uint8_t head = work_->midiHead;
+    const uint8_t next = static_cast<uint8_t>((head + 1) & (kMidiRing - 1));
+    if (next == __atomic_load_n(&work_->midiTail, __ATOMIC_ACQUIRE))
+    {
+        return; // full
+    }
+    work_->midiRing[head] = MidiEvent{ channel, controller, value, 1, 1 };
     __atomic_store_n(&work_->midiHead, next, __ATOMIC_RELEASE);
 }
 
@@ -1726,6 +1970,16 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kRectify: renderRectify(ctx); break;
             case NodeKind::kCvFilter: renderCvFilter(ctx); break;
             case NodeKind::kMidiNotes: renderMidiNotes(ctx); break;
+            case NodeKind::kSteps: renderSteps(ctx); break;
+            case NodeKind::kCvMixer: renderCvMixer(ctx); break;
+            case NodeKind::kTapCv: renderTapCv(ctx); break;
+            case NodeKind::kBitCrusher: renderBitCrusher(ctx); break;
+            case NodeKind::kBalance: renderBalance(ctx); break;
+            case NodeKind::kInSwitch: renderInSwitch(ctx, false); break;
+            case NodeKind::kAudInSwitch: renderInSwitch(ctx, true); break;
+            case NodeKind::kOutSwitch: renderOutSwitch(ctx, false); break;
+            case NodeKind::kAudOutSwitch: renderOutSwitch(ctx, true); break;
+            case NodeKind::kMidiCc: renderMidiCc(ctx); break;
             case NodeKind::kTrackerClock: renderTrackerClock(ctx); break;
             case NodeKind::kAudioIn: renderAudioIn(ctx, work_->audioIn[0], work_->audioIn[1]); break;
             case NodeKind::kDelay: renderDelay(ctx); break;

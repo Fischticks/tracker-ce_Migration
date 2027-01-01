@@ -118,6 +118,11 @@ void onMidiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on)
     gEngine.midiNote(channel, note, velocity, on);
 }
 
+void onMidiCc(uint8_t channel, uint8_t controller, uint8_t value)
+{
+    gEngine.midiCc(channel, controller, value);
+}
+
 void sync(const model::PatchModel& patch)
 {
     gEngine.sync(patch);

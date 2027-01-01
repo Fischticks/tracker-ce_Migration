@@ -781,7 +781,7 @@ bool PatcherSession::encoder(int delta)
         const float mag = std::pow(10.0f, std::floor(std::log10(next)) - (fine_ ? 3.0f : 2.0f));
         next = std::round(next / mag) * mag;
     }
-    else if (fine_ && vd->kind == ValueKind::kParameter && (vd->maxValue - vd->minValue) >= 50.0f * vd->step)
+    else if (fine_ && vd->kind == ValueKind::kParameter && (vd->maxValue - vd->minValue) >= 20.0f * vd->step)
     {
         // A large linear range: a tenth of the step while the fine key is held.
         const float fineStep = vd->step * 0.1f;
@@ -1274,6 +1274,11 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
             if (vd.noteName)
             {
                 writeNoteName(value, valueSize, idx);
+                break;
+            }
+            if (vd.numeric)
+            {
+                snprintf(value, valueSize, "%d", idx);
                 break;
             }
             idx = idx < 0 ? 0 : (idx >= vd.choiceCount ? vd.choiceCount - 1 : idx);

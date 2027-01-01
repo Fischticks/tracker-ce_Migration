@@ -62,7 +62,17 @@ enum class NodeKind : uint8_t
     kFlipFlop = 26,
     kRectify = 27,
     kCvFilter = 28,
-    kMidiNotes = 29
+    kMidiNotes = 29,
+    kSteps = 30,
+    kCvMixer = 31,
+    kTapCv = 32,
+    kBitCrusher = 33,
+    kBalance = 34,
+    kInSwitch = 35,
+    kOutSwitch = 36,
+    kAudInSwitch = 37,
+    kAudOutSwitch = 38,
+    kMidiCc = 39
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
@@ -154,6 +164,7 @@ struct State
     uint32_t vseq;
     float vvel;
     float vtrig;     // samples left of the trigger pulse
+    float sw[8];     // switch gains / MIDI CC value
 };
 
 // One MIDI note event from the Tracker's MIDI input (firmware side -> audio thread).
@@ -163,6 +174,7 @@ struct MidiEvent
     uint8_t note;
     uint8_t velocity;
     uint8_t on;
+    uint8_t kind;     // 0 = note (note, velocity, on); 1 = controller change (note = controller, velocity = value)
 };
 inline constexpr uint8_t kMidiRing = 64; // power of two
 
@@ -213,6 +225,8 @@ class PatchEngine
     // MIDI input thread: queue a note event for the MIDI Notes In modules (drops it when the queue is
     // full). One producer thread only.
     void midiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on);
+    // Same queue: a controller change (value 0..127) for the MIDI CC In modules.
+    void midiCc(uint8_t channel, uint8_t controller, uint8_t value);
     // UI thread: compile the patch and publish it. Cheap enough to call after every edit.
     void sync(const model::PatchModel& patch);
     // Audio thread: renders `frames` (<= kBlockSamples) samples of mono output into left/right

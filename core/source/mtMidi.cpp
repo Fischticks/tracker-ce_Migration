@@ -293,6 +293,10 @@ void handleJackControlChange(byte channel, byte number, byte value)
     if ((mtConfig.midi.ccInMode == ccIn_None) || (mtConfig.midi.ccInMode == ccIn_usb))
         return;
 
+#ifdef MODULAR_INSTRUMENT
+    modular::audio::onMidiCc(channel, number, value);
+#endif
+
     if ((channel == mtConfig.midi.ccInChannel) || (mtConfig.midi.ccInChannel == ALL_CC_CHANNELS))
     {
         if (mtInterface.isPerformanceModeScreenActive())
@@ -309,6 +313,10 @@ void handleUSBControlChange(byte channel, byte number, byte value)
 {
     if ((mtConfig.midi.ccInMode == ccIn_None) || (mtConfig.midi.ccInMode == ccIn_jack))
         return;
+
+#ifdef MODULAR_INSTRUMENT
+    modular::audio::onMidiCc(channel, number, value);
+#endif
 
     if ((channel == mtConfig.midi.ccInChannel) || (mtConfig.midi.ccInChannel == ALL_CC_CHANNELS))
     {

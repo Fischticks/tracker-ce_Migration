@@ -101,7 +101,10 @@ int main()
             { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
             { 0x25, "Multiply", 8, 1 }, { 0x26, "Compress", 7, 2 },
             { 0x27, "Quantize", 3, 1 }, { 0x28, "Compare", 2, 1 }, { 0x29, "Flip Flop", 1, 1 },
-            { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 }, { 0x2C, "Midi Note", 0, 10 } };
+            { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 }, { 0x2C, "Midi Note", 0, 10 },
+            { 0x2D, "Steps", 2, 1 }, { 0x2E, "CV Mixer", 10, 1 }, { 0x2F, "Tap CV", 3, 1 }, { 0x30, "Bit Crush", 2, 1 },
+            { 0x31, "Aud Inv", 1, 1 }, { 0x32, "Balance", 5, 2 }, { 0x33, "In Sw", 9, 1 }, { 0x34, "Out Sw", 2, 8 },
+            { 0x35, "Aud InSw", 9, 1 }, { 0x36, "Aud OutSw", 2, 8 }, { 0x37, "Midi CC", 0, 1 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -686,6 +689,87 @@ int main()
             }
             CHECK(std::fabs(lv[0] - 0.02f) < 1e-3f && std::fabs(lv[1] - 0.10f) < 2e-3f && std::fabs(lv[2] + 0.20f) < 4e-3f);
         }
+        // ---- stage 10 modules. Helper: build a patch with Value sources, return the module output level
+        // ---- (left channel, output calibration undone), after settling.
+        auto settle = [](Rig& r) { std::vector<float> rr; auto y = r.run(6, &rr); return std::make_pair(y.back() * 10.0f, rr.back() * 10.0f); };
+        // Steps: 4 steps across 0..1
+        for (auto tc : std::vector<std::pair<float, float>>{ { 37.0f, 1.0f / 3.0f }, { 99.0f, 1.0f }, { 5.0f, 0.0f } })
+        {
+            PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), st = add(m, 0x2D, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, st, 1, 4.0f); set(m, v, 1, tc.first); conn(m, v, 20, st, 10); conn(m, st, 20, out, 10); r.eng.sync(m);
+            CHECK(std::fabs(settle(r).first - tc.second) < 2e-3f);
+        }
+        // CV Mixer: sum, average, negative attenuator
+        {
+            PatchModel m; Rig r; ModuleId a = add(m, kValue, 0, 1), b = add(m, kValue, 4, 1), x = add(m, 0x2E, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, a, 1, 20.0f); set(m, b, 1, 30.0f);
+            conn(m, a, 20, x, 10); conn(m, b, 20, x, 11); conn(m, x, 20, out, 10); r.eng.sync(m);
+            CHECK(std::fabs(settle(r).first - 0.5f) < 2e-3f);
+            set(m, x, 7, 1.0f); r.eng.sync(m); CHECK(std::fabs(settle(r).first - 0.25f) < 2e-3f);
+            set(m, x, 7, 0.0f); set(m, x, 2, -100.0f); r.eng.sync(m); CHECK(std::fabs(settle(r).first - (-0.1f)) < 2e-3f);
+        }
+        // Tap to CV: a 120 BPM clock taps every 0.5 s: linear (0.5-0.05)/(2-0.05), exponential log(10)/log(40)
+        for (int expo = 0; expo < 2; ++expo)
+        {
+            PatchModel m; Rig r; ModuleId clk = add(m, kClock, 0, 0), t = add(m, 0x2F, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, clk, 1, 120.0f); set(m, t, 4, (float)expo);
+            conn(m, clk, 20, t, 10); conn(m, t, 20, out, 10); r.eng.sync(m);
+            r.run(1000); const float v = settle(r).first;
+            const float want = expo ? std::log(10.0f) / std::log(40.0f) : 0.45f / 1.95f;
+            CHECK(std::fabs(v - want) < 0.03f);
+        }
+        // Bit Crusher
+        for (auto tc : std::vector<std::pair<float, float>>{ { 1.0f, 1.0f }, { 2.0f, 0.5f }, { 8.0f, 0.703125f } })
+        {
+            PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), cr = add(m, 0x30, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, v, 1, 70.0f); set(m, cr, 1, tc.first); conn(m, v, 20, cr, 10); conn(m, cr, 20, out, 10); r.eng.sync(m);
+            CHECK(std::fabs(settle(r).first - tc.second) < 2e-3f);
+        }
+        // Audio Inverter, Balance
+        {
+            PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), inv = add(m, 0x31, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, v, 1, 40.0f); conn(m, v, 20, inv, 10); conn(m, inv, 20, out, 10); r.eng.sync(m);
+            CHECK(std::fabs(settle(r).first + 0.4f) < 2e-3f);
+        }
+        for (auto tc : std::vector<std::pair<float, float>>{ { 0.0f, 0.6f }, { 50.0f, 0.4f }, { 100.0f, 0.2f } })
+        {
+            PatchModel m; Rig r; ModuleId a = add(m, kValue, 0, 1), b = add(m, kValue, 4, 1), bal = add(m, 0x32, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, a, 1, 60.0f); set(m, b, 1, 20.0f); set(m, bal, 1, tc.first);
+            conn(m, a, 20, bal, 10); conn(m, b, 20, bal, 12); conn(m, bal, 20, out, 10); r.eng.sync(m);
+            CHECK(std::fabs(settle(r).first - tc.second) < 2e-3f);
+        }
+        // In Switch (CV and audio versions), 3 inputs
+        for (int type : { 0x33, 0x35 })
+            for (auto tc : std::vector<std::pair<float, float>>{ { 0.0f, 0.1f }, { 50.0f, 0.2f }, { 100.0f, 0.3f } })
+            {
+                PatchModel m; Rig r; ModuleId a = add(m, kValue, 0, 1), b = add(m, kValue, 2, 1), c2 = add(m, kValue, 4, 1), sw = add(m, type, 0, 0), out = add(m, kOut, 8, 3);
+                set(m, a, 1, 10.0f); set(m, b, 1, 20.0f); set(m, c2, 1, 30.0f); set(m, sw, 2, 1.0f); set(m, sw, 1, tc.first);
+                conn(m, a, 20, sw, 10); conn(m, b, 20, sw, 11); conn(m, c2, 20, sw, 12); conn(m, sw, 20, out, 10); r.eng.sync(m);
+                CHECK(std::fabs(settle(r).first - tc.second) < 2e-3f);
+            }
+        // Out Switch: the input goes to the selected output only
+        for (int type : { 0x34, 0x36 })
+            for (float sel : { 0.0f, 99.0f })
+            {
+                PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), sw = add(m, type, 0, 0), out = add(m, kOut, 8, 3);
+                set(m, v, 1, 50.0f); set(m, sw, 1, sel);
+                conn(m, v, 20, sw, 10); conn(m, sw, 20, out, 10); conn(m, sw, 21, out, 11); r.eng.sync(m);
+                auto lr = settle(r);
+                CHECK(std::fabs(lr.first - (sel < 50 ? 0.5f : 0.0f)) < 2e-3f && std::fabs(lr.second - (sel < 50 ? 0.0f : 0.5f)) < 2e-3f);
+            }
+        // MIDI CC In
+        {
+            PatchModel m; Rig r; ModuleId cc = add(m, 0x37, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, cc, 2, 74.0f); conn(m, cc, 20, out, 10); r.eng.sync(m);
+            r.eng.midiCc(1, 74, 127); CHECK(std::fabs(settle(r).first - 1.0f) < 2e-3f);
+            r.eng.midiCc(1, 20, 0);   CHECK(std::fabs(settle(r).first - 1.0f) < 2e-3f);      // another controller
+            r.eng.midiCc(1, 74, 64);  CHECK(std::fabs(settle(r).first - 64.0f / 127.0f) < 2e-3f);
+            set(m, cc, 1, 5.0f); r.eng.sync(m);                                              // channel 5 only
+            r.eng.midiCc(1, 74, 0);   CHECK(std::fabs(settle(r).first - 64.0f / 127.0f) < 2e-3f);
+            r.eng.midiCc(5, 74, 0);   CHECK(std::fabs(settle(r).first) < 2e-3f);
+            set(m, cc, 3, 1.0f); r.eng.sync(m);                                              // -1..1
+            r.eng.midiCc(5, 74, 127); CHECK(std::fabs(settle(r).first - 1.0f) < 2e-3f);
+        }
         // Comparator, flip flop, rectify, CV filter
         {
             PatchModel m; Rig r; ModuleId a = add(m, kOsc, 0, 0), c = add(m, 0x28, 0, 1), out = add(m, kOut, 6, 3);
@@ -732,7 +816,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 29, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 40, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];

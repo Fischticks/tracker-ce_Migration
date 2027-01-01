@@ -32,7 +32,9 @@ static void tap(PatcherSession& s, int col, int row) { s.padPressed(pad(col, row
 enum { kOutput = 0, kOsc = 1, kLfo = 2, kSvf = 3, kVca = 4, kAdsr = 5, kNoise = 6, kEnv = 7, kValue = 8, kInvert = 9,
        kClock = 10, kSeq = 11, kTrigger = 12, kSampleHold = 13, kRandom = 14,
        kTrkClk = 15, kAudioIn = 16, kDelay = 17, kMixer = 18, kPanner = 19, kSlew = 20, kMult = 21, kComp = 22,
-       kQuant = 23, kCmp = 24, kFlip = 25, kRect = 26, kCvFilt = 27, kMidiNote = 28 };
+       kQuant = 23, kCmp = 24, kFlip = 25, kRect = 26, kCvFilt = 27, kMidiNote = 28,
+       kSteps = 29, kCvMix = 30, kTapCv = 31, kCrush = 32, kAudInv = 33, kBalance = 34, kInSw = 35, kOutSw = 36,
+       kAudInSw = 37, kAudOutSw = 38, kMidiCc = 39 };
 
 static void rowText(PatcherSession& s, int r, char* name, char* val)
 {
@@ -43,7 +45,7 @@ int main()
 {
     // ---- registry: ZOIA-style block layouts ----
     CHECK(validateRegistry());
-    CHECK(catalogCount() == 29);
+    CHECK(catalogCount() == 40);
     for (uint8_t i = 0; i < catalogCount(); ++i) CHECK(!isTestType(catalogAt(i)->typeId));
     struct Expect { int type; const char* name; int blocks; } ex[] = {
         { kOutput, "Output", 3 }, { kOsc, "Osc", 4 }, { kLfo, "LFO", 2 }, { kSvf, "SV Filter", 6 },
@@ -54,7 +56,10 @@ int main()
         { kDelay, "Delay", 3 }, { kMixer, "Mixer", 5 }, { kPanner, "Panner", 4 }, { kSlew, "Slew", 3 },
         { kMult, "Multiply", 3 }, { kComp, "Compress", 3 },
         { kQuant, "Quantize", 4 }, { kCmp, "Compare", 3 }, { kFlip, "Flip Flop", 2 }, { kRect, "Rectify", 2 },
-        { kCvFilt, "CV Filter", 3 }, { kMidiNote, "Midi Note", 3 } };
+        { kCvFilt, "CV Filter", 3 }, { kMidiNote, "Midi Note", 3 },
+        { kSteps, "Steps", 3 }, { kCvMix, "CV Mixer", 5 }, { kTapCv, "Tap CV", 2 }, { kCrush, "Bit Crush", 3 },
+        { kAudInv, "Aud Inv", 2 }, { kBalance, "Balance", 4 }, { kInSw, "In Sw", 4 }, { kOutSw, "Out Sw", 4 },
+        { kAudInSw, "Aud InSw", 4 }, { kAudOutSw, "Aud OutSw", 4 }, { kMidiCc, "Midi CC", 1 } };
     // blocks = width of a new module with default options; blockCount = widest layout
     for (auto& e : ex)
     {
