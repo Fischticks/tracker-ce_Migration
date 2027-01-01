@@ -26,7 +26,7 @@ uint16_t rowAt(const TrackTable& tb, uint32_t t)
 bool pingPong(const TrackTable& tb) { return tb.direction == Direction::kPingPong && tb.length >= 3; }
 } // namespace
 
-void buildTrackTable(TrackTable& out, const TrackConfig& cfg, const int16_t* speedFx)
+void buildTrackTable(TrackTable& out, const TrackConfig& cfg, const int16_t* speedFx, const int16_t* swingFx)
 {
     const uint16_t length = cfg.length < 1 ? 1 : (cfg.length > kMaxRows ? kMaxRows : cfg.length);
     const Ratio& r = scaleOf(cfg.scale);
@@ -35,6 +35,7 @@ void buildTrackTable(TrackTable& out, const TrackConfig& cfg, const int16_t* spe
     out.direction = cfg.direction;
     uint32_t sum = 0; // micro-steps at scale 1
     uint32_t speed = kTicksPerRow;
+    uint8_t swing = 0;
     out.start[0] = 0;
     for (uint16_t row = 0; row < length; ++row)
     {
@@ -42,6 +43,11 @@ void buildTrackTable(TrackTable& out, const TrackConfig& cfg, const int16_t* spe
         {
             speed = speedFx[row] == 0 ? kTicksPerRow : static_cast<uint32_t>(speedFx[row] > 255 ? 255 : speedFx[row]);
         }
+        if (swingFx != nullptr && swingFx[row] >= 0)
+        {
+            swing = static_cast<uint8_t>(swingFx[row] > 100 ? 100 : swingFx[row]);
+        }
+        out.swing[row] = swing;
         sum += speed;
         uint32_t end = (sum * r.den) / r.num; // cumulative, so rounding never drifts
         if (end <= out.start[row]) end = out.start[row] + 1; // a row lasts at least one tick
@@ -67,12 +73,15 @@ uint32_t masterPeriod(const PatternConfig& cfg)
     return len * masterStepTicks(cfg.masterScale);
 }
 
-void Bank::build(const PatternConfig& config, const int16_t* const* speedFx)
+void Bank::build(const PatternConfig& config, const int16_t* const* speedFx, const int16_t* const* swingFx)
 {
     cfg = config;
-    for (uint8_t t = 0; t < kMaxTracks; ++t)
+    if (cfg.tracks < 1) cfg.tracks = 1;
+    if (cfg.tracks > kMaxTracks) cfg.tracks = kMaxTracks;
+    for (uint8_t t = 0; t < cfg.tracks; ++t)
     {
-        buildTrackTable(table[t], cfg.track[t], speedFx != nullptr ? speedFx[t] : nullptr);
+        buildTrackTable(table[t], cfg.track[t], speedFx != nullptr ? speedFx[t] : nullptr,
+                        swingFx != nullptr ? swingFx[t] : nullptr);
     }
 }
 
@@ -141,7 +150,7 @@ uint16_t Transport::beginPattern(const Bank* bank)
     period_ = masterPeriod(bank->cfg);
     phase_ = 0;
     uint16_t mask = 0;
-    for (uint8_t t = 0; t < kMaxTracks; ++t)
+    for (uint8_t t = 0; t < bank->cfg.tracks; ++t)
     {
         player_[t].startOfCycle(bank->table[t]);
         loops_[t] = 0;
@@ -171,7 +180,7 @@ void Transport::switchInstant(const Bank* bank)
     queued_ = nullptr;
     period_ = period;
     phase_ = position;
-    for (uint8_t t = 0; t < kMaxTracks; ++t)
+    for (uint8_t t = 0; t < bank->cfg.tracks; ++t)
     {
         const TrackTable& tb = bank->table[t];
         player_[t].setPhase(tb, position % tb.cycle);
@@ -188,7 +197,7 @@ uint16_t Transport::tick()
     {
         fresh_ = false;
         boundary_ = true;
-        return static_cast<uint16_t>((1u << kMaxTracks) - 1u);
+        return static_cast<uint16_t>((1u << active_->cfg.tracks) - 1u);
     }
     ++phase_;
     if (period_ != 0 && phase_ >= period_)
@@ -200,7 +209,7 @@ uint16_t Transport::tick()
     }
     uint16_t mask = 0;
     const Bank* b = active_;
-    for (uint8_t t = 0; t < kMaxTracks; ++t)
+    for (uint8_t t = 0; t < b->cfg.tracks; ++t)
     {
         const uint16_t before = player_[t].row;
         if (player_[t].advance(b->table[t]))

@@ -50,6 +50,7 @@ struct TrackConfig
 
 struct PatternConfig
 {
+    uint8_t tracks = 8; // tracks in use, 1..kMaxTracks (work is only done for these)
     uint16_t masterLength = 32; // master steps, 1..kMaxMasterLength; 0 = infinite (no boundary)
     uint8_t masterScale = kScaleUnity;
     TrackConfig track[kMaxTracks];
@@ -64,13 +65,15 @@ struct TrackTable
     uint8_t scale;
     Direction direction;
     uint32_t cycle; // ticks in one full cycle of the track, including the way back for ping-pong
+    uint8_t swing[kMaxRows]; // swing per row in percent of the row's duration (from the Swing FX; 0 = none)
 
     uint32_t duration(uint16_t row) const { return start[row + 1] - start[row]; }
 };
 
 // speedFx: one entry per row, -1 = no Speed FX on the row, 0 = back to the default, 1..255 = micro-steps per row.
 // A Speed FX applies to its row and the rows after it until the next one; every loop starts at the default.
-void buildTrackTable(TrackTable& out, const TrackConfig& cfg, const int16_t* speedFx);
+// swingFx: the same convention for Swing (0..100 percent); 0 switches it off. Either array may be nullptr.
+void buildTrackTable(TrackTable& out, const TrackConfig& cfg, const int16_t* speedFx, const int16_t* swingFx = nullptr);
 
 // Ticks in one master step for a scale index; master period in ticks for a configuration (0 = infinite).
 uint32_t masterStepTicks(uint8_t scale);
@@ -81,8 +84,8 @@ struct Bank
 {
     PatternConfig cfg;
     TrackTable table[kMaxTracks];
-    // speedFx[t] may be nullptr (no Speed FX on the track).
-    void build(const PatternConfig& config, const int16_t* const* speedFx);
+    // speedFx[t] / swingFx[t] may be nullptr (no such FX on the track); the arrays themselves may be nullptr.
+    void build(const PatternConfig& config, const int16_t* const* speedFx, const int16_t* const* swingFx = nullptr);
 };
 
 // Position of one track while playing.

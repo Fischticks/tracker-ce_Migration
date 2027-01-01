@@ -1,0 +1,339 @@
+// Host check of the pattern event layer (core/modular/seq/PatternSequencer). Not hardware validation.
+#include "PatternSequencer.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <vector>
+
+using namespace modular::seq;
+
+static int gChecks = 0;
+static int gFails = 0;
+#define CHECK(c)                                                                  \
+    do                                                                            \
+    {                                                                             \
+        ++gChecks;                                                                \
+        if (!(c))                                                                 \
+        {                                                                         \
+            ++gFails;                                                             \
+            std::printf("FAIL line %d: %s\n", __LINE__, #c);                      \
+        }                                                                         \
+    } while (0)
+
+struct Ev
+{
+    int tick;
+    EventType type;
+    uint8_t track, slot, note, velocity;
+};
+
+struct Rig
+{
+    std::unique_ptr<PatternData> pat{ new PatternData };
+    std::unique_ptr<Bank> bank{ new Bank };
+    Sequencer seq;
+    std::vector<Ev> log;
+    int now = 0;
+    void build() { buildBank(*pat, *bank); }
+    void startPlay() { build(); seq.start(pat.get(), bank.get()); }
+    void run(int ticks)
+    {
+        Event e[Sequencer::kMaxEvents];
+        for (int i = 0; i < ticks; ++i, ++now)
+        {
+            const uint16_t n = seq.tick(e);
+            for (uint16_t k = 0; k < n; ++k) log.push_back({ now, e[k].type, e[k].track, e[k].slot, e[k].note, e[k].velocity });
+        }
+    }
+    std::vector<Ev> of(EventType t, int track = 0) const
+    {
+        std::vector<Ev> r;
+        for (const Ev& e : log)
+            if (e.type == t && e.track == track) r.push_back(e);
+        return r;
+    }
+};
+
+static Step note(uint8_t n, uint8_t slot = 0, uint8_t vel = kVelocityDefault)
+{
+    Step s;
+    s.note = n;
+    s.slot = slot;
+    s.velocity = vel;
+    return s;
+}
+static void setFx(Step& s, FxType t, uint8_t v, int idx = 0)
+{
+    s.fx[idx].type = static_cast<uint8_t>(t);
+    s.fx[idx].value = v;
+}
+
+int main()
+{
+    // ---- notes: on, legato replacement, off, default velocity, slot routing
+    {
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 8;
+        r.pat->step[0][0] = note(60, 3, 90);
+        r.pat->step[0][2] = note(64, 5);
+        r.pat->step[0][4].note = kNoteOff;
+        r.startPlay();
+        r.run(48 * 8);
+        auto on = r.of(EventType::kNoteOn), off = r.of(EventType::kNoteOff);
+        CHECK(on.size() == 2 && off.size() == 2);
+        CHECK(on[0].tick == 0 && on[0].note == 60 && on[0].slot == 3 && on[0].velocity == 90);
+        CHECK(on[1].tick == 96 && on[1].note == 64 && on[1].slot == 5 && on[1].velocity == kDefaultVelocity);
+        CHECK(off[0].tick == 96 && off[0].note == 60 && off[0].slot == 3); // replaced: the old note ends first
+        CHECK(off[1].tick == 192 && off[1].note == 64 && off[1].slot == 5);
+        CHECK(r.log[1].type == EventType::kNoteOff && r.log[2].type == EventType::kNoteOn); // off before the new on
+    }
+
+    // ---- invalid data is ignored
+    {
+        Rig r;
+        r.pat->cfg.track[0].length = 4;
+        r.pat->step[0][0] = note(200, 0);
+        r.pat->step[0][1] = note(60, 48);
+        r.pat->step[0][2] = note(60, kSlotNone);
+        r.pat->step[0][3] = note(61, 1, 0);
+        r.startPlay();
+        r.run(48 * 4);
+        CHECK(r.of(EventType::kNoteOn).size() == 1 && r.of(EventType::kNoteOn)[0].velocity == 1);
+    }
+
+    // ---- gate length is a fraction of the row and follows Speed and the track scale
+    {
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 4;
+        r.pat->step[0][0] = note(60);
+        setFx(r.pat->step[0][0], FxType::kGate, 32); // half a row
+        r.pat->step[0][1] = note(62);
+        setFx(r.pat->step[0][1], FxType::kGate, 64); // one row
+        r.pat->step[0][2] = note(64);
+        setFx(r.pat->step[0][2], FxType::kSpeed, 96); // rows 2 and 3 last 96 ticks
+        setFx(r.pat->step[0][2], FxType::kGate, 32, 1);
+        r.startPlay();
+        r.run(48 * 2 + 96 * 2);
+        auto off = r.of(EventType::kNoteOff);
+        CHECK(off.size() >= 3);
+        CHECK(off[0].tick == 24);      // 32/64 of 48
+        CHECK(off[1].tick == 48 + 48); // 1 row later, on the next row's tick (48 + 48 = 96 ends at the next row)
+        CHECK(off[2].tick == 96 + 48); // half of a 96 tick row
+        // the same gate on a 2x track lasts half as long
+        Rig q;
+        q.pat->cfg.masterLength = 0;
+        q.pat->cfg.track[0].length = 4;
+        q.pat->cfg.track[0].scale = 7;
+        q.pat->step[0][0] = note(60);
+        setFx(q.pat->step[0][0], FxType::kGate, 32);
+        q.startPlay();
+        q.run(96);
+        CHECK(q.of(EventType::kNoteOff)[0].tick == 12);
+    }
+
+    // ---- micromove delays the note by a fraction of the row
+    {
+        Rig r;
+        r.pat->cfg.track[0].length = 4;
+        r.pat->step[0][0] = note(60);
+        r.pat->step[0][0].micro = 64; // half a row
+        r.pat->step[0][1] = note(62);
+        setFx(r.pat->step[0][1], FxType::kSpeed, 96);
+        r.pat->step[0][1].micro = 32; // a quarter of a 96 tick row
+        r.startPlay();
+        r.run(300);
+        auto on = r.of(EventType::kNoteOn);
+        CHECK(on.size() >= 2 && on[0].tick == 24 && on[1].tick == 48 + 24);
+    }
+
+    // ---- swing: odd rows of the track, percent of the row, sticky, per track
+    {
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 8;
+        r.pat->cfg.track[1].length = 8;
+        for (int i = 0; i < 8; ++i) r.pat->step[0][i] = note(60 + i);
+        for (int i = 0; i < 8; ++i) r.pat->step[1][i] = note(70 + i, 1);
+        setFx(r.pat->step[0][0], FxType::kSwing, 50);
+        setFx(r.pat->step[0][6], FxType::kSwing, 0);
+        r.startPlay();
+        r.run(48 * 8);
+        auto on = r.of(EventType::kNoteOn, 0);
+        CHECK(on.size() == 8);
+        for (int i = 0; i < 8; ++i)
+        {
+            const bool swung = (i & 1) && i < 6; // odd rows while swing is on
+            CHECK(on[i].tick == i * 48 + (swung ? 24 : 0));
+        }
+        auto other = r.of(EventType::kNoteOn, 1);
+        for (int i = 0; i < 8; ++i) CHECK(other[i].tick == i * 48); // the other track is not swung
+    }
+
+    // ---- Speed and scale move the notes
+    {
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 4;
+        r.pat->cfg.track[1].length = 4;
+        r.pat->cfg.track[1].scale = 1; // 1/3: rows of 144
+        for (int i = 0; i < 4; ++i)
+        {
+            r.pat->step[0][i] = note(60 + i);
+            r.pat->step[1][i] = note(60 + i, 1);
+        }
+        setFx(r.pat->step[0][0], FxType::kSpeed, 24);
+        r.startPlay();
+        r.run(600);
+        auto a = r.of(EventType::kNoteOn, 0), b = r.of(EventType::kNoteOn, 1);
+        CHECK(a[1].tick == 24 && a[2].tick == 48 && a[3].tick == 72 && a[4].tick == 96);
+        CHECK(b[1].tick == 144 && b[2].tick == 288 && b[3].tick == 432 && b[4].tick == 576);
+    }
+
+    // ---- chance
+    {
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 4;
+        r.pat->cfg.track[1].length = 4;
+        r.pat->cfg.track[2].length = 4;
+        r.pat->cfg.track[3].length = 4;
+        for (int t = 0; t < 4; ++t)
+            for (int i = 0; i < 4; ++i) r.pat->step[t][i] = note(60, t);
+        for (int i = 0; i < 4; ++i)
+        {
+            setFx(r.pat->step[0][i], FxType::kChance, 0);
+            setFx(r.pat->step[1][i], FxType::kChance, 100);
+            setFx(r.pat->step[2][i], FxType::kChance, 50);
+        }
+        r.startPlay();
+        r.run(48 * 4 * 500); // 500 loops
+        CHECK(r.of(EventType::kNoteOn, 0).empty());
+        CHECK(r.of(EventType::kNoteOn, 1).size() == 2000);
+        const size_t half = r.of(EventType::kNoteOn, 2).size();
+        std::printf("pattern: chance 50%% played %zu of 2000\n", half);
+        CHECK(half > 850 && half < 1150);
+        CHECK(r.of(EventType::kNoteOn, 3).size() == 2000);
+    }
+
+    // ---- pattern changes: a queued change ends the old notes and starts the new pattern at its first row
+    {
+        Rig a, b;
+        a.pat->cfg.masterLength = 4; // 192 ticks
+        a.pat->cfg.track[0].length = 16;
+        a.pat->step[0][0] = note(60, 0);
+        b.pat->cfg.masterLength = 4;
+        b.pat->cfg.track[0].length = 16;
+        b.pat->step[0][0] = note(72, 7);
+        a.build();
+        b.build();
+        Rig& r = a;
+        r.seq.start(a.pat.get(), a.bank.get());
+        r.run(100);
+        r.seq.queue(b.pat.get(), b.bank.get());
+        r.run(200);
+        auto on = r.of(EventType::kNoteOn), off = r.of(EventType::kNoteOff);
+        CHECK(on.size() == 2 && on[1].note == 72 && on[1].slot == 7 && on[1].tick == 192);
+        CHECK(off.size() == 1 && off[0].tick == 192 && off[0].note == 60); // off first, then the new note
+        // instant switch: the old note is ended on the next tick and nothing from the old pattern plays on
+        Rig c;
+        c.pat->cfg.masterLength = 0;
+        c.pat->cfg.track[0].length = 4;
+        c.pat->step[0][0] = note(60, 0);
+        c.startPlay();
+        c.run(10);
+        Rig d;
+        d.pat->cfg.masterLength = 0;
+        d.pat->cfg.track[0].length = 4;
+        d.pat->step[0][2] = note(67, 2);
+        d.build();
+        c.seq.switchInstant(d.pat.get(), d.bank.get());
+        c.run(190);
+        auto on2 = c.of(EventType::kNoteOn);
+        CHECK(on2.size() == 2 && on2[1].note == 67 && on2[1].tick == 96); // the new pattern's row 2, at the master position
+        auto off2 = c.of(EventType::kNoteOff);
+        CHECK(off2.size() >= 1 && off2[0].tick == 10 && off2[0].note == 60);
+    }
+
+    // ---- tracks in use: the others are silent
+    {
+        Rig r;
+        r.pat->cfg.tracks = 2;
+        for (int t = 0; t < 4; ++t)
+        {
+            r.pat->cfg.track[t].length = 4;
+            r.pat->step[t][0] = note(60, t);
+        }
+        r.startPlay();
+        r.run(200);
+        CHECK(!r.of(EventType::kNoteOn, 0).empty() && !r.of(EventType::kNoteOn, 1).empty());
+        CHECK(r.of(EventType::kNoteOn, 2).empty() && r.of(EventType::kNoteOn, 3).empty());
+    }
+
+    // ---- fuzz: random patterns and switches never leave a note sounding, or send an off without an on
+    {
+        uint32_t seed = 12345;
+        auto rnd = [&](uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; };
+        bool ok = true;
+        long totalEvents = 0;
+        for (int round = 0; round < 40 && ok; ++round)
+        {
+            Rig p[3];
+            for (auto& q : p)
+            {
+                q.pat->cfg.tracks = static_cast<uint8_t>(1 + rnd(8));
+                q.pat->cfg.masterLength = static_cast<uint16_t>(rnd(3) == 0 ? 0 : 1 + rnd(40));
+                q.pat->cfg.masterScale = static_cast<uint8_t>(rnd(kScaleCount));
+                for (int t = 0; t < q.pat->cfg.tracks; ++t)
+                {
+                    TrackConfig& tc = q.pat->cfg.track[t];
+                    tc.length = static_cast<uint16_t>(1 + rnd(40));
+                    tc.scale = static_cast<uint8_t>(rnd(kScaleCount));
+                    tc.direction = static_cast<Direction>(rnd(3));
+                    for (int i = 0; i < tc.length; ++i)
+                    {
+                        Step& s = q.pat->step[t][i];
+                        const uint32_t k = rnd(10);
+                        if (k < 5) s = note(static_cast<uint8_t>(rnd(128)), static_cast<uint8_t>(rnd(48)));
+                        else if (k == 5) s.note = kNoteOff;
+                        if (rnd(4) == 0) setFx(s, FxType::kGate, static_cast<uint8_t>(rnd(256)));
+                        if (rnd(6) == 0) setFx(s, FxType::kSpeed, static_cast<uint8_t>(rnd(256)), 1);
+                        if (rnd(6) == 0) setFx(s, FxType::kSwing, static_cast<uint8_t>(rnd(101)));
+                        s.micro = static_cast<uint8_t>(rnd(4) == 0 ? rnd(128) : 0);
+                    }
+                }
+                q.build();
+            }
+            Rig& r = p[0];
+            r.seq.start(r.pat.get(), r.bank.get());
+            Event e[Sequencer::kMaxEvents];
+            int balance[kMaxTracks] = {};
+            auto take = [&](uint16_t n) {
+                totalEvents += n;
+                for (uint16_t k = 0; k < n; ++k)
+                {
+                    balance[e[k].track] += e[k].type == EventType::kNoteOn ? 1 : -1;
+                    if (balance[e[k].track] < 0 || balance[e[k].track] > 1) ok = false; // one note per track at a time
+                }
+            };
+            for (int i = 0; i < 6000; ++i)
+            {
+                if (i == 1500) r.seq.queue(p[1].pat.get(), p[1].bank.get());
+                if (i == 3000) r.seq.switchInstant(p[2].pat.get(), p[2].bank.get());
+                if (i == 4500) r.seq.switchInstant(p[0].pat.get(), p[0].bank.get());
+                take(r.seq.tick(e));
+            }
+            r.seq.stop();
+            take(r.seq.tick(e));
+            for (int t = 0; t < kMaxTracks; ++t)
+                if (balance[t] != 0) ok = false;
+        }
+        std::printf("pattern: fuzz produced %ld events\n", totalEvents);
+        CHECK(ok && totalEvents > 5000);
+    }
+
+    std::printf("pattern seq check: %d checks, %d failures\n", gChecks, gFails);
+    return gFails == 0 ? 0 : 1;
+}

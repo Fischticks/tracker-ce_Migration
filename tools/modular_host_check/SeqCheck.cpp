@@ -315,6 +315,7 @@ int main()
     // ---- cost: ticks per second on the host for 8 and 16 tracks (a host figure, not the Cortex-M7)
     {
         PatternConfig c = basic(0);
+        c.tracks = kMaxTracks;
         for (uint8_t t = 0; t < kMaxTracks; ++t)
         {
             c.track[t].length = 16 + t;
