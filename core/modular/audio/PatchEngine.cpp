@@ -1205,21 +1205,46 @@ void renderMidiNotes(Ctx& c)
         st.vrr = static_cast<uint8_t>((pick + 1) % voices);
     }
     const uint32_t retrigLen = c.frames < 16u ? c.frames : 16u;
+    // Greedy: idle voices double up the held notes, oldest first, so that every output plays.
+    uint8_t heldOrder[8];
+    uint8_t heldCount = 0;
+    for (uint8_t v = 0; v < voices; ++v)
+    {
+        if (st.vgate & (1u << v)) heldOrder[heldCount++] = v;
+    }
+    for (uint8_t a = 1; a < heldCount; ++a) // insertion sort by age
+    {
+        const uint8_t key = heldOrder[a];
+        int b = a - 1;
+        while (b >= 0 && st.vage[heldOrder[b]] > st.vage[key])
+        {
+            heldOrder[b + 1] = heldOrder[b];
+            --b;
+        }
+        heldOrder[b + 1] = key;
+    }
+    const bool greedy = c.n.options[7] != 0 && heldCount > 0 && heldCount < voices;
+    uint8_t idleIndex = 0;
     for (uint8_t v = 0; v < 8; ++v)
     {
         if (v >= voices)
         {
             continue;
         }
+        uint8_t src = v; // the voice whose note and gate this output plays
+        if (greedy && !(st.vgate & (1u << v)))
+        {
+            src = heldOrder[idleIndex++ % heldCount];
+        }
         if (c.outMask & (1u << (2 * v)))
         {
-            const float cv = (static_cast<float>(st.vnote[v]) - 69.0f) * (1.0f / 12.0f);
+            const float cv = (static_cast<float>(st.vnote[src]) - 69.0f) * (1.0f / 12.0f);
             for (uint32_t i = 0; i < c.frames; ++i) c.out[2 * v][i] = cv;
         }
         if (c.outMask & (1u << (2 * v + 1)))
         {
-            const bool on = (st.vgate & (1u << v)) != 0;
-            const uint32_t drop = (on && (st.vretrig & (1u << v))) ? retrigLen : 0;
+            const bool on = (st.vgate & (1u << src)) != 0;
+            const uint32_t drop = (on && (st.vretrig & (1u << src))) ? retrigLen : 0;
             for (uint32_t i = 0; i < c.frames; ++i) c.out[2 * v + 1][i] = (on && i >= drop) ? 1.0f : 0.0f;
         }
     }
@@ -2590,8 +2615,9 @@ void renderStereoSpread(Ctx& c)
 {
     const bool haas = c.n.options[0] == 0;
     const float* inL = c.in[0];
-    const float* inR = c.in[1] != nullptr ? c.in[1] : c.in[0];
-    const float* cv = c.cv(c.n.p[0]);
+    const float* inR = c.in[1];
+    const float* cvDelay = c.cv(c.n.p[0]);
+    const float* cvSide = c.cv(c.n.p[1]);
     int16_t* buf = c.delay;
     constexpr uint32_t kRing = 2048, kMask = kRing - 1;
     if (haas && buf == nullptr)
@@ -2608,25 +2634,26 @@ void renderStereoSpread(Ctx& c)
     uint32_t wp = c.st.fxi[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float w = clampf(paramValue(c.n.p[0], cv != nullptr ? cv[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
         const float l = inL != nullptr ? inL[i] : 0.0f;
-        const float r = inR != nullptr ? inR[i] : 0.0f;
         if (haas)
         {
-            buf[wp] = toS16(clampf(0.5f * (l + r), -1.0f, 1.0f), 32767.0f);
-            const float d = clampf(w * 0.02f * c.sr, 1.0f, static_cast<float>(kRing - 4));
+            buf[wp] = toS16(clampf(l, -1.0f, 1.0f), 32767.0f);
+            const float ms = paramValue(c.n.p[0], cvDelay != nullptr ? cvDelay[i] : 0.0f);
+            const float d = clampf(ms * 0.001f * c.sr, 1.0f, static_cast<float>(kRing - 4));
             const uint32_t di = static_cast<uint32_t>(d);
             const float fr = d - static_cast<float>(di);
             const float a = static_cast<float>(buf[(wp - di) & kMask]), b = static_cast<float>(buf[(wp - di - 1) & kMask]);
-            c.out[0][i] = 0.5f * (l + r);
+            c.out[0][i] = l;
             c.out[1][i] = (a + (b - a) * fr) * (1.0f / 32768.0f);
             wp = (wp + 1) & kMask;
         }
         else
         {
-            const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * 2.0f * w;
-            c.out[0][i] = mid + side;
-            c.out[1][i] = mid - side;
+            const float r = inR != nullptr ? inR[i] : 0.0f;
+            const float db = paramValue(c.n.p[1], cvSide != nullptr ? cvSide[i] : 0.0f);
+            const float gain = db <= -39.9f ? 0.0f : fastExp2(db * 0.16609640f);
+            c.out[0][i] = 0.5f * (l + r);
+            c.out[1][i] = 0.5f * (l - r) * gain;
         }
     }
     c.st.fxi[0] = static_cast<uint16_t>(wp);
@@ -3181,17 +3208,23 @@ void renderCvDelay(Ctx& c)
     st.pos = wp;
 }
 
-// Looper (audio) and CV Loop. Inputs: in, rec gate, play gate, reverse gate, clear trigger. While rec is
-// high on an empty loop the first pass records and sets the loop length when rec falls; on a loop that
-// exists, rec overdubs (adds to what is stored). Play low stops the playhead (output silent); reverse
-// high plays backwards; a clear trigger empties the loop. The CV version stores every 8th sample and
-// interpolates. Option: length.
+// Looper (audio) and CV Loop. Inputs: in, rec gate, play gate, reverse gate, clear trigger, restart* trigger,
+// stop/play* trigger. While rec is high on an empty loop the first pass records and sets the loop length when
+// rec falls; on a loop that exists, rec overdubs (adds to what is stored) or replaces it (Overdub off). Play
+// low stops the playhead (output silent); reverse high plays backwards; a clear trigger empties the loop.
+// Options (order): length (max record time), playback (Loop / Once), hear while rec, overdub, speed control
+// (Speed parameter: playback rate, 100 % = as recorded; CV multiplies it by 2^cv), length edit (Start and
+// Length parameters in seconds of stored audio; Length 0 = to the end of the recording), restart input,
+// stop/play trigger (replaces the Play gate: each rising edge toggles playback).
+// The CV version stores every 8th sample and interpolates.
 constexpr uint8_t kLooperUnits[4] = { 2, 4, 8, 16 };
 constexpr uint8_t kCvLoopUnits[3] = { 1, 2, 4 };
 void renderLoop(Ctx& c, bool cvMode)
 {
-    State& st = c.st; // pos: playhead (stored samples), filled: loop length, stage: 0 empty, 1 recording, 2 loop;
-                      // fx[0..3]: previous gate values; fx[4]: decimation counter; fx[5]: held CV
+    State& st = c.st; // pos: record position (stored samples), phase: playhead inside the window, filled: loop length,
+                      // stage: 0 empty, 1 recording, 2 loop; fx[0] restart, fx[1] stop/play, fx[3] clear: previous gate
+                      // values; fx[2]: toggled play state; fx[4]: decimation counter; fx[6]: once-playback finished;
+                      // fx[7]: previous play state; fx[8]: last stored index written
     int16_t* buf = c.delay;
     if (buf == nullptr)
     {
@@ -3201,11 +3234,23 @@ void renderLoop(Ctx& c, bool cvMode)
     const uint32_t units = cvMode ? kCvLoopUnits[c.n.options[0] > 2 ? 2 : c.n.options[0]] : kLooperUnits[c.n.options[0] > 3 ? 3 : c.n.options[0]];
     const uint32_t cap = units * kUnitLength;
     const float scale = cvMode ? 8192.0f : 32767.0f;
+    const bool once = c.n.options[1] != 0;
+    const bool hearRec = c.n.options[2] != 0;
+    const bool overdub = c.n.options[3] != 0;
+    const bool speedCtl = c.n.options[4] != 0;
+    const bool lenEdit = c.n.options[5] != 0;
+    const bool stopPlay = c.n.options[7] != 0;
     const float* in = c.in[0];
     const float* rec = c.in[1];
     const float* play = c.in[2];
     const float* rev = c.in[3];
     const float* clr = c.in[4];
+    const float* restart = c.in[5];
+    const float* toggle = c.in[6];
+    const float* cvSpeed = speedCtl ? c.cv(c.n.p[0]) : nullptr;
+    const float speedFixed = speedCtl ? paramValue(c.n.p[0], 0.0f) * 0.01f : 1.0f;
+    const float startSec = lenEdit ? paramValue(c.n.p[1], 0.0f) : 0.0f;
+    const float lenSec = lenEdit ? paramValue(c.n.p[2], 0.0f) : 0.0f;
     if (st.reserved == 0)
     {
         st.reserved = 1;
@@ -3213,19 +3258,32 @@ void renderLoop(Ctx& c, bool cvMode)
         st.stage = 0;
         st.pos = 0;
         st.filled = 0;
+        st.phase = 0.0f;
+        st.fx[2] = 1.0f;
+        st.fx[6] = 0.0f;
+        st.fx[7] = 0.0f;
+        st.fx[8] = -1.0f;
     }
     const int step = cvMode ? 8 : 1;
+    const float storedPerSec = c.sr / static_cast<float>(step);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const bool recOn = rec != nullptr && rec[i] > 0.5f;
-        const bool playOn = play != nullptr && play[i] > 0.5f;
         const bool back = rev != nullptr && rev[i] > 0.5f;
+        if (toggle != nullptr && risingEdge(toggle[i], st.fx[1]) && stopPlay)
+        {
+            st.fx[2] = st.fx[2] > 0.5f ? 0.0f : 1.0f;
+        }
+        const bool playOn = stopPlay ? st.fx[2] > 0.5f : (play != nullptr && play[i] > 0.5f);
         if (clr != nullptr && risingEdge(clr[i], st.fx[3]))
         {
             std::memset(buf, 0, cap * sizeof(int16_t));
             st.stage = 0;
             st.pos = 0;
             st.filled = 0;
+            st.phase = 0.0f;
+            st.fx[6] = 0.0f;
+            st.fx[8] = -1.0f;
         }
         const float x = in != nullptr ? clampf(in[i], cvMode ? -3.99f : -1.0f, cvMode ? 3.99f : 1.0f) : 0.0f;
         const bool tick = (static_cast<int>(st.fx[4]) % step) == 0;
@@ -3245,24 +3303,71 @@ void renderLoop(Ctx& c, bool cvMode)
                 ++st.pos;
                 st.filled = st.pos;
             }
+            if (hearRec)
+            {
+                y = x;
+            }
             if (!recOn || st.pos >= cap)
             {
                 st.stage = st.filled > 1 ? 2 : 0;
-                st.pos = 0;
+                st.phase = 0.0f;
+                st.fx[6] = 0.0f;
+                st.fx[8] = -1.0f;
             }
         }
         else if (st.stage == 2)
         {
-            if (playOn || recOn)
+            // Playback window inside the stored audio.
+            const uint32_t s0 = static_cast<uint32_t>(clampf(startSec * storedPerSec, 0.0f, static_cast<float>(st.filled - 1)));
+            const uint32_t avail = st.filled - s0;
+            uint32_t wlen = lenSec > 0.0f ? static_cast<uint32_t>(clampf(lenSec * storedPerSec, 1.0f, static_cast<float>(avail))) : avail;
+            wlen = wlen < 1 ? 1 : wlen;
+            const bool wasPlaying = st.fx[7] > 0.5f;
+            st.fx[7] = playOn ? 1.0f : 0.0f;
+            const bool restartNow = (restart != nullptr && risingEdge(restart[i], st.fx[0])) || (playOn && !wasPlaying && once);
+            if (restartNow)
             {
-                const uint32_t p = st.pos < st.filled ? st.pos : 0;
-                y = static_cast<float>(buf[p]) * (1.0f / scale);
+                st.phase = back ? static_cast<float>(wlen - 1) : 0.0f;
+                st.fx[6] = 0.0f;
+            }
+            float pos = st.phase < static_cast<float>(wlen) ? st.phase : 0.0f;
+            const bool finished = st.fx[6] > 0.5f;
+            if ((playOn || recOn) && !finished)
+            {
+                const uint32_t i0 = static_cast<uint32_t>(pos);
+                const float frac = pos - static_cast<float>(i0);
+                const uint32_t i1 = i0 + 1 < wlen ? i0 + 1 : (once ? i0 : 0);
+                const float a = static_cast<float>(buf[s0 + i0]) * (1.0f / scale);
+                const float b = static_cast<float>(buf[s0 + i1]) * (1.0f / scale);
+                y = a + (b - a) * frac;
                 if (cvMode) st.fx[5] = y;
-                if (recOn && tick) buf[p] = toS16(clampf(y + x, cvMode ? -3.99f : -1.0f, cvMode ? 3.99f : 1.0f), scale);
-                if (tick && playOn)
+                if (recOn)
                 {
-                    if (back) st.pos = st.pos == 0 ? st.filled - 1 : st.pos - 1;
-                    else st.pos = st.pos + 1 >= st.filled ? 0 : st.pos + 1;
+                    const uint32_t wi = s0 + (static_cast<uint32_t>(pos + 0.5f) < wlen ? static_cast<uint32_t>(pos + 0.5f) : wlen - 1);
+                    if (static_cast<float>(wi) != st.fx[8])
+                    {
+                        const float old = static_cast<float>(buf[wi]) * (1.0f / scale);
+                        buf[wi] = toS16(clampf(overdub ? old + x : x, cvMode ? -3.99f : -1.0f, cvMode ? 3.99f : 1.0f), scale);
+                        st.fx[8] = static_cast<float>(wi);
+                    }
+                }
+                if (playOn)
+                {
+                    const float speed = cvSpeed != nullptr ? paramValue(c.n.p[0], cvSpeed[i]) * 0.01f : speedFixed;
+                    const float adv = clampf(speed, 0.0f, 16.0f) / static_cast<float>(step);
+                    pos += back ? -adv : adv;
+                    if (pos >= static_cast<float>(wlen))
+                    {
+                        pos = once ? static_cast<float>(wlen - 1) : pos - static_cast<float>(wlen);
+                        st.fx[6] = once ? 1.0f : 0.0f;
+                    }
+                    else if (pos < 0.0f)
+                    {
+                        pos = once ? 0.0f : pos + static_cast<float>(wlen);
+                        st.fx[6] = once ? 1.0f : 0.0f;
+                    }
+                    pos = pos < 0.0f ? 0.0f : (pos >= static_cast<float>(wlen) ? 0.0f : pos);
+                    st.phase = pos;
                 }
             }
         }
@@ -3272,25 +3377,51 @@ void renderLoop(Ctx& c, bool cvMode)
 void renderLooper(Ctx& c) { renderLoop(c, false); }
 void renderCvLoop(Ctx& c) { renderLoop(c, true); }
 
-// Rhythm: records the triggers that arrive while the rec gate is high (up to 32, with their times) and
-// plays the pattern back in a loop of the recorded length. While recording the input passes through.
-// Inputs: trigger in, rec gate. Output: trigger (5 ms pulses).
+// Rhythm: records the triggers that arrive while recording is on (up to 32, with their times) and plays
+// the pattern back. While recording the input passes through.
+// Inputs: trigger in, rec, play*. Outputs: trigger (5 ms pulses), done*.
+// Options (order): play in, done out, rec mode. Rec mode Gate: recording while the rec input is high;
+// Toggle: each rising edge of rec starts or stops recording. Without the Play input the recording loops
+// forever; with it, each rising edge on Play plays the pattern once from the start, and Done (option) is high
+// from the end of that pass until the next Play.
 void renderRhythm(Ctx& c)
 {
-    State& st = c.st; // stage: 0 empty, 1 recording, 2 playing; pos: time in the loop; filled: loop length;
-                      // vage[0]: event count; ev[]: event times; aux: pulse left; fx[0], fx[1]: edge memories
+    State& st = c.st; // stage: 0 empty, 1 recording, 2 recorded; pos: time in the loop; filled: loop length;
+                      // vage[0]: event count; ev[]: event times; aux: pulse left; fx[0], fx[1], fx[2]: trigger, rec
+                      // and play edge memories; fx[3]: toggled rec state; fx[4]: playing (Play In); fx[5]: done
     const float* trig = c.in[0];
     const float* rec = c.in[1];
+    const float* playIn = c.in[2];
+    const bool playMode = c.n.options[0] != 0;
+    const bool wantDone = (c.outMask & 2) != 0;
+    const bool toggleRec = c.n.options[2] != 0;
     const float pulseLen = 0.005f * c.sr;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const bool recOn = rec != nullptr && rec[i] > 0.5f;
+        bool recOn;
+        if (toggleRec)
+        {
+            float prevRec = st.fx[1];
+            if (rec != nullptr && risingEdge(rec[i], prevRec))
+            {
+                st.fx[3] = st.fx[3] > 0.5f ? 0.0f : 1.0f;
+            }
+            st.fx[1] = prevRec;
+            recOn = st.fx[3] > 0.5f;
+        }
+        else
+        {
+            recOn = rec != nullptr && rec[i] > 0.5f;
+        }
         const bool edge = trig != nullptr && risingEdge(trig[i], st.fx[0]);
+        const bool playEdge = playIn != nullptr && risingEdge(playIn[i], st.fx[2]);
         if (recOn && st.stage != 1)
         {
             st.stage = 1;
             st.pos = 0;
             st.vage[0] = 0;
+            st.fx[4] = 0.0f;
+            st.fx[5] = 0.0f;
         }
         bool fire = false;
         if (st.stage == 1)
@@ -3310,14 +3441,40 @@ void renderRhythm(Ctx& c)
         }
         else if (st.stage == 2)
         {
-            for (uint32_t k = 0; k < st.vage[0]; ++k)
+            if (playMode)
             {
-                if (st.ev[k] == st.pos) fire = true;
+                if (playEdge)
+                {
+                    st.fx[4] = 1.0f;
+                    st.fx[5] = 0.0f;
+                    st.pos = 0;
+                }
+                if (st.fx[4] > 0.5f)
+                {
+                    for (uint32_t k = 0; k < st.vage[0]; ++k)
+                    {
+                        if (st.ev[k] == st.pos) fire = true;
+                    }
+                    if (++st.pos >= st.filled)
+                    {
+                        st.pos = 0;
+                        st.fx[4] = 0.0f;
+                        st.fx[5] = 1.0f;
+                    }
+                }
             }
-            if (++st.pos >= st.filled) st.pos = 0;
+            else
+            {
+                for (uint32_t k = 0; k < st.vage[0]; ++k)
+                {
+                    if (st.ev[k] == st.pos) fire = true;
+                }
+                if (++st.pos >= st.filled) st.pos = 0;
+            }
         }
         if (fire) st.aux = pulseLen;
         c.out[0][i] = st.aux > 0.0f ? 1.0f : 0.0f;
+        if (wantDone) c.out[1][i] = st.fx[5];
         if (st.aux > 0.0f) st.aux -= 1.0f;
     }
 }
@@ -3333,31 +3490,40 @@ void renderGranular(Ctx& c)
     if (buf == nullptr)
     {
         std::memset(c.out[0], 0, c.frames * sizeof(float));
+        if (c.outMask & 2) std::memset(c.out[1], 0, c.frames * sizeof(float));
         return;
     }
     constexpr uint32_t kRing = 2 * kUnitLength, kMask = kRing - 1;
-    constexpr int kVoices = 12;
+    const int voices = static_cast<int>(clampf(static_cast<float>(c.n.options[0]) + 1.0f, 1.0f, 8.0f));
+    const bool stereo = c.n.options[1] != 0;
+    int16_t* bufR = buf + kRing; // the right channel's ring follows the left one (4 pool units in stereo)
     if (st.reserved == 0)
     {
         st.reserved = 1;
-        std::memset(buf, 0, kRing * sizeof(int16_t));
+        std::memset(buf, 0, kRing * (stereo ? 2 : 1) * sizeof(int16_t));
         std::memset(st.fx, 0, sizeof(st.fx));
     }
     const float* in = c.in[0];
     const float* freeze = c.in[1];
+    const float* inR = stereo ? c.in[2] : nullptr;
     const float* cvSize = c.cv(c.n.p[0]);
-    const float* cvDens = c.cv(c.n.p[1]);
-    const float* cvPitch = c.cv(c.n.p[2]);
-    const float* cvSpread = c.cv(c.n.p[3]);
-    const float* cvMix = c.cv(c.n.p[4]);
+    const float* cvPos = c.cv(c.n.p[1]);
+    const float* cvDens = c.cv(c.n.p[2]);
+    const float* cvTex = c.cv(c.n.p[3]);
+    const float* cvPitch = c.cv(c.n.p[4]);
+    const float* cvSpread = c.cv(c.n.p[5]);
+    const float* cvMix = c.cv(c.n.p[6]);
+    const bool wantR = stereo && (c.outMask & 2) != 0;
     uint32_t wp = st.pos;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float x = in != nullptr ? clampf(in[i], -1.0f, 1.0f) : 0.0f;
+        const float xr = stereo ? (inR != nullptr ? clampf(inR[i], -1.0f, 1.0f) : x) : x;
         const bool frozen = freeze != nullptr && freeze[i] > 0.5f;
         if (!frozen)
         {
             buf[wp] = toS16(x, 32767.0f);
+            if (stereo) bufR[wp] = toS16(xr, 32767.0f);
             wp = (wp + 1) & kMask;
         }
         if ((i & 7) == 0)
@@ -3365,16 +3531,17 @@ void renderGranular(Ctx& c)
             st.aux -= 8.0f;
             if (st.aux <= 0.0f)
             {
-                const float dens = paramValue(c.n.p[1], cvDens != nullptr ? cvDens[i] : 0.0f);
+                const float dens = paramValue(c.n.p[2], cvDens != nullptr ? cvDens[i] : 0.0f);
                 const float sizeMs = paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f);
-                const float semis = paramValue(c.n.p[2], cvPitch != nullptr ? cvPitch[i] : 0.0f);
-                const float spread = clampf(paramValue(c.n.p[3], cvSpread != nullptr ? cvSpread[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+                const float semis = paramValue(c.n.p[4], cvPitch != nullptr ? cvPitch[i] : 0.0f);
+                const float spread = clampf(paramValue(c.n.p[5], cvSpread != nullptr ? cvSpread[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+                const float posMs = paramValue(c.n.p[1], cvPos != nullptr ? cvPos[i] : 0.0f);
                 const float len = std::fmax(64.0f, sizeMs * 0.001f * c.sr);
                 const float rate = fastExp2(semis * (1.0f / 12.0f));
-                const float minOff = len * std::fmax(1.0f, rate) + 8.0f;
-                const float maxOff = static_cast<float>(kRing) * 0.95f;
+                const float minOff = std::fmax(len * std::fmax(1.0f, rate) + 8.0f, posMs * 0.001f * c.sr);
+                const float maxOff = std::fmax(minOff, static_cast<float>(kRing) * 0.95f);
                 const float off = minOff + (maxOff - minOff) * spread * (0.5f * xorshift(st.rng) + 0.5f);
-                for (int v = 0; v < kVoices; ++v)
+                for (int v = 0; v < voices; ++v)
                 {
                     if (st.fx[3 * v + 2] <= 0.0f)
                     {
@@ -3387,31 +3554,52 @@ void renderGranular(Ctx& c)
                 st.aux += c.sr / std::fmax(0.5f, dens) * (0.75f + 0.5f * (0.5f * xorshift(st.rng) + 0.5f));
             }
         }
-        const float semisNow = paramValue(c.n.p[2], cvPitch != nullptr ? cvPitch[i] : 0.0f);
+        const float semisNow = paramValue(c.n.p[4], cvPitch != nullptr ? cvPitch[i] : 0.0f);
         const float rateNow = fastExp2(semisNow * (1.0f / 12.0f));
-        const float overlap = std::fmax(1.0f, paramValue(c.n.p[1], cvDens != nullptr ? cvDens[i] : 0.0f) *
+        const float overlap = std::fmax(1.0f, paramValue(c.n.p[2], cvDens != nullptr ? cvDens[i] : 0.0f) *
                                                   paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f) * 0.001f);
-        float sum = 0.0f;
-        for (int v = 0; v < kVoices; ++v)
+        const float texture = clampf(paramValue(c.n.p[3], cvTex != nullptr ? cvTex[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float edge = 0.5f * (1.0f - 0.8f * texture); // fade length at each end, as a fraction of the grain
+        float sum = 0.0f, sumR = 0.0f;
+        for (int v = 0; v < 8; ++v)
         {
             float& len = st.fx[3 * v + 2];
             if (len <= 0.0f) continue;
             float& pos = st.fx[3 * v];
             float& age = st.fx[3 * v + 1];
             const float ph = age / len;
-            const float w = sineOfPhase(0.5f * ph);
+            float w;
+            if (ph < edge)
+            {
+                w = sineOfPhase(0.25f * ph / edge);
+            }
+            else if (ph > 1.0f - edge)
+            {
+                w = sineOfPhase(0.25f * (1.0f - ph) / edge);
+            }
+            else
+            {
+                w = 1.0f;
+            }
+            w *= w;
             const float fp = std::floor(pos);
             const uint32_t i0 = static_cast<uint32_t>(static_cast<int32_t>(fp)) & kMask;
             const float fr = pos - fp;
             const float a = static_cast<float>(buf[i0]), b = static_cast<float>(buf[(i0 + 1) & kMask]);
-            sum += (a + (b - a) * fr) * (1.0f / 32768.0f) * w * w;
+            sum += (a + (b - a) * fr) * (1.0f / 32768.0f) * w;
+            if (stereo)
+            {
+                const float ar = static_cast<float>(bufR[i0]), br = static_cast<float>(bufR[(i0 + 1) & kMask]);
+                sumR += (ar + (br - ar) * fr) * (1.0f / 32768.0f) * w;
+            }
             pos += rateNow;
             age += 1.0f;
             if (age >= len) len = 0.0f;
         }
-        const float m = clampf(paramValue(c.n.p[4], cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
-        const float wet = sum / std::sqrt(overlap);
-        c.out[0][i] = x + (wet - x) * m;
+        const float m = clampf(paramValue(c.n.p[6], cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float norm = 1.0f / std::sqrt(overlap);
+        c.out[0][i] = x + (sum * norm - x) * m;
+        if (wantR) c.out[1][i] = xr + (sumR * norm - xr) * m;
     }
     st.pos = wp;
 }
@@ -3480,9 +3668,9 @@ inline uint8_t poolUnitsFor(NodeKind k, const uint8_t* options)
         case NodeKind::kPitchShifter:
         case NodeKind::kAliaser: return 1;
         case NodeKind::kStereoSpread: return options[0] == 0 ? 1 : 0;
+        case NodeKind::kGranular: return options[1] != 0 ? 4 : 2;
         case NodeKind::kModDelay:
-        case NodeKind::kCvDelay:
-        case NodeKind::kGranular: return k == NodeKind::kModDelay ? 4 : 2;
+        case NodeKind::kCvDelay: return k == NodeKind::kModDelay ? 4 : 2;
         case NodeKind::kLooper: return kLooperUnits[options[0] > 3 ? 3 : options[0]];
         case NodeKind::kCvLoop: return kCvLoopUnits[options[0] > 2 ? 2 : options[0]];
         default: return 0;

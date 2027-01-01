@@ -353,8 +353,8 @@ constexpr BlockDescriptor kDelayBlocks[] = { { "In", BlockRole::kInput, 10 },
 // Audio Mixer: in L1, in R1*, in L2, in R2*, (in L3*, in R3*, in L4*, in R4*), gains, pans*, out L,
 // out R*. Options: channels (2-4; the ZOIA goes to 8, which needs modules wider than one row),
 // stereo, panning. Changing an option is refused when the module would no longer fit its row.
-constexpr const char* kMixChannels[] = { "2", "3", "4" };
 constexpr const char* kMonoStereo[] = { "Mono", "Stereo" };
+constexpr const char* kMixChannels[] = { "2", "3", "4" };
 constexpr PortDescriptor kMixPorts[] = {
     { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 15, kIn }, { 16, kIn }, { 17, kIn },
     { 101, kIn }, { 102, kIn }, { 103, kIn }, { 104, kIn }, { 105, kIn }, { 106, kIn }, { 107, kIn },
@@ -477,7 +477,8 @@ constexpr BlockDescriptor kCvFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
 // config), each as a note CV and a gate. Note CV = (MIDI note - 69) / 12, so A4 = 0 and it is 1.0 per
 // octave (the same convention as the pitch CV inputs); an oscillator at 440 Hz plays concert pitch. Options: channel (Omni or 1-16), number of voices (1-8), priority
 // for when more notes are held than there are voices, velocity and trigger outputs, and the note range.
-// (The ZOIA's "greedy" option is not implemented.)
+// Greedy (option): when fewer notes are held than there are voices, the idle voices double up the held
+// notes (cycling through them, oldest first) and open their gates, so every output plays.
 constexpr const char* kMidiChannels[] = { "Omni", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
 constexpr const char* kMidiVoices[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 constexpr const char* kMidiPriority[] = { "Newest", "Oldest", "Highest", "Lowest", "Round Rbn" };
@@ -490,6 +491,7 @@ constexpr ValueDescriptor kMidiNoteValues[] = {
     { 5, kOpt, 0.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "Low Note", 0.0f, true },
     { 6, kOpt, 127.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "High Note", 0.0f, true },
     { 7, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Trigger Out" },
+    { 8, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Greedy" },
 };
 // Voice k exists while Voices >= k (option 2 value >= k - 1).
 constexpr BlockDescriptor kMidiNoteBlocks[] = {
@@ -1040,17 +1042,21 @@ constexpr BlockDescriptor kAllPassBlocks[] = { { "In", BlockRole::kInput, 10 },
                                                { "Freq", BlockRole::kParameter, 1, 101 },
                                                { "Out", BlockRole::kOutput, 20 } };
 
-// Stereo Spread: in L, in R, width, out L, out R. Option: method.
-constexpr PortDescriptor kSpreadPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 20, kOut }, { 21, kOut } };
+// Stereo Spread. Method Haas: mono in, Out 1 is the clean signal and Out 2 a copy delayed by Delay (ms).
+// Method Mid-Side: In 1 and In 2 (left and right) are encoded, Out 1 is the mid signal (L+R)/2 and Out 2 the
+// side signal (L-R)/2 scaled by Side (dB, -40 and below = silent).
+constexpr PortDescriptor kSpreadPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 20, kOut }, { 21, kOut }, { 102, kIn } };
 constexpr ValueDescriptor kSpreadValues[] = {
-    { 1, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 1, kPar, 10.0f, 0.0f, 40.0f, 0.1f, nullptr, 0, "ms", kLin },
+    { 2, kPar, 0.0f, -40.0f, 12.0f, 0.1f, nullptr, 0, "dB", kLin },
     { 10, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kSpreadMethods, 2, "", kLin, "Method" },
 };
-constexpr BlockDescriptor kSpreadBlocks[] = { { "In L", BlockRole::kInput, 10 },
-                                              { "In R", BlockRole::kInput, 11 },
-                                              { "Width", BlockRole::kParameter, 1, 101 },
-                                              { "Out L", BlockRole::kOutput, 20 },
-                                              { "Out R", BlockRole::kOutput, 21 } };
+constexpr BlockDescriptor kSpreadBlocks[] = { { "In 1", BlockRole::kInput, 10 },
+                                              { "In 2", BlockRole::kInput, 11, 0, 10, kWhenOn },
+                                              { "Delay", BlockRole::kParameter, 1, 101, 10, kWhenOff },
+                                              { "Side", BlockRole::kParameter, 2, 102, 10, kWhenOn },
+                                              { "Out 1", BlockRole::kOutput, 20 },
+                                              { "Out 2", BlockRole::kOutput, 21 } };
 
 // Bit Modulator: audio in 1, audio in 2, audio out. Option: type.
 constexpr PortDescriptor kBitModPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut } };
@@ -1107,42 +1113,90 @@ constexpr BlockDescriptor kCvDelBlocks[] = { { "In", BlockRole::kInput, 10 },
                                              { "Time", BlockRole::kParameter, 1, 101 },
                                              { "Out", BlockRole::kOutput, 20 } };
 
-// Looper and CV Loop: in, rec gate, play gate, reverse gate, clear trigger, out. Option: length.
-constexpr PortDescriptor kLoopPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 20, kOut } };
-constexpr ValueDescriptor kLooperValues[] = { { 10, kOpt, 1.0f, 0.0f, 3.0f, 1.0f, kLooperLengths, 4, "", kLin, "Length" } };
-constexpr ValueDescriptor kCvLoopValues[] = { { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kCvLoopLengths, 3, "", kLin, "Length" } };
+// Looper and CV Loop: in, rec gate, play gate* (or stop/play trigger), reverse gate, clear trigger, restart*,
+// speed*, start*, length*, out. Options: length (max record time), playback (Loop / Once), hear while rec,
+// overdub, speed control, length edit (Start and Length in seconds; Length 0 = to the end of the recording),
+// restart input, stop/play trigger.
+constexpr const char* kLoopPlayback[] = { "Loop", "Once" };
+constexpr PortDescriptor kLoopPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 20, kOut },
+                                          { 15, kIn }, { 16, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn } };
+#define MODULAR_LOOP_VALUES                                                                                          \
+    { 11, kPar, 100.0f, 10.0f, 400.0f, 1.0f, nullptr, 0, "%", kExp, nullptr, 1.0f },                                 \
+    { 12, kPar, 0.0f, 0.0f, 16.0f, 0.01f, nullptr, 0, "s", kLin },                                                  \
+    { 13, kPar, 0.0f, 0.0f, 16.0f, 0.01f, nullptr, 0, "s", kLin },                                                  \
+    { 14, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kLoopPlayback, 2, "", kLin, "Playback" },                                   \
+    { 15, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Hear Rec" },                                          \
+    { 16, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Overdub" },                                           \
+    { 17, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Speed Ctl" },                                         \
+    { 18, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Len Edit" },                                          \
+    { 19, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Restart" },                                           \
+    { 20, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Stop/Play" }
+constexpr ValueDescriptor kLooperValues[] = { { 10, kOpt, 1.0f, 0.0f, 3.0f, 1.0f, kLooperLengths, 4, "", kLin, "Length" },
+                                              MODULAR_LOOP_VALUES };
+constexpr ValueDescriptor kCvLoopValues[] = { { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kCvLoopLengths, 3, "", kLin, "Length" },
+                                              MODULAR_LOOP_VALUES };
+#undef MODULAR_LOOP_VALUES
 constexpr BlockDescriptor kLoopBlocks[] = { { "In", BlockRole::kInput, 10 },
                                             { "Rec", BlockRole::kInput, 11 },
-                                            { "Play", BlockRole::kInput, 12 },
+                                            { "Play", BlockRole::kInput, 12, 0, 20, kWhenOff },
+                                            { "Stp/Pl", BlockRole::kInput, 16, 0, 20, kWhenOn },
                                             { "Rev", BlockRole::kInput, 13 },
                                             { "Clear", BlockRole::kInput, 14 },
+                                            { "Restrt", BlockRole::kInput, 15, 0, 19, kWhenOn },
+                                            { "Speed", BlockRole::kParameter, 11, 101, 17, kWhenOn },
+                                            { "Start", BlockRole::kParameter, 12, 102, 18, kWhenOn },
+                                            { "Length", BlockRole::kParameter, 13, 103, 18, kWhenOn },
                                             { "Out", BlockRole::kOutput, 20 } };
 
-// Rhythm: trigger in, rec gate, trigger out.
-constexpr PortDescriptor kRhythmPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut } };
+// Rhythm: trigger in, rec, play*, trigger out, done*. Options: play in (plays the recording once per trigger
+// instead of looping it), done out (high from the end of a played pass until the next play), rec mode (Gate:
+// record while rec is high; Toggle: each rising edge starts or stops recording).
+constexpr const char* kRecModes[] = { "Gate", "Toggle" };
+constexpr PortDescriptor kRhythmPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut }, { 12, kIn }, { 21, kOut } };
+constexpr ValueDescriptor kRhythmValues[] = {
+    { 10, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Play In" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Done Out" },
+    { 12, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kRecModes, 2, "", kLin, "Rec Mode" },
+};
 constexpr BlockDescriptor kRhythmBlocks[] = { { "Trig", BlockRole::kInput, 10 },
                                               { "Rec", BlockRole::kInput, 11 },
-                                              { "Out", BlockRole::kOutput, 20 } };
+                                              { "Play", BlockRole::kInput, 12, 0, 10, kWhenOn },
+                                              { "Out", BlockRole::kOutput, 20 },
+                                              { "Done", BlockRole::kOutput, 21, 0, 11, kWhenOn } };
 
-// Granular: audio in, freeze gate, size, density, pitch, spread, mix, audio out.
-constexpr PortDescriptor kGranPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn },
-                                          { 104, kIn }, { 105, kIn }, { 20, kOut } };
+// Granular: audio in (+ in R in stereo), freeze gate, grain size, position, density, texture, pitch, spread,
+// mix, audio out (+ out R in stereo). Position is how far back in the recording grains start (ms; 0 = as
+// recent as possible); Spread randomises the start point further back from there. Texture shapes the grain
+// window: 0 % a smooth sine-squared bell, 100 % mostly flat with short fades. Options: number of grains
+// (1-8 playing at once) and channels (stereo grains read the same positions from both channels).
+// (The ZOIA's tap-tempo control of position and size is not implemented.)
+constexpr const char* kGrainCounts[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
+constexpr PortDescriptor kGranPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn },
+                                          { 103, kIn }, { 104, kIn }, { 105, kIn }, { 106, kIn }, { 107, kIn },
+                                          { 20, kOut }, { 21, kOut } };
 constexpr ValueDescriptor kGranValues[] = {
     { 1, kPar, 80.0f, 10.0f, 500.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 2, kPar, 20.0f, 1.0f, 100.0f, 0.1f, nullptr, 0, "/s", kExp },
     { 3, kPar, 0.0f, -24.0f, 24.0f, 0.01f, nullptr, 0, "st", kLin },
     { 4, kPar, 30.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 5, kPar, 70.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 6, kPar, 0.0f, 0.0f, 1500.0f, 1.0f, nullptr, 0, "ms", kLin },
+    { 7, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 7.0f, 0.0f, 7.0f, 1.0f, kGrainCounts, 8, "", kLin, "Grains" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kMonoStereo, 2, "", kLin, "Channels" },
 };
 constexpr BlockDescriptor kGranBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                            { "In R", BlockRole::kInput, 12, 0, 11, kWhenOn },
                                             { "Freeze", BlockRole::kInput, 11 },
                                             { "Size", BlockRole::kParameter, 1, 101 },
+                                            { "Pos", BlockRole::kParameter, 6, 106 },
                                             { "Dens", BlockRole::kParameter, 2, 102 },
+                                            { "Textur", BlockRole::kParameter, 7, 107 },
                                             { "Pitch", BlockRole::kParameter, 3, 103 },
                                             { "Spread", BlockRole::kParameter, 4, 104 },
                                             { "Mix", BlockRole::kParameter, 5, 105 },
-                                            { "Out", BlockRole::kOutput, 20 } };
-
+                                            { "Out", BlockRole::kOutput, 20 },
+                                            { "Out R", BlockRole::kOutput, 21, 0, 11, kWhenOn } };
 
 // MIDI Pitch Bend In and Pressure In: the bend (-1..1) or channel pressure (0..1) as a CV. Option: channel.
 constexpr PortDescriptor kMidiBendPorts[] = { { 20, kOut } };
@@ -1254,7 +1308,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeCmp, 1, "Compare", 3, 3, kCmpPorts, 1, kCmpValues, kCmpBlocks },
     { kTypeFlip, 1, "Flip Flop", 2, 2, kFlipPorts, 0, nullptr, kFlipBlocks },
     { kTypeRect, 1, "Rectify", 3, 3, kInvBiasPorts, 1, kBiasValues, kInvBiasBlocks },
-    { kTypeMidiNote, 1, "Midi Note", 18, 18, kMidiNotePorts, 7, kMidiNoteValues, kMidiNoteBlocks },
+    { kTypeMidiNote, 1, "Midi Note", 18, 18, kMidiNotePorts, 8, kMidiNoteValues, kMidiNoteBlocks },
     { kTypeSteps, 1, "Steps", 3, 3, kStepsPorts, 2, kStepsValues, kStepsBlocks },
     { kTypeCvMix, 1, "CV Mixer", 17, 17, kCvMixPorts, 10, kCvMixValues, kCvMixBlocks },
     { kTypeTapCv, 1, "Tap CV", 4, 4, kTapCvPorts, 4, kTapCvValues, kTapCvBlocks },
@@ -1279,17 +1333,17 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeMultiFilter, 1, "Multi Flt", 5, 5, kMFiltPorts, 4, kMFiltValues, kMFiltBlocks },
     { kTypeToneControl, 1, "Tone Ctl", 10, 10, kToneCtlPorts, 8, kToneCtlValues, kToneCtlBlocks },
     { kTypeAllPass, 1, "All Pass", 3, 3, kAllPassPorts, 2, kAllPassValues, kAllPassBlocks },
-    { kTypeStereoSpread, 1, "St Spread", 5, 5, kSpreadPorts, 2, kSpreadValues, kSpreadBlocks },
+    { kTypeStereoSpread, 1, "St Spread", 6, 6, kSpreadPorts, 3, kSpreadValues, kSpreadBlocks },
     { kTypeBitMod, 1, "Bit Mod", 3, 3, kBitModPorts, 1, kBitModValues, kBitModBlocks },
     { kTypeDiffuser, 1, "Diffuser", 6, 6, kDiffPorts, 4, kDiffValues, kDiffBlocks },
     { kTypePitchShift, 1, "Pitch Shf", 3, 3, kShiftPorts, 1, kShiftValues, kShiftBlocks },
     { kTypeOnset, 1, "Onset", 4, 4, kOnsetPorts, 2, kOnsetValues, kOnsetBlocks },
     { kTypePitchDet, 1, "Pitch Det", 4, 4, kPitchDetPorts, 1, kPitchDetValues, kPitchDetBlocks },
     { kTypeCvDelay, 1, "CV Delay", 3, 3, kCvDelPorts, 1, kCvDelValues, kCvDelBlocks },
-    { kTypeLooper, 1, "Looper", 6, 6, kLoopPorts, 1, kLooperValues, kLoopBlocks },
-    { kTypeCvLoop, 1, "CV Loop", 6, 6, kLoopPorts, 1, kCvLoopValues, kLoopBlocks },
-    { kTypeRhythm, 1, "Rhythm", 3, 3, kRhythmPorts, 0, nullptr, kRhythmBlocks },
-    { kTypeGranular, 1, "Granular", 8, 8, kGranPorts, 5, kGranValues, kGranBlocks },
+    { kTypeLooper, 1, "Looper", 11, 11, kLoopPorts, 11, kLooperValues, kLoopBlocks },
+    { kTypeCvLoop, 1, "CV Loop", 11, 11, kLoopPorts, 11, kCvLoopValues, kLoopBlocks },
+    { kTypeRhythm, 1, "Rhythm", 5, 5, kRhythmPorts, 3, kRhythmValues, kRhythmBlocks },
+    { kTypeGranular, 1, "Granular", 12, 12, kGranPorts, 9, kGranValues, kGranBlocks },
     { kTypeMidiBend, 1, "Midi Bend", 1, 1, kMidiBendPorts, 1, kMidiBendValues, kMidiBendBlocks },
     { kTypeMidiPress, 1, "Midi Press", 1, 1, kMidiBendPorts, 1, kMidiBendValues, kMidiPressBlocks },
     { kTypeMidiCcOut, 1, "CC Out", 1, 1, kMidiCcOutPorts, 3, kMidiCcOutValues, kMidiCcOutBlocks },

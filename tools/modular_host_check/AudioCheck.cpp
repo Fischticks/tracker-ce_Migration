@@ -2,6 +2,7 @@
 #include "PatchEngine.h"
 #include "ModuleRegistry.h"
 #include <cmath>
+#include <functional>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -120,10 +121,10 @@ int main()
             { 0x3C, "Flanger", 8, 2 }, { 0x3D, "Reverb", 6, 2 },
             { 0x3E, "Vibrato", 5, 2 }, { 0x3F, "Gate", 6, 2 }, { 0x40, "Env Filt", 6, 2 }, { 0x41, "Fuzz", 3, 1 },
             { 0x42, "OD Dist", 3, 1 }, { 0x43, "Cabinet", 2, 2 }, { 0x44, "Mod Delay", 8, 2 },
-            { 0x45, "Multi Flt", 4, 1 }, { 0x46, "Tone Ctl", 8, 2 }, { 0x47, "All Pass", 2, 1 }, { 0x48, "St Spread", 3, 2 },
+            { 0x45, "Multi Flt", 4, 1 }, { 0x46, "Tone Ctl", 8, 2 }, { 0x47, "All Pass", 2, 1 }, { 0x48, "St Spread", 4, 2 },
             { 0x49, "Bit Mod", 2, 1 }, { 0x4A, "Diffuser", 5, 1 }, { 0x4B, "Pitch Shf", 2, 1 }, { 0x4C, "Onset", 3, 1 },
-            { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 5, 1 }, { 0x50, "CV Loop", 5, 1 },
-            { 0x51, "Rhythm", 2, 1 }, { 0x52, "Granular", 7, 1 },
+            { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 10, 1 }, { 0x50, "CV Loop", 10, 1 },
+            { 0x51, "Rhythm", 3, 2 }, { 0x52, "Granular", 10, 2 },
             { 0x53, "Midi Bend", 0, 1 }, { 0x54, "Midi Press", 0, 1 }, { 0x55, "CC Out", 1, 0 }, { 0x56, "PC Out", 2, 0 },
             { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 } };
         for (auto& x : t)
@@ -824,6 +825,21 @@ int main()
             note(r.eng, 3, 40, 100, true); last(&nv);
             CHECK(std::fabs(nv - (72.0f - 69.0f) / 1200.0f) < 1e-4f);
         }
+        // MIDI Notes Greedy: idle voices double up the held notes
+        for (int greedy = 0; greedy < 2; ++greedy)
+        {
+            PatchModel m; Rig r; ModuleId mn = add(m, 0x2C, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, mn, 2, 3.0f); set(m, mn, 8, (float)greedy);                 // 4 voices
+            conn(m, mn, 24, out, 10, 0.1f); conn(m, mn, 25, out, 11);           // voice 3: note and gate
+            r.eng.sync(m); r.eng.midiNote(1, 81, 100, true);                    // one note: A5 = CV 1.0
+            std::vector<float> rr; auto y = r.run(4, &rr);
+            std::printf("greedy %d: voice 3 note %.4f gate %.4f\n", greedy, y.back() * 100.0f, rr.back() * 10.0f);
+            if (greedy) CHECK(std::fabs(y.back() * 100.0f - 1.0f) < 0.02f && rr.back() * 10.0f > 0.9f);
+            else CHECK(rr.back() * 10.0f < 0.01f);                              // an idle voice stays silent
+            r.eng.midiNote(1, 93, 100, true);                                   // second note: A6 = CV 2.0, voice 3 doubles the oldest
+            y = r.run(4, &rr);
+            if (greedy) CHECK(std::fabs(y.back() * 100.0f - 1.0f) < 0.02f);
+        }
         // MIDI voices: 2 voices; note 1 to the left channel, note 2 to the right
         for (int prio = 0; prio < 4; ++prio)
         {
@@ -1381,11 +1397,16 @@ int main()
             size_t at = argmaxAbs(rr, 1100, rr.size());
             std::printf("stereo spread (Haas 50%%): right at +%d samples (expected %.0f), left at +%d\n", (int)at - 1000, 0.01f * kSr, (int)argmaxAbs(l, 0, l.size()) - 1000);
             CHECK(std::abs((int)at - 1000 - (int)(0.01f * kSr)) <= 2 && argmaxAbs(l, 0, l.size()) == 1000);
+            // Mid-Side: out 1 = (L+R)/2, out 2 = (L-R)/2 * side gain
             PatchModel m2; Rig r2; ModuleId i2 = add(m2, 0x20, 0, 0), s2 = add(m2, 0x48, 0, 1), o2 = add(m2, kOut, 6, 3);
-            set(m2, s2, 10, 1.0f); set(m2, s2, 1, 0.0f); conn(m2, i2, 20, s2, 10); conn(m2, i2, 21, s2, 11); conn(m2, s2, 20, o2, 10); conn(m2, s2, 21, o2, 11);
-            r2.feed = noise; r2.eng.sync(m2); std::vector<float> rr2; auto l2 = r2.run(40, &rr2);
-            float d = 0; for (size_t i = 0; i < l2.size(); ++i) d = std::fmax(d, std::fabs(l2[i] - rr2[i]));
-            CHECK(d < 1e-6f && rms(l2, 500) > 0.01f);
+            set(m2, s2, 10, 1.0f); conn(m2, i2, 20, s2, 10); conn(m2, i2, 21, s2, 11); conn(m2, s2, 20, o2, 10); conn(m2, s2, 21, o2, 11);
+            r2.feed = [](float* l, float* rr, int, long p) { for (int i = 0; i < kBlockSamples; ++i) { const float v = 0.4f * std::sin(0.05f * (p + i)); l[i] = v; rr[i] = -v; } };
+            r2.eng.sync(m2); std::vector<float> rr2; auto l2 = r2.run(40, &rr2);
+            CHECK(peak(l2) < 1e-6f && std::fabs(peak(rr2) - 0.04f) < 0.002f);                  // mid 0, side 0.4 (x0.1 output)
+            set(m2, s2, 2, 6.0f); r2.eng.sync(m2); rr2.clear(); l2 = r2.run(40, &rr2);
+            CHECK(std::fabs(peak(rr2) - 0.04f * 1.9953f) < 0.003f);                              // +6 dB
+            set(m2, s2, 2, -40.0f); r2.eng.sync(m2); rr2.clear(); l2 = r2.run(40, &rr2);
+            CHECK(peak(rr2) < 1e-6f);
         }
         // Bit Modulator on two constants
         {
@@ -1477,6 +1498,47 @@ int main()
             float err2 = 0; for (long k = 100; k < 15000; k += 37) if (24000 + 20000 + k < (long)y.size()) err2 = std::fmax(err2, std::fabs(y[44000 + k] - y[24000 + k]));
             CHECK(err2 < (cvMode ? 0.004f : 0.002f));
         }
+        // Looper options: speed, once, start/length window, hear while recording, stop/play toggle
+        {
+            auto make = [&](std::function<void(PatchModel&, ModuleId)> cfg, std::vector<float>& y) {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), pl = add(m, kValue, 3, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 8, 3);
+                set(m, pl, 1, 100.0f); conn(m, in, 20, lp, 10); conn(m, in, 21, lp, 11); conn(m, pl, 20, lp, 12); conn(m, lp, 20, out, 10);
+                cfg(m, lp);
+                r.feed = [](float* l, float* rr, int, long p) {
+                    for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = 0.4f * std::sin(0.01f * t); rr[i] = (t >= 4000 && t < 24000) ? 1.0f : 0.0f; } };
+                r.eng.sync(m); y = r.run(500);
+            };
+            auto want = [](long srcT) { return 0.1f * 0.4f * std::sin(0.01f * srcT); };
+            std::vector<float> y;
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 17, 1.0f); set(m, lp, 11, 200.0f); }, y);   // 200 %: twice as fast
+            float e = 0; for (long k = 100; k < 8000; k += 41) e = std::fmax(e, std::fabs(y[24000 + k] - want(4000 + 2 * k)));
+            std::printf("looper speed 200%%: error %.4f\n", e); CHECK(finite(y) && e < 0.003f);
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 14, 1.0f); }, y);                           // once
+            CHECK(peak(std::vector<float>(y.begin() + 24000 + 100, y.begin() + 24000 + 19000)) > 0.03f);
+            CHECK(peak(std::vector<float>(y.begin() + 24000 + 21000, y.end())) < 1e-5f);
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 18, 1.0f); set(m, lp, 12, 0.1f); set(m, lp, 13, 0.2f); }, y); // window 0.1 s + 0.2 s
+            const long s0 = (long)(0.1f * kSr), wl = (long)(0.2f * kSr);
+            e = 0; for (long k = 100; k < wl - 200; k += 37) e = std::fmax(e, std::fabs(y[24000 + k] - want(4000 + s0 + k)));
+            float e2 = 0; for (long k = 100; k < 3000; k += 37) e2 = std::fmax(e2, std::fabs(y[24000 + wl + k] - y[24000 + k]));
+            std::printf("looper window: error %.4f, wrap error %.4f\n", e, e2); CHECK(e < 0.003f && e2 < 0.003f);
+            make([&](PatchModel& m, ModuleId lp) { set(m, lp, 15, 1.0f); }, y);                           // hear while recording
+            CHECK(peak(std::vector<float>(y.begin() + 6000, y.begin() + 20000)) > 0.03f);
+            make([&](PatchModel&, ModuleId) {}, y);
+            CHECK(peak(std::vector<float>(y.begin() + 6000, y.begin() + 20000)) < 1e-5f);                 // silent by default
+        }
+        // Looper Stop/Play trigger (toggle) and Restart
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), tg = add(m, kValue, 3, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 8, 3);
+            set(m, lp, 20, 1.0f); conn(m, in, 20, lp, 10); conn(m, in, 21, lp, 11); CHECK(conn(m, tg, 20, lp, 16)); conn(m, lp, 20, out, 10);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = 0.4f * std::sin(0.01f * t); rr[i] = (t >= 4000 && t < 24000) ? 1.0f : 0.0f; } };
+            r.eng.sync(m); auto a1 = r.run(200);                               // recorded by block 188, playing from sample 24000
+            CHECK(peak(std::vector<float>(a1.begin() + 24200, a1.end())) > 0.03f);
+            set(m, tg, 1, 100.0f); r.eng.sync(m); r.run(2); set(m, tg, 1, 0.0f); r.eng.sync(m); r.run(2);
+            auto a2 = r.run(20); CHECK(peak(a2) < 1e-5f);                       // toggled off
+            set(m, tg, 1, 100.0f); r.eng.sync(m); r.run(2); set(m, tg, 1, 0.0f); r.eng.sync(m); r.run(2);
+            auto a3 = r.run(20); CHECK(peak(a3) > 0.03f);                       // and on again
+        }
         // Rhythm: two recorded triggers replay every loop
         {
             PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rh = add(m, 0x51, 0, 1), out = add(m, kOut, 6, 3);
@@ -1488,6 +1550,23 @@ int main()
             std::printf("rhythm replay edges:"); for (int a : at) std::printf(" %d", a); std::printf("\n");
             CHECK(at.size() >= 4 && std::abs(at[0] - 13000) < 5 && std::abs(at[1] - 18000) < 5 && std::abs(at[2] - 24000) < 5);
         }
+        // Rhythm Play In / Done Out / Toggle rec: play once per trigger, Done follows
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rh = add(m, 0x51, 0, 1), pl = add(m, kValue, 6, 0), out = add(m, kOut, 8, 3);
+            set(m, rh, 10, 1.0f); set(m, rh, 11, 1.0f); set(m, rh, 12, 1.0f);
+            conn(m, in, 20, rh, 10); conn(m, in, 21, rh, 11); CHECK(conn(m, pl, 20, rh, 12));
+            conn(m, rh, 20, out, 10); CHECK(conn(m, rh, 21, out, 11));
+            // rec toggles on at 1000 and off at 12000; triggers at 2000 and 7000
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = (t >= 2000 && t < 2100) || (t >= 7000 && t < 7100) ? 1.0f : 0.0f;
+                    rr[i] = ((t >= 1000 && t < 1100) || (t >= 12000 && t < 12100)) ? 1.0f : 0.0f; } };
+            r.eng.sync(m); std::vector<float> R; auto y = r.run(120, &R);              // to 15360
+            int ed = 0; for (size_t i = 12500; i < y.size(); ++i) if (y[i - 1] < 0.05f && y[i] >= 0.05f) ++ed;
+            CHECK(ed == 0);                                                              // no looping without a Play trigger
+            set(m, pl, 1, 100.0f); r.eng.sync(m); auto y2 = r.run(400, &R);             // play: replays both triggers, then Done
+            int e2 = 0; for (size_t i = 1; i < y2.size(); ++i) if (y2[i - 1] < 0.05f && y2[i] >= 0.05f) ++e2;
+            CHECK(e2 == 2 && R.back() > 0.05f);
+        }
         // Granular: sound comes out, and freeze keeps it going after the input stops
         {
             PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), g = add(m, 0x52, 0, 1), out = add(m, kOut, 6, 3);
@@ -1497,6 +1576,17 @@ int main()
             r.eng.sync(m); auto y = r.run(500);
             std::printf("granular: rms while input plays %.4f, after it stops (frozen) %.4f\n", rms(std::vector<float>(y.begin() + 5000, y.begin() + 15000), 0), rms(std::vector<float>(y.begin() + 30000, y.end()), 0));
             CHECK(finite(y) && peak(y) <= 1.0f && rms(std::vector<float>(y.begin() + 5000, y.begin() + 15000), 0) > 0.005f && rms(std::vector<float>(y.begin() + 30000, y.end()), 0) > 0.003f);
+        }
+        // Granular stereo: the right channel carries its own input; grains, position and texture stay finite
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), g = add(m, 0x52, 0, 1), out = add(m, kOut, 8, 3), sine = add(m, kOsc, 8, 0);
+            set(m, g, 11, 1.0f); set(m, g, 10, 3.0f); set(m, g, 5, 100.0f); set(m, g, 6, 200.0f); set(m, g, 7, 100.0f);   // stereo, 4 grains, mix 100 %, position 200 ms, texture 100 %
+            conn(m, in, 20, g, 10); CHECK(conn(m, sine, 20, g, 12)); conn(m, g, 20, out, 10); CHECK(conn(m, g, 21, out, 11));
+            set(m, sine, 1, 700.0f);
+            r.feed = [](float* l, float*, int, long p) { for (int i = 0; i < kBlockSamples; ++i) l[i] = 0.4f * std::sin(0.05f * (p + i)); };
+            r.eng.sync(m); std::vector<float> rr; auto y = r.run(500, &rr);
+            std::printf("granular stereo: left rms %.4f right rms %.4f\n", rms(std::vector<float>(y.begin() + 20000, y.end()), 0), rms(std::vector<float>(rr.begin() + 20000, rr.end()), 0));
+            CHECK(finite(y) && finite(rr) && rms(std::vector<float>(y.begin() + 20000, y.end()), 0) > 0.002f && rms(std::vector<float>(rr.begin() + 20000, rr.end()), 0) > 0.002f);
         }
         // ---- Stage 15: MIDI bend / pressure in, MIDI out modules, UI Button, Aliaser
         {
