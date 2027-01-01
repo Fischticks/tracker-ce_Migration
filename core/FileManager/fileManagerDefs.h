@@ -54,7 +54,8 @@ enum enFileManagerErrorSource
 const char cNewProjectName[] = "New Project";
 
 // Workspace root. The Modular Instrument firmware keeps the sample pool's working files in its own
-// hidden folder and never touches the Tracker CE "Workspace" folder.
+// hidden folder and never touches the Tracker CE "Workspace" folder. The Tracker start-up sequence
+// (Interface::openStartupProject / openNewProject) opens or creates that workspace project at boot.
 #ifdef MODULAR_INSTRUMENT
 #define FM_WORKSPACE_ROOT "ModularWorkspace/pool"
 #else

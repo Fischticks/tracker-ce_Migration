@@ -1,6 +1,5 @@
 #ifdef MODULAR_INSTRUMENT
 #include "../modular/audio/ModularAudio.h"
-#include "../modular/pool/SamplePoolSession.h"
 #endif
 #include "Platform.h"
 #include "PlatformServices.h"
@@ -129,9 +128,6 @@ void TrackerImpl::update()
     exporter.update();
     sliceDetector.update();
     newFileManager.update();
-#ifdef MODULAR_INSTRUMENT
-    modular::pool::update();
-#endif
     mtInterface.update();
     engine.updateSdStream();
     sequencer.update();
