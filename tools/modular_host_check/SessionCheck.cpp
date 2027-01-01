@@ -411,7 +411,7 @@ int main()
         s2.setFine(true); CHECK(s2.encoder(3)); s2.setFine(false);
         float x = 0; m2.getValue(v, 1, &x); CHECK(std::fabs(x - 0.003f) < 1e-5f);
         char n2[24], v2[24]; s2.paneRow(static_cast<uint8_t>(s2.paneCursor()), n2, 24, v2, 24);
-        CHECK(std::strstr(v2, "0.00") != nullptr && std::strstr(v2, "V") != nullptr);
+        CHECK(std::strstr(v2, "0.00") != nullptr);
         CHECK(s2.encoder(2)); m2.getValue(v, 1, &x); CHECK(std::fabs(x - 0.02f) < 1e-4f); // the coarse step snaps to the 0.01 V grid
     }
 

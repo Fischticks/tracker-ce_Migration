@@ -128,7 +128,7 @@ constexpr BlockDescriptor kSvfBlocks[] = { { "In", BlockRole::kInput, 10 },
 constexpr PortDescriptor kVcaPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn },
                                          { 20, kOut }, { 21, kOut } };
 constexpr ValueDescriptor kVcaValues[] = {
-    { 1, kPar, 0.0f, -100.0f, 20.0f, 0.1f, nullptr, 0, "dB", kLin },
+    { 1, kPar, 100.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kVcaChannels, 2, "", kLin, "Channels" },
 };
 constexpr BlockDescriptor kVcaBlocks[] = { { "In", BlockRole::kInput, 10 },
@@ -181,7 +181,7 @@ constexpr BlockDescriptor kEnvBlocks[] = { { "In", BlockRole::kInput, 10 },
 // Value: value (a CV input parameter), CV output. Option: output range.
 constexpr PortDescriptor kValuePorts[] = { { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kValueValues[] = {
-    { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin },
+    { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
     { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kRangeChoices, 2, "", kLin, "Range" },
 };
 constexpr BlockDescriptor kValueBlocks[] = { { "Value", BlockRole::kParameter, 1, 101 },
@@ -195,7 +195,7 @@ constexpr BlockDescriptor kInvBlocks[] = { { "In", BlockRole::kInput, 10 },
 // Inverter (CV) and Rectify: a bias in volts. Inverter: out = bias - in. Rectify: out = |in - bias|.
 // The legacy Aud Inv type keeps the bias-less layout above.
 constexpr PortDescriptor kInvBiasPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut } };
-constexpr ValueDescriptor kBiasValues[] = { { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin } };
+constexpr ValueDescriptor kBiasValues[] = { { 1, kPar, 0.0f, -1.0f, 1.0f, 0.01f, nullptr, 0, "", kLin } };
 constexpr BlockDescriptor kInvBiasBlocks[] = { { "In", BlockRole::kInput, 10 },
                                                { "Bias", BlockRole::kParameter, 1, 101 },
                                                { "Out", BlockRole::kOutput, 20 } };
@@ -581,7 +581,7 @@ constexpr BlockDescriptor kBalBlocks[] = {
 constexpr const char* kSwitchCount[] = { "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
 constexpr PortDescriptor kInSwPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 15, kIn }, { 16, kIn }, { 17, kIn }, { 18, kIn }, { 19, kIn }, { 30, kIn }, { 31, kIn }, { 32, kIn }, { 33, kIn }, { 34, kIn }, { 35, kIn }, { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kSwValues[] = {
-    { 1, kPar, 0.0f, 0.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin },
+    { 1, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 2, kOpt, 0.0f, 0.0f, 14.0f, 1.0f, kSwitchCount, 15, "", kLin, "Count" },
 };
 constexpr BlockDescriptor kInSwBlocks[] = {

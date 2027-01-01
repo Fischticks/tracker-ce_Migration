@@ -284,10 +284,9 @@ void renderVca(Ctx& c)
     const float* in = c.in[0];
     const float* in2 = c.in[1]; // second channel (Channels option); unconnected when hidden
     const bool wantOut2 = (c.outMask & 2) != 0;
-    // The Level knob is a gain in dB; a connected control multiplies it (an envelope 0..1 sweeps silence
-    // to the knob's gain), as on a modular VCA.
-    const float db = clampf(paramValue(level, 0.0f), -100.0f, 20.0f);
-    const float knob = db <= -99.5f ? 0.0f : fastExp2(db * 0.16609640f);
+    // The Level knob is a linear gain, 0..100 % (100 % = unity); a connected control multiplies it, so
+    // modulation can take the gain above unity (an envelope 0..1 sweeps silence to the knob's gain).
+    const float knob = clampf(paramValue(level, 0.0f), 0.0f, 100.0f) * 0.01f;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float g = knob * (cvLevel != nullptr ? clampf(cvLevel[i], -4.0f, 4.0f) : 1.0f);
@@ -422,18 +421,20 @@ void renderValue(Ctx& c)
     const bool bipolar = c.n.options[0] != 0;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        c.out[0][i] = clampf(paramValueAt(v, cv, i) * 0.1f, bipolar ? -1.0f : 0.0f, 1.0f);
+        // The knob is the output level itself; a connected control adds to it. Range (unipolar) is a floor at zero.
+        const float x = paramValue(v, 0.0f) + (cv != nullptr ? cv[i] : 0.0f);
+        c.out[0][i] = clampf(x, bipolar ? -10.0f : 0.0f, 10.0f);
     }
 }
 
-// Inverter: out = bias - in (Bias in volts, 10 V = 1.0).
+// Inverter: out = bias - in.
 void renderInvert(Ctx& c)
 {
     const float* in = c.in[0];
     const float* cv = c.cv(c.n.p[0]);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        c.out[0][i] = (in != nullptr ? -in[i] : 0.0f) + paramValueAt(c.n.p[0], cv, i) * 0.1f;
+        c.out[0][i] = (in != nullptr ? -in[i] : 0.0f) + paramValue(c.n.p[0], 0.0f) + (cv != nullptr && c.n.p[0].span != 0.0f ? cv[i] : 0.0f);
     }
 }
 
@@ -970,7 +971,7 @@ void renderRectify(Ctx& c)
 {
     const float* in = c.in[0];
     const float* cv = c.cv(c.n.p[0]);
-    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = std::fabs((in != nullptr ? in[i] : 0.0f) - paramValueAt(c.n.p[0], cv, i) * 0.1f);
+    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = std::fabs((in != nullptr ? in[i] : 0.0f) - (paramValue(c.n.p[0], 0.0f) + (cv != nullptr && c.n.p[0].span != 0.0f ? cv[i] : 0.0f)));
 }
 
 // CV Filter: one-pole low-pass, time constant in seconds (linked, or separate rise and fall).
@@ -1235,9 +1236,9 @@ void renderBalance(Ctx& c)
 }
 
 // Selection of an In/Out Switch: the index from Select (0..100 %, split evenly), per sample.
-inline int switchIndex(float selectVolts, int n)
+inline int switchIndex(float selectPercent, int n)
 {
-    const int idx = static_cast<int>(clampf(selectVolts * 0.1f, 0.0f, 0.99999f) * static_cast<float>(n));
+    const int idx = static_cast<int>(clampf(selectPercent * 0.01f, 0.0f, 0.99999f) * static_cast<float>(n));
     return idx >= n ? n - 1 : idx;
 }
 

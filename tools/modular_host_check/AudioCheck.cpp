@@ -38,13 +38,11 @@ static void setRaw(PatchModel& m, ModuleId id, int key, float v)
 }
 static void set(PatchModel& m, ModuleId id, int key, float v)
 {
-    // Earlier tests express Value, ADSR sustain, VCA level and Switch select as percentages. Those
-    // parameters are now in volts (10 V = 1.0) or dB, so the percentage is converted here.
+    // Earlier tests express Value as a percentage; Value is now the output level itself (1.0 = full scale).
     if (const ModuleRecord* rec = m.findModule(id))
     {
         const int t = rec->type.typeId;
-        if (key == 1 && (t == 0x18 || t == 0x33 || t == 0x34 || t == 0x35 || t == 0x36)) v *= 0.1f;          // Value, In/Out Sw select
-        else if (key == 1 && t == 0x14) v = v <= 0.0f ? -100.0f : 20.0f * std::log10(v * 0.01f);       // VCA level: percent to dB
+        if (key == 1 && t == 0x18) v *= 0.01f;                                                          // Value: percent to output level
     }
     Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;
     CHECK(m.apply(e) == EditResult::kOk);
@@ -1469,22 +1467,22 @@ int main()
         {
             // Inverter bias: out = bias - in; Rectify: |in - bias|
             PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 0), iv = add(m, kInv, 3, 0), out = add(m, kOut, 6, 3);
-            conn(m, v, 20, iv, 10); conn(m, iv, 20, out, 10); set(m, v, 1, 30.0f); set(m, iv, 1, 5.0f); r.eng.sync(m); // 0.3 in, 5 V bias
+            conn(m, v, 20, iv, 10); conn(m, iv, 20, out, 10); set(m, v, 1, 30.0f); setRaw(m, iv, 1, 0.5f); r.eng.sync(m); // 0.3 in, bias 0.5
             CHECK(std::fabs(settle(r).first - 0.2f) < 2e-3f);
             PatchModel m2; Rig r2; ModuleId v2 = add(m2, kValue, 0, 0), rc = add(m2, 0x2A, 3, 0), out2 = add(m2, kOut, 6, 3);
-            conn(m2, v2, 20, rc, 10); conn(m2, rc, 20, out2, 10); set(m2, v2, 1, 30.0f); set(m2, rc, 1, 5.0f); r2.eng.sync(m2);
+            conn(m2, v2, 20, rc, 10); conn(m2, rc, 20, out2, 10); set(m2, v2, 1, 30.0f); setRaw(m2, rc, 1, 0.5f); r2.eng.sync(m2);
             CHECK(std::fabs(settle(r2).first - 0.2f) < 2e-3f);
         }
         {
-            // VCA: the knob is a gain in dB; a connected control multiplies it
+            // VCA: the knob is a percentage gain; a connected control multiplies it
             PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), g = add(m, kValue, 8, 2), v = add(m, kVca, 0, 1), out = add(m, kOut, 6, 3);
             set(m, out, 1, 20.0f); conn(m, o, 20, v, 10); conn(m, v, 20, out, 10);
-            setRaw(m, v, 1, -20.0f); r.eng.sync(m); auto unity = r.run(40); const float pu = peak(unity, 2000); // -20 dB keeps the output stage linear
-            setRaw(m, v, 1, -26.0206f); r.eng.sync(m); auto half = r.run(40); const float ph = peak(half, 2000);
+            set(m, v, 1, 10.0f); r.eng.sync(m); auto unity = r.run(40); const float pu = peak(unity, 2000); // 10 % keeps the output stage linear
+            set(m, v, 1, 5.0f); r.eng.sync(m); auto half = r.run(40); const float ph = peak(half, 2000);
             std::printf("vca: unity %.4f -6dB %.4f\n", pu, ph);
             CHECK(pu > 0.02f && std::fabs(ph / pu - 0.5f) < 0.02f);
-            conn(m, g, 20, v, 101); set(m, g, 1, 50.0f); // Value 5 V = control 0.5
-             r.eng.sync(m); auto cvd = r.run(40); // control 0.5 on top of -26 dB
+            conn(m, g, 20, v, 101); set(m, g, 1, 50.0f); // Value 0.5 = control 0.5
+             r.eng.sync(m); auto cvd = r.run(40); // control 0.5 on top of 5 %
             CHECK(std::fabs(peak(cvd, 2000) / pu - 0.25f) < 0.02f);
         }
         {
