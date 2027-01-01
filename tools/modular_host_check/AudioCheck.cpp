@@ -104,7 +104,9 @@ int main()
             { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 }, { 0x2C, "Midi Note", 0, 10 },
             { 0x2D, "Steps", 2, 1 }, { 0x2E, "CV Mixer", 10, 1 }, { 0x2F, "Tap CV", 3, 1 }, { 0x30, "Bit Crush", 2, 1 },
             { 0x31, "Aud Inv", 1, 1 }, { 0x32, "Balance", 5, 2 }, { 0x33, "In Sw", 9, 1 }, { 0x34, "Out Sw", 2, 8 },
-            { 0x35, "Aud InSw", 9, 1 }, { 0x36, "Aud OutSw", 2, 8 }, { 0x37, "Midi CC", 0, 1 } };
+            { 0x35, "Aud InSw", 9, 1 }, { 0x36, "Aud OutSw", 2, 8 }, { 0x37, "Midi CC", 0, 1 },
+            { 0x38, "Ring Mod", 5, 1 }, { 0x39, "Tremolo", 5, 2 }, { 0x3A, "Phaser", 7, 2 }, { 0x3B, "Chorus", 7, 2 },
+            { 0x3C, "Flanger", 8, 2 }, { 0x3D, "Reverb", 6, 2 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -808,6 +810,204 @@ int main()
         }
     }
 
+    // ---- Round 2 stage 11: effects (Ring Mod, Tremolo, Phaser, Chorus, Flanger, Reverb)
+    {
+        auto goertzel = [](const std::vector<float>& v, float f, size_t from) {
+            double re = 0, im = 0;
+            for (size_t i = from; i < v.size(); ++i) { double w = 6.2831853 * f * (double)i / kSr; re += v[i] * std::cos(w); im += v[i] * std::sin(w); }
+            return (float)(std::sqrt(re * re + im * im) / (double)(v.size() - from) * 2.0);
+        };
+        auto windows = [](const std::vector<float>& v, size_t from, size_t n) {
+            std::vector<float> w;
+            for (size_t i = from; i + n <= v.size(); i += n) { double a = 0; for (size_t k = 0; k < n; ++k) a += v[i + k] * v[i + k]; w.push_back((float)std::sqrt(a / n)); }
+            return w;
+        };
+        auto sineFeed = [](float* l, float* rr, int, long p) {
+            for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.8f * std::sin(6.2831853f * 1000.0f * (p + i) / kSr); rr[i] = l[i]; } };
+        auto noiseFeed = [](float* l, float* rr, int, long) {
+            static uint32_t s = 12345;
+            for (int i = 0; i < kBlockSamples; ++i) { s = s * 1664525u + 1013904223u; l[i] = ((s >> 8) / 8388608.0f - 1.0f) * 0.5f; rr[i] = l[i]; } };
+        auto impulseFeed = [](float* l, float* rr, int, long p) {
+            for (int i = 0; i < kBlockSamples; ++i) { l[i] = (p + i == 1000) ? 0.8f : 0.0f; rr[i] = l[i]; } };
+        auto argmaxAbs = [](const std::vector<float>& v, size_t from, size_t to) {
+            size_t at = from; float best = 0; for (size_t i = from; i < to && i < v.size(); ++i) if (std::fabs(v[i]) > best) { best = std::fabs(v[i]); at = i; } return at; };
+
+        // Ring modulator: a 1 kHz tone times a 400 Hz carrier leaves 600 Hz and 1400 Hz, no 1000 Hz
+        {
+            float g[2][3];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rm = add(m, 0x38, 0, 1), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, rm, 10); conn(m, rm, 20, out, 10); set(m, rm, 1, 400.0f); set(m, rm, 3, k ? 100.0f : 0.0f);
+                r.feed = sineFeed; r.eng.sync(m); auto v = r.run(80);
+                g[k][0] = goertzel(v, 600, 2000); g[k][1] = goertzel(v, 1000, 2000); g[k][2] = goertzel(v, 1400, 2000);
+            }
+            std::printf("ring mod: dry 1 kHz %.4f | wet 600 %.4f 1000 %.4f 1400 %.4f\n", g[0][1], g[1][0], g[1][1], g[1][2]);
+            CHECK(g[0][1] > 0.05f && g[0][0] < 0.2f * g[0][1]);
+            CHECK(g[1][0] > 0.02f && g[1][2] > 0.02f && g[1][1] < 0.2f * g[1][0]);
+        }
+        // Ring modulator with the ext input as the carrier
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), o = add(m, kOsc, 3, 0), rm = add(m, 0x38, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, rm, 10); set(m, rm, 12, 1.0f); CHECK(conn(m, o, 20, rm, 11)); conn(m, rm, 20, out, 10); set(m, o, 1, 400.0f); set(m, o, 3, 0.0f);
+            r.feed = sineFeed; r.eng.sync(m); auto v = r.run(80);
+            CHECK(goertzel(v, 1400, 2000) > 0.01f && goertzel(v, 1000, 2000) < 0.3f * goertzel(v, 1400, 2000) && finite(v));
+        }
+        // Tremolo: depth opens the envelope; tap tempo sets the rate; mono to stereo pans opposite ways
+        {
+            float ratio[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), t = add(m, 0x39, 0, 1), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, t, 10); conn(m, t, 20, out, 10); set(m, t, 1, 4.0f); set(m, t, 2, k ? 100.0f : 0.0f);
+                r.feed = sineFeed; r.eng.sync(m); auto w = windows(r.run(170), 2000, 441);
+                float mx = 0, mn = 1e9f; for (float x : w) { mx = std::fmax(mx, x); mn = std::fmin(mn, x); }
+                ratio[k] = mx / mn;
+            }
+            std::printf("tremolo: envelope max/min depth 0 %.2f depth 100 %.2f\n", ratio[0], ratio[1]);
+            CHECK(ratio[0] < 1.1f && ratio[1] > 4.0f);
+        }
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), l = add(m, kLfo, 3, 0), t = add(m, 0x39, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, l, 1, 2.0f); set(m, l, 2, 0.0f); // a 2 Hz square wave as the tap source
+            set(m, t, 11, 1.0f); conn(m, in, 20, t, 10); CHECK(conn(m, l, 20, t, 12)); conn(m, t, 20, out, 10); set(m, t, 2, 100.0f); set(m, t, 12, 3.0f);
+            r.feed = sineFeed; r.eng.sync(m); auto w = windows(r.run(690), 0, 441); // 4 s of envelope
+            float mean = 0; for (float x : w) mean += x; mean /= w.size(); for (float& x : w) x -= mean;
+            float hz = upCrossings(w) / (w.size() * 441.0f / kSr);
+            std::printf("tremolo tap: %.2f Hz from a 2 Hz tap clock\n", hz);
+            CHECK(hz > 1.5f && hz < 2.5f);
+        }
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), t = add(m, 0x39, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, t, 10, 1.0f); conn(m, in, 20, t, 10); conn(m, t, 20, out, 10); CHECK(conn(m, t, 21, out, 11)); set(m, t, 2, 100.0f); set(m, t, 1, 2.0f);
+            r.feed = sineFeed; r.eng.sync(m); std::vector<float> rr; auto l = r.run(340, &rr);
+            auto wl = windows(l, 2000, 441), wr = windows(rr, 2000, 441);
+            double c = 0, a = 0, b = 0; float ml = 0, mr = 0; for (size_t i = 0; i < wl.size(); ++i) { ml += wl[i]; mr += wr[i]; } ml /= wl.size(); mr /= wr.size();
+            for (size_t i = 0; i < wl.size(); ++i) { c += (wl[i] - ml) * (wr[i] - mr); a += (wl[i] - ml) * (wl[i] - ml); b += (wr[i] - mr) * (wr[i] - mr); }
+            std::printf("tremolo mono to stereo: envelope correlation %.2f\n", c / std::sqrt(a * b));
+            CHECK(c / std::sqrt(a * b) < -0.7);
+        }
+        // Phaser: full mix is all-pass (same level as the input), half mix notches (lower level)
+        {
+            float lvl[3]; const float mixes[3] = { 0.0f, 100.0f, 50.0f };
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), p = add(m, 0x3A, 0, 1), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, p, 10); conn(m, p, 20, out, 10); set(m, p, 4, mixes[k]); set(m, p, 2, 0.0f);
+                r.feed = noiseFeed; r.eng.sync(m); auto v = r.run(300); CHECK(finite(v)); lvl[k] = rms(v, 4000);
+            }
+            std::printf("phaser level: dry %.4f all-pass %.4f half mix %.4f\n", lvl[0], lvl[1], lvl[2]);
+            CHECK(lvl[1] > 0.9f * lvl[0] && lvl[1] < 1.1f * lvl[0] && lvl[2] < 0.93f * lvl[0]);
+        }
+        {   // every stage count, channel mode and control mode stays finite at full resonance and width
+            for (int ch = 0; ch < 3; ++ch) for (int ctl = 0; ctl < 3; ++ctl)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), p = add(m, 0x3A, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, p, 10, (float)ch); set(m, p, 11, (float)ctl); conn(m, in, 20, p, 10); conn(m, p, 20, out, 10); if (ch) CHECK(conn(m, p, 21, out, 11));
+                set(m, p, 2, 100.0f); set(m, p, 3, 100.0f); set(m, p, 12, 5.0f);
+                r.feed = noiseFeed; r.eng.sync(m); std::vector<float> rr; auto v = r.run(200, &rr); CHECK(finite(v) && finite(rr) && peak(v) < 1.0f);
+            }
+        }
+        // Chorus: with no width the wet path is a plain 14 ms delay
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), c = add(m, 0x3B, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, c, 10); conn(m, c, 20, out, 10); set(m, c, 2, 0.0f); set(m, c, 4, 100.0f);
+            r.feed = impulseFeed; r.eng.sync(m); auto v = r.run(30);
+            size_t at = argmaxAbs(v, 0, v.size());
+            std::printf("chorus: impulse out at +%d samples (expected %.0f)\n", (int)at - 1000, 0.014f * kSr);
+            CHECK(std::abs((int)at - 1000 - (int)(0.014f * kSr)) <= 2 && peak(v) > 0.05f);
+        }
+        {   // the dual voice type and the stereo modes stay finite and audible
+            for (int ch = 0; ch < 3; ++ch) for (int ty = 0; ty < 2; ++ty)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), c = add(m, 0x3B, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, c, 10, (float)ch); conn(m, in, 20, c, 10); conn(m, c, 20, out, 10); if (ch) CHECK(conn(m, c, 21, out, 11));
+                set(m, c, 2, 100.0f); set(m, c, 12, (float)ty);
+                r.feed = sineFeed; r.eng.sync(m); std::vector<float> rr; auto v = r.run(200, &rr);
+                CHECK(finite(v) && finite(rr) && rms(v, 4000) > 0.01f);
+                if (ch != 0) CHECK(rms(rr, 4000) > 0.01f);
+            }
+        }
+        // Flanger: 1960s centre delay 3 ms; regeneration adds an echo at twice it; thru-zero delays the dry path
+        {
+            size_t at[3]; float echo = 0, first = 0;
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), f = add(m, 0x3C, 0, 1), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, f, 10); conn(m, f, 20, out, 10); set(m, f, 3, 0.0f); set(m, f, 5, k == 2 ? 0.0f : 100.0f); set(m, f, 12, (float)k);
+                set(m, f, 2, k == 0 ? 80.0f : 0.0f);
+                r.feed = impulseFeed; r.eng.sync(m); auto v = r.run(30); at[k] = argmaxAbs(v, 0, v.size());
+                if (k == 0) { first = std::fabs(v[at[0]]); echo = std::fabs(v[argmaxAbs(v, at[0] + 100, v.size())]); }
+            }
+            std::printf("flanger: 1960s +%d, 1970s +%d, thru-0 dry +%d samples; echo %.2f of first\n", (int)at[0] - 1000, (int)at[1] - 1000, (int)at[2] - 1000, echo / first);
+            CHECK(std::abs((int)at[0] - 1000 - (int)(0.003f * kSr)) <= 2);
+            CHECK(std::abs((int)at[1] - 1000 - (int)(0.0018f * kSr)) <= 2);
+            CHECK(std::abs((int)at[2] - 1000 - (int)(0.002f * kSr)) <= 2);
+            CHECK(echo > 0.3f * first && echo < 0.9f * first);
+        }
+        {   // 1970s regeneration flips the sign of the echoes
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), f = add(m, 0x3C, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, f, 10); conn(m, f, 20, out, 10); set(m, f, 3, 0.0f); set(m, f, 5, 100.0f); set(m, f, 12, 1.0f); set(m, f, 2, 80.0f);
+            r.feed = impulseFeed; r.eng.sync(m); auto v = r.run(30); size_t a = argmaxAbs(v, 0, v.size()), b = argmaxAbs(v, a + 40, v.size());
+            CHECK(v[a] * v[b] < 0.0f);
+            for (int ty = 0; ty < 3; ++ty) for (int ch = 0; ch < 3; ++ch) for (int ctl = 0; ctl < 3; ++ctl)
+            {
+                PatchModel m2; Rig r2; ModuleId i2 = add(m2, 0x20, 0, 0), f2 = add(m2, 0x3C, 0, 1), o2 = add(m2, kOut, 6, 3);
+                set(m2, f2, 10, (float)ch); set(m2, f2, 11, (float)ctl); set(m2, f2, 12, (float)ty); conn(m2, i2, 20, f2, 10); conn(m2, f2, 20, o2, 10); if (ch) CHECK(conn(m2, f2, 21, o2, 11));
+                set(m2, f2, 2, 100.0f); set(m2, f2, 3, 100.0f);
+                r2.feed = noiseFeed; r2.eng.sync(m2); std::vector<float> rr; auto v2 = r2.run(150, &rr); CHECK(finite(v2) && finite(rr));
+            }
+        }
+        // Reverb: a tail that decays in about the set time; longer decay rings longer; the sides differ
+        {
+            float tail[2], early[2]; const float decays[2] = { 1.0f, 4.0f };
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rv = add(m, 0x3D, 0, 1), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, rv, 10); conn(m, rv, 20, out, 10); set(m, rv, 1, decays[k]); set(m, rv, 4, 100.0f);
+                r.feed = impulseFeed; r.eng.sync(m); auto v = r.run(520); CHECK(finite(v));
+                auto w = windows(v, 1000 + 2200, 4410); // 100 ms windows after the impulse
+                if (std::getenv("REVDBG")) { for (size_t q = 0; q < w.size(); ++q) std::printf(" %.5f", w[q]); std::printf("\n"); }
+                early[k] = w[0]; tail[k] = w[10];       // ~0.1-0.2 s and ~1.1-1.2 s
+            }
+            std::printf("reverb: early %.5f tail(1.1 s) decay 1 s %.6f decay 4 s %.6f\n", early[0], tail[0], tail[1]);
+            CHECK(early[0] > 5e-4f && tail[0] < 0.05f * early[0] && tail[1] > 5.0f * tail[0]);
+        }
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rv = add(m, 0x3D, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, rv, 10, 1.0f); conn(m, in, 20, rv, 10); conn(m, rv, 20, out, 10); CHECK(conn(m, rv, 21, out, 11)); set(m, rv, 4, 100.0f);
+            r.feed = impulseFeed; r.eng.sync(m); std::vector<float> rr; auto l = r.run(200, &rr);
+            double d = 0, e = 0; for (size_t i = 4000; i < l.size(); ++i) { d += (l[i] - rr[i]) * (l[i] - rr[i]); e += l[i] * l[i]; }
+            CHECK(rms(rr, 4000) > 1e-4f && d > 0.1 * e);
+        }
+        {   // level on noise for each type, with and without stereo
+            for (int ty = 0; ty < 3; ++ty)
+            {
+                float lvl[2];
+                for (int k = 0; k < 2; ++k)
+                {
+                    PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rv = add(m, 0x3D, 0, 1), out = add(m, kOut, 6, 3);
+                    conn(m, in, 20, rv, 10); conn(m, rv, 20, out, 10); set(m, rv, 4, k ? 100.0f : 0.0f); set(m, rv, 11, (float)ty);
+                    r.feed = noiseFeed; r.eng.sync(m); auto v = r.run(400); CHECK(finite(v)); lvl[k] = rms(v, 10000);
+                }
+                std::printf("reverb type %d: noise level wet/dry %.2f\n", ty, lvl[1] / lvl[0]);
+                CHECK(lvl[1] > 0.2f * lvl[0] && lvl[1] < 6.0f * lvl[0]);
+            }
+        }
+        // Pool units: four delays take every unit, so a reverb has no memory until one is removed
+        {
+            PatchModel m; Rig r; ModuleId d[4]; for (int i = 0; i < 4; ++i) d[i] = add(m, 0x21, 0, i);
+            ModuleId in = add(m, 0x20, 9, 0, 1), rv = add(m, 0x3D, 0, 0, 1), out = add(m, kOut, 6, 3, 1);
+            CHECK(d[0] && d[3] && in && rv && out);
+            conn(m, in, 20, rv, 10); conn(m, rv, 20, out, 10); set(m, rv, 4, 100.0f);
+            r.feed = noiseFeed; r.eng.sync(m); auto v = r.run(60);
+            CHECK(peak(v) == 0.0f);
+            Edit e; e.kind = EditKind::kRemoveModule; e.moduleId = d[2]; CHECK(m.apply(e) == EditResult::kOk);
+            r.eng.sync(m); v = r.run(60);
+            CHECK(peak(v) > 0.001f && finite(v));
+        }
+    }
+
     // Randomised edit / render stress over the whole catalog: always finite and within +-1
     {
         PatchModel m; Rig r; std::srand(11);
@@ -816,7 +1016,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 40, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 46, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];

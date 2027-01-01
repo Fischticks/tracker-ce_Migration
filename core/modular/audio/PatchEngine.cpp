@@ -25,7 +25,8 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C,
                    kTypeSteps = 0x2D, kTypeCvMix = 0x2E, kTypeTapCv = 0x2F, kTypeCrush = 0x30, kTypeAudInv = 0x31,
                    kTypeBalance = 0x32, kTypeInSw = 0x33, kTypeOutSw = 0x34, kTypeAudInSw = 0x35,
-                   kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37;
+                   kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37, kTypeRingMod = 0x38, kTypeTremolo = 0x39,
+                   kTypePhaser = 0x3A, kTypeChorus = 0x3B, kTypeFlanger = 0x3C, kTypeReverb = 0x3D;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -1404,6 +1405,517 @@ void renderOutput(Ctx& c, float* left, float* right)
     }
 }
 
+// ------------------------------------------------------------------------------------- effects
+//
+// The modulation effects share one modulation source. Control option: 0 = rate (the rate parameter,
+// a CV-driven frequency in Hz), 1 = tap tempo (the rate is the interval between taps on the control
+// input, and a tap restarts the cycle), 2 = CV direct (the control input is the modulation, -1..1).
+// Modulation memory lives in State::phase / aux / held / stage / z2; filter memories in State::fx.
+
+inline float wrap01(float p)
+{
+    p -= std::floor(p);
+    return p;
+}
+
+// Advances the modulation phase by one sample and returns it (0..1). Not used in CV-direct mode.
+inline float modPhase(const Ctx& c, int mode, const Param& rate, const float* rateCv, const float* ctl,
+                      uint32_t i)
+{
+    State& st = c.st;
+    float dt;
+    if (mode == 1)
+    {
+        if (ctl != nullptr && risingEdge(ctl[i], st.z2))
+        {
+            if (st.aux > 64.0f && st.stage != 0)
+            {
+                st.held = st.aux;
+            }
+            st.stage = 1;
+            st.aux = 0.0f;
+            st.phase = 0.0f;
+        }
+        st.aux += 1.0f;
+        dt = st.held > 0.0f ? 1.0f / st.held : 2.0f / c.sr;
+    }
+    else
+    {
+        dt = paramValue(rate, rateCv != nullptr ? rateCv[i] : 0.0f) / c.sr;
+    }
+    dt = clampf(dt, 0.0f, 0.2f);
+    float p = st.phase + dt;
+    if (p >= 1.0f)
+    {
+        p -= 1.0f;
+    }
+    st.phase = p;
+    return p;
+}
+
+inline float tanApprox(float x)
+{
+    const float x2 = x * x;
+    return x * (1.0f + x2 * (0.33333334f + x2 * (0.13333334f + x2 * 0.053968254f)));
+}
+
+inline int16_t toS16(float x, float scale)
+{
+    const float v = x * scale + (x >= 0.0f ? 0.5f : -0.5f); // round to nearest: no bias toward zero
+    return static_cast<int16_t>(v > 32767.0f ? 32767 : (v < -32768.0f ? -32768 : static_cast<int>(v)));
+}
+
+// Stores `x * scale` as 16 bits, carrying the rounding error into the next write to the same line
+// (first-order error feedback). Plain rounding would hold small feedback values in a dead band and
+// plain truncation would silence quiet tails early; this tracks the decay down to the noise floor.
+inline int16_t toS16Fb(float x, float scale, float& err)
+{
+    float t = x * scale + err;
+    t = t > 32767.0f ? 32767.0f : (t < -32768.0f ? -32768.0f : t);
+    const float q = std::floor(t + 0.5f);
+    err = clampf(t - q, -1.0f, 1.0f);
+    return static_cast<int16_t>(q);
+}
+
+// Ring Modulator. Inputs: audio in, ext in, CV of frequency / duty / mix. Parameter slots: frequency,
+// duty, mix. Options: waveform (sine, square, triangle, saw), duty control, ext audio in. The
+// carrier is the module's own oscillator or, with Ext on, the signal on the ext input.
+void renderRingMod(Ctx& c)
+{
+    const float* in = c.in[0];
+    const float* ext = c.in[1];
+    const Param& freq = c.n.p[0];
+    const Param& duty = c.n.p[1];
+    const Param& mix = c.n.p[2];
+    const float* cvF = c.cv(freq);
+    const float* cvD = c.cv(duty);
+    const float* cvM = c.cv(mix);
+    const int wave = c.n.options[0];
+    const bool dutyOn = c.n.options[1] != 0;
+    const bool useExt = c.n.options[2] != 0;
+    State& st = c.st;
+    float* out = c.out[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float x = in != nullptr ? in[i] : 0.0f;
+        float car;
+        if (useExt)
+        {
+            car = ext != nullptr ? ext[i] : 0.0f;
+        }
+        else
+        {
+            const float dt = clampf(paramValue(freq, cvF != nullptr ? cvF[i] : 0.0f) / c.sr, 0.0f, 0.45f);
+            const float pw = dutyOn ? clampf(paramValue(duty, cvD != nullptr ? cvD[i] : 0.0f) * 0.01f, 0.05f, 0.95f)
+                                    : 0.5f;
+            const float p = st.phase;
+            switch (wave)
+            {
+                case 0: car = sineOfPhase(p); break;
+                case 1:
+                {
+                    float p2 = p - pw;
+                    if (p2 < 0.0f) p2 += 1.0f;
+                    car = (p < pw ? 1.0f : -1.0f) + polyBlep(p, dt) - polyBlep(p2, dt);
+                    break;
+                }
+                case 2: car = 1.0f - 4.0f * std::fabs(p - 0.5f); break;
+                default: car = 2.0f * p - 1.0f - polyBlep(p, dt); break;
+            }
+            float np = p + dt;
+            if (np >= 1.0f) np -= 1.0f;
+            st.phase = np;
+        }
+        const float m = clampf(paramValue(mix, cvM != nullptr ? cvM[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        out[i] = x + (x * car - x) * m;
+    }
+}
+
+// Tremolo shapes: unipolar gain curve (0 = quietest, 1 = loudest) from the phase. Options: fender'ish
+// (a sine with flattened peaks), vox'ish (a raised sine squared: brief peaks, long dips), triangle,
+// sine, square (smoothed by the caller).
+inline float tremoloShape(int wave, float p)
+{
+    switch (wave)
+    {
+        case 0: return 0.5f + 0.5f * clampf(1.3f * sineOfPhase(p), -1.0f, 1.0f);
+        case 1:
+        {
+            const float u = 0.5f + 0.5f * sineOfPhase(p);
+            return u * u;
+        }
+        case 2: return p < 0.5f ? 2.0f * p : 2.0f - 2.0f * p;
+        case 3: return 0.5f + 0.5f * sineOfPhase(p);
+        default: return p < 0.5f ? 1.0f : 0.0f;
+    }
+}
+
+// Tremolo. Inputs: in L, in R, control, CV of rate / depth. Parameter slots: rate, depth. Options:
+// channels (mono, mono to stereo = the right output is the opposite phase, stereo), control, waveform.
+void renderTremolo(Ctx& c)
+{
+    const int chans = c.n.options[0];
+    const int mode = c.n.options[1];
+    const int wave = c.n.options[2];
+    const float* inL = c.in[0];
+    const float* inR = chans == 2 ? c.in[1] : nullptr;
+    const float* ctl = c.in[2];
+    const Param& rate = c.n.p[0];
+    const Param& depth = c.n.p[1];
+    const float* cvR = c.cv(rate);
+    const float* cvD = c.cv(depth);
+    State& st = c.st; // z1 / z2 (tap edge in z2 is used by modPhase): smoothed gains in fx[0], fx[1]
+    float gl = st.fx[0], gr = st.fx[1];
+    const bool smooth = wave == 4 && mode != 2;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        float u, u2;
+        if (mode == 2)
+        {
+            u = 0.5f + 0.5f * clampf(ctl != nullptr ? ctl[i] : 0.0f, -1.0f, 1.0f);
+            u2 = 1.0f - u;
+        }
+        else
+        {
+            const float p = modPhase(c, mode, rate, cvR, ctl, i);
+            u = tremoloShape(wave, p);
+            u2 = chans == 1 ? tremoloShape(wave, wrap01(p + 0.5f)) : u;
+        }
+        const float d = clampf(paramValue(depth, cvD != nullptr ? cvD[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float tl = 1.0f - d * (1.0f - u);
+        const float tr = 1.0f - d * (1.0f - u2);
+        if (smooth)
+        {
+            gl += (tl - gl) * 0.05f;
+            gr += (tr - gr) * 0.05f;
+        }
+        else
+        {
+            gl = tl;
+            gr = tr;
+        }
+        const float xl = inL != nullptr ? inL[i] : 0.0f;
+        c.out[0][i] = xl * gl;
+        if (chans != 0)
+        {
+            const float xr = chans == 2 ? (inR != nullptr ? inR[i] : 0.0f) : xl;
+            c.out[1][i] = xr * gr;
+        }
+    }
+    st.fx[0] = gl;
+    st.fx[1] = gr;
+}
+
+// Phaser. Inputs: in L, in R, control, CV of rate / resonance / width / mix. Parameter slots: rate,
+// resonance, width, mix. Options: channels, control, stages (2, 4 ... 12). A chain of first-order
+// all-pass filters is swept exponentially around 600 Hz by the modulation; width is the sweep depth
+// (100 % = +-3 octaves). Mono to stereo: the right chain is swept in the opposite direction.
+void renderPhaser(Ctx& c)
+{
+    const int chans = c.n.options[0];
+    const int mode = c.n.options[1];
+    const int stages = 2 * (c.n.options[2] + 1) > 12 ? 12 : 2 * (c.n.options[2] + 1);
+    const float* in[2] = { c.in[0], chans == 2 ? c.in[1] : nullptr };
+    const float* ctl = c.in[2];
+    const Param& rate = c.n.p[0];
+    const Param& res = c.n.p[1];
+    const Param& width = c.n.p[2];
+    const Param& mix = c.n.p[3];
+    const float* cvRate = c.cv(rate);
+    const float* cvRes = c.cv(res);
+    const float* cvWidth = c.cv(width);
+    const float* cvMix = c.cv(mix);
+    State& st = c.st; // fx[0..11]: left all-pass memories, fx[12..23]: right, fx[24/25]: feedback
+    const int sides = chans == 0 ? 1 : 2;
+    const float pi = 3.14159265f;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        float s0, s1;
+        if (mode == 2)
+        {
+            s0 = clampf(ctl != nullptr ? ctl[i] : 0.0f, -1.0f, 1.0f);
+            s1 = -s0;
+        }
+        else
+        {
+            const float p = modPhase(c, mode, rate, cvRate, ctl, i);
+            s0 = sineOfPhase(p);
+            s1 = chans == 1 ? sineOfPhase(wrap01(p + 0.5f)) : s0;
+        }
+        const float fb = clampf(paramValue(res, cvRes != nullptr ? cvRes[i] : 0.0f) * 0.01f, 0.0f, 1.0f) * 0.92f;
+        const float oct = clampf(paramValue(width, cvWidth != nullptr ? cvWidth[i] : 0.0f) * 0.03f, 0.0f, 3.0f);
+        const float m = clampf(paramValue(mix, cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        for (int side = 0; side < sides; ++side)
+        {
+            const float s = side == 0 ? s0 : s1;
+            const float f = clampf(600.0f * fastExp2(oct * s), 20.0f, 7000.0f);
+            const float w = tanApprox(pi * f / c.sr);
+            const float a = (1.0f - w) / (1.0f + w);
+            float* z = st.fx + side * 12;
+            const float dry = in[side] != nullptr ? in[side][i] : (side == 1 && in[0] != nullptr ? in[0][i] : 0.0f);
+            float x = dry + fb * st.fx[24 + side];
+            for (int k = 0; k < stages; ++k)
+            {
+                const float y = a * x + z[k];
+                z[k] = x - a * y;
+                x = y;
+            }
+            x = clampf(x, -4.0f, 4.0f);
+            st.fx[24 + side] = x;
+            c.out[side][i] = dry + (x - dry) * m;
+        }
+    }
+}
+
+// Chorus and Flanger: short modulated delay lines kept in one pool unit (two 4096-sample rings, left
+// and right). Chorus parameter slots: rate, width, tone, mix; flanger: rate, regeneration, width, tone,
+// mix. Inputs: in L, in R, control, then the CVs in parameter order. Options: channels (mono, mono to
+// stereo, stereo), control (rate, tap, CV), type (chorus: single, dual voice; flanger: 1960s, 1970s,
+// thru-zero). Tone is a tilt EQ on the wet signal (50 % = flat, +-6 dB at the ends).
+void renderModDelay(Ctx& c, bool flanger)
+{
+    const int chans = c.n.options[0];
+    const int mode = c.n.options[1];
+    const int type = c.n.options[2];
+    State& st = c.st;
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        std::memset(c.out[1], 0, c.frames * sizeof(float));
+        return;
+    }
+    constexpr uint32_t kRing = 4096, kMask = kRing - 1;
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, 2 * kRing * sizeof(int16_t));
+    }
+    const float* in[2] = { c.in[0], chans == 2 ? c.in[1] : nullptr };
+    const float* ctl = c.in[2];
+    const Param& rate = c.n.p[0];
+    const Param* regen = flanger ? &c.n.p[1] : nullptr;
+    const Param& width = c.n.p[flanger ? 2 : 1];
+    const Param& tone = c.n.p[flanger ? 3 : 2];
+    const Param& mix = c.n.p[flanger ? 4 : 3];
+    const float* cvRate = c.cv(rate);
+    const float* cvRegen = regen != nullptr ? c.cv(*regen) : nullptr;
+    const float* cvWidth = c.cv(width);
+    const float* cvMix = c.cv(mix);
+    const float* cvTone = c.cv(tone);
+    const int sides = chans == 0 ? 1 : 2;
+    // Delay law in samples: centre and sweep depth per 100 % width, per type.
+    float centre, depthMax, dryDelay = 0.0f, regenSign = 1.0f;
+    if (!flanger)
+    {
+        centre = 0.014f * c.sr;
+        depthMax = 0.008f * c.sr;
+    }
+    else if (type == 0)
+    {
+        centre = 0.003f * c.sr;
+        depthMax = 0.0024f * c.sr;
+    }
+    else if (type == 1)
+    {
+        centre = 0.0018f * c.sr;
+        depthMax = 0.0015f * c.sr;
+        regenSign = -1.0f;
+    }
+    else
+    {
+        dryDelay = 0.002f * c.sr;
+        centre = dryDelay;
+        depthMax = 0.0019f * c.sr;
+    }
+    const float tilt = clampf(paramValue(tone, cvTone != nullptr ? cvTone[0] : 0.0f) * 0.01f, 0.0f, 1.0f) * 2.0f - 1.0f;
+    const float gLo = fastExp2(-tilt), gHi = fastExp2(tilt);
+    uint32_t wp = st.fxi[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        float s0, s1, q0, q1; // modulation of each side; q = the second (quadrature) voice
+        if (mode == 2)
+        {
+            s0 = clampf(ctl != nullptr ? ctl[i] : 0.0f, -1.0f, 1.0f);
+            s1 = -s0;
+            q0 = s1;
+            q1 = s0;
+        }
+        else
+        {
+            const float p = modPhase(c, mode, rate, cvRate, ctl, i);
+            s0 = sineOfPhase(p);
+            s1 = chans == 1 ? -s0 : s0;
+            q0 = -s0;
+            q1 = chans == 1 ? sineOfPhase(wrap01(p + 0.25f)) : q0;
+        }
+        const float wv = clampf(paramValue(width, cvWidth != nullptr ? cvWidth[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float m = clampf(paramValue(mix, cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float fb = flanger ? clampf(paramValue(*regen, cvRegen != nullptr ? cvRegen[i] : 0.0f) * 0.01f, 0.0f, 1.0f) *
+                                     0.9f * regenSign
+                                 : 0.0f;
+        const float x0 = in[0] != nullptr ? clampf(in[0][i], -1.0f, 1.0f) : 0.0f;
+        const float x1 = in[1] != nullptr ? clampf(in[1][i], -1.0f, 1.0f) : x0;
+        float wet[2] = { 0.0f, 0.0f }, drySig[2] = { 0.0f, 0.0f };
+        for (int side = 0; side < sides; ++side)
+        {
+            // Stereo input keeps two rings; mono and mono-to-stereo read the left ring for both sides.
+            int16_t* ring = buf + (chans == 2 ? side : 0) * kRing;
+            const float sm = side == 0 ? s0 : s1;
+            const float qm = side == 0 ? q0 : q1;
+            auto tap = [&](float d) {
+                d = clampf(d, 1.0f, static_cast<float>(kRing - 4));
+                const uint32_t di = static_cast<uint32_t>(d);
+                const float fr = d - static_cast<float>(di);
+                const float a = static_cast<float>(ring[(wp - di) & kMask]);
+                const float b = static_cast<float>(ring[(wp - di - 1) & kMask]);
+                return (a + (b - a) * fr) * (1.0f / 32768.0f);
+            };
+            float w = tap(centre + sm * depthMax * wv);
+            if (!flanger && type == 1)
+            {
+                w = 0.5f * (w + tap(centre + qm * depthMax * wv));
+            }
+            wet[side] = w;
+            drySig[side] = flanger && type == 2 ? tap(dryDelay) : (side == 0 ? x0 : (chans == 2 ? x1 : x0));
+        }
+        // write this sample (plus regeneration) into each ring
+        for (int ring = 0; ring < (chans == 2 ? 2 : 1); ++ring)
+        {
+            const float x = ring == 0 ? x0 : x1;
+            buf[ring * kRing + wp] = toS16(clampf(x + fb * wet[ring], -1.0f, 1.0f), 32767.0f);
+        }
+        wp = (wp + 1) & kMask;
+        for (int side = 0; side < sides; ++side)
+        {
+            // tilt EQ on the wet signal: one-pole split near 1 kHz
+            float& lp = st.fx[side];
+            lp += (wet[side] - lp) * 0.13f;
+            const float tw = lp * gLo + (wet[side] - lp) * gHi;
+            c.out[side][i] = drySig[side] + (tw - drySig[side]) * m;
+        }
+    }
+    st.fxi[0] = static_cast<uint16_t>(wp);
+}
+
+void renderChorus(Ctx& c) { renderModDelay(c, false); }
+void renderFlanger(Ctx& c) { renderModDelay(c, true); }
+
+// Reverb: a Freeverb-style network (eight damped feedback combs into four all-pass filters per side),
+// all in one pool unit of 16-bit samples. Options: channels, type (room, hall, plate: delay lengths
+// and all-pass gain). Parameter slots: decay time (RT60, s), low eq (low cut, Hz), high eq (damping
+// low pass, Hz), mix. The combs' feedback is set from their length so every one decays by 60 dB in the
+// decay time. The right side uses slightly longer lines for a stereo image.
+constexpr uint16_t kRevComb[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 };
+constexpr uint16_t kRevAp[4] = { 556, 441, 341, 225 };
+
+void renderReverb(Ctx& c)
+{
+    const int chans = c.n.options[0];
+    const int type = c.n.options[1] > 2 ? 2 : c.n.options[1];
+    State& st = c.st;
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        std::memset(c.out[1], 0, c.frames * sizeof(float));
+        return;
+    }
+    if (st.reserved == 0 || st.stage != static_cast<uint8_t>(type + 1))
+    {
+        st.reserved = 1;
+        st.stage = static_cast<uint8_t>(type + 1);
+        std::memset(buf, 0, kUnitLength * sizeof(int16_t));
+        std::memset(st.fxi, 0, sizeof(st.fxi));
+        std::memset(st.fx, 0, sizeof(st.fx));
+    }
+    static const float kScale[3] = { 0.55f, 1.15f, 0.8f };
+    static const float kApGain[3] = { 0.5f, 0.5f, 0.65f };
+    const float scale = kScale[type];
+    const float apGain = kApGain[type];
+    const int sides = chans == 0 ? 1 : ((c.outMask & 2) != 0 ? 2 : 1);
+    const float* inL = c.in[0];
+    const float* inR = chans == 2 ? c.in[1] : nullptr;
+    const Param& decay = c.n.p[0];
+    const Param& low = c.n.p[1];
+    const Param& high = c.n.p[2];
+    const Param& mixP = c.n.p[3];
+    const float t60 = clampf(paramValue(decay, c.cv(decay) != nullptr ? c.cv(decay)[0] : 0.0f), 0.05f, 60.0f);
+    const float fLow = paramValue(low, c.cv(low) != nullptr ? c.cv(low)[0] : 0.0f);
+    const float fHigh = paramValue(high, c.cv(high) != nullptr ? c.cv(high)[0] : 0.0f);
+    const float damp = std::exp(-6.2831853f * clampf(fHigh, 200.0f, 18000.0f) / c.sr);
+    const float hpc = std::exp(-6.2831853f * clampf(fLow, 10.0f, 2000.0f) / c.sr);
+    const float* cvMix = c.cv(mixP);
+    // layout: offsets and lengths of the 12 lines of each side, back to back in the unit
+    uint32_t off[2][12], len[2][12];
+    float g[2][8];
+    uint32_t at = 0;
+    for (int side = 0; side < 2; ++side)
+    {
+        for (int k = 0; k < 12; ++k)
+        {
+            const uint32_t base = k < 8 ? kRevComb[k] : kRevAp[k - 8];
+            len[side][k] = static_cast<uint32_t>((base + (side == 1 ? 23 : 0)) * scale);
+            off[side][k] = at;
+            at += len[side][k];
+        }
+        for (int k = 0; k < 8; ++k)
+        {
+            g[side][k] = clampf(fastExp2(-9.9658f * static_cast<float>(len[side][k]) / (t60 * c.sr)), 0.0f, 0.985f);
+        }
+    }
+    uint16_t* pos = st.fxi;          // [side * 12 + line]
+    constexpr float kIn = 0.08f, kOut = 0.5625f;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float xl = inL != nullptr ? inL[i] : 0.0f;
+        const float xr = inR != nullptr ? inR[i] : xl;
+        const float mono = chans == 2 ? 0.5f * (xl + xr) : xl;
+        st.fx[16] = st.fx[16] * hpc + mono * (1.0f - hpc); // input high-pass (low cut)
+        const float feed = (mono - st.fx[16]) * kIn;
+        const float m = clampf(paramValue(mixP, cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        for (int side = 0; side < sides; ++side)
+        {
+            float sum = 0.0f;
+            for (int k = 0; k < 8; ++k)
+            {
+                uint16_t& p = pos[side * 12 + k];
+                int16_t* cell = buf + off[side][k] + p;
+                const float y = static_cast<float>(*cell) * (1.0f / 8192.0f);
+                float& lp = st.fx[side * 8 + k]; // damping low-pass
+                lp = y * (1.0f - damp) + lp * damp;
+                *cell = toS16Fb(feed + lp * g[side][k], 8192.0f, st.fx[20 + side * 12 + k]);
+                if (++p >= len[side][k]) p = 0;
+                sum += y;
+            }
+            float x = sum;
+            for (int k = 8; k < 12; ++k)
+            {
+                uint16_t& p = pos[side * 12 + k];
+                int16_t* cell = buf + off[side][k] + p;
+                const float held = static_cast<float>(*cell) * (1.0f / 8192.0f);
+                *cell = toS16Fb(x + held * apGain, 8192.0f, st.fx[20 + side * 12 + k]);
+                x = held - x;
+                if (++p >= len[side][k]) p = 0;
+            }
+            const float dry = side == 1 && chans == 2 ? xr : xl;
+            c.out[side][i] = dry + (x * kOut - dry) * m;
+        }
+    }
+}
+
+inline uint8_t poolUnitsFor(NodeKind k)
+{
+    switch (k)
+    {
+        case NodeKind::kDelay: return kUnitsPerDelay;
+        case NodeKind::kChorus:
+        case NodeKind::kFlanger:
+        case NodeKind::kReverb: return 1;
+        default: return 0;
+    }
+}
+
 bool kindFor(uint16_t typeId, NodeKind* kind)
 {
     switch (typeId)
@@ -1448,6 +1960,12 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeAudInSw: *kind = NodeKind::kAudInSwitch; return true;
         case kTypeAudOutSw: *kind = NodeKind::kAudOutSwitch; return true;
         case kTypeMidiCc: *kind = NodeKind::kMidiCc; return true;
+        case kTypeRingMod: *kind = NodeKind::kRingMod; return true;
+        case kTypeTremolo: *kind = NodeKind::kTremolo; return true;
+        case kTypePhaser: *kind = NodeKind::kPhaser; return true;
+        case kTypeChorus: *kind = NodeKind::kChorus; return true;
+        case kTypeFlanger: *kind = NodeKind::kFlanger; return true;
+        case kTypeReverb: *kind = NodeKind::kReverb; return true;
         default: return false;
     }
 }
@@ -1609,8 +2127,8 @@ void PatchEngine::sync(const PatchModel& patch)
         }
     }
 
-    // Release delay slots whose module is gone.
-    for (uint8_t d = 0; d < kDelaySlots; ++d)
+    // Release pool units whose module is gone.
+    for (uint8_t d = 0; d < kPoolUnits; ++d)
     {
         if (work_->delayOwner[d] != kInvalidModuleId && patch.findModule(work_->delayOwner[d]) == nullptr)
         {
@@ -1663,22 +2181,33 @@ void PatchEngine::sync(const PatchModel& patch)
         }
         Node& n = c.nodes[c.nodeCount];
         n.slot = 0xFF;
-        if (kind == NodeKind::kDelay)
+        const uint8_t units = poolUnitsFor(kind);
+        if (units != 0)
         {
-            for (uint8_t d = 0; d < kDelaySlots && n.slot == 0xFF; ++d)
+            for (uint8_t d = 0; d < kPoolUnits && n.slot == 0xFF; ++d)
             {
                 if (work_->delayOwner[d] == id)
                 {
                     n.slot = d;
                 }
             }
-            for (uint8_t d = 0; d < kDelaySlots && n.slot == 0xFF; ++d)
+            // A Delay takes an aligned run (one slot); the effects take the first free run.
+            const uint8_t step = units == kUnitsPerDelay ? kUnitsPerDelay : 1;
+            for (uint8_t d = 0; d + units <= kPoolUnits && n.slot == 0xFF; d = static_cast<uint8_t>(d + step))
             {
-                if (work_->delayOwner[d] == kInvalidModuleId)
+                bool freeRun = true;
+                for (uint8_t k = 0; k < units; ++k)
                 {
-                    work_->delayOwner[d] = id;
+                    freeRun = freeRun && work_->delayOwner[d + k] == kInvalidModuleId;
+                }
+                if (freeRun)
+                {
+                    for (uint8_t k = 0; k < units; ++k)
+                    {
+                        work_->delayOwner[d + k] = id;
+                    }
                     n.slot = d;
-                    ++work_->stateOwnerSerial[s]; // fresh, empty line
+                    ++work_->stateOwnerSerial[s]; // fresh, empty memory
                 }
             }
         }
@@ -1909,7 +2438,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         st.cfg = n.constant ? c.generation : st.cfg;
         Ctx ctx{ n, st, {}, {}, frames, sampleRate_ };
         ctx.outMask = n.outMask;
-        ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + n.slot * kDelayLength : nullptr;
+        ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + static_cast<uint32_t>(n.slot) * kUnitLength : nullptr;
         ctx.events = events;
         ctx.eventCount = eventCount;
         ctx.tick = publishedTick_;
@@ -1980,6 +2509,12 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kOutSwitch: renderOutSwitch(ctx, false); break;
             case NodeKind::kAudOutSwitch: renderOutSwitch(ctx, true); break;
             case NodeKind::kMidiCc: renderMidiCc(ctx); break;
+            case NodeKind::kRingMod: renderRingMod(ctx); break;
+            case NodeKind::kTremolo: renderTremolo(ctx); break;
+            case NodeKind::kPhaser: renderPhaser(ctx); break;
+            case NodeKind::kChorus: renderChorus(ctx); break;
+            case NodeKind::kFlanger: renderFlanger(ctx); break;
+            case NodeKind::kReverb: renderReverb(ctx); break;
             case NodeKind::kTrackerClock: renderTrackerClock(ctx); break;
             case NodeKind::kAudioIn: renderAudioIn(ctx, work_->audioIn[0], work_->audioIn[1]); break;
             case NodeKind::kDelay: renderDelay(ctx); break;

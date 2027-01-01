@@ -72,7 +72,13 @@ enum class NodeKind : uint8_t
     kOutSwitch = 36,
     kAudInSwitch = 37,
     kAudOutSwitch = 38,
-    kMidiCc = 39
+    kMidiCc = 39,
+    kRingMod = 40,
+    kTremolo = 41,
+    kPhaser = 42,
+    kChorus = 43,
+    kFlanger = 44,
+    kReverb = 45
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
@@ -84,8 +90,14 @@ inline constexpr uint8_t kNoInput = 0xFF;
 
 // Delay lines live in a separate pool of 16-bit samples (external RAM on the device): a few fixed
 // slots, each long enough for the longest Max Time option (11.8 s). A delay module owns one slot.
+// The pool is cut into small units so that the short memories of the modulation effects and the
+// reverb do not each take a whole delay slot: a Delay takes one aligned run of kUnitsPerDelay units,
+// a Chorus, Flanger or Reverb takes one unit.
 inline constexpr uint8_t kDelaySlots = 4;
-inline constexpr uint32_t kDelayLength = 1u << 19; // samples per slot (power of two)
+inline constexpr uint32_t kDelayLength = 1u << 19; // samples per delay slot (power of two)
+inline constexpr uint32_t kUnitLength = 1u << 15;  // samples per pool unit (power of two)
+inline constexpr uint8_t kUnitsPerDelay = kDelayLength / kUnitLength;
+inline constexpr uint8_t kPoolUnits = kDelaySlots * kUnitsPerDelay;
 inline constexpr uint32_t kDelayPoolSamples = kDelaySlots * kDelayLength;
 
 // A parameter block. As on the ZOIA the stored value is the bias: connections add CV to the
@@ -109,7 +121,7 @@ struct Node
     uint8_t stateIndex;   // index into Work::state and Work::out
     uint8_t options[kMaxOptions]; // option values in registry order
     uint16_t outMask;             // bit n set: output n has at least one connection
-    uint8_t slot;                 // delay pool slot, or 0xFF
+    uint8_t slot;                 // first pool unit of this module's memory, or 0xFF
     uint8_t constant;             // output is constant for this compile: rendered once, then skipped
     Param p[kMaxParams];  // parameter blocks in block order
 };
@@ -165,6 +177,8 @@ struct State
     float vvel;
     float vtrig;     // samples left of the trigger pulse
     float sw[8];     // switch gains / MIDI CC value
+    float fx[48];    // effect filter memories
+    uint16_t fxi[32]; // effect buffer positions
 };
 
 // One MIDI note event from the Tracker's MIDI input (firmware side -> audio thread).
@@ -202,7 +216,7 @@ struct Work
     volatile uint8_t extStartSerial; // changes whenever a MIDI Start / Continue arrives
     MidiEvent midiRing[kMidiRing];
     volatile uint8_t midiHead, midiTail;
-    model::ModuleId delayOwner[kDelaySlots];
+    model::ModuleId delayOwner[kPoolUnits];
 };
 
 // Output calibration: a module signal of +-1 leaves the Output module at 0 dB gain as this

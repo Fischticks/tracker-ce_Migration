@@ -640,10 +640,153 @@ constexpr BlockDescriptor kCompBlocks[] = {
     { "Out", BlockRole::kOutput, 20 },
     { "Out R", BlockRole::kOutput, 21, 0, 13, 0x2 } };
 
+
+// ---------------------------------------------------------------------------------------------
+// Effects (ZOIA module index: Ring Modulator, Tremolo, Phaser, Chorus, Flanger, Plate/Hall/Room
+// Reverb). Modulation effects: control option = rate / tap tempo / CV direct; channels option =
+// mono, mono to stereo, stereo (which shows In R and Out R).
+// ---------------------------------------------------------------------------------------------
+constexpr const char* kWave4[] = { "Sine", "Square", "Tri", "Saw" };
+constexpr const char* kFxChannels[] = { "Mono", "Mono>St", "Stereo" };
+constexpr const char* kFxControl[] = { "Rate", "Tap", "CV" };
+constexpr const char* kTremWave[] = { "Fender", "Vox", "Tri", "Sine", "Square" };
+constexpr const char* kStageChoices[] = { "2", "4", "6", "8", "10", "12" };
+constexpr const char* kChorusTypes[] = { "Single", "Dual" };
+constexpr const char* kFlangerTypes[] = { "1960s", "1970s", "Thru-0" };
+constexpr const char* kReverbTypes[] = { "Room", "Hall", "Plate" };
+constexpr uint32_t kRateMode = 0x1;    // control option 0: rate parameter
+constexpr uint32_t kCtlMode = 0x6;     // control option 1 or 2: control input
+constexpr uint32_t kStereoIn = 0x4;    // channels option 2
+constexpr uint32_t kTwoOut = 0x6;      // channels option 1 or 2
+
+// Ring Modulator: audio in, frequency | ext in, duty cycle*, mix, audio out.
+constexpr PortDescriptor kRingPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kRingValues[] = {
+    { 1, kPar, 440.0f, 0.1f, 10000.0f, 0.01f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
+    { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 3, kPar, 100.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kWave4, 4, "", kLin, "Waveform" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Duty Ctl" },
+    { 12, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Ext In" },
+};
+constexpr BlockDescriptor kRingBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                            { "Freq", BlockRole::kParameter, 1, 101, 12, kWhenOff },
+                                            { "Ext", BlockRole::kInput, 11, 0, 12, kWhenOn },
+                                            { "Duty", BlockRole::kParameter, 2, 102, 11, kWhenOn },
+                                            { "Mix", BlockRole::kParameter, 3, 103 },
+                                            { "Out", BlockRole::kOutput, 20 } };
+
+// Tremolo: audio in L, in R*, control in | rate, depth, audio out L, out R*.
+constexpr PortDescriptor kTremPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kTremValues[] = {
+    { 1, kPar, 4.0f, 0.05f, 20.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxControl, 3, "", kLin, "Control" },
+    { 12, kOpt, 3.0f, 0.0f, 4.0f, 1.0f, kTremWave, 5, "", kLin, "Waveform" },
+};
+constexpr BlockDescriptor kTremBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                            { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                            { "Rate", BlockRole::kParameter, 1, 101, 11, kRateMode },
+                                            { "Ctl", BlockRole::kInput, 12, 0, 11, kCtlMode },
+                                            { "Depth", BlockRole::kParameter, 2, 102 },
+                                            { "Out L", BlockRole::kOutput, 20 },
+                                            { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// Phaser: in L, in R*, control in | rate, resonance, width, mix, out L, out R*. Option: stages.
+constexpr PortDescriptor kPhasePorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn },
+                                           { 103, kIn }, { 104, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kPhaseValues[] = {
+    { 1, kPar, 0.5f, 0.05f, 10.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 2, kPar, 30.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 3, kPar, 60.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 4, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxControl, 3, "", kLin, "Control" },
+    { 12, kOpt, 1.0f, 0.0f, 5.0f, 1.0f, kStageChoices, 6, "", kLin, "Stages" },
+};
+constexpr BlockDescriptor kPhaseBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                             { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                             { "Rate", BlockRole::kParameter, 1, 101, 11, kRateMode },
+                                             { "Ctl", BlockRole::kInput, 12, 0, 11, kCtlMode },
+                                             { "Reson", BlockRole::kParameter, 2, 102 },
+                                             { "Width", BlockRole::kParameter, 3, 103 },
+                                             { "Mix", BlockRole::kParameter, 4, 104 },
+                                             { "Out L", BlockRole::kOutput, 20 },
+                                             { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// Chorus: in L, in R*, control in | rate, width, tone tilt, mix, out L, out R*. Option: type.
+constexpr PortDescriptor kChorusPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn },
+                                            { 103, kIn }, { 104, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kChorusValues[] = {
+    { 1, kPar, 0.8f, 0.05f, 10.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 3, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 4, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxControl, 3, "", kLin, "Control" },
+    { 12, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kChorusTypes, 2, "", kLin, "Type" },
+};
+constexpr BlockDescriptor kChorusBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                              { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                              { "Rate", BlockRole::kParameter, 1, 101, 11, kRateMode },
+                                              { "Ctl", BlockRole::kInput, 12, 0, 11, kCtlMode },
+                                              { "Width", BlockRole::kParameter, 2, 102 },
+                                              { "Tone", BlockRole::kParameter, 3, 103 },
+                                              { "Mix", BlockRole::kParameter, 4, 104 },
+                                              { "Out L", BlockRole::kOutput, 20 },
+                                              { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// Flanger: in L, in R*, control in | rate, regeneration, width, tone tilt, mix, out L, out R*.
+constexpr PortDescriptor kFlangerPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn },
+                                             { 103, kIn }, { 104, kIn }, { 105, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kFlangerValues[] = {
+    { 1, kPar, 0.3f, 0.05f, 10.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 2, kPar, 40.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 3, kPar, 60.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 4, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 5, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxControl, 3, "", kLin, "Control" },
+    { 12, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFlangerTypes, 3, "", kLin, "Type" },
+};
+constexpr BlockDescriptor kFlangerBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                               { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                               { "Rate", BlockRole::kParameter, 1, 101, 11, kRateMode },
+                                               { "Ctl", BlockRole::kInput, 12, 0, 11, kCtlMode },
+                                               { "Regen", BlockRole::kParameter, 2, 102 },
+                                               { "Width", BlockRole::kParameter, 3, 103 },
+                                               { "Tone", BlockRole::kParameter, 4, 104 },
+                                               { "Mix", BlockRole::kParameter, 5, 105 },
+                                               { "Out L", BlockRole::kOutput, 20 },
+                                               { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// Reverb (ZOIA Plate / Hall / Room with one type option): in L, in R*, decay time, low eq, high eq,
+// mix, out L, out R*.
+constexpr PortDescriptor kReverbPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn },
+                                            { 104, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kReverbValues[] = {
+    { 1, kPar, 2.5f, 0.1f, 30.0f, 0.01f, nullptr, 0, "s", kExp },
+    { 2, kPar, 100.0f, 10.0f, 1000.0f, 1.0f, nullptr, 0, "Hz", kExp },
+    { 3, kPar, 6000.0f, 500.0f, 16000.0f, 1.0f, nullptr, 0, "Hz", kExp },
+    { 4, kPar, 30.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 1.0f, 0.0f, 2.0f, 1.0f, kReverbTypes, 3, "", kLin, "Type" },
+};
+constexpr BlockDescriptor kReverbBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                              { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                              { "Decay", BlockRole::kParameter, 1, 101 },
+                                              { "Low EQ", BlockRole::kParameter, 2, 102 },
+                                              { "High EQ", BlockRole::kParameter, 3, 103 },
+                                              { "Mix", BlockRole::kParameter, 4, 104 },
+                                              { "Out L", BlockRole::kOutput, 20 },
+                                              { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
 constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C,
                    kTypeSteps = 0x2D, kTypeCvMix = 0x2E, kTypeTapCv = 0x2F, kTypeCrush = 0x30, kTypeAudInv = 0x31,
                    kTypeBalance = 0x32, kTypeInSw = 0x33, kTypeOutSw = 0x34, kTypeAudInSw = 0x35,
-                   kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37;
+                   kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37, kTypeRingMod = 0x38, kTypeTremolo = 0x39,
+                   kTypePhaser = 0x3A, kTypeChorus = 0x3B, kTypeFlanger = 0x3C, kTypeReverb = 0x3D;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -693,6 +836,12 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeAudInSw, 1, "Aud InSw", 10, 10, kInSwPorts, 2, kSwValues, kInSwBlocks },
     { kTypeAudOutSw, 1, "Aud OutSw", 10, 10, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
     { kTypeMidiCc, 1, "Midi CC", 1, 1, kMidiCcPorts, 3, kMidiCcValues, kMidiCcBlocks },
+    { kTypeRingMod, 1, "Ring Mod", 6, 6, kRingPorts, 6, kRingValues, kRingBlocks },
+    { kTypeTremolo, 1, "Tremolo", 7, 7, kTremPorts, 5, kTremValues, kTremBlocks },
+    { kTypePhaser, 1, "Phaser", 9, 9, kPhasePorts, 7, kPhaseValues, kPhaseBlocks },
+    { kTypeChorus, 1, "Chorus", 9, 9, kChorusPorts, 7, kChorusValues, kChorusBlocks },
+    { kTypeFlanger, 1, "Flanger", 10, 10, kFlangerPorts, 8, kFlangerValues, kFlangerBlocks },
+    { kTypeReverb, 1, "Reverb", 8, 8, kReverbPorts, 6, kReverbValues, kReverbBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },
