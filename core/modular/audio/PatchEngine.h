@@ -85,7 +85,21 @@ enum class NodeKind : uint8_t
     kFuzz = 49,
     kOverdrive = 50,
     kCabinet = 51,
-    kModDelay = 52
+    kModDelay = 52,
+    kMultiFilter = 53,
+    kToneControl = 54,
+    kAllPass = 55,
+    kStereoSpread = 56,
+    kBitModulator = 57,
+    kDiffuser = 58,
+    kPitchShifter = 59,
+    kOnset = 60,
+    kPitchDetector = 61,
+    kCvDelay = 62,
+    kLooper = 63,
+    kCvLoop = 64,
+    kRhythm = 65,
+    kGranular = 66
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
@@ -186,6 +200,7 @@ struct State
     float sw[8];     // switch gains / MIDI CC value
     float fx[48];    // effect filter memories
     uint16_t fxi[32]; // effect buffer positions
+    uint32_t ev[32];  // recorded trigger times (Rhythm)
 };
 
 // One MIDI note event from the Tracker's MIDI input (firmware side -> audio thread).

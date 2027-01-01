@@ -28,7 +28,11 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37, kTypeRingMod = 0x38, kTypeTremolo = 0x39,
                    kTypePhaser = 0x3A, kTypeChorus = 0x3B, kTypeFlanger = 0x3C, kTypeReverb = 0x3D,
                    kTypeVibrato = 0x3E, kTypeGate = 0x3F, kTypeEnvFilter = 0x40, kTypeFuzz = 0x41, kTypeOverdrive = 0x42,
-                   kTypeCabinet = 0x43, kTypeModDelay = 0x44;
+                   kTypeCabinet = 0x43, kTypeModDelay = 0x44,
+                   kTypeMultiFilter = 0x45, kTypeToneControl = 0x46, kTypeAllPass = 0x47, kTypeStereoSpread = 0x48,
+                   kTypeBitMod = 0x49, kTypeDiffuser = 0x4A, kTypePitchShift = 0x4B, kTypeOnset = 0x4C,
+                   kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
+                   kTypeRhythm = 0x51, kTypeGranular = 0x52;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -89,7 +93,8 @@ inline float fastLog2(float x)
     const float e = static_cast<float>(static_cast<int>(u.i >> 23) - 127);
     u.i = (u.i & 0x007FFFFFu) | 0x3F800000u;
     const float m = u.f;
-    return e + (-1.7417939f + (2.8212026f + (-1.4699568f + (0.44717955f - 0.056570851f * m) * m) * m) * m);
+    // the cubic approximates ln(m) on [1,2); scale to log2
+    return e + 1.44269504f * (-1.7417939f + (2.8212026f + (-1.4699568f + (0.44717955f - 0.056570851f * m) * m) * m) * m);
 }
 
 // 2^x, relative error < 1e-4 for -100 < x < 100.
@@ -2360,7 +2365,589 @@ void renderModDelayLine(Ctx& c)
     st.fx[6] = fL; st.fx[7] = fR;
 }
 
-inline uint8_t poolUnitsFor(NodeKind k)
+// ------------------------------------------------------------------ filters, dynamics, loopers
+
+// Multi-Filter: one biquad. Parameter slots: gain (bell and shelves only), frequency, Q. Option: shape
+// (high pass, low pass, band pass, bell, high shelf, low shelf). Coefficients are set once per block.
+void renderMultiFilter(Ctx& c)
+{
+    const int shape = c.n.options[0] > 5 ? 5 : c.n.options[0];
+    static const BqType kShapes[6] = { BqType::kHighPass, BqType::kLowPass, BqType::kBandPass, BqType::kPeak,
+                                       BqType::kHighShelf, BqType::kLowShelf };
+    const float gain = shape >= 3 ? paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) : 0.0f;
+    const float f = paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0);
+    const float q = paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0);
+    const Biquad bq = bqDesign(kShapes[shape], f, q, gain, c.sr);
+    const float* in = c.in[0];
+    float z1 = c.st.fx[0], z2 = c.st.fx[1];
+    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = bqRun(bq, in != nullptr ? in[i] : 0.0f, z1, z2);
+    c.st.fx[0] = std::fabs(z1) > 1e-20f ? z1 : 0.0f;
+    c.st.fx[1] = std::fabs(z2) > 1e-20f ? z2 : 0.0f;
+}
+
+// Tone Control: low shelf (100 Hz), one or two bells, high shelf (6 kHz). Parameter slots: low, mid gain
+// 1, mid freq 1, mid gain 2, mid freq 2, high. Options: channels (1, 2), mid bands (1, 2).
+void renderToneControl(Ctx& c)
+{
+    const int chans = c.n.options[0] != 0 ? 2 : 1;
+    const int mids = c.n.options[1] != 0 ? 2 : 1;
+    Biquad q[4];
+    int sections = 0;
+    q[sections++] = bqDesign(BqType::kLowShelf, 100.0f, 0.7f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), c.sr);
+    q[sections++] = bqDesign(BqType::kPeak, paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0), 1.0f,
+                             paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), c.sr);
+    if (mids == 2)
+    {
+        q[sections++] = bqDesign(BqType::kPeak, paramValueAt(c.n.p[4], c.cv(c.n.p[4]), 0), 1.0f,
+                                 paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0), c.sr);
+    }
+    q[sections++] = bqDesign(BqType::kHighShelf, 6000.0f, 0.7f, paramValueAt(c.n.p[5], c.cv(c.n.p[5]), 0), c.sr);
+    for (int side = 0; side < chans; ++side)
+    {
+        const float* in = c.in[side];
+        for (uint32_t i = 0; i < c.frames; ++i)
+        {
+            float x = in != nullptr ? in[i] : 0.0f;
+            for (int s = 0; s < sections; ++s) x = bqRun(q[s], x, c.st.fx[side * 8 + s * 2], c.st.fx[side * 8 + s * 2 + 1]);
+            c.out[side][i] = x;
+        }
+    }
+}
+
+// All Pass Filter: 1 to 8 first-order all-pass sections at one frequency (each adds up to 180 degrees
+// of phase shift). Parameter slot: frequency. Option: poles.
+void renderAllPass(Ctx& c)
+{
+    const int poles = c.n.options[0] + 1 > 8 ? 8 : c.n.options[0] + 1;
+    const float f = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 20.0f, c.sr * 0.45f);
+    const float w = std::tan(3.14159265f * f / c.sr);
+    const float a = (1.0f - w) / (1.0f + w);
+    const float* in = c.in[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        float x = in != nullptr ? in[i] : 0.0f;
+        for (int k = 0; k < poles; ++k)
+        {
+            const float y = a * x + c.st.fx[k];
+            c.st.fx[k] = x - a * y;
+            x = y;
+        }
+        c.out[0][i] = x;
+    }
+}
+
+// Stereo Spread: widens a signal. Haas: the right output is the input delayed by up to 20 ms (width);
+// mid-side: the side signal is scaled (0 % = mono, 50 % = unchanged, 100 % = double side).
+// Parameter slot: width. Option: method. Inputs: in L, in R (falls back to L), width CV.
+void renderStereoSpread(Ctx& c)
+{
+    const bool haas = c.n.options[0] == 0;
+    const float* inL = c.in[0];
+    const float* inR = c.in[1] != nullptr ? c.in[1] : c.in[0];
+    const float* cv = c.cv(c.n.p[0]);
+    int16_t* buf = c.delay;
+    constexpr uint32_t kRing = 2048, kMask = kRing - 1;
+    if (haas && buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        std::memset(c.out[1], 0, c.frames * sizeof(float));
+        return;
+    }
+    if (haas && c.st.reserved == 0)
+    {
+        c.st.reserved = 1;
+        std::memset(buf, 0, kRing * sizeof(int16_t));
+    }
+    uint32_t wp = c.st.fxi[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float w = clampf(paramValue(c.n.p[0], cv != nullptr ? cv[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float l = inL != nullptr ? inL[i] : 0.0f;
+        const float r = inR != nullptr ? inR[i] : 0.0f;
+        if (haas)
+        {
+            buf[wp] = toS16(clampf(0.5f * (l + r), -1.0f, 1.0f), 32767.0f);
+            const float d = clampf(w * 0.02f * c.sr, 1.0f, static_cast<float>(kRing - 4));
+            const uint32_t di = static_cast<uint32_t>(d);
+            const float fr = d - static_cast<float>(di);
+            const float a = static_cast<float>(buf[(wp - di) & kMask]), b = static_cast<float>(buf[(wp - di - 1) & kMask]);
+            c.out[0][i] = 0.5f * (l + r);
+            c.out[1][i] = (a + (b - a) * fr) * (1.0f / 32768.0f);
+            wp = (wp + 1) & kMask;
+        }
+        else
+        {
+            const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * 2.0f * w;
+            c.out[0][i] = mid + side;
+            c.out[1][i] = mid - side;
+        }
+    }
+    c.st.fxi[0] = static_cast<uint16_t>(wp);
+}
+
+// Bit Modulator: both inputs become 16-bit integers that are combined bitwise. Option: AND, OR, XOR.
+void renderBitModulator(Ctx& c)
+{
+    const int op = c.n.options[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const int a = static_cast<int16_t>(clampf(c.in[0] != nullptr ? c.in[0][i] : 0.0f, -1.0f, 1.0f) * 32767.0f);
+        const int b = static_cast<int16_t>(clampf(c.in[1] != nullptr ? c.in[1][i] : 0.0f, -1.0f, 1.0f) * 32767.0f);
+        const int r = op == 0 ? (a & b) : (op == 1 ? (a | b) : (a ^ b));
+        c.out[0][i] = static_cast<float>(static_cast<int16_t>(r)) * (1.0f / 32768.0f);
+    }
+}
+
+// Diffuser: four all-pass filters in series whose delays are slowly modulated, with feedback around
+// the chain. Parameter slots: size, feedback, modulation, mix. Memory: one pool unit.
+void renderDiffuser(Ctx& c)
+{
+    State& st = c.st;
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        return;
+    }
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, kUnitLength * sizeof(int16_t));
+    }
+    static const float kBase[4] = { 142.0f, 107.0f, 379.0f, 277.0f };
+    const float size = 0.5f + clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.01f, 0.0f, 1.0f) * 5.5f;
+    const float fb = clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * 0.01f, 0.0f, 0.9f);
+    const float mod = clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * 0.01f, 0.0f, 1.0f) * 10.0f;
+    const float* cvMix = c.cv(c.n.p[3]);
+    const float* in = c.in[0];
+    uint32_t len[4], off[4];
+    uint32_t at = 0;
+    for (int k = 0; k < 4; ++k)
+    {
+        len[k] = static_cast<uint32_t>(kBase[k] * size * 1.2f) + 24;
+        off[k] = at;
+        at += len[k];
+    }
+    uint16_t* pos = st.fxi;
+    float fbMem = st.fx[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        st.phase += 0.4f / c.sr;
+        if (st.phase >= 1.0f) st.phase -= 1.0f;
+        const float m = clampf(paramValue(c.n.p[3], cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float dry = in != nullptr ? in[i] : 0.0f;
+        float x = dry + fb * fbMem;
+        for (int k = 0; k < 4; ++k)
+        {
+            int16_t* ring = buf + off[k];
+            const uint32_t n = len[k];
+            const float d = clampf(kBase[k] * size + mod * sineOfPhase(wrap01(st.phase + 0.23f * k)), 2.0f, static_cast<float>(n - 2));
+            const uint32_t di = static_cast<uint32_t>(d);
+            const float fr = d - static_cast<float>(di);
+            const uint32_t i0 = (pos[k] + n - di) % n, i1 = (pos[k] + n - di - 1) % n;
+            const float held = (static_cast<float>(ring[i0]) + (static_cast<float>(ring[i1]) - static_cast<float>(ring[i0])) * fr) * (1.0f / 8192.0f);
+            const float w = x + 0.6f * held;
+            ring[pos[k]] = toS16(clampf(w, -3.9f, 3.9f), 8192.0f);
+            x = held - 0.6f * w;
+            if (++pos[k] >= n) pos[k] = 0;
+        }
+        fbMem = clampf(x, -4.0f, 4.0f);
+        c.out[0][i] = dry + (x - dry) * m;
+    }
+    st.fx[0] = fbMem;
+}
+
+// Pitch Shifter: two read taps half a window apart sweep through a short delay line at the rate that
+// shifts the pitch; a squared-sine window hides each tap's jump. Parameter slot: shift in semitones.
+void renderPitchShifter(Ctx& c)
+{
+    State& st = c.st;
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        return;
+    }
+    constexpr uint32_t kRing = 4096, kMask = kRing - 1;
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, kRing * sizeof(int16_t));
+    }
+    const float W = 0.05f * c.sr;
+    const float* in = c.in[0];
+    const float* cv = c.cv(c.n.p[0]);
+    uint32_t wp = st.fxi[0];
+    float ph = st.phase;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float semis = paramValue(c.n.p[0], cv != nullptr ? cv[i] : 0.0f);
+        const float ratio = fastExp2(semis * (1.0f / 12.0f));
+        buf[wp] = toS16(clampf(in != nullptr ? in[i] : 0.0f, -1.0f, 1.0f), 32767.0f);
+        float y = 0.0f;
+        for (int t = 0; t < 2; ++t)
+        {
+            const float p = wrap01(ph + 0.5f * t);
+            const float d = p * W + 2.0f;
+            const uint32_t di = static_cast<uint32_t>(d);
+            const float fr = d - static_cast<float>(di);
+            const float a = static_cast<float>(buf[(wp - di) & kMask]), b = static_cast<float>(buf[(wp - di - 1) & kMask]);
+            const float s = sineOfPhase(0.5f * p);
+            y += (a + (b - a) * fr) * (1.0f / 32768.0f) * s * s;
+        }
+        c.out[0][i] = y;
+        ph = wrap01(ph + (1.0f - ratio) / W);
+        wp = (wp + 1) & kMask;
+    }
+    st.phase = ph;
+    st.fxi[0] = static_cast<uint16_t>(wp);
+}
+
+// Onset Detector: a fast and a slow level follower; a trigger (5 ms pulse) fires when the fast one
+// rises 6 dB above the slow one and is above the threshold, then the detector holds off for the hold
+// time. Parameter slots: threshold (dB), hold (ms).
+void renderOnset(Ctx& c)
+{
+    State& st = c.st; // z1 fast, z2 slow, aux samples of pulse left, held samples of hold-off left
+    const float thr = std::pow(10.0f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.05f);
+    const float hold = paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * 0.001f * c.sr;
+    const float fa = 1.0f - std::exp(-1.0f / (0.0005f * c.sr)), fr = 1.0f - std::exp(-1.0f / (0.004f * c.sr));
+    const float sa = 1.0f - std::exp(-1.0f / (0.02f * c.sr)), sr2 = 1.0f - std::exp(-1.0f / (0.12f * c.sr));
+    const float* in = c.in[0];
+    float fast = st.z1, slow = st.z2, pulse = st.aux, wait = st.held;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float d = std::fabs(in != nullptr ? in[i] : 0.0f);
+        fast += (d > fast ? fa : fr) * (d - fast);
+        slow += (d > slow ? sa : sr2) * (d - slow);
+        if (wait > 0.0f) wait -= 1.0f;
+        else if (fast > thr && fast > 2.0f * slow)
+        {
+            pulse = 0.005f * c.sr;
+            wait = hold;
+        }
+        c.out[0][i] = pulse > 0.0f ? 1.0f : 0.0f;
+        if (pulse > 0.0f) pulse -= 1.0f;
+    }
+    st.z1 = fast > 1e-12f ? fast : 0.0f;
+    st.z2 = slow > 1e-12f ? slow : 0.0f;
+    st.aux = pulse;
+    st.held = wait;
+}
+
+// Pitch Detector: a low-passed copy is measured between rising zero crossings (with hysteresis);
+// the last four periods are averaged. Outputs: pitch CV (A0 = 27.5 Hz = 0, 0.1 per octave, held while
+// the signal is below the threshold) and a gate that is high while it is above. Parameter slot:
+// threshold (dB).
+void renderPitchDetector(Ctx& c)
+{
+    State& st = c.st; // fx[0], fx[1]: low-pass states; fx[2] peak; fx[3] previous sample; fx[4] samples since
+                      // the last crossing; fx[8..11] last periods; fx[12] output; stage: 1 = armed
+    const float thr = std::pow(10.0f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.05f);
+    const float lp = 1.0f - std::exp(-6.2831853f * 1500.0f / c.sr);
+    const float* in = c.in[0];
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float x = in != nullptr ? in[i] : 0.0f;
+        st.fx[0] += (x - st.fx[0]) * lp;
+        st.fx[1] += (st.fx[0] - st.fx[1]) * lp;
+        const float y = st.fx[1];
+        st.fx[2] = std::fmax(std::fabs(y), st.fx[2] * 0.9995f);
+        st.fx[4] += 1.0f;
+        const float h = 0.15f * st.fx[2];
+        if (st.stage == 0 && y < -h) st.stage = 1; // armed once the wave has gone negative
+        if (st.stage == 1 && y > h * 0.0f && st.fx[3] <= 0.0f && y > 0.0f && st.fx[2] > thr)
+        {
+            const float frac = y / (y - st.fx[3] + 1e-20f);
+            const float period = st.fx[4] - frac;
+            st.fx[4] = frac;
+            st.stage = 0;
+            const float hz = c.sr / period;
+            if (hz >= 30.0f && hz <= 3000.0f)
+            {
+                st.fx[8 + (st.fxi[0] & 3)] = period;
+                ++st.fxi[0];
+                if (st.fxi[0] >= 4)
+                {
+                    const float avg = 0.25f * (st.fx[8] + st.fx[9] + st.fx[10] + st.fx[11]);
+                    const float target = 0.1f * fastLog2((c.sr / avg) / 27.5f);
+                    st.fx[12] = st.fx[12] == 0.0f ? target : st.fx[12] + (target - st.fx[12]) * 0.5f;
+                }
+            }
+        }
+        if (st.fx[4] > 0.05f * c.sr) { st.fxi[0] = 0; st.stage = 0; } // silence or too low: forget
+        st.fx[3] = y;
+        c.out[0][i] = st.fx[12];
+        if (c.outMask & 2) c.out[1][i] = st.fx[2] > thr ? 1.0f : 0.0f;
+    }
+}
+
+// CV Delay: delays a control signal by up to 1.5 s (16-bit storage, range +-4). Parameter: time (ms).
+void renderCvDelay(Ctx& c)
+{
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        return;
+    }
+    constexpr uint32_t kRing = 2 * kUnitLength, kMask = kRing - 1;
+    State& st = c.st;
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, kRing * sizeof(int16_t));
+    }
+    const float* in = c.in[0];
+    const float* cv = c.cv(c.n.p[0]);
+    uint32_t wp = st.pos;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float ms = paramValue(c.n.p[0], cv != nullptr ? cv[i] : 0.0f);
+        const uint32_t d = static_cast<uint32_t>(clampf(ms * 0.001f * c.sr, 0.0f, static_cast<float>(kRing - 2)));
+        buf[wp] = toS16(clampf(in != nullptr ? in[i] : 0.0f, -3.99f, 3.99f), 8192.0f);
+        c.out[0][i] = static_cast<float>(buf[(wp - d) & kMask]) * (1.0f / 8192.0f);
+        wp = (wp + 1) & kMask;
+    }
+    st.pos = wp;
+}
+
+// Looper (audio) and CV Loop. Inputs: in, rec gate, play gate, reverse gate, clear trigger. While rec is
+// high on an empty loop the first pass records and sets the loop length when rec falls; on a loop that
+// exists, rec overdubs (adds to what is stored). Play low stops the playhead (output silent); reverse
+// high plays backwards; a clear trigger empties the loop. The CV version stores every 8th sample and
+// interpolates. Option: length.
+constexpr uint8_t kLooperUnits[4] = { 2, 4, 8, 16 };
+constexpr uint8_t kCvLoopUnits[3] = { 1, 2, 4 };
+void renderLoop(Ctx& c, bool cvMode)
+{
+    State& st = c.st; // pos: playhead (stored samples), filled: loop length, stage: 0 empty, 1 recording, 2 loop;
+                      // fx[0..3]: previous gate values; fx[4]: decimation counter; fx[5]: held CV
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        return;
+    }
+    const uint32_t units = cvMode ? kCvLoopUnits[c.n.options[0] > 2 ? 2 : c.n.options[0]] : kLooperUnits[c.n.options[0] > 3 ? 3 : c.n.options[0]];
+    const uint32_t cap = units * kUnitLength;
+    const float scale = cvMode ? 8192.0f : 32767.0f;
+    const float* in = c.in[0];
+    const float* rec = c.in[1];
+    const float* play = c.in[2];
+    const float* rev = c.in[3];
+    const float* clr = c.in[4];
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, cap * sizeof(int16_t));
+        st.stage = 0;
+        st.pos = 0;
+        st.filled = 0;
+    }
+    const int step = cvMode ? 8 : 1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const bool recOn = rec != nullptr && rec[i] > 0.5f;
+        const bool playOn = play != nullptr && play[i] > 0.5f;
+        const bool back = rev != nullptr && rev[i] > 0.5f;
+        if (clr != nullptr && risingEdge(clr[i], st.fx[3]))
+        {
+            std::memset(buf, 0, cap * sizeof(int16_t));
+            st.stage = 0;
+            st.pos = 0;
+            st.filled = 0;
+        }
+        const float x = in != nullptr ? clampf(in[i], cvMode ? -3.99f : -1.0f, cvMode ? 3.99f : 1.0f) : 0.0f;
+        const bool tick = (static_cast<int>(st.fx[4]) % step) == 0;
+        st.fx[4] = static_cast<float>((static_cast<int>(st.fx[4]) + 1) % step);
+        float y = 0.0f;
+        if (st.stage == 0 && recOn)
+        {
+            st.stage = 1;
+            st.pos = 0;
+            st.filled = 0;
+        }
+        if (st.stage == 1)
+        {
+            if (tick)
+            {
+                buf[st.pos] = toS16(x, scale);
+                ++st.pos;
+                st.filled = st.pos;
+            }
+            if (!recOn || st.pos >= cap)
+            {
+                st.stage = st.filled > 1 ? 2 : 0;
+                st.pos = 0;
+            }
+        }
+        else if (st.stage == 2)
+        {
+            if (playOn || recOn)
+            {
+                const uint32_t p = st.pos < st.filled ? st.pos : 0;
+                y = static_cast<float>(buf[p]) * (1.0f / scale);
+                if (cvMode) st.fx[5] = y;
+                if (recOn && tick) buf[p] = toS16(clampf(y + x, cvMode ? -3.99f : -1.0f, cvMode ? 3.99f : 1.0f), scale);
+                if (tick && playOn)
+                {
+                    if (back) st.pos = st.pos == 0 ? st.filled - 1 : st.pos - 1;
+                    else st.pos = st.pos + 1 >= st.filled ? 0 : st.pos + 1;
+                }
+            }
+        }
+        c.out[0][i] = y;
+    }
+}
+void renderLooper(Ctx& c) { renderLoop(c, false); }
+void renderCvLoop(Ctx& c) { renderLoop(c, true); }
+
+// Rhythm: records the triggers that arrive while the rec gate is high (up to 32, with their times) and
+// plays the pattern back in a loop of the recorded length. While recording the input passes through.
+// Inputs: trigger in, rec gate. Output: trigger (5 ms pulses).
+void renderRhythm(Ctx& c)
+{
+    State& st = c.st; // stage: 0 empty, 1 recording, 2 playing; pos: time in the loop; filled: loop length;
+                      // vage[0]: event count; ev[]: event times; aux: pulse left; fx[0], fx[1]: edge memories
+    const float* trig = c.in[0];
+    const float* rec = c.in[1];
+    const float pulseLen = 0.005f * c.sr;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const bool recOn = rec != nullptr && rec[i] > 0.5f;
+        const bool edge = trig != nullptr && risingEdge(trig[i], st.fx[0]);
+        if (recOn && st.stage != 1)
+        {
+            st.stage = 1;
+            st.pos = 0;
+            st.vage[0] = 0;
+        }
+        bool fire = false;
+        if (st.stage == 1)
+        {
+            if (edge)
+            {
+                if (st.vage[0] < 32) st.ev[st.vage[0]++] = st.pos;
+                fire = true;
+            }
+            ++st.pos;
+            if (!recOn)
+            {
+                st.filled = st.pos;
+                st.stage = (st.vage[0] > 0 && st.filled > 64) ? 2 : 0;
+                st.pos = 0;
+            }
+        }
+        else if (st.stage == 2)
+        {
+            for (uint32_t k = 0; k < st.vage[0]; ++k)
+            {
+                if (st.ev[k] == st.pos) fire = true;
+            }
+            if (++st.pos >= st.filled) st.pos = 0;
+        }
+        if (fire) st.aux = pulseLen;
+        c.out[0][i] = st.aux > 0.0f ? 1.0f : 0.0f;
+        if (st.aux > 0.0f) st.aux -= 1.0f;
+    }
+}
+
+// Granular: the input is written continuously into a 1.5 s buffer (unless Freeze is high) and up to 12
+// overlapping grains read from it. Each grain is a squared-sine windowed piece at the set size, pitch
+// (semitones) and a start position that is random within the spread (% of the buffer). Density is the
+// grains per second. Parameter slots: size, density, pitch, spread, mix. Inputs: in, freeze, CVs.
+void renderGranular(Ctx& c)
+{
+    State& st = c.st; // fx[3 v], fx[3 v + 1], fx[3 v + 2]: read position, age, length of voice v (length 0 = idle)
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        return;
+    }
+    constexpr uint32_t kRing = 2 * kUnitLength, kMask = kRing - 1;
+    constexpr int kVoices = 12;
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, kRing * sizeof(int16_t));
+        std::memset(st.fx, 0, sizeof(st.fx));
+    }
+    const float* in = c.in[0];
+    const float* freeze = c.in[1];
+    const float* cvSize = c.cv(c.n.p[0]);
+    const float* cvDens = c.cv(c.n.p[1]);
+    const float* cvPitch = c.cv(c.n.p[2]);
+    const float* cvSpread = c.cv(c.n.p[3]);
+    const float* cvMix = c.cv(c.n.p[4]);
+    uint32_t wp = st.pos;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float x = in != nullptr ? clampf(in[i], -1.0f, 1.0f) : 0.0f;
+        const bool frozen = freeze != nullptr && freeze[i] > 0.5f;
+        if (!frozen)
+        {
+            buf[wp] = toS16(x, 32767.0f);
+            wp = (wp + 1) & kMask;
+        }
+        if ((i & 7) == 0)
+        {
+            st.aux -= 8.0f;
+            if (st.aux <= 0.0f)
+            {
+                const float dens = paramValue(c.n.p[1], cvDens != nullptr ? cvDens[i] : 0.0f);
+                const float sizeMs = paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f);
+                const float semis = paramValue(c.n.p[2], cvPitch != nullptr ? cvPitch[i] : 0.0f);
+                const float spread = clampf(paramValue(c.n.p[3], cvSpread != nullptr ? cvSpread[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+                const float len = std::fmax(64.0f, sizeMs * 0.001f * c.sr);
+                const float rate = fastExp2(semis * (1.0f / 12.0f));
+                const float minOff = len * std::fmax(1.0f, rate) + 8.0f;
+                const float maxOff = static_cast<float>(kRing) * 0.95f;
+                const float off = minOff + (maxOff - minOff) * spread * (0.5f * xorshift(st.rng) + 0.5f);
+                for (int v = 0; v < kVoices; ++v)
+                {
+                    if (st.fx[3 * v + 2] <= 0.0f)
+                    {
+                        st.fx[3 * v] = static_cast<float>(wp) - off;
+                        st.fx[3 * v + 1] = 0.0f;
+                        st.fx[3 * v + 2] = len;
+                        break;
+                    }
+                }
+                st.aux += c.sr / std::fmax(0.5f, dens) * (0.75f + 0.5f * (0.5f * xorshift(st.rng) + 0.5f));
+            }
+        }
+        const float semisNow = paramValue(c.n.p[2], cvPitch != nullptr ? cvPitch[i] : 0.0f);
+        const float rateNow = fastExp2(semisNow * (1.0f / 12.0f));
+        const float overlap = std::fmax(1.0f, paramValue(c.n.p[1], cvDens != nullptr ? cvDens[i] : 0.0f) *
+                                                  paramValue(c.n.p[0], cvSize != nullptr ? cvSize[i] : 0.0f) * 0.001f);
+        float sum = 0.0f;
+        for (int v = 0; v < kVoices; ++v)
+        {
+            float& len = st.fx[3 * v + 2];
+            if (len <= 0.0f) continue;
+            float& pos = st.fx[3 * v];
+            float& age = st.fx[3 * v + 1];
+            const float ph = age / len;
+            const float w = sineOfPhase(0.5f * ph);
+            const float fp = std::floor(pos);
+            const uint32_t i0 = static_cast<uint32_t>(static_cast<int32_t>(fp)) & kMask;
+            const float fr = pos - fp;
+            const float a = static_cast<float>(buf[i0]), b = static_cast<float>(buf[(i0 + 1) & kMask]);
+            sum += (a + (b - a) * fr) * (1.0f / 32768.0f) * w * w;
+            pos += rateNow;
+            age += 1.0f;
+            if (age >= len) len = 0.0f;
+        }
+        const float m = clampf(paramValue(c.n.p[4], cvMix != nullptr ? cvMix[i] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float wet = sum / std::sqrt(overlap);
+        c.out[0][i] = x + (wet - x) * m;
+    }
+    st.pos = wp;
+}
+
+inline uint8_t poolUnitsFor(NodeKind k, const uint8_t* options)
 {
     switch (k)
     {
@@ -2368,8 +2955,15 @@ inline uint8_t poolUnitsFor(NodeKind k)
         case NodeKind::kChorus:
         case NodeKind::kFlanger:
         case NodeKind::kReverb:
-        case NodeKind::kVibrato: return 1;
-        case NodeKind::kModDelay: return 4;
+        case NodeKind::kVibrato:
+        case NodeKind::kDiffuser:
+        case NodeKind::kPitchShifter: return 1;
+        case NodeKind::kStereoSpread: return options[0] == 0 ? 1 : 0;
+        case NodeKind::kModDelay:
+        case NodeKind::kCvDelay:
+        case NodeKind::kGranular: return k == NodeKind::kModDelay ? 4 : 2;
+        case NodeKind::kLooper: return kLooperUnits[options[0] > 3 ? 3 : options[0]];
+        case NodeKind::kCvLoop: return kCvLoopUnits[options[0] > 2 ? 2 : options[0]];
         default: return 0;
     }
 }
@@ -2431,6 +3025,20 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeOverdrive: *kind = NodeKind::kOverdrive; return true;
         case kTypeCabinet: *kind = NodeKind::kCabinet; return true;
         case kTypeModDelay: *kind = NodeKind::kModDelay; return true;
+        case kTypeMultiFilter: *kind = NodeKind::kMultiFilter; return true;
+        case kTypeToneControl: *kind = NodeKind::kToneControl; return true;
+        case kTypeAllPass: *kind = NodeKind::kAllPass; return true;
+        case kTypeStereoSpread: *kind = NodeKind::kStereoSpread; return true;
+        case kTypeBitMod: *kind = NodeKind::kBitModulator; return true;
+        case kTypeDiffuser: *kind = NodeKind::kDiffuser; return true;
+        case kTypePitchShift: *kind = NodeKind::kPitchShifter; return true;
+        case kTypeOnset: *kind = NodeKind::kOnset; return true;
+        case kTypePitchDet: *kind = NodeKind::kPitchDetector; return true;
+        case kTypeCvDelay: *kind = NodeKind::kCvDelay; return true;
+        case kTypeLooper: *kind = NodeKind::kLooper; return true;
+        case kTypeCvLoop: *kind = NodeKind::kCvLoop; return true;
+        case kTypeRhythm: *kind = NodeKind::kRhythm; return true;
+        case kTypeGranular: *kind = NodeKind::kGranular; return true;
         default: return false;
     }
 }
@@ -2645,41 +3253,9 @@ void PatchEngine::sync(const PatchModel& patch)
             continue;
         }
         Node& n = c.nodes[c.nodeCount];
-        n.slot = 0xFF;
-        const uint8_t units = poolUnitsFor(kind);
-        if (units != 0)
-        {
-            for (uint8_t d = 0; d < kPoolUnits && n.slot == 0xFF; ++d)
-            {
-                if (work_->delayOwner[d] == id)
-                {
-                    n.slot = d;
-                }
-            }
-            // A Delay takes an aligned run (one slot); the effects take the first free run.
-            const uint8_t step = units == kUnitsPerDelay ? kUnitsPerDelay : 1;
-            for (uint8_t d = 0; d + units <= kPoolUnits && n.slot == 0xFF; d = static_cast<uint8_t>(d + step))
-            {
-                bool freeRun = true;
-                for (uint8_t k = 0; k < units; ++k)
-                {
-                    freeRun = freeRun && work_->delayOwner[d + k] == kInvalidModuleId;
-                }
-                if (freeRun)
-                {
-                    for (uint8_t k = 0; k < units; ++k)
-                    {
-                        work_->delayOwner[d + k] = id;
-                    }
-                    n.slot = d;
-                    ++work_->stateOwnerSerial[s]; // fresh, empty memory
-                }
-            }
-        }
         n.id = id;
         n.kind = static_cast<uint8_t>(kind);
         n.stateIndex = static_cast<uint8_t>(s);
-        n.stateSerial = work_->stateOwnerSerial[s];
         // parameter blocks in block order, options in value order
         uint8_t pi = 0;
         for (uint8_t b = 0; b < type->blockCount && pi < kMaxParams; ++b)
@@ -2712,6 +3288,52 @@ void PatchEngine::sync(const PatchModel& patch)
                   clampf(valueOf(patch, id, type->values[v]), 0.0f, type->values[v].maxValue));
             }
         }
+        n.slot = 0xFF;
+        {
+            const uint8_t units = poolUnitsFor(kind, n.options);
+            uint8_t first = 0xFF, owned = 0;
+            for (uint8_t d = 0; d < kPoolUnits; ++d)
+            {
+                if (work_->delayOwner[d] == id)
+                {
+                    if (first == 0xFF) first = d;
+                    ++owned;
+                }
+            }
+            if (units != 0 && owned == units)
+            {
+                n.slot = first;
+            }
+            else
+            {
+                for (uint8_t d = 0; d < kPoolUnits; ++d)
+                {
+                    if (work_->delayOwner[d] == id) work_->delayOwner[d] = kInvalidModuleId;
+                }
+                // A Delay takes an aligned run (one slot); the others take the first free run.
+                const uint8_t step = units == kUnitsPerDelay ? kUnitsPerDelay : 1;
+                for (uint8_t d = 0; units != 0 && d + units <= kPoolUnits && n.slot == 0xFF; d = static_cast<uint8_t>(d + step))
+                {
+                    bool freeRun = true;
+                    for (uint8_t k = 0; k < units; ++k)
+                    {
+                        freeRun = freeRun && work_->delayOwner[d + k] == kInvalidModuleId;
+                    }
+                    if (freeRun)
+                    {
+                        for (uint8_t k = 0; k < units; ++k) work_->delayOwner[d + k] = id;
+                        n.slot = d;
+                        ++work_->stateOwnerSerial[s]; // fresh, empty memory
+                    }
+                }
+                if (units == 0 || n.slot == 0xFF)
+                {
+                    // nothing allocated; a module that lost its memory restarts clean when it gets some
+                    if (owned != 0) ++work_->stateOwnerSerial[s];
+                }
+            }
+        }
+        n.stateSerial = work_->stateOwnerSerial[s];
         nodeIds[c.nodeCount] = id;
         nodeTypes[c.nodeCount] = type;
         ++c.nodeCount;
@@ -2987,6 +3609,20 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kOverdrive: renderOverdrive(ctx); break;
             case NodeKind::kCabinet: renderCabinet(ctx); break;
             case NodeKind::kModDelay: renderModDelayLine(ctx); break;
+            case NodeKind::kMultiFilter: renderMultiFilter(ctx); break;
+            case NodeKind::kToneControl: renderToneControl(ctx); break;
+            case NodeKind::kAllPass: renderAllPass(ctx); break;
+            case NodeKind::kStereoSpread: renderStereoSpread(ctx); break;
+            case NodeKind::kBitModulator: renderBitModulator(ctx); break;
+            case NodeKind::kDiffuser: renderDiffuser(ctx); break;
+            case NodeKind::kPitchShifter: renderPitchShifter(ctx); break;
+            case NodeKind::kOnset: renderOnset(ctx); break;
+            case NodeKind::kPitchDetector: renderPitchDetector(ctx); break;
+            case NodeKind::kCvDelay: renderCvDelay(ctx); break;
+            case NodeKind::kLooper: renderLooper(ctx); break;
+            case NodeKind::kCvLoop: renderCvLoop(ctx); break;
+            case NodeKind::kRhythm: renderRhythm(ctx); break;
+            case NodeKind::kGranular: renderGranular(ctx); break;
             case NodeKind::kTrackerClock: renderTrackerClock(ctx); break;
             case NodeKind::kAudioIn: renderAudioIn(ctx, work_->audioIn[0], work_->audioIn[1]); break;
             case NodeKind::kDelay: renderDelay(ctx); break;

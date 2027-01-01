@@ -108,7 +108,11 @@ int main()
             { 0x38, "Ring Mod", 5, 1 }, { 0x39, "Tremolo", 5, 2 }, { 0x3A, "Phaser", 7, 2 }, { 0x3B, "Chorus", 7, 2 },
             { 0x3C, "Flanger", 8, 2 }, { 0x3D, "Reverb", 6, 2 },
             { 0x3E, "Vibrato", 5, 2 }, { 0x3F, "Gate", 6, 2 }, { 0x40, "Env Filt", 6, 2 }, { 0x41, "Fuzz", 3, 1 },
-            { 0x42, "OD Dist", 3, 1 }, { 0x43, "Cabinet", 2, 2 }, { 0x44, "Mod Delay", 8, 2 } };
+            { 0x42, "OD Dist", 3, 1 }, { 0x43, "Cabinet", 2, 2 }, { 0x44, "Mod Delay", 8, 2 },
+            { 0x45, "Multi Flt", 4, 1 }, { 0x46, "Tone Ctl", 8, 2 }, { 0x47, "All Pass", 2, 1 }, { 0x48, "St Spread", 3, 2 },
+            { 0x49, "Bit Mod", 2, 1 }, { 0x4A, "Diffuser", 5, 1 }, { 0x4B, "Pitch Shf", 2, 1 }, { 0x4C, "Onset", 3, 1 },
+            { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 5, 1 }, { 0x50, "CV Loop", 5, 1 },
+            { 0x51, "Rhythm", 2, 1 }, { 0x52, "Granular", 7, 1 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -1160,6 +1164,190 @@ int main()
         }
     }
 
+    // ---- Round 2 stage 12, batch 2: filters, spread, diffuser, pitch shifter, analysis, loopers, granular
+    {
+        auto goertzel = [](const std::vector<float>& v, float f, size_t from) {
+            double re = 0, im = 0;
+            for (size_t i = from; i < v.size(); ++i) { double w = 6.2831853 * f * (double)i / kSr; re += v[i] * std::cos(w); im += v[i] * std::sin(w); }
+            return (float)(std::sqrt(re * re + im * im) / (double)(v.size() - from) * 2.0);
+        };
+        auto sine1k = [](float* l, float* rr, int, long p) {
+            for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.5f * std::sin(6.2831853f * 1000.0f * (p + i) / kSr); rr[i] = l[i]; } };
+        auto noise = [](float* l, float* rr, int, long) {
+            static uint32_t s = 4242;
+            for (int i = 0; i < kBlockSamples; ++i) { s = s * 1664525u + 1013904223u; l[i] = ((s >> 8) / 8388608.0f - 1.0f) * 0.5f; rr[i] = l[i]; } };
+        auto impulse = [](float* l, float* rr, int, long p) {
+            for (int i = 0; i < kBlockSamples; ++i) { l[i] = (p + i == 1000) ? 0.8f : 0.0f; rr[i] = l[i]; } };
+        auto argmaxAbs = [](const std::vector<float>& v, size_t from, size_t to) {
+            size_t at = from; float best = 0; for (size_t i = from; i < to && i < v.size(); ++i) if (std::fabs(v[i]) > best) { best = std::fabs(v[i]); at = i; } return at; };
+        // gain of a module between an oscillator of the given frequency and the output
+        auto gainAt = [&](int type, float freq, const std::vector<std::pair<int, float>>& sets) {
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), x = add(m, type, 3, 1), out = add(m, kOut, 6, 3);
+            for (auto& kv : sets) set(m, x, kv.first, kv.second);
+            set(m, o, 1, freq); set(m, o, 3, 3.0f); conn(m, o, 20, x, 10); conn(m, x, 20, out, 10);
+            r.eng.sync(m); auto y = r.run(300); CHECK(finite(y)); return rms(y, 10000) / (0.1f * 0.7071f); };
+
+        // Multi-Filter
+        {
+            const float lp8 = gainAt(0x45, 8000.0f, { { 10, 1.0f }, { 2, 1000.0f } }), lp100 = gainAt(0x45, 100.0f, { { 10, 1.0f }, { 2, 1000.0f } });
+            const float hp100 = gainAt(0x45, 100.0f, { { 10, 0.0f }, { 2, 1000.0f } }), hp8 = gainAt(0x45, 8000.0f, { { 10, 0.0f }, { 2, 1000.0f } });
+            const float bell = gainAt(0x45, 1000.0f, { { 10, 3.0f }, { 2, 1000.0f }, { 1, 12.0f } });
+            const float lsh = gainAt(0x45, 60.0f, { { 10, 5.0f }, { 2, 300.0f }, { 1, 12.0f } });
+            std::printf("multi filter: LP 100 Hz %.2f 8 kHz %.3f | HP 100 Hz %.3f 8 kHz %.2f | bell +12 %.2f | low shelf +12 %.2f\n", lp100, lp8, hp100, hp8, bell, lsh);
+            CHECK(lp100 > 0.8f && lp8 < 0.05f && hp100 < 0.05f && hp8 > 0.8f && bell > 3.0f && bell < 5.0f && lsh > 3.0f);
+            for (int sh = 0; sh < 6; ++sh) CHECK(gainAt(0x45, 500.0f, { { 10, (float)sh } }) > 0.0f);
+        }
+        // Tone Control
+        {
+            const float flat = gainAt(0x46, 1000.0f, {}), low = gainAt(0x46, 50.0f, { { 1, 12.0f } }), lowFlat = gainAt(0x46, 50.0f, {});
+            const float highCut = gainAt(0x46, 12000.0f, { { 6, -12.0f } }), mid2 = gainAt(0x46, 2000.0f, { { 11, 1.0f }, { 4, 12.0f } });
+            std::printf("tone control: flat %.2f | low +12 dB %.2f vs %.2f | high -12 dB %.2f | mid 2 +12 dB %.2f\n", flat, low, lowFlat, highCut, mid2);
+            CHECK(flat > 0.95f && flat < 1.05f && low > 2.5f * lowFlat && highCut < 0.4f && mid2 > 2.5f);
+        }
+        // All Pass: flat magnitude on noise
+        {
+            float lv[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), a = add(m, 0x47, 0, 1), out = add(m, kOut, 6, 3);
+                if (k) { set(m, a, 10, 7.0f); conn(m, in, 20, a, 10); conn(m, a, 20, out, 10); } else { conn(m, in, 20, out, 10); (void)a; }
+                r.feed = noise; r.eng.sync(m); lv[k] = rms(r.run(200), 3000);
+            }
+            std::printf("all pass: dry %.4f, 8 poles %.4f\n", lv[0], lv[1]);
+            CHECK(lv[1] > 0.95f * lv[0] && lv[1] < 1.05f * lv[0]);
+        }
+        // Stereo Spread
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), s = add(m, 0x48, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, s, 10); conn(m, s, 20, out, 10); CHECK(conn(m, s, 21, out, 11));
+            r.feed = impulse; r.eng.sync(m); std::vector<float> rr; auto l = r.run(20, &rr);
+            size_t at = argmaxAbs(rr, 1100, rr.size());
+            std::printf("stereo spread (Haas 50%%): right at +%d samples (expected %.0f), left at +%d\n", (int)at - 1000, 0.01f * kSr, (int)argmaxAbs(l, 0, l.size()) - 1000);
+            CHECK(std::abs((int)at - 1000 - (int)(0.01f * kSr)) <= 2 && argmaxAbs(l, 0, l.size()) == 1000);
+            PatchModel m2; Rig r2; ModuleId i2 = add(m2, 0x20, 0, 0), s2 = add(m2, 0x48, 0, 1), o2 = add(m2, kOut, 6, 3);
+            set(m2, s2, 10, 1.0f); set(m2, s2, 1, 0.0f); conn(m2, i2, 20, s2, 10); conn(m2, i2, 21, s2, 11); conn(m2, s2, 20, o2, 10); conn(m2, s2, 21, o2, 11);
+            r2.feed = noise; r2.eng.sync(m2); std::vector<float> rr2; auto l2 = r2.run(40, &rr2);
+            float d = 0; for (size_t i = 0; i < l2.size(); ++i) d = std::fmax(d, std::fabs(l2[i] - rr2[i]));
+            CHECK(d < 1e-6f && rms(l2, 500) > 0.01f);
+        }
+        // Bit Modulator on two constants
+        {
+            float pk[3];
+            for (int op = 0; op < 3; ++op)
+            {
+                PatchModel m; Rig r; ModuleId a = add(m, kValue, 0, 0), b = add(m, kValue, 3, 0), x = add(m, 0x49, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, a, 1, 50.0f); set(m, b, 1, 50.0f); set(m, x, 10, (float)op); conn(m, a, 20, x, 10); conn(m, b, 20, x, 11); conn(m, x, 20, out, 10);
+                r.eng.sync(m); pk[op] = peak(r.run(6), 128);
+            }
+            std::printf("bit mod 0.5 op 0.5: AND %.4f OR %.4f XOR %.4f\n", pk[0], pk[1], pk[2]);
+            CHECK(pk[0] > 0.04f && pk[1] > 0.04f && pk[2] < 1e-4f);
+        }
+        // Diffuser
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), d = add(m, 0x4A, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, d, 10); conn(m, d, 20, out, 10); set(m, d, 4, 100.0f);
+            r.feed = impulse; r.eng.sync(m); auto y = r.run(100);
+            std::vector<float> tail(y.begin() + 1400, y.end());
+            CHECK(finite(y) && rms(tail, 0) > 1e-4f);
+            for (int k = 0; k < 2; ++k) { set(m, d, 2, k ? 90.0f : 0.0f); set(m, d, 1, k ? 100.0f : 0.0f); r.eng.sync(m); r.feed = noise; CHECK(finite(r.run(100))); }
+        }
+        // Pitch Shifter: an octave up and down
+        {
+            float up[3];
+            const float shifts[3] = { 12.0f, -12.0f, 0.0f };
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), p = add(m, 0x4B, 0, 1), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, p, 10); conn(m, p, 20, out, 10); set(m, p, 1, shifts[k]); r.feed = sine1k; r.eng.sync(m); auto y = r.run(200);
+                const float tgt = 1000.0f * std::pow(2.0f, shifts[k] / 12.0f);
+                up[k] = goertzel(y, tgt, 4000) / (goertzel(y, 1000.0f * std::pow(2.0f, (shifts[k] > 0 ? 0.0f : (shifts[k] < 0 ? 1.0f : 0.5f))), 4000) + 1e-9f);
+                std::printf("pitch shifter %+.0f st: target %.0f Hz amplitude %.4f (vs other %.4f)\n", shifts[k], tgt, goertzel(y, tgt, 4000), goertzel(y, 1000.0f, 4000));
+                CHECK(finite(y) && goertzel(y, tgt, 4000) > 0.02f);
+                if (shifts[k] != 0.0f) CHECK(goertzel(y, tgt, 4000) > 3.0f * goertzel(y, 1000.0f, 4000));
+            }
+            (void)up;
+        }
+        // Onset Detector: two bursts give two triggers
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), o = add(m, 0x4C, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, o, 10); conn(m, o, 20, out, 10);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; bool on = (t >= 10000 && t < 13000) || (t >= 30000 && t < 33000);
+                    l[i] = on ? 0.8f * std::sin(0.3f * t) : 0.0f; rr[i] = l[i]; } };
+            r.eng.sync(m); auto y = r.run(400); int edges = 0; for (size_t i = 1; i < y.size(); ++i) edges += (y[i - 1] < 0.05f && y[i] >= 0.05f);
+            std::printf("onset detector: %d triggers from two bursts\n", edges);
+            CHECK(edges == 2);
+        }
+        // Pitch Detector: 220 Hz is 3 octaves above A0 = 0.3
+        {
+            float v[2];
+            const float fr[2] = { 220.0f, 110.0f };
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), p = add(m, 0x4D, 3, 1), out = add(m, kOut, 6, 3);
+                set(m, o, 1, fr[k]); set(m, o, 3, 3.0f); conn(m, o, 20, p, 10); conn(m, p, 20, out, 10);
+                r.eng.sync(m); auto y = r.run(300); double a = 0; int n = 0; for (size_t i = 20000; i < y.size(); ++i) { a += y[i]; ++n; }
+                v[k] = (float)(a / n) * 10.0f;
+            }
+            std::printf("pitch detector: 220 Hz -> %.3f (0.300), 110 Hz -> %.3f (0.200)\n", v[0], v[1]);
+            CHECK(std::fabs(v[0] - 0.3f) < 0.01f && std::fabs(v[1] - 0.2f) < 0.01f);
+        }
+        // CV Delay: a square CV edge arrives 200 ms later
+        {
+            PatchModel m; Rig r; ModuleId l = add(m, kLfo, 0, 0), d = add(m, 0x4E, 4, 1), out = add(m, kOut, 6, 3);
+            set(m, l, 1, 0.5f); set(m, l, 2, 0.0f); set(m, d, 1, 200.0f); conn(m, l, 20, d, 10); conn(m, d, 20, out, 10); CHECK(conn(m, l, 20, out, 11));
+            r.eng.sync(m); std::vector<float> rr; auto a = r.run(1200, &rr); // a: delayed (left), rr: direct (right)
+            auto edge = [](const std::vector<float>& v) { for (size_t i = 1; i < v.size(); ++i) if (v[i - 1] < 0.05f && v[i] >= 0.05f) return (int)i; return -1; };
+            int e1 = edge(a), e2 = edge(rr);
+            std::printf("cv delay: direct edge %d, delayed edge %d (diff %d, expected %.0f)\n", e2, e1, e1 - e2, 0.2f * kSr);
+            // the square LFO starts high, so the direct path is high from the start and the delayed one rises after 200 ms
+            CHECK(e1 > 0 && std::abs(e1 - (int)(0.2f * kSr)) < 200 && rr[5] > 0.05f);
+        }
+        // Looper and CV Loop: record 20000 samples, then play them back in a loop
+        for (int cvMode = 0; cvMode < 2; ++cvMode)
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), pl = add(m, kValue, 3, 0), lp = add(m, cvMode ? 0x50 : 0x4F, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, pl, 1, 100.0f); conn(m, in, 20, lp, 10); conn(m, in, 21, lp, 11); conn(m, pl, 20, lp, 12); conn(m, lp, 20, out, 10);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = 0.4f * std::sin(0.01f * t); rr[i] = (t >= 4000 && t < 24000) ? 1.0f : 0.0f; } };
+            r.eng.sync(m); auto y = r.run(500);
+            float err = 0; int n = 0;
+            for (long k = 100; k < 15000; k += 37) { float want = 0.1f * 0.4f * std::sin(0.01f * (4000 + k)); err = std::fmax(err, std::fabs(y[24000 + k] - want)); ++n; }
+            float silent = peak(std::vector<float>(y.begin(), y.begin() + 23000));
+            std::printf("%s: replay error %.4f (signal peak 0.04), silence before end of recording %.5f\n", cvMode ? "cv loop" : "looper", err, silent);
+            CHECK(finite(y) && err < (cvMode ? 0.004f : 0.001f) && silent < 1e-5f);
+            // the loop wraps: a second pass repeats the first
+            float err2 = 0; for (long k = 100; k < 15000; k += 37) if (24000 + 20000 + k < (long)y.size()) err2 = std::fmax(err2, std::fabs(y[44000 + k] - y[24000 + k]));
+            CHECK(err2 < (cvMode ? 0.004f : 0.002f));
+        }
+        // Rhythm: two recorded triggers replay every loop
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), rh = add(m, 0x51, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, rh, 10); conn(m, in, 21, rh, 11); conn(m, rh, 20, out, 10);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = (t >= 2000 && t < 2100) || (t >= 7000 && t < 7100) ? 1.0f : 0.0f; rr[i] = (t >= 1000 && t < 12000) ? 1.0f : 0.0f; } };
+            r.eng.sync(m); auto y = r.run(500); std::vector<int> at;
+            for (size_t i = 12001; i < y.size(); ++i) if (y[i - 1] < 0.05f && y[i] >= 0.05f) at.push_back((int)i);
+            std::printf("rhythm replay edges:"); for (int a : at) std::printf(" %d", a); std::printf("\n");
+            CHECK(at.size() >= 4 && std::abs(at[0] - 13000) < 5 && std::abs(at[1] - 18000) < 5 && std::abs(at[2] - 24000) < 5);
+        }
+        // Granular: sound comes out, and freeze keeps it going after the input stops
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), g = add(m, 0x52, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, g, 10); conn(m, in, 21, g, 11); conn(m, g, 20, out, 10); set(m, g, 5, 100.0f);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = t < 20000 ? 0.5f * std::sin(0.08f * t) : 0.0f; rr[i] = t >= 15000 ? 1.0f : 0.0f; } };
+            r.eng.sync(m); auto y = r.run(500);
+            std::printf("granular: rms while input plays %.4f, after it stops (frozen) %.4f\n", rms(std::vector<float>(y.begin() + 5000, y.begin() + 15000), 0), rms(std::vector<float>(y.begin() + 30000, y.end()), 0));
+            CHECK(finite(y) && peak(y) <= 1.0f && rms(std::vector<float>(y.begin() + 5000, y.begin() + 15000), 0) > 0.005f && rms(std::vector<float>(y.begin() + 30000, y.end()), 0) > 0.003f);
+        }
+        {   // every new module survives a long random patch and pool resizing (looper length change)
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, in, 20, lp, 10); conn(m, lp, 20, out, 10); r.feed = noise; r.eng.sync(m); CHECK(finite(r.run(20)));
+            for (int len = 0; len < 4; ++len) { set(m, lp, 10, (float)len); r.eng.sync(m); CHECK(finite(r.run(20))); }
+        }
+    }
+
     // Randomised edit / render stress over the whole catalog: always finite and within +-1
     {
         PatchModel m; Rig r; std::srand(11);
@@ -1168,7 +1356,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 53, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 67, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];
