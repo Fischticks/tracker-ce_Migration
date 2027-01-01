@@ -107,7 +107,8 @@ enum class NodeKind : uint8_t
     kMidiNoteOut = 71,
     kMidiClockOut = 72,
     kUiButton = 73,
-    kAliaser = 74
+    kAliaser = 74,
+    kSampler = 75
 };
 
 inline constexpr uint8_t kMaxInputs = 18;  // signal inputs per module (registry input ports, in order)
@@ -240,6 +241,18 @@ inline constexpr uint8_t kUiButtons = 8;    // UI Button modules that can be hel
 
 // All memory the engine uses. The firmware places one instance in external RAM; the host tests use
 // the heap. begin() initialises it, so it may come from an uninitialised (noinit) section.
+// A sample of the sample pool, as the Sampler module reads it. `right` is null for a mono sample.
+struct SampleRef
+{
+    const int16_t* left;
+    const int16_t* right;
+    uint32_t frames;
+};
+// Supplied by the firmware (the pool lives in the Tracker's sample memory). Called from the audio thread
+// once per block and Sampler; false = the slot holds no usable sample.
+using SampleLookup = bool (*)(uint8_t slot, SampleRef* out);
+void setSampleLookup(SampleLookup lookup);
+
 struct Work
 {
     Compiled config[3];

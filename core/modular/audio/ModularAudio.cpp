@@ -7,6 +7,7 @@
 #include "Audio.h"
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
+#include "mtStructs.h"
 
 namespace modular::audio
 {
@@ -25,6 +26,37 @@ static_assert(sizeof(Work) + sizeof(gDelayPool) + 64 <= MODULAR_ENGINE_RESERVE,
               "engine working memory exceeds the reserved space");
 
 PatchEngine gEngine;
+
+// The Sampler module reads the sample pool: slot n is mtProject.instrument[n] / sampleMemory[n] (the
+// Tracker CE slot structure, holding plain samples). Streamed samples are not available to the module.
+bool lookupPoolSample(uint8_t slot, SampleRef* out)
+{
+    if (slot >= kSampleInstrumentsCount)
+    {
+        return false;
+    }
+    const auto& instrument = mtProject.instrument[slot];
+    const auto& memory = mtProject.sampleMemory[slot];
+    if (!instrument.isActive || memory.isStreamed)
+    {
+        return false;
+    }
+    const int16_t* left = memory.address[strSampleMemory::kLeft] != nullptr ? memory.address[strSampleMemory::kLeft]
+                                                                           : instrument.sample.address;
+    uint32_t frames = instrument.sample.length;
+    if (memory.ramFrames != 0 && memory.ramFrames < frames)
+    {
+        frames = memory.ramFrames;
+    }
+    if (left == nullptr || frames == 0)
+    {
+        return false;
+    }
+    out->left = left;
+    out->right = memory.isStereo ? memory.address[strSampleMemory::kRight] : nullptr;
+    out->frames = frames;
+    return true;
+}
 
 class ModularAudioStream : public AudioStream
 {
@@ -95,6 +127,7 @@ AudioConnection* gInputConnections[2];
 void begin()
 {
     gEngine.begin(&gWork, AUDIO_SAMPLE_RATE_EXACT, gDelayPool);
+    setSampleLookup(lookupPoolSample);
 
     gStream.start();
 

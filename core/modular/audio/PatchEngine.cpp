@@ -34,7 +34,7 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
                    kTypeRhythm = 0x51, kTypeGranular = 0x52,
                    kTypeMidiBend = 0x53, kTypeMidiPress = 0x54, kTypeMidiCcOut = 0x55, kTypeMidiPcOut = 0x56,
-                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A;
+                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A, kTypeSampler = 0x5B;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -3539,6 +3539,132 @@ void renderRhythm(Ctx& c)
     }
 }
 
+// Sampler: plays a sample of the sample pool (see the registry entry for the options). The slot's sample is
+// read through the firmware-supplied lookup; an empty slot gives silence. Playback position is kept as a
+// frame index (st.pos) plus a fraction (fx[0]), read with linear interpolation. Starts and stops fade over
+// 64 samples (1.5 ms) to avoid clicks. The pool's sample rate is assumed to be the engine's (44.1 kHz).
+// Inputs: play, reverse*. Outputs: out L, out R, position*, loop end* (5 ms pulse).
+// Parameter slots: speed %, pitch st, cents, start, length. Options: play, direction, speed unit, CV outs,
+// slot, root note. State: stage = playing, fx[1] = play edge memory, fx[2] = fade gain, aux = end pulse left.
+SampleLookup gSampleLookup = nullptr;
+
+void renderSampler(Ctx& c)
+{
+    State& st = c.st;
+    const float* playIn = c.in[0];
+    const float* revIn = c.in[1];
+    const int mode = c.n.options[0];    // 0 trigger, 1 gate, 2 loop
+    const int dirMode = c.n.options[1]; // 0 forward, 1 reverse, 2 CV
+    const int unit = c.n.options[2] > 2 ? 2 : c.n.options[2];
+    const bool cvOuts = c.n.options[3] != 0;
+    const uint8_t slot = c.n.options[4];
+    const float rootOffset = (static_cast<float>(c.n.options[5]) - 69.0f) * (1.0f / 12.0f);
+    float* outL = c.out[0];
+    float* outR = (c.outMask & 2) != 0 ? c.out[1] : nullptr;
+    float* posOut = (cvOuts && (c.outMask & 4) != 0) ? c.out[2] : nullptr;
+    float* endOut = (cvOuts && (c.outMask & 8) != 0) ? c.out[3] : nullptr;
+    const uint32_t n = c.frames;
+
+    SampleRef ref{};
+    const bool have = gSampleLookup != nullptr && gSampleLookup(slot, &ref) && ref.left != nullptr && ref.frames >= 2;
+    const double len = have ? static_cast<double>(ref.frames) : 0.0;
+    double a = 0.0, b = 0.0;
+    if (have)
+    {
+        const float* cvStart = c.cv(c.n.p[3]);
+        const float* cvLen = c.cv(c.n.p[4]);
+        const float startN = clampf(paramValue(c.n.p[3], cvStart != nullptr ? cvStart[0] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        const float lenN = clampf(paramValue(c.n.p[4], cvLen != nullptr ? cvLen[0] : 0.0f) * 0.01f, 0.0f, 1.0f);
+        a = static_cast<double>(startN) * len;
+        b = a + static_cast<double>(lenN) * len;
+        if (b > len) b = len;
+    }
+    const bool region = have && (b - a) >= 2.0;
+
+    // Speed: the knob in the chosen unit, and the CV jack (octaves relative to the root note).
+    const Param& sp = c.n.p[unit];
+    const float raw = paramValue(sp, 0.0f);
+    const float base = unit == 0 ? raw * 0.01f : (unit == 1 ? fastExp2(raw * (1.0f / 12.0f)) : fastExp2(raw * (1.0f / 1200.0f)));
+    const float* cvSpeed = c.cv(sp);
+
+    double pos = static_cast<double>(st.pos) + static_cast<double>(st.fx[0]);
+    bool playing = st.stage != 0 && region;
+    float gain = st.fx[2];
+    const float pulseLen = 0.005f * c.sr;
+    const float scale = 1.0f / 32768.0f;
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        const bool edge = playIn != nullptr && risingEdge(playIn[i], st.fx[1]);
+        const bool high = playIn != nullptr && playIn[i] > 0.5f;
+        const bool reverse = dirMode == 1 || (dirMode == 2 && revIn != nullptr && revIn[i] > 0.5f);
+        if (!region)
+        {
+            playing = false;
+        }
+        else if (edge)
+        {
+            playing = true;
+            pos = reverse ? b - 1.0 : a;
+        }
+        else if (playing && mode != 0 && !high)
+        {
+            playing = false; // gate / loop released
+        }
+        gain += clampf((playing ? 1.0f : 0.0f) - gain, -1.0f / 64.0f, 1.0f / 64.0f);
+        float l = 0.0f, r = 0.0f;
+        if (have && gain > 0.0f)
+        {
+            double p = pos < 0.0 ? 0.0 : (pos > len - 1.0 ? len - 1.0 : pos);
+            const uint32_t i0 = static_cast<uint32_t>(p);
+            const uint32_t i1 = i0 + 1 < ref.frames ? i0 + 1 : i0;
+            const float f = static_cast<float>(p - static_cast<double>(i0));
+            const float l0 = static_cast<float>(ref.left[i0]);
+            l = (l0 + (static_cast<float>(ref.left[i1]) - l0) * f) * scale * gain;
+            if (ref.right != nullptr)
+            {
+                const float r0 = static_cast<float>(ref.right[i0]);
+                r = (r0 + (static_cast<float>(ref.right[i1]) - r0) * f) * scale * gain;
+            }
+            else
+            {
+                r = l;
+            }
+        }
+        if (playing)
+        {
+            const float cvv = cvSpeed != nullptr ? fastExp2(clampf(cvSpeed[i], -10.0f, 10.0f) - rootOffset) : 1.0f;
+            const double adv = static_cast<double>(clampf(base * cvv, 0.0f, 64.0f));
+            pos += reverse ? -adv : adv;
+            const double span = b - a;
+            if (!reverse && pos >= b)
+            {
+                st.aux = pulseLen;
+                if (mode == 2 && high) pos = a + std::fmod(pos - b, span);
+                else { playing = false; pos = b - 1.0; }
+            }
+            else if (reverse && pos < a)
+            {
+                st.aux = pulseLen;
+                if (mode == 2 && high) pos = b - std::fmod(a - pos, span);
+                else { playing = false; pos = a; }
+            }
+        }
+        outL[i] = l;
+        if (outR != nullptr) outR[i] = r;
+        if (posOut != nullptr)
+        {
+            posOut[i] = playing && region ? static_cast<float>(clampf(static_cast<float>((pos - a) / (b - a)), 0.0f, 1.0f)) : 0.0f;
+        }
+        if (endOut != nullptr) endOut[i] = st.aux > 0.0f ? 1.0f : 0.0f;
+        if (st.aux > 0.0f) st.aux -= 1.0f;
+    }
+    st.stage = playing ? 1 : 0;
+    st.fx[2] = gain;
+    if (pos < 0.0) pos = 0.0;
+    st.pos = static_cast<uint32_t>(pos);
+    st.fx[0] = static_cast<float>(pos - static_cast<double>(st.pos));
+}
+
 // Granular: the input is written continuously into a 1.5 s buffer (unless Freeze is high) and up to 12
 // overlapping grains read from it. Each grain is a squared-sine windowed piece at the set size, pitch
 // (semitones) and a start position that is random within the spread (% of the buffer). Density is the
@@ -3843,11 +3969,17 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeMidiClockOut: *kind = NodeKind::kMidiClockOut; return true;
         case kTypeUiButton: *kind = NodeKind::kUiButton; return true;
         case kTypeAliaser: *kind = NodeKind::kAliaser; return true;
+        case kTypeSampler: *kind = NodeKind::kSampler; return true;
         default: return false;
     }
 }
 
 } // namespace
+
+void setSampleLookup(SampleLookup lookup)
+{
+    gSampleLookup = lookup;
+}
 
 // -------------------------------------------------------------------------------- PatchEngine
 
@@ -4519,6 +4651,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kMidiClockOut: renderMidiClockOut(ctx); break;
             case NodeKind::kUiButton: renderUiButton(ctx); break;
             case NodeKind::kAliaser: renderAliaser(ctx); break;
+            case NodeKind::kSampler: renderSampler(ctx); break;
             case NodeKind::kCvDelay: renderCvDelay(ctx); break;
             case NodeKind::kLooper: renderLooper(ctx); break;
             case NodeKind::kCvLoop: renderCvLoop(ctx); break;

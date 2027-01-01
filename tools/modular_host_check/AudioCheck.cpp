@@ -126,7 +126,7 @@ int main()
             { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 12, 1 }, { 0x50, "CV Loop", 12, 1 },
             { 0x51, "Rhythm", 3, 2 }, { 0x52, "Granular", 12, 2 },
             { 0x53, "Midi Bend", 0, 1 }, { 0x54, "Midi Press", 0, 1 }, { 0x55, "CC Out", 1, 0 }, { 0x56, "PC Out", 2, 0 },
-            { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 } };
+            { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 }, { 0x5B, "Sampler", 7, 4 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -1846,6 +1846,81 @@ int main()
     }
 
     std::printf("work size %zu bytes\n", sizeof(Work));
+
+    // ---- Stage 22: Sampler (plays pool slot samples through the firmware-supplied lookup)
+    {
+        static std::vector<int16_t> ramp(4410), stereoL(4410), stereoR(4410);
+        for (int i = 0; i < 4410; ++i) { ramp[i] = (int16_t)i; stereoL[i] = (int16_t)i; stereoR[i] = (int16_t)(2 * i); }
+        setSampleLookup([](uint8_t slot, SampleRef* o) {
+            if (slot == 0) { o->left = ramp.data(); o->right = nullptr; o->frames = 4410; return true; }
+            if (slot == 1) { o->left = stereoL.data(); o->right = stereoR.data(); o->frames = 4410; return true; }
+            return false;
+        });
+        auto frames = [](float y) { return y * 10.0f * 32768.0f; }; // output stage is 0.1, the ramp is in raw counts
+        // Sampler (0x5B): in 10 play, 11 dir; cv jacks 101..105; out 20 L, 21 R, 22 pos, 23 end.
+        // options: 10 play, 11 direction, 12 speed unit, 13 CV outs, 14 slot, 15 root.
+        auto build = [&](PatchModel& m, ModuleId* smp, ModuleId* gate) {
+            *gate = add(m, kValue, 0, 0); *smp = add(m, 0x5B, 2, 0); ModuleId out = add(m, kOut, 8, 3);
+            set(m, *gate, 1, 100.0f); conn(m, *gate, 20, *smp, 10); conn(m, *smp, 20, out, 10); conn(m, *smp, 21, out, 11);
+        };
+        auto slope = [&](const std::vector<float>& y, size_t t0, size_t t1) { return (frames(y[t1]) - frames(y[t0])) / (float)(t1 - t0); };
+        {   // speed 100 %: one frame per sample, starting at the start of the sample
+            PatchModel m; Rig r; ModuleId s, g; build(m, &s, &g); r.eng.sync(m);
+            auto y = r.run(8);
+            std::printf("sampler: y[600]=%.1f slope %.3f\n", frames(y[600]), slope(y, 300, 900));
+            CHECK(finite(y) && std::fabs(slope(y, 300, 900) - 1.0f) < 0.02f);
+            CHECK(frames(y[600]) > 550.0f && frames(y[600]) < 610.0f);
+        }
+        {   // 200 %, and +1 octave on the CV jack doubles it again
+            PatchModel m; Rig r; ModuleId s, g; build(m, &s, &g); set(m, s, 1, 200.0f); r.eng.sync(m);
+            auto y = r.run(8); CHECK(std::fabs(slope(y, 300, 900) - 2.0f) < 0.04f);
+            ModuleId cv = add(m, kValue, 0, 1); set(m, cv, 1, 100.0f); conn(m, cv, 20, s, 101); r.eng.sync(m);
+            PatchModel m2; Rig r2; ModuleId s2, g2; build(m2, &s2, &g2); ModuleId cv2 = add(m2, kValue, 0, 1); set(m2, cv2, 1, 100.0f);
+            conn(m2, cv2, 20, s2, 101); r2.eng.sync(m2); auto y2 = r2.run(8);
+            CHECK(std::fabs(slope(y2, 300, 900) - 2.0f) < 0.04f); // 100 % x 2^1
+            // root note: root 81 (A5) with CV 1.0 (= A5) plays at the original speed
+            setRaw(m2, s2, 15, 81.0f); r2.eng.sync(m2); auto y3 = r2.run(8);
+            CHECK(std::fabs(slope(y3, 300, 900) - 1.0f) < 0.03f);
+        }
+        {   // semitones: +12 st doubles the speed
+            PatchModel m; Rig r; ModuleId s, g; build(m, &s, &g); setRaw(m, s, 12, 1.0f); set(m, s, 2, 12.0f); r.eng.sync(m);
+            auto y = r.run(8); CHECK(std::fabs(slope(y, 300, 900) - 2.0f) < 0.04f);
+        }
+        {   // trigger mode plays once and then is silent; loop mode keeps going; gate mode stops when low
+            PatchModel m; Rig r; ModuleId s, g; build(m, &s, &g); r.eng.sync(m);
+            auto y = r.run(60); CHECK(peak(y, 5200) == 0.0f && peak(y, 3000) > 0.0f); // 4410 frames long
+            PatchModel m2; Rig r2; ModuleId s2, g2; build(m2, &s2, &g2); setRaw(m2, s2, 10, 2.0f); r2.eng.sync(m2);
+            auto y2 = r2.run(60); CHECK(peak(y2, 6000) > 0.0f && finite(y2));
+            set(m2, g2, 1, 0.0f); r2.eng.sync(m2); auto y3 = r2.run(4); CHECK(peak(y3, 256) == 0.0f); // released: fades out in 64 samples
+            PatchModel m3; Rig r3; ModuleId s3, g3; build(m3, &s3, &g3); setRaw(m3, s3, 10, 1.0f); r3.eng.sync(m3);
+            auto y4 = r3.run(4); CHECK(peak(y4, 256) > 0.0f); set(m3, g3, 1, 0.0f); r3.eng.sync(m3); auto y5 = r3.run(4); CHECK(peak(y5, 256) == 0.0f);
+        }
+        {   // reverse: descends from the end; start/length select the region; an empty slot is silent
+            PatchModel m; Rig r; ModuleId s, g; build(m, &s, &g); setRaw(m, s, 11, 1.0f); r.eng.sync(m);
+            auto y = r.run(8); CHECK(slope(y, 300, 900) < -0.95f && slope(y, 300, 900) > -1.05f && frames(y[100]) > 4150.0f && frames(y[100]) < 4330.0f);
+            PatchModel m2; Rig r2; ModuleId s2, g2; build(m2, &s2, &g2); set(m2, s2, 4, 50.0f); r2.eng.sync(m2);
+            auto y2 = r2.run(4); CHECK(frames(y2[100]) > 2250.0f && frames(y2[100]) < 2330.0f); // half-way start, 64-sample fade-in over by sample 100
+            set(m2, s2, 5, 10.0f); r2.eng.sync(m2); // 10 % of the sample: 441 frames from the start point, so it is over after 0.01 s
+            PatchModel m3; Rig r3; ModuleId s3, g3; build(m3, &s3, &g3); setRaw(m3, s3, 14, 5.0f); r3.eng.sync(m3);
+            auto y3 = r3.run(8); CHECK(peak(y3) == 0.0f);
+        }
+        {   // stereo sample: the right channel is the second buffer
+            PatchModel m; Rig r; ModuleId s, g; build(m, &s, &g); setRaw(m, s, 14, 1.0f); r.eng.sync(m);
+            std::vector<float> R; auto L = r.run(8, &R);
+            CHECK(std::fabs(R[600] / L[600] - 2.0f) < 0.02f);
+        }
+        {   // CV outputs: position runs 0..1 over the region and the end pulse fires once
+            PatchModel m; Rig r; ModuleId s, g = add(m, kValue, 0, 0), out = add(m, kOut, 8, 3);
+            s = add(m, 0x5B, 2, 0); set(m, g, 1, 100.0f); conn(m, g, 20, s, 10); setRaw(m, s, 13, 1.0f);
+            conn(m, s, 22, out, 10); conn(m, s, 23, out, 11); r.eng.sync(m);
+            std::vector<float> R; auto P = r.run(60, &R);
+            float pmax = 0, endPulses = 0; for (size_t i = 1; i < R.size(); ++i) { pmax = std::fmax(pmax, P[i]); if (R[i] > 0.05f && R[i - 1] <= 0.05f) endPulses += 1; }
+            std::printf("sampler CV outs: position peak %.3f, end pulses %.0f\n", pmax, endPulses);
+            CHECK(finite(P) && pmax > 0.08f && pmax < 0.11f && endPulses == 1.0f);
+        }
+        setSampleLookup(nullptr);
+    }
+
     std::printf("audio check: %d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;
 }

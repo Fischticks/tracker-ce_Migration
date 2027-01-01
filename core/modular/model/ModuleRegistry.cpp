@@ -1281,6 +1281,52 @@ constexpr BlockDescriptor kMidiClockOutBlocks[] = { { "Tempo", BlockRole::kParam
 constexpr PortDescriptor kUiButtonPorts[] = { { 10, kIn }, { 20, kOut } };
 constexpr BlockDescriptor kUiButtonBlocks[] = { { "In", BlockRole::kInput, 10 }, { "Out", BlockRole::kOutput, 20 } };
 
+// Sampler: plays a sample of the sample pool (the slot is chosen with the Slot option; an empty slot plays
+// nothing). Inputs: play, reverse*, and CV jacks for the speed / pitch / cents / start / length blocks.
+// Outputs: out L, out R, position* and loop end* (CV Outs option).
+//  Play (option): Trigger plays start to end once; Gate plays while the play input is high; Loop repeats
+//  while it is high. A rising edge always restarts from the start (the end when playing in reverse).
+//  Direction (option): Forward, Reverse, or CV (the Dir input: above 0.5 plays in reverse).
+//  Speed (option): the speed is set in % (10..3200), semitones or cents, like the ZOIA; the CV jack adds
+//  octaves (1.0 per octave) relative to the Root note, so a MIDI Notes CV plays the sample chromatically
+//  with the Root note at its original pitch (Root 69 = A4: CV 0 is the original speed).
+//  Start and Length are percentages of the sample: the region played is from Start for Length, cut at the
+//  end of the sample. Their CV is sampled once per block.
+constexpr const char* kSamplerPlay[] = { "Trigger", "Gate", "Loop" };
+constexpr const char* kSamplerDir[] = { "Forward", "Reverse", "CV" };
+constexpr const char* kSamplerSpeedUnits[] = { "%", "Semitone", "Cents" };
+constexpr const char* kSamplerSlots[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
+                                          "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
+                                          "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44",
+                                          "45", "46", "47", "48" };
+constexpr PortDescriptor kSamplerPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn },
+                                             { 104, kIn }, { 105, kIn },
+                                             { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut } };
+constexpr ValueDescriptor kSamplerValues[] = {
+    { 1, kPar, 100.0f, 3.1f, 3200.0f, 1.0f, nullptr, 0, "%", kExp },
+    { 2, kPar, 0.0f, -60.0f, 60.0f, 0.01f, nullptr, 0, "st", kLin },
+    { 3, kPar, 0.0f, -6000.0f, 6000.0f, 1.0f, nullptr, 0, "ct", kLin },
+    { 4, kPar, 0.0f, 0.0f, 100.0f, 0.1f, nullptr, 0, "%", kLin },
+    { 5, kPar, 100.0f, 0.0f, 100.0f, 0.1f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kSamplerPlay, 3, "", kLin, "Play" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kSamplerDir, 3, "", kLin, "Direction" },
+    { 12, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kSamplerSpeedUnits, 3, "", kLin, "Speed" },
+    { 13, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "CV Outs" },
+    { 14, kOpt, 0.0f, 0.0f, 47.0f, 1.0f, kSamplerSlots, 48, "", kLin, "Slot" },
+    { 15, kOpt, 69.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "Root", 0.0f, true },
+};
+constexpr BlockDescriptor kSamplerBlocks[] = { { "Play", BlockRole::kInput, 10 },
+                                               { "Speed", BlockRole::kParameter, 1, 101, 12, 0x1 },
+                                               { "Pitch", BlockRole::kParameter, 2, 102, 12, 0x2 },
+                                               { "Cents", BlockRole::kParameter, 3, 103, 12, 0x4 },
+                                               { "Dir", BlockRole::kInput, 11, 0, 11, 0x4 },
+                                               { "Start", BlockRole::kParameter, 4, 104 },
+                                               { "Length", BlockRole::kParameter, 5, 105 },
+                                               { "Out L", BlockRole::kOutput, 20 },
+                                               { "Out R", BlockRole::kOutput, 21 },
+                                               { "Pos", BlockRole::kOutput, 22, 0, 13, kWhenOn },
+                                               { "End", BlockRole::kOutput, 23, 0, 13, kWhenOn } };
+
 // Aliaser (an interpretation, see the engine): audio in, alias amount in samples, audio out.
 constexpr PortDescriptor kAliaserPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kAliaserValues[] = { { 1, kPar, 8.0f, 1.0f, 512.0f, 1.0f, nullptr, 0, "smp", kExp } };
@@ -1300,7 +1346,7 @@ constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRe
                    kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
                    kTypeRhythm = 0x51, kTypeGranular = 0x52,
                    kTypeMidiBend = 0x53, kTypeMidiPress = 0x54, kTypeMidiCcOut = 0x55, kTypeMidiPcOut = 0x56,
-                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A;
+                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A, kTypeSampler = 0x5B;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -1381,6 +1427,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeMidiClockOut, 1, "Clk Out", 4, 4, kMidiClockOutPorts, 4, kMidiClockOutValues, kMidiClockOutBlocks },
     { kTypeUiButton, 1, "UI Button", 2, 2, kUiButtonPorts, 0, nullptr, kUiButtonBlocks },
     { kTypeAliaser, 1, "Aliaser", 3, 3, kAliaserPorts, 1, kAliaserValues, kAliaserBlocks },
+    { kTypeSampler, 1, "Sampler", 11, 11, kSamplerPorts, 11, kSamplerValues, kSamplerBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },
