@@ -751,10 +751,11 @@ bool PatcherSession::encoder(int delta)
     if (ref.kind == RowRef::kConnection)
     {
         const ConnectionRecord& c = patch_.connectionAt(ref.index);
-        // Strength is shown in volts: 1.0 stored = 10 V. The knob moves 0.01 V, with the fine key 1 V.
+        // Strength is shown in volts and stored as the gain: 1.00 V is a full-strength (unity)
+        // connection, +-10.00 V is ten times that. The knob moves 0.01 V, with the fine key 1 V.
         const float stepV = fine_ ? 1.0f : 0.01f;
-        float next = std::round((c.strength * 10.0f + static_cast<float>(delta) * stepV) * 100.0f) / 1000.0f;
-        next = next < -1.0f ? -1.0f : (next > 1.0f ? 1.0f : next);
+        float next = std::round((c.strength + static_cast<float>(delta) * stepV) * 100.0f) / 100.0f;
+        next = next < -kMaxStrength ? -kMaxStrength : (next > kMaxStrength ? kMaxStrength : next);
         return next != c.strength && setStrength(ref.index, next);
     }
     const ValueDescriptor* vd = nullptr;
@@ -1291,7 +1292,7 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
             const int ob = findBlockForPort(*t, ownPort);
             snprintf(name, nameSize, "%s %s %s.%s", ob >= 0 ? t->blocks[ob].label : "?",
                      outgoing ? ">" : "<", pt ? pt->name : "?", pb >= 0 ? pt->blocks[pb].label : "?");
-            snprintf(value, valueSize, "%+.2f V", static_cast<double>(c.strength) * 10.0);
+            snprintf(value, valueSize, "%+.2f V", static_cast<double>(c.strength));
             break;
         }
         default: break;

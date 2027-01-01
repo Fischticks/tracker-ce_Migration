@@ -674,6 +674,18 @@ int main()
             const int want1 = (prio == 0 || prio == 2) ? 67 : 60;
             CHECK(std::fabs(a - cv(want1)) < 1e-4f && std::fabs(b - cv(64)) < 1e-4f);
         }
+        // connection strength is a gain in volts: 1.00 = unity, up to 10.00 = ten times
+        {
+            float lv[3]; const float st[3] = { 1.0f, 5.0f, -10.0f };
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, v, 1, 2.0f);                    // 2 % = 0.02
+                CHECK(conn(m, v, 20, out, 10, st[k])); r.eng.sync(m);
+                lv[k] = r.run(4).back() * 10.0f;       // undo the output calibration
+            }
+            CHECK(std::fabs(lv[0] - 0.02f) < 1e-3f && std::fabs(lv[1] - 0.10f) < 2e-3f && std::fabs(lv[2] + 0.20f) < 4e-3f);
+        }
         // Comparator, flip flop, rectify, CV filter
         {
             PatchModel m; Rig r; ModuleId a = add(m, kOsc, 0, 0), c = add(m, 0x28, 0, 1), out = add(m, kOut, 6, 3);

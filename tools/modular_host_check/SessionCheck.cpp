@@ -181,27 +181,28 @@ int main()
     // the selected module (LFO) lists the connection as a row: 2 blocks + 2 options + 1 connection
     CHECK(s.selectedModule() == lfoId && s.paneRowCount() == 7);
     rowText(s, 6, name, val);
-    CHECK(std::strstr(name, "> Osc.Freq") != nullptr && std::strcmp(val, "+10.00 V") == 0);
+    CHECK(std::strstr(name, "> Osc.Freq") != nullptr && std::strcmp(val, "+1.00 V") == 0);
 
-    // ---- strength: arrow to the connection row, knob edits, in volts (+-10.00 V; knob 0.01 V, fine key 1 V) ----
+    // ---- strength: arrow to the connection row, knob edits, in volts (1.00 V = unity, +-10.00 V = 10x; knob 0.01 V, fine key 1 V) ----
     for (int i = 0; i < 6; ++i) s.arrow(Arrow::kDown);
     CHECK(s.focusedConnection() == 0);
     CHECK(std::strcmp(s.softKeyLabel(2), "Del Con.") == 0);
-    CHECK(s.encoder(-25)); CHECK(std::fabs(m.connectionAt(0).strength - 0.975f) < 1e-4f);
-    rowText(s, 6, name, val); CHECK(std::strcmp(val, "+9.75 V") == 0);
+    CHECK(s.encoder(-25)); CHECK(std::fabs(m.connectionAt(0).strength - 0.75f) < 1e-4f);
+    rowText(s, 6, name, val); CHECK(std::strcmp(val, "+0.75 V") == 0);
     s.setFine(true); CHECK(s.encoder(-2)); s.setFine(false);
-    CHECK(std::fabs(m.connectionAt(0).strength - 0.775f) < 1e-4f);      // Shift: whole volts
-    CHECK(s.encoder(-5000)); CHECK(m.connectionAt(0).strength == -1.0f);
+    CHECK(std::fabs(m.connectionAt(0).strength - (-1.25f)) < 1e-4f);    // Shift: whole volts
+    CHECK(s.encoder(-5000)); CHECK(m.connectionAt(0).strength == -10.0f);
     CHECK(!s.encoder(-1));
-    CHECK(s.encoder(1500)); CHECK(m.connectionAt(0).strength == 0.5f);
+    CHECK(s.encoder(1500)); CHECK(m.connectionAt(0).strength == 5.0f);
     rowText(s, 6, name, val); CHECK(std::strcmp(val, "+5.00 V") == 0);
+    CHECK(s.encoder(-400)); CHECK(m.connectionAt(0).strength == 1.0f);
     Link lk; CHECK(s.link(0, &lk) && lk.focused && lk.touchesSelection);
     // Edit::kSetStrength validation
-    { Edit e; e.kind = EditKind::kSetStrength; e.connection = m.connectionAt(0); e.connection.strength = 1.5f;
+    { Edit e; e.kind = EditKind::kSetStrength; e.connection = m.connectionAt(0); e.connection.strength = 10.5f;
       CHECK(m.apply(e) == EditResult::kInvalidValue);
       Edit inv; e.connection.strength = 0.25f; CHECK(m.apply(e, &inv) == EditResult::kOk);
-      CHECK(inv.kind == EditKind::kSetStrength && inv.connection.strength == 0.5f);
-      CHECK(m.apply(inv) == EditResult::kOk && m.connectionAt(0).strength == 0.5f); }
+      CHECK(inv.kind == EditKind::kSetStrength && inv.connection.strength == 1.0f);
+      CHECK(m.apply(inv) == EditResult::kOk && m.connectionAt(0).strength == 1.0f); }
 
     // ---- hold gesture: hold a block, press another -> connects; repeating focuses it ----
     CHECK(place(s, kOutput, 0, 3));
@@ -218,7 +219,7 @@ int main()
         CHECK(c.srcModule == svfId && c.srcPort == 20 && c.dstModule == outId && c.dstPort == 10 && c.strength == 1.0f);
     }
     CHECK(s.selectedModule() == svfId && s.focusedConnection() == 1);
-    CHECK(s.encoder(-30)); CHECK(std::fabs(m.connectionAt(1).strength - 0.97f) < 1e-4f);
+    CHECK(s.encoder(-30)); CHECK(std::fabs(m.connectionAt(1).strength - 0.7f) < 1e-4f);
     // while still holding, a second press connects the same held block to another target
     CHECK(s.padPressed(pad(1, 3)));
     CHECK(m.connectionCount() == 3 && m.connectionAt(2).dstPort == 11);

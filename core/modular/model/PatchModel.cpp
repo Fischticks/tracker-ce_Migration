@@ -532,7 +532,7 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
                 return EditResult::kNoSuchConnection;
             }
             const float st = edit.connection.strength;
-            if (isNaN(st) || st < -1.0f || st > 1.0f)
+            if (isNaN(st) || st < -kMaxStrength || st > kMaxStrength)
             {
                 return EditResult::kInvalidValue;
             }

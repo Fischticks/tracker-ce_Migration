@@ -18,6 +18,8 @@ namespace modular::model
 inline constexpr uint8_t kGridColumns = 12;      // provisional (user decision Q-M1), not final
 inline constexpr uint8_t kGridRows = 4;          // provisional (user decision Q-M1), not final
 inline constexpr uint8_t kMaxPages = 48;         // provisional: one page per pad of the 4 x 12 grid
+// Largest connection strength magnitude: 1.0 is a full-strength (unity) connection, 10.0 is ten times it.
+inline constexpr float kMaxStrength = 10.0f;
 inline constexpr uint8_t kMaxModules = 32;       // provisional
 inline constexpr uint16_t kMaxConnections = 128; // provisional
 inline constexpr uint8_t kMaxValueSlots = 16;    // provisional: options + parameters per module
@@ -66,7 +68,7 @@ struct ConnectionRecord
     PortKey srcPort = 0;
     ModuleId dstModule = kInvalidModuleId;
     PortKey dstPort = 0;
-    float strength = 0.0f; // no implicit default: callers set it explicitly (also keeps the pool all-zero for .bss)
+    float strength = 0.0f; // gain in volts: 1.00 V = unity, up to +-10.00 V (10x);  // no implicit default: callers set it explicitly (also keeps the pool all-zero for .bss)
     uint8_t flags = 0;
 };
 
