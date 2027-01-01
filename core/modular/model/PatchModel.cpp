@@ -132,8 +132,8 @@ const char* PatchModel::pageName(uint8_t page) const
     return (page < kMaxPages) ? pages_[page].name : nullptr;
 }
 
-// Row-major, no wrapping: the blocks of a module are consecutive cells of one row starting at the
-// origin cell. A footprint that would cross the right edge of the page is rejected (Q-M2, D-017).
+// Blocks are consecutive cells in reading order from the origin cell; a module wider than the rest
+// of its row wraps to the next row(s), starting under its origin column (see wrapCellOf).
 EditResult PatchModel::checkPlacement(const ModuleTypeDescriptor& type,
                                       unsigned width,
                                       uint8_t page,
@@ -146,27 +146,26 @@ EditResult PatchModel::checkPlacement(const ModuleTypeDescriptor& type,
         return EditResult::kNoSuchPage;
     }
     (void)type;
-    if (width == 0 || column >= kGridColumns || row >= kGridRows ||
-        static_cast<unsigned>(column) + width > kGridColumns)
+    if (width == 0 || column >= kGridColumns || row >= kGridRows)
+    {
+        return EditResult::kPlacementOutOfGrid;
+    }
+    const uint64_t mine = wrapCellMask(column, row, width);
+    if (mine == 0)
     {
         return EditResult::kPlacementOutOfGrid;
     }
     for (int i = 0; i < kMaxModules; ++i)
     {
         const LayoutEntry& other = layout_[i];
-        if (other.id == kInvalidModuleId || other.id == ignoreId || other.page != page ||
-            other.row != row)
+        if (other.id == kInvalidModuleId || other.id == ignoreId || other.page != page)
         {
             continue;
         }
         const ModuleRecord* om = findModule(other.id);
         const ModuleTypeDescriptor* ot = (om != nullptr) ? findModuleType(om->type) : nullptr;
-        unsigned otherBlocks = (ot != nullptr) ? presentBlockCount(om, *ot) : 1u;
-        unsigned aBegin = column;
-        unsigned aEnd = column + width;
-        unsigned bBegin = other.column;
-        unsigned bEnd = other.column + otherBlocks;
-        if (aBegin < bEnd && bBegin < aEnd)
+        const unsigned otherBlocks = (ot != nullptr) ? presentBlockCount(om, *ot) : 1u;
+        if ((mine & wrapCellMask(other.column, other.row, otherBlocks)) != 0)
         {
             return EditResult::kPlacementOverlap;
         }
@@ -749,7 +748,7 @@ bool PatchModel::checkInvariants() const
             return false;
         }
         if (le.page >= kMaxPages || le.row >= kGridRows || le.column >= kGridColumns ||
-            static_cast<unsigned>(le.column) + presentBlockCount(&m, *t) > kGridColumns)
+            wrapCellMask(le.column, le.row, presentBlockCount(&m, *t)) == 0)
         {
             return false;
         }
@@ -765,14 +764,11 @@ bool PatchModel::checkInvariants() const
             {
                 return false;
             }
-            if (lo.page == le.page && lo.row == le.row)
+            if (lo.page == le.page &&
+                (wrapCellMask(le.column, le.row, presentBlockCount(&m, *t)) &
+                 wrapCellMask(lo.column, lo.row, presentBlockCount(&modules_[j], *to))) != 0)
             {
-                unsigned aBegin = le.column, aEnd = le.column + presentBlockCount(&m, *t);
-                unsigned bBegin = lo.column, bEnd = lo.column + presentBlockCount(&modules_[j], *to);
-                if (aBegin < bEnd && bBegin < aEnd)
-                {
-                    return false;
-                }
+                return false;
             }
         }
     }
@@ -802,14 +798,14 @@ ModuleId PatchModel::moduleAtCell(uint8_t page, uint8_t column, uint8_t row) con
     for (int i = 0; i < kMaxModules; ++i)
     {
         const LayoutEntry& l = layout_[i];
-        if (l.id == kInvalidModuleId || l.page != page || l.row != row)
+        if (l.id == kInvalidModuleId || l.page != page || l.row > row)
         {
             continue;
         }
         const ModuleRecord* m = findModule(l.id);
         const ModuleTypeDescriptor* t = (m != nullptr) ? findModuleType(m->type) : nullptr;
-        unsigned blocks = (t != nullptr) ? presentBlockCount(m, *t) : 1u;
-        if (column >= l.column && column < l.column + blocks)
+        const unsigned blocks = (t != nullptr) ? presentBlockCount(m, *t) : 1u;
+        if (wrapOrdinalAt(l.column, l.row, blocks, column, row) >= 0)
         {
             return l.id;
         }

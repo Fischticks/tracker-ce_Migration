@@ -146,6 +146,7 @@ static void expectRejected(PatchModel& m, const Edit& e, EditResult want)
     Edit inv;
     inv.kind = EditKind::kAddModule; // sentinel; must stay untouched on failure
     EditResult r = run(m, e, &inv);
+    if (r != want) std::printf("expectRejected got %d want %d kind %d page %d col %d row %d\n", (int)r, (int)want, (int)e.kind, (int)e.page, (int)e.column, (int)e.row);
     CHECK(r == want);
     CHECK(snapshot(m) == before);
     CHECK(m.idsAllocated() == idsBefore);
@@ -167,7 +168,8 @@ static void testPlacement()
 
     // D-017: no overlap, no out-of-grid, nothing displaced
     expectRejected(m, makeAdd(kTestTypeSource, 0, 3, 0), EditResult::kPlacementOverlap);
-    expectRejected(m, makeAdd(kTestTypeWide, 0, 9, 0), EditResult::kPlacementOutOfGrid); // 9+4>12
+    expectRejected(m, makeAdd(kTestTypeWide, 0, 11, 1), EditResult::kPlacementOutOfGrid); // wraps to 4 rows: 1..4 is off the grid
+    expectRejected(m, makeAdd(kTestTypeWide, 0, 9, 3), EditResult::kPlacementOutOfGrid);  // wraps to 2 rows: 3..4 is off the grid
     expectRejected(m, makeAdd(kTestTypeSink, 0, 12, 0), EditResult::kPlacementOutOfGrid);
     expectRejected(m, makeAdd(kTestTypeSink, 0, 0, kGridRows), EditResult::kPlacementOutOfGrid);
     expectRejected(m, makeAdd(kTestTypeSink, kMaxPages, 0, 0), EditResult::kNoSuchPage);
@@ -175,7 +177,13 @@ static void testPlacement()
     CHECK(run(m, makeAdd(kTestTypeWide, 0, 8, 0)) == EditResult::kOk); // exactly fits 8..11
     // same cells on another page and another row are fine
     CHECK(run(m, makeAdd(kTestTypeWide, 1, 8, 0)) == EditResult::kOk);
-    CHECK(run(m, makeAdd(kTestTypeWide, 0, 8, 1)) == EditResult::kOk);
+    // module wrapping: a wide module wraps under its origin column (10,1),(11,1),(10,2),(11,2)
+    CHECK(run(m, makeAdd(kTestTypeWide, 0, 10, 1)) == EditResult::kOk);
+    CHECK(m.moduleAtCell(0, 10, 2) == m.lastAddedModuleId() && m.moduleAtCell(0, 11, 2) == m.lastAddedModuleId());
+    CHECK(m.moduleAtCell(0, 9, 2) == kInvalidModuleId && m.moduleAtCell(0, 10, 3) == kInvalidModuleId);
+    expectRejected(m, makeAdd(kTestTypeSink, 0, 11, 2), EditResult::kPlacementOverlap);
+    CHECK(run(m, makeAdd(kTestTypeSink, 0, 9, 2)) == EditResult::kOk);
+    CHECK(m.checkInvariants());
     delete mp;
 }
 
@@ -205,7 +213,7 @@ static void testMoveKeepsIdentityAndConnections()
 
     // rejected moves change nothing
     expectRejected(m, makeMove(2, 0, 4, 0), EditResult::kPlacementOverlap); // gain 4..5 hits sink@5
-    expectRejected(m, makeMove(2, 0, 11, 0), EditResult::kPlacementOutOfGrid);
+    expectRejected(m, makeMove(2, 0, 11, 3), EditResult::kPlacementOutOfGrid);
     expectRejected(m, makeMove(99, 0, 0, 3), EditResult::kNoSuchModule);
     // overlapping its own old cells is fine
     CHECK(run(m, makeMove(2, 0, 3, 0)) == EditResult::kOk);

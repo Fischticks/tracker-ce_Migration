@@ -128,7 +128,7 @@ constexpr BlockDescriptor kSvfBlocks[] = { { "In", BlockRole::kInput, 10 },
 constexpr PortDescriptor kVcaPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn },
                                          { 20, kOut }, { 21, kOut } };
 constexpr ValueDescriptor kVcaValues[] = {
-    { 1, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 1, kPar, 0.0f, -100.0f, 20.0f, 0.1f, nullptr, 0, "dB", kLin },
     { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kVcaChannels, 2, "", kLin, "Channels" },
 };
 constexpr BlockDescriptor kVcaBlocks[] = { { "In", BlockRole::kInput, 10 },
@@ -144,7 +144,7 @@ constexpr PortDescriptor kAdsrPorts[] = { { 10, kIn },  { 11, kIn },  { 105, kIn
 constexpr ValueDescriptor kAdsrValues[] = {
     { 1, kPar, 10.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 2, kPar, 200.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
-    { 3, kPar, 70.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 3, kPar, 7.0f, 0.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin },
     { 4, kPar, 300.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 5, kPar, 0.0f, 0.0f, 5000.0f, 1.0f, nullptr, 0, "ms", kLin },
     { 6, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Retrig In" },
@@ -165,11 +165,13 @@ constexpr PortDescriptor kNoisePorts[] = { { 20, kOut } };
 constexpr BlockDescriptor kNoiseBlocks[] = { { "Out", BlockRole::kOutput, 20 } };
 
 // Envelope Follower: audio in, rise time*, fall time*, CV output. Option: rise/fall times.
+constexpr const char* kLinLog[] = { "Linear", "Log" };
 constexpr PortDescriptor kEnvPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kEnvValues[] = {
     { 1, kPar, 0.01f, 0.001f, 1.0f, 0.001f, nullptr, 0, "s", kExp },
     { 2, kPar, 0.1f, 0.001f, 2.0f, 0.001f, nullptr, 0, "s", kExp },
     { 3, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Rise/Fall" },
+    { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kLinLog, 2, "", kLin, "Scale" },
 };
 constexpr BlockDescriptor kEnvBlocks[] = { { "In", BlockRole::kInput, 10 },
                                            { "Rise", BlockRole::kParameter, 1, 101, 3, kWhenOn },
@@ -179,7 +181,7 @@ constexpr BlockDescriptor kEnvBlocks[] = { { "In", BlockRole::kInput, 10 },
 // Value: value (a CV input parameter), CV output. Option: output range.
 constexpr PortDescriptor kValuePorts[] = { { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kValueValues[] = {
-    { 1, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin },
     { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kRangeChoices, 2, "", kLin, "Range" },
 };
 constexpr BlockDescriptor kValueBlocks[] = { { "Value", BlockRole::kParameter, 1, 101 },
@@ -189,6 +191,14 @@ constexpr BlockDescriptor kValueBlocks[] = { { "Value", BlockRole::kParameter, 1
 constexpr PortDescriptor kInvPorts[] = { { 10, kIn }, { 20, kOut } };
 constexpr BlockDescriptor kInvBlocks[] = { { "In", BlockRole::kInput, 10 },
                                            { "Out", BlockRole::kOutput, 20 } };
+
+// Inverter (CV) and Rectify: a bias in volts. Inverter: out = bias - in. Rectify: out = |in - bias|.
+// The legacy Aud Inv type keeps the bias-less layout above.
+constexpr PortDescriptor kInvBiasPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kBiasValues[] = { { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin } };
+constexpr BlockDescriptor kInvBiasBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                               { "Bias", BlockRole::kParameter, 1, 101 },
+                                               { "Out", BlockRole::kOutput, 20 } };
 
 // Clock Divider: input (tempo knob/CV, or tap), reset, dividend, divisor, duty, CV output. The
 // output is a 0/1 clock at (input rate x dividend / divisor); the input rate is the tempo in beats
@@ -435,17 +445,16 @@ constexpr BlockDescriptor kCvFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
 // MIDI Notes In: the notes arriving on the Tracker's MIDI input (jack and/or USB as set in the MIDI
 // config), each as a note CV and a gate. Note CV = (MIDI note - 21) / 120, so A0 = 0 and it is 0.1 per
 // octave (the same convention as the pitch CV inputs); set an oscillator's Freq to 27.5 Hz to play
-// concert pitch. Options: channel (Omni or 1-16), number of voices (1-4; the ZOIA goes to 8), priority
+// concert pitch. Options: channel (Omni or 1-16), number of voices (1-8), priority
 // for when more notes are held than there are voices, velocity and trigger outputs, and the note range.
 // (The ZOIA's "greedy" option is not implemented.)
 constexpr const char* kMidiChannels[] = { "Omni", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
-constexpr const char* kMidiVoices[] = { "1", "2", "3", "4" };
+constexpr const char* kMidiVoices[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 constexpr const char* kMidiPriority[] = { "Newest", "Oldest", "Highest", "Lowest", "Round Rbn" };
-constexpr PortDescriptor kMidiNotePorts[] = { { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut }, { 24, kOut },
-                                              { 25, kOut }, { 26, kOut }, { 27, kOut }, { 28, kOut }, { 29, kOut } };
+constexpr PortDescriptor kMidiNotePorts[] = { { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut }, { 24, kOut }, { 25, kOut }, { 26, kOut }, { 27, kOut }, { 28, kOut }, { 29, kOut }, { 30, kOut }, { 31, kOut }, { 32, kOut }, { 33, kOut }, { 34, kOut }, { 35, kOut }, { 36, kOut }, { 37, kOut } };
 constexpr ValueDescriptor kMidiNoteValues[] = {
     { 1, kOpt, 0.0f, 0.0f, 16.0f, 1.0f, kMidiChannels, 17, "", kLin, "Channel" },
-    { 2, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kMidiVoices, 4, "", kLin, "Voices" },
+    { 2, kOpt, 0.0f, 0.0f, 7.0f, 1.0f, kMidiVoices, 8, "", kLin, "Voices" },
     { 3, kOpt, 0.0f, 0.0f, 4.0f, 1.0f, kMidiPriority, 5, "", kLin, "Priority" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Velocity Out" },
     { 5, kOpt, 0.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "Low Note", 0.0f, true },
@@ -456,14 +465,22 @@ constexpr ValueDescriptor kMidiNoteValues[] = {
 constexpr BlockDescriptor kMidiNoteBlocks[] = {
     { "Note 1", BlockRole::kOutput, 20 },
     { "Gate 1", BlockRole::kOutput, 21 },
-    { "Note 2", BlockRole::kOutput, 22, 0, 2, 0xE },
-    { "Gate 2", BlockRole::kOutput, 23, 0, 2, 0xE },
-    { "Note 3", BlockRole::kOutput, 24, 0, 2, 0xC },
-    { "Gate 3", BlockRole::kOutput, 25, 0, 2, 0xC },
-    { "Note 4", BlockRole::kOutput, 26, 0, 2, 0x8 },
-    { "Gate 4", BlockRole::kOutput, 27, 0, 2, 0x8 },
-    { "Vel", BlockRole::kOutput, 28, 0, 4, kWhenOn },
-    { "Trig", BlockRole::kOutput, 29, 0, 7, kWhenOn },
+    { "Note 2", BlockRole::kOutput, 22, 0, 2, 0xFE },
+    { "Gate 2", BlockRole::kOutput, 23, 0, 2, 0xFE },
+    { "Note 3", BlockRole::kOutput, 24, 0, 2, 0xFC },
+    { "Gate 3", BlockRole::kOutput, 25, 0, 2, 0xFC },
+    { "Note 4", BlockRole::kOutput, 26, 0, 2, 0xF8 },
+    { "Gate 4", BlockRole::kOutput, 27, 0, 2, 0xF8 },
+    { "Note 5", BlockRole::kOutput, 28, 0, 2, 0xF0 },
+    { "Gate 5", BlockRole::kOutput, 29, 0, 2, 0xF0 },
+    { "Note 6", BlockRole::kOutput, 30, 0, 2, 0xE0 },
+    { "Gate 6", BlockRole::kOutput, 31, 0, 2, 0xE0 },
+    { "Note 7", BlockRole::kOutput, 32, 0, 2, 0xC0 },
+    { "Gate 7", BlockRole::kOutput, 33, 0, 2, 0xC0 },
+    { "Note 8", BlockRole::kOutput, 34, 0, 2, 0x80 },
+    { "Gate 8", BlockRole::kOutput, 35, 0, 2, 0x80 },
+    { "Vel", BlockRole::kOutput, 36, 0, 4, kWhenOn },
+    { "Trig", BlockRole::kOutput, 37, 0, 7, kWhenOn },
 };
 
 // ---- Round 2 stage 10 modules ---------------------------------------------------------------
@@ -482,31 +499,38 @@ constexpr BlockDescriptor kStepsBlocks[] = { { "In", BlockRole::kInput, 10 },
 
 // CV Mixer: 1-5 control inputs, each with an attenuator (-100..+100 %, CV-controllable), summed or
 // averaged. (The ZOIA goes to 8 channels, which does not fit a 12-block row.)
-constexpr const char* kCvMixChannels[] = { "1", "2", "3", "4", "5" };
+constexpr const char* kCvMixChannels[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 constexpr const char* kSumAvg[] = { "Sum", "Average" };
-constexpr PortDescriptor kCvMixPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn },
-                                           { 101, kIn }, { 102, kIn }, { 103, kIn }, { 104, kIn }, { 105, kIn },
-                                           { 20, kOut } };
+constexpr PortDescriptor kCvMixPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 15, kIn }, { 16, kIn }, { 17, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 104, kIn }, { 105, kIn }, { 106, kIn }, { 107, kIn }, { 108, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kCvMixValues[] = {
     { 1, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 2, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 3, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 4, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 5, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 6, kOpt, 1.0f, 0.0f, 4.0f, 1.0f, kCvMixChannels, 5, "", kLin, "Channels" },
-    { 7, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kSumAvg, 2, "", kLin, "Mode" },
+    { 6, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 7, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 8, kPar, 100.0f, -100.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 1.0f, 0.0f, 7.0f, 1.0f, kCvMixChannels, 8, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kSumAvg, 2, "", kLin, "Mode" },
 };
 constexpr BlockDescriptor kCvMixBlocks[] = {
     { "In 1", BlockRole::kInput, 10 },
-    { "In 2", BlockRole::kInput, 11, 0, 6, 0x1E },
-    { "In 3", BlockRole::kInput, 12, 0, 6, 0x1C },
-    { "In 4", BlockRole::kInput, 13, 0, 6, 0x18 },
-    { "In 5", BlockRole::kInput, 14, 0, 6, 0x10 },
+    { "In 2", BlockRole::kInput, 11, 0, 10, 0xFE },
+    { "In 3", BlockRole::kInput, 12, 0, 10, 0xFC },
+    { "In 4", BlockRole::kInput, 13, 0, 10, 0xF8 },
+    { "In 5", BlockRole::kInput, 14, 0, 10, 0xF0 },
+    { "In 6", BlockRole::kInput, 15, 0, 10, 0xE0 },
+    { "In 7", BlockRole::kInput, 16, 0, 10, 0xC0 },
+    { "In 8", BlockRole::kInput, 17, 0, 10, 0x80 },
     { "Att 1", BlockRole::kParameter, 1, 101 },
-    { "Att 2", BlockRole::kParameter, 2, 102, 6, 0x1E },
-    { "Att 3", BlockRole::kParameter, 3, 103, 6, 0x1C },
-    { "Att 4", BlockRole::kParameter, 4, 104, 6, 0x18 },
-    { "Att 5", BlockRole::kParameter, 5, 105, 6, 0x10 },
+    { "Att 2", BlockRole::kParameter, 2, 102, 10, 0xFE },
+    { "Att 3", BlockRole::kParameter, 3, 103, 10, 0xFC },
+    { "Att 4", BlockRole::kParameter, 4, 104, 10, 0xF8 },
+    { "Att 5", BlockRole::kParameter, 5, 105, 10, 0xF0 },
+    { "Att 6", BlockRole::kParameter, 6, 106, 10, 0xE0 },
+    { "Att 7", BlockRole::kParameter, 7, 107, 10, 0xC0 },
+    { "Att 8", BlockRole::kParameter, 8, 108, 10, 0x80 },
     { "Out", BlockRole::kOutput, 20 } };
 
 // Tap to CV: the time between two taps becomes a CV between 0 and 1 across a min..max time range
@@ -554,37 +578,51 @@ constexpr BlockDescriptor kBalBlocks[] = {
 // In Switch / Out Switch (CV and audio versions): 2-8 inputs (outputs), Select 0..100 % split evenly
 // among them, CV-controllable. The audio versions cross-fade over 32 samples when the selection
 // changes. (The ZOIA goes to 16; 8 fit the row.)
-constexpr const char* kSwitchCount[] = { "2", "3", "4", "5", "6", "7", "8" };
-constexpr PortDescriptor kInSwPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn },
-                                          { 15, kIn }, { 16, kIn }, { 17, kIn }, { 101, kIn }, { 20, kOut } };
+constexpr const char* kSwitchCount[] = { "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
+constexpr PortDescriptor kInSwPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 15, kIn }, { 16, kIn }, { 17, kIn }, { 18, kIn }, { 19, kIn }, { 30, kIn }, { 31, kIn }, { 32, kIn }, { 33, kIn }, { 34, kIn }, { 35, kIn }, { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kSwValues[] = {
-    { 1, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 2, kOpt, 0.0f, 0.0f, 6.0f, 1.0f, kSwitchCount, 7, "", kLin, "Count" },
+    { 1, kPar, 0.0f, 0.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin },
+    { 2, kOpt, 0.0f, 0.0f, 14.0f, 1.0f, kSwitchCount, 15, "", kLin, "Count" },
 };
 constexpr BlockDescriptor kInSwBlocks[] = {
     { "In 1", BlockRole::kInput, 10 },
     { "In 2", BlockRole::kInput, 11 },
-    { "In 3", BlockRole::kInput, 12, 0, 2, 0x7E },
-    { "In 4", BlockRole::kInput, 13, 0, 2, 0x7C },
-    { "In 5", BlockRole::kInput, 14, 0, 2, 0x78 },
-    { "In 6", BlockRole::kInput, 15, 0, 2, 0x70 },
-    { "In 7", BlockRole::kInput, 16, 0, 2, 0x60 },
-    { "In 8", BlockRole::kInput, 17, 0, 2, 0x40 },
+    { "In 3", BlockRole::kInput, 12, 0, 2, 0x7FFE },
+    { "In 4", BlockRole::kInput, 13, 0, 2, 0x7FFC },
+    { "In 5", BlockRole::kInput, 14, 0, 2, 0x7FF8 },
+    { "In 6", BlockRole::kInput, 15, 0, 2, 0x7FF0 },
+    { "In 7", BlockRole::kInput, 16, 0, 2, 0x7FE0 },
+    { "In 8", BlockRole::kInput, 17, 0, 2, 0x7FC0 },
+    { "In 9", BlockRole::kInput, 18, 0, 2, 0x7F80 },
+    { "In 10", BlockRole::kInput, 19, 0, 2, 0x7F00 },
+    { "In 11", BlockRole::kInput, 30, 0, 2, 0x7E00 },
+    { "In 12", BlockRole::kInput, 31, 0, 2, 0x7C00 },
+    { "In 13", BlockRole::kInput, 32, 0, 2, 0x7800 },
+    { "In 14", BlockRole::kInput, 33, 0, 2, 0x7000 },
+    { "In 15", BlockRole::kInput, 34, 0, 2, 0x6000 },
+    { "In 16", BlockRole::kInput, 35, 0, 2, 0x4000 },
     { "Select", BlockRole::kParameter, 1, 101 },
     { "Out", BlockRole::kOutput, 20 } };
-constexpr PortDescriptor kOutSwPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut }, { 21, kOut }, { 22, kOut },
-                                           { 23, kOut }, { 24, kOut }, { 25, kOut }, { 26, kOut }, { 27, kOut } };
+constexpr PortDescriptor kOutSwPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut }, { 24, kOut }, { 25, kOut }, { 26, kOut }, { 27, kOut }, { 28, kOut }, { 29, kOut }, { 30, kOut }, { 31, kOut }, { 32, kOut }, { 33, kOut }, { 34, kOut }, { 35, kOut } };
 constexpr BlockDescriptor kOutSwBlocks[] = {
     { "In", BlockRole::kInput, 10 },
     { "Select", BlockRole::kParameter, 1, 101 },
     { "Out 1", BlockRole::kOutput, 20 },
     { "Out 2", BlockRole::kOutput, 21 },
-    { "Out 3", BlockRole::kOutput, 22, 0, 2, 0x7E },
-    { "Out 4", BlockRole::kOutput, 23, 0, 2, 0x7C },
-    { "Out 5", BlockRole::kOutput, 24, 0, 2, 0x78 },
-    { "Out 6", BlockRole::kOutput, 25, 0, 2, 0x70 },
-    { "Out 7", BlockRole::kOutput, 26, 0, 2, 0x60 },
-    { "Out 8", BlockRole::kOutput, 27, 0, 2, 0x40 } };
+    { "Out 3", BlockRole::kOutput, 22, 0, 2, 0x7FFE },
+    { "Out 4", BlockRole::kOutput, 23, 0, 2, 0x7FFC },
+    { "Out 5", BlockRole::kOutput, 24, 0, 2, 0x7FF8 },
+    { "Out 6", BlockRole::kOutput, 25, 0, 2, 0x7FF0 },
+    { "Out 7", BlockRole::kOutput, 26, 0, 2, 0x7FE0 },
+    { "Out 8", BlockRole::kOutput, 27, 0, 2, 0x7FC0 },
+    { "Out 9", BlockRole::kOutput, 28, 0, 2, 0x7F80 },
+    { "Out 10", BlockRole::kOutput, 29, 0, 2, 0x7F00 },
+    { "Out 11", BlockRole::kOutput, 30, 0, 2, 0x7E00 },
+    { "Out 12", BlockRole::kOutput, 31, 0, 2, 0x7C00 },
+    { "Out 13", BlockRole::kOutput, 32, 0, 2, 0x7800 },
+    { "Out 14", BlockRole::kOutput, 33, 0, 2, 0x7000 },
+    { "Out 15", BlockRole::kOutput, 34, 0, 2, 0x6000 },
+    { "Out 16", BlockRole::kOutput, 35, 0, 2, 0x4000 } };
 
 // MIDI CC In: a controller's value as a CV (0..1 or -1..1), on the Tracker's MIDI input. Jack and USB
 // follow the Tracker's own CC-in mode setting; the channel and controller are chosen here.
@@ -929,7 +967,7 @@ constexpr PortDescriptor kMFiltPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn
 constexpr ValueDescriptor kMFiltValues[] = {
     { 1, kPar, 0.0f, -24.0f, 24.0f, 0.1f, nullptr, 0, "dB", kLin },
     { 2, kPar, 1000.0f, 20.0f, 20000.0f, 1.0f, nullptr, 0, "Hz", kExp, nullptr, 10.0f },
-    { 3, kPar, 1.0f, 0.1f, 20.0f, 0.01f, nullptr, 0, "", kExp },
+    { 3, kPar, 1.0f, 0.1f, 100.0f, 0.01f, nullptr, 0, "", kExp },
     { 10, kOpt, 1.0f, 0.0f, 5.0f, 1.0f, kFilterShapes, 6, "", kLin, "Shape" },
 };
 constexpr BlockDescriptor kMFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
@@ -1166,9 +1204,9 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeVca, 1, "VCA", 5, 5, kVcaPorts, 2, kVcaValues, kVcaBlocks },
     { kTypeAdsr, 1, "ADSR", 8, 8, kAdsrPorts, 7, kAdsrValues, kAdsrBlocks },
     { kTypeNoise, 1, "Noise", 1, 1, kNoisePorts, 0, nullptr, kNoiseBlocks },
-    { kTypeEnv, 1, "Env Fol", 4, 4, kEnvPorts, 3, kEnvValues, kEnvBlocks },
+    { kTypeEnv, 1, "Env Fol", 4, 4, kEnvPorts, 4, kEnvValues, kEnvBlocks },
     { kTypeValue, 1, "Value", 2, 2, kValuePorts, 2, kValueValues, kValueBlocks },
-    { kTypeInvert, 1, "Inverter", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
+    { kTypeInvert, 1, "Inverter", 3, 3, kInvBiasPorts, 1, kBiasValues, kInvBiasBlocks },
     { kTypeClock, 1, "Clk Div", 7, 7, kClockPorts, 5, kClockValues, kClockBlocks },
     { kTypeSeq, 1, "Seq", 12, 4, kSeqPorts, 12, kSeqValues, kSeqBlocks },
     { kTypeTrigger, 1, "Trigger", 2, 2, kTrigPorts, 0, nullptr, kTrigBlocks },
@@ -1185,15 +1223,15 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeQuant, 1, "Quantize", 4, 4, kQuantPorts, 2, kQuantValues, kQuantBlocks },
     { kTypeCmp, 1, "Compare", 3, 3, kCmpPorts, 1, kCmpValues, kCmpBlocks },
     { kTypeFlip, 1, "Flip Flop", 2, 2, kFlipPorts, 0, nullptr, kFlipBlocks },
-    { kTypeRect, 1, "Rectify", 2, 2, kFlipPorts, 0, nullptr, kRectBlocks },
-    { kTypeMidiNote, 1, "Midi Note", 10, 10, kMidiNotePorts, 7, kMidiNoteValues, kMidiNoteBlocks },
+    { kTypeRect, 1, "Rectify", 3, 3, kInvBiasPorts, 1, kBiasValues, kInvBiasBlocks },
+    { kTypeMidiNote, 1, "Midi Note", 18, 18, kMidiNotePorts, 7, kMidiNoteValues, kMidiNoteBlocks },
     { kTypeSteps, 1, "Steps", 3, 3, kStepsPorts, 2, kStepsValues, kStepsBlocks },
-    { kTypeCvMix, 1, "CV Mixer", 11, 11, kCvMixPorts, 7, kCvMixValues, kCvMixBlocks },
+    { kTypeCvMix, 1, "CV Mixer", 17, 17, kCvMixPorts, 10, kCvMixValues, kCvMixBlocks },
     { kTypeTapCv, 1, "Tap CV", 4, 4, kTapCvPorts, 4, kTapCvValues, kTapCvBlocks },
     { kTypeCrush, 1, "Bit Crush", 3, 3, kCrushPorts, 2, kCrushValues, kCrushBlocks },
     { kTypeBalance, 1, "Balance", 7, 7, kBalPorts, 2, kBalValues, kBalBlocks },
-    { kTypeInSw, 1, "In Sw", 10, 10, kInSwPorts, 2, kSwValues, kInSwBlocks },
-    { kTypeOutSw, 1, "Out Sw", 10, 10, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
+    { kTypeInSw, 1, "In Sw", 18, 18, kInSwPorts, 2, kSwValues, kInSwBlocks },
+    { kTypeOutSw, 1, "Out Sw", 18, 18, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
     { kTypeMidiCc, 1, "Midi CC", 1, 1, kMidiCcPorts, 3, kMidiCcValues, kMidiCcBlocks },
     { kTypeRingMod, 1, "Ring Mod", 6, 6, kRingPorts, 6, kRingValues, kRingBlocks },
     { kTypeTremolo, 1, "Tremolo", 7, 7, kTremPorts, 5, kTremValues, kTremBlocks },
@@ -1239,8 +1277,8 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     // Aud Inv, Aud InSw and Aud OutSw are the same as Inverter, In Sw and Out Sw.
     { kTypeCvFilt, 1, "CV Filter", 5, 5, kCvFiltPorts, 4, kCvFiltValues, kCvFiltBlocks },
     { kTypeAudInv, 1, "Aud Inv", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
-    { kTypeAudInSw, 1, "Aud InSw", 10, 10, kInSwPorts, 2, kSwValues, kInSwBlocks },
-    { kTypeAudOutSw, 1, "Aud OutSw", 10, 10, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
+    { kTypeAudInSw, 1, "Aud InSw", 18, 18, kInSwPorts, 2, kSwValues, kInSwBlocks },
+    { kTypeAudOutSw, 1, "Aud OutSw", 18, 18, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
 };
 
 } // namespace

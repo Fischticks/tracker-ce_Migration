@@ -110,8 +110,10 @@ enum class NodeKind : uint8_t
     kAliaser = 74
 };
 
-inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
-inline constexpr uint8_t kMaxOutputs = 10; // signal outputs per module (registry output ports, in order)
+inline constexpr uint8_t kMaxInputs = 18;  // signal inputs per module (registry input ports, in order)
+inline constexpr uint8_t kMaxOutputs = 18; // signal outputs per module (registry output ports, in order)
+// Output buffers come from one pool: a module takes as many as its type has output ports.
+inline constexpr uint16_t kOutBuffers = 256;
 inline constexpr uint8_t kMaxParams = 8;  // parameter blocks per module, in descriptor order (hidden
                                           // blocks keep their slot so indices do not depend on options)
 inline constexpr uint8_t kMaxOptions = 8; // option values per module, in registry value order
@@ -149,7 +151,7 @@ struct Node
     uint8_t kind;         // NodeKind
     uint8_t stateIndex;   // index into Work::state and Work::out
     uint8_t options[kMaxOptions]; // option values in registry order
-    uint16_t outMask;             // bit n set: output n has at least one connection
+    uint32_t outMask;             // bit n set: output n has at least one connection
     uint8_t slot;                 // first pool unit of this module's memory, or 0xFF
     uint8_t constant;             // output is constant for this compile: rendered once, then skipped
     Param p[kMaxParams];  // parameter blocks in block order
@@ -197,15 +199,15 @@ struct State
     uint32_t pos;    // delay write position
     uint32_t filled; // delay samples written so far (reads beyond it are silence)
     // MIDI Notes In voices
-    uint8_t vnote[4];
-    uint32_t vage[4];
+    uint8_t vnote[8];
+    uint32_t vage[8];
     uint8_t vgate;   // bit k: voice k is held
     uint8_t vretrig; // bit k: drop voice k's gate at the start of the next block
     uint8_t vrr;     // round-robin pointer
     uint32_t vseq;
     float vvel;
     float vtrig;     // samples left of the trigger pulse
-    float sw[8];     // switch gains / MIDI CC value
+    float sw[16];    // switch gains / MIDI CC value
     float fx[48];    // effect filter memories
     uint16_t fxi[32]; // effect buffer positions
     uint32_t ev[32];  // recorded trigger times (Rhythm)
@@ -242,7 +244,11 @@ struct Work
 {
     Compiled config[3];
     State state[model::kMaxModules];
-    float out[model::kMaxModules][kMaxOutputs][kBlockSamples];
+    float outPool[kOutBuffers][kBlockSamples];
+    float outScratch[kBlockSamples]; // target of outputs a module does not have
+    uint16_t outBase[model::kMaxModules];  // first pool buffer of each state slot
+    uint8_t outCount[model::kMaxModules];  // buffers held by each state slot (0 = none)
+    uint8_t outUsed[kOutBuffers];          // 1 = taken
     float in[kMaxInputs][kBlockSamples];
     // mailbox (see class comment)
     volatile uint8_t published;

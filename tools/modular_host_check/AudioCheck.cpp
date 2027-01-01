@@ -31,8 +31,22 @@ static bool conn(PatchModel& m, ModuleId s, int sp, ModuleId d, int dp, float st
     e.connection.dstPort = dp; e.connection.strength = strength;
     return m.apply(e) == EditResult::kOk;
 }
+static void setRaw(PatchModel& m, ModuleId id, int key, float v)
+{
+    Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;
+    CHECK(m.apply(e) == EditResult::kOk);
+}
 static void set(PatchModel& m, ModuleId id, int key, float v)
 {
+    // Earlier tests express Value, ADSR sustain, VCA level and Switch select as percentages. Those
+    // parameters are now in volts (10 V = 1.0) or dB, so the percentage is converted here.
+    if (const ModuleRecord* rec = m.findModule(id))
+    {
+        const int t = rec->type.typeId;
+        if (key == 1 && (t == 0x18 || t == 0x33 || t == 0x34 || t == 0x35 || t == 0x36)) v *= 0.1f;          // Value, In/Out Sw select
+        else if (key == 3 && t == 0x15) v *= 0.1f;                                                     // ADSR sustain
+        else if (key == 1 && t == 0x14) v = v <= 0.0f ? -100.0f : 20.0f * std::log10(v * 0.01f);       // VCA level: percent to dB
+    }
     Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;
     CHECK(m.apply(e) == EditResult::kOk);
 }
@@ -95,16 +109,16 @@ int main()
             { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 3, 1 },
             { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 7, 1 },
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
-            { kInv, "Inverter", 1, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
+            { kInv, "Inverter", 2, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
             { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 },
             { 0x1F, "Trk Clk", 0, 4 }, { 0x20, "Audio In", 0, 2 }, { 0x21, "Delay", 5, 1 },
             { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
             { 0x25, "Multiply", 8, 1 }, { 0x26, "Compress", 7, 2 },
             { 0x27, "Quantize", 3, 1 }, { 0x28, "Compare", 2, 1 }, { 0x29, "Flip Flop", 1, 1 },
-            { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 }, { 0x2C, "Midi Note", 0, 10 },
-            { 0x2D, "Steps", 2, 1 }, { 0x2E, "CV Mixer", 10, 1 }, { 0x2F, "Tap CV", 3, 1 }, { 0x30, "Bit Crush", 2, 1 },
-            { 0x31, "Aud Inv", 1, 1 }, { 0x32, "Balance", 5, 2 }, { 0x33, "In Sw", 9, 1 }, { 0x34, "Out Sw", 2, 8 },
-            { 0x35, "Aud InSw", 9, 1 }, { 0x36, "Aud OutSw", 2, 8 }, { 0x37, "Midi CC", 0, 1 },
+            { 0x2A, "Rectify", 2, 1 }, { 0x2B, "CV Filter", 4, 1 }, { 0x2C, "Midi Note", 0, 18 },
+            { 0x2D, "Steps", 2, 1 }, { 0x2E, "CV Mixer", 16, 1 }, { 0x2F, "Tap CV", 3, 1 }, { 0x30, "Bit Crush", 2, 1 },
+            { 0x31, "Aud Inv", 1, 1 }, { 0x32, "Balance", 5, 2 }, { 0x33, "In Sw", 17, 1 }, { 0x34, "Out Sw", 2, 16 },
+            { 0x35, "Aud InSw", 17, 1 }, { 0x36, "Aud OutSw", 2, 16 }, { 0x37, "Midi CC", 0, 1 },
             { 0x38, "Ring Mod", 5, 1 }, { 0x39, "Tremolo", 5, 2 }, { 0x3A, "Phaser", 7, 2 }, { 0x3B, "Chorus", 7, 2 },
             { 0x3C, "Flanger", 8, 2 }, { 0x3D, "Reverb", 6, 2 },
             { 0x3E, "Vibrato", 5, 2 }, { 0x3F, "Gate", 6, 2 }, { 0x40, "Env Filt", 6, 2 }, { 0x41, "Fuzz", 3, 1 },
@@ -239,7 +253,7 @@ int main()
         // Value bipolar + Invert: -1 -> +1 after inversion
         PatchModel m2; Rig r2; ModuleId v2 = add(m2, kValue, 0, 0), iv = add(m2, kInv, 3, 0), out2 = add(m2, kOut, 6, 1);
         conn(m2, v2, 20, iv, 10); conn(m2, iv, 20, out2, 10); conn(m2, iv, 20, out2, 11);
-        set(m2, v2, 2, 1.0f); set(m2, v2, 1, 0.0f); r2.eng.sync(m2); auto inv = r2.run(4);
+        set(m2, v2, 2, 1.0f); set(m2, v2, 1, -100.0f); r2.eng.sync(m2); auto inv = r2.run(4); // -10 V bipolar = -1.0
         CHECK(inv[200] > 0.08f && inv[200] < 0.1f);
     }
 
@@ -737,8 +751,8 @@ int main()
             set(m, a, 1, 20.0f); set(m, b, 1, 30.0f);
             conn(m, a, 20, x, 10); conn(m, b, 20, x, 11); conn(m, x, 20, out, 10); r.eng.sync(m);
             CHECK(std::fabs(settle(r).first - 0.5f) < 2e-3f);
-            set(m, x, 7, 1.0f); r.eng.sync(m); CHECK(std::fabs(settle(r).first - 0.25f) < 2e-3f);
-            set(m, x, 7, 0.0f); set(m, x, 2, -100.0f); r.eng.sync(m); CHECK(std::fabs(settle(r).first - (-0.1f)) < 2e-3f);
+            set(m, x, 11, 1.0f); r.eng.sync(m); CHECK(std::fabs(settle(r).first - 0.25f) < 2e-3f);
+            set(m, x, 11, 0.0f); set(m, x, 2, -100.0f); r.eng.sync(m); CHECK(std::fabs(settle(r).first - (-0.1f)) < 2e-3f);
         }
         // Tap to CV: a 120 BPM clock taps every 0.5 s: linear (0.5-0.05)/(2-0.05), exponential log(10)/log(40)
         for (int expo = 0; expo < 2; ++expo)
@@ -1450,6 +1464,53 @@ int main()
             }
             std::printf("aliaser: amount 1 peak %.3f, amount 22 peak %.3f\n", pk[0], pk[1]);
             CHECK(pk[1] > 8.0f * pk[0] && pk[0] > 0.01f);
+        }
+        // ---- Stage 16: parity fixes
+        auto settle = [](Rig& r) { std::vector<float> rr; auto y = r.run(6, &rr); return std::make_pair(y.back() * 10.0f, rr.back() * 10.0f); };
+        {
+            // Inverter bias: out = bias - in; Rectify: |in - bias|
+            PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 0), iv = add(m, kInv, 3, 0), out = add(m, kOut, 6, 3);
+            conn(m, v, 20, iv, 10); conn(m, iv, 20, out, 10); set(m, v, 1, 30.0f); set(m, iv, 1, 5.0f); r.eng.sync(m); // 0.3 in, 5 V bias
+            CHECK(std::fabs(settle(r).first - 0.2f) < 2e-3f);
+            PatchModel m2; Rig r2; ModuleId v2 = add(m2, kValue, 0, 0), rc = add(m2, 0x2A, 3, 0), out2 = add(m2, kOut, 6, 3);
+            conn(m2, v2, 20, rc, 10); conn(m2, rc, 20, out2, 10); set(m2, v2, 1, 30.0f); set(m2, rc, 1, 5.0f); r2.eng.sync(m2);
+            CHECK(std::fabs(settle(r2).first - 0.2f) < 2e-3f);
+        }
+        {
+            // VCA: the knob is a gain in dB; a connected control multiplies it
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), g = add(m, kValue, 8, 2), v = add(m, kVca, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, out, 1, 20.0f); conn(m, o, 20, v, 10); conn(m, v, 20, out, 10);
+            setRaw(m, v, 1, -20.0f); r.eng.sync(m); auto unity = r.run(40); const float pu = peak(unity, 2000); // -20 dB keeps the output stage linear
+            setRaw(m, v, 1, -26.0206f); r.eng.sync(m); auto half = r.run(40); const float ph = peak(half, 2000);
+            std::printf("vca: unity %.4f -6dB %.4f\n", pu, ph);
+            CHECK(pu > 0.02f && std::fabs(ph / pu - 0.5f) < 0.02f);
+            conn(m, g, 20, v, 101); set(m, g, 1, 50.0f); // Value 5 V = control 0.5
+             r.eng.sync(m); auto cvd = r.run(40); // control 0.5 on top of -26 dB
+            CHECK(std::fabs(peak(cvd, 2000) / pu - 0.25f) < 0.02f);
+        }
+        {
+            // 16-way switches and 8 MIDI note voices
+            PatchModel m; Rig r; ModuleId sw = add(m, 0x33, 0, 0), out = add(m, kOut, 8, 3); set(m, sw, 2, 14.0f); // 16 inputs, wraps to a second row
+            ModuleId v16 = add(m, kValue, 0, 2); CHECK(v16 != 0);
+            CHECK(m.moduleAtCell(0, 5, 1) == sw && m.moduleAtCell(0, 6, 1) == kInvalidModuleId); // 18 blocks wrap 12 + 6
+            CHECK(conn(m, v16, 20, sw, 35) && conn(m, sw, 20, out, 10)); // input 16
+            PatchModel m2; Rig r2; ModuleId n = add(m2, 0x2C, 0, 0), o2 = add(m2, kOut, 6, 3); set(m2, n, 2, 7.0f); // 8 voices
+            CHECK(conn(m2, n, 34, o2, 10) && conn(m2, n, 35, o2, 11)); r2.eng.sync(m2);
+            for (int k = 0; k < 8; ++k) r2.eng.midiNote(1, (uint8_t)(60 + k), 100, true);
+            std::vector<float> rr; auto y = r2.run(6, &rr);
+            std::printf("8 voices: voice 8 note %.4f gate %.4f\n", y.back() * 10.0f, rr.back() * 10.0f);
+            CHECK(std::fabs(y.back() * 10.0f - (67.0f - 21.0f) / 120.0f) < 0.002f && rr.back() * 10.0f > 0.99f);
+        }
+        {
+            // Env Follower log scale reads higher than linear for a quiet signal
+            float lvl[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), e = add(m, kEnv, 0, 1), out = add(m, kOut, 6, 3); conn(m, o, 20, e, 10); conn(m, e, 20, out, 10); set(m, e, 4, (float)k); r.eng.sync(m);
+                lvl[k] = peak(r.run(60), 2000) * 10.0f;
+            }
+            std::printf("env follower: linear %.3f log %.3f\n", lvl[0], lvl[1]);
+            CHECK(lvl[1] > lvl[0] && lvl[1] <= 1.0f);
         }
         {   // every new module survives a long random patch and pool resizing (looper length change)
             PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 6, 3);

@@ -25,6 +25,61 @@ inline constexpr uint16_t kMaxConnections = 128; // provisional
 inline constexpr uint8_t kMaxValueSlots = 16;    // provisional: options + parameters per module
 inline constexpr uint8_t kPageNameCapacity = 17; // 16 characters + terminator
 
+// ---------------------------------------------------------------------------------------------
+// Module wrapping. A module's blocks are consecutive cells in reading order starting at its origin
+// cell. When the blocks do not fit in the rest of the origin row, the module wraps: each further row
+// of blocks starts under the origin column, and the row holds (kGridColumns - origin column) blocks.
+// A module that fits in the remainder of its row is laid out exactly as before (one row).
+// ---------------------------------------------------------------------------------------------
+inline constexpr unsigned wrapRowWidth(uint8_t column, unsigned width)
+{
+    const unsigned room = column < kGridColumns ? kGridColumns - column : 0u;
+    return width < room ? width : room;
+}
+inline constexpr unsigned wrapRowCount(uint8_t column, unsigned width)
+{
+    const unsigned rw = wrapRowWidth(column, width);
+    return rw == 0 ? 0u : (width + rw - 1) / rw;
+}
+// Grid cell of block `ordinal`; false when the module does not fit the grid from this origin.
+inline bool wrapCellOf(uint8_t column, uint8_t row, unsigned width, unsigned ordinal, uint8_t* outColumn, uint8_t* outRow)
+{
+    const unsigned rw = wrapRowWidth(column, width);
+    if (rw == 0 || ordinal >= width || row + wrapRowCount(column, width) > kGridRows)
+    {
+        return false;
+    }
+    *outColumn = static_cast<uint8_t>(column + ordinal % rw);
+    *outRow = static_cast<uint8_t>(row + ordinal / rw);
+    return true;
+}
+// Ordinal of the block in cell (c, r) for a module at (column, row), or -1.
+inline int wrapOrdinalAt(uint8_t column, uint8_t row, unsigned width, uint8_t c, uint8_t r)
+{
+    const unsigned rw = wrapRowWidth(column, width);
+    if (rw == 0 || c < column || c >= column + rw || r < row)
+    {
+        return -1;
+    }
+    const unsigned k = (r - row) * rw + (c - column);
+    return k < width ? static_cast<int>(k) : -1;
+}
+// Bit mask of the grid cells used (bit = row * kGridColumns + column); 0 when it does not fit.
+inline uint64_t wrapCellMask(uint8_t column, uint8_t row, unsigned width)
+{
+    uint64_t mask = 0;
+    for (unsigned k = 0; k < width; ++k)
+    {
+        uint8_t c, r;
+        if (!wrapCellOf(column, row, width, k, &c, &r))
+        {
+            return 0;
+        }
+        mask |= uint64_t(1) << (r * kGridColumns + c);
+    }
+    return mask;
+}
+
 // Identifiers. Identity is never a position (D-013).
 using ModuleId = uint16_t; // 0 is invalid; allocated monotonically, never reused in a patch session
 using PortKey = uint16_t;  // semantic port identity, declared by the module type

@@ -127,7 +127,7 @@ struct Ctx
     float* out[kMaxOutputs];
     uint32_t frames;
     float sr;
-    uint16_t outMask = 0xFFFF;   // outputs that are connected
+    uint32_t outMask = 0xFFFFFFFFu; // outputs that are connected
     const MidiEvent* events = nullptr; // MIDI note events of this block
     uint8_t eventCount = 0;
     int16_t* delay = nullptr;    // this module's delay slot
@@ -284,9 +284,13 @@ void renderVca(Ctx& c)
     const float* in = c.in[0];
     const float* in2 = c.in[1]; // second channel (Channels option); unconnected when hidden
     const bool wantOut2 = (c.outMask & 2) != 0;
+    // The Level knob is a gain in dB; a connected control multiplies it (an envelope 0..1 sweeps silence
+    // to the knob's gain), as on a modular VCA.
+    const float db = clampf(paramValue(level, 0.0f), -100.0f, 20.0f);
+    const float knob = db <= -99.5f ? 0.0f : fastExp2(db * 0.16609640f);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float g = clampf(paramValueAt(level, cvLevel, i) * 0.01f, 0.0f, 1.0f);
+        const float g = knob * (cvLevel != nullptr ? clampf(cvLevel[i], -4.0f, 4.0f) : 1.0f);
         c.out[0][i] = (in != nullptr ? in[i] : 0.0f) * g;
         if (wantOut2) c.out[1][i] = (in2 != nullptr ? in2[i] : 0.0f) * g;
     }
@@ -310,7 +314,7 @@ void renderAdsr(Ctx& c)
     const float attack = std::fmax(1.0f, paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * msToSamples);
     const float decay = std::fmax(1.0f, paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * msToSamples);
     const float sustain =
-      clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * 0.01f, 0.0f, 1.0f);
+      clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * 0.1f, 0.0f, 1.0f); // Sustain is in volts (10 V = 1.0)
     const float release = std::fmax(1.0f, paramValueAt(c.n.p[4], c.cv(c.n.p[4]), 0) * msToSamples);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
@@ -393,6 +397,7 @@ void renderEnvFollower(Ctx& c)
 {
     const float* in = c.in[0];
     const bool times = c.n.options[0] != 0; // Rise/Fall blocks shown; otherwise fixed 10 ms / 100 ms
+    const bool logScale = c.n.options[1] != 0;
     const float rise = times ? clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0005f, 5.0f) : 0.01f;
     const float fall = times ? clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.0005f, 5.0f) : 0.1f;
     const float cr = 1.0f - std::exp(-1.0f / (rise * c.sr));
@@ -402,12 +407,14 @@ void renderEnvFollower(Ctx& c)
     {
         const float x = in != nullptr ? std::fabs(in[i]) : 0.0f;
         y += (x > y ? cr : cf) * (x - y);
-        c.out[0][i] = y;
+        // Log scale: the level in dB mapped from -60..0 dB to 0..1
+        c.out[0][i] = logScale ? clampf(1.0f + 0.016666667f * 6.0205999f * fastLog2(y + 1e-9f), 0.0f, 1.0f) : y;
     }
     c.st.z1 = (std::fabs(y) > 1e-15f) ? y : 0.0f;
 }
 
-// Value: the parameter is 0..100 % (plus CV); range option 0 gives 0..1, option 1 gives -1..1.
+// Value: the parameter is in volts, -10..10 V (10 V = CV 1.0, plus CV); range option 0 limits the output to
+// 0..1, option 1 allows -1..1.
 void renderValue(Ctx& c)
 {
     const Param& v = c.n.p[0];
@@ -415,17 +422,18 @@ void renderValue(Ctx& c)
     const bool bipolar = c.n.options[0] != 0;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float n = clampf(paramValueAt(v, cv, i) * 0.01f, 0.0f, 1.0f);
-        c.out[0][i] = bipolar ? 2.0f * n - 1.0f : n;
+        c.out[0][i] = clampf(paramValueAt(v, cv, i) * 0.1f, bipolar ? -1.0f : 0.0f, 1.0f);
     }
 }
 
+// Inverter: out = bias - in (Bias in volts, 10 V = 1.0).
 void renderInvert(Ctx& c)
 {
     const float* in = c.in[0];
+    const float* cv = c.cv(c.n.p[0]);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        c.out[0][i] = in != nullptr ? -in[i] : 0.0f;
+        c.out[0][i] = (in != nullptr ? -in[i] : 0.0f) + paramValueAt(c.n.p[0], cv, i) * 0.1f;
     }
 }
 
@@ -961,7 +969,8 @@ void renderFlipFlop(Ctx& c)
 void renderRectify(Ctx& c)
 {
     const float* in = c.in[0];
-    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = in != nullptr ? std::fabs(in[i]) : 0.0f;
+    const float* cv = c.cv(c.n.p[0]);
+    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = std::fabs((in != nullptr ? in[i] : 0.0f) - paramValueAt(c.n.p[0], cv, i) * 0.1f);
 }
 
 // CV Filter: one-pole low-pass, time constant in seconds (linked, or separate rise and fall).
@@ -985,7 +994,7 @@ void renderCvFilter(Ctx& c)
 
 // MIDI Notes In. Options (value order): 0 channel (0 = Omni), 1 voices - 1, 2 priority (newest, oldest,
 // highest, lowest, round robin), 3 velocity out, 4 low note, 5 high note, 6 trigger out. Outputs:
-// note k = 2k, gate k = 2k + 1 (k = 0..3), 8 velocity, 9 trigger. Note CV = (note - 21) / 120 (A0 = 0).
+// note k = 2k, gate k = 2k + 1 (k = 0..7), 16 velocity, 17 trigger. Note CV = (note - 21) / 120 (A0 = 0).
 // Events take effect at the start of the block. A voice that is taken over while held drops its gate
 // for 16 samples so that envelopes retrigger.
 void renderMidiNotes(Ctx& c)
@@ -1069,7 +1078,7 @@ void renderMidiNotes(Ctx& c)
         st.vrr = static_cast<uint8_t>((pick + 1) % voices);
     }
     const uint32_t retrigLen = c.frames < 16u ? c.frames : 16u;
-    for (uint8_t v = 0; v < 4; ++v)
+    for (uint8_t v = 0; v < 8; ++v)
     {
         if (v >= voices)
         {
@@ -1088,13 +1097,13 @@ void renderMidiNotes(Ctx& c)
         }
     }
     st.vretrig = 0;
-    if (c.outMask & (1u << 8))
+    if (c.outMask & (1u << 16))
     {
-        for (uint32_t i = 0; i < c.frames; ++i) c.out[8][i] = st.vvel;
+        for (uint32_t i = 0; i < c.frames; ++i) c.out[16][i] = st.vvel;
     }
-    if (c.outMask & (1u << 9))
+    if (c.outMask & (1u << 17))
     {
-        for (uint32_t i = 0; i < c.frames; ++i) c.out[9][i] = static_cast<float>(i) < st.vtrig ? 1.0f : 0.0f;
+        for (uint32_t i = 0; i < c.frames; ++i) c.out[17][i] = static_cast<float>(i) < st.vtrig ? 1.0f : 0.0f;
     }
     st.vtrig = st.vtrig > static_cast<float>(c.frames) ? st.vtrig - static_cast<float>(c.frames) : 0.0f;
 }
@@ -1226,9 +1235,9 @@ void renderBalance(Ctx& c)
 }
 
 // Selection of an In/Out Switch: the index from Select (0..100 %, split evenly), per sample.
-inline int switchIndex(float selectPercent, int n)
+inline int switchIndex(float selectVolts, int n)
 {
-    const int idx = static_cast<int>(clampf(selectPercent * 0.01f, 0.0f, 0.99999f) * static_cast<float>(n));
+    const int idx = static_cast<int>(clampf(selectVolts * 0.1f, 0.0f, 0.99999f) * static_cast<float>(n));
     return idx >= n ? n - 1 : idx;
 }
 
@@ -3280,6 +3289,49 @@ void renderGranular(Ctx& c)
     st.pos = wp;
 }
 
+
+// Output buffer pool: first-fit runs of contiguous buffers per state slot.
+void releaseOutBuffers(Work* w, uint8_t s)
+{
+    if (w->outCount[s] != 0)
+    {
+        for (uint8_t k = 0; k < w->outCount[s]; ++k) w->outUsed[w->outBase[s] + k] = 0;
+        w->outCount[s] = 0;
+    }
+}
+
+// Makes sure state slot `s` holds exactly `n` buffers (zeroed when newly taken). False when the pool is full.
+bool ensureOutBuffers(Work* w, uint8_t s, uint8_t n)
+{
+    if (w->outCount[s] == n)
+    {
+        return true;
+    }
+    releaseOutBuffers(w, s);
+    for (uint16_t b = 0; b + n <= kOutBuffers; ++b)
+    {
+        bool free = true;
+        for (uint8_t k = 0; k < n && free; ++k) free = w->outUsed[b + k] == 0;
+        if (free)
+        {
+            for (uint8_t k = 0; k < n; ++k)
+            {
+                w->outUsed[b + k] = 1;
+                std::memset(w->outPool[b + k], 0, sizeof(w->outPool[0]));
+            }
+            w->outBase[s] = b;
+            w->outCount[s] = n;
+            return true;
+        }
+    }
+    return false;
+}
+
+inline float* outBuffer(Work* w, uint8_t s, uint8_t k)
+{
+    return k < w->outCount[s] ? w->outPool[w->outBase[s] + k] : w->outScratch;
+}
+
 // Modules that act on the outside world are rendered even when nothing they feed reaches an Output.
 inline bool isEndpoint(uint8_t kind)
 {
@@ -3625,6 +3677,7 @@ void PatchEngine::sync(const PatchModel& patch)
         if (!stillPresent[s])
         {
             work_->stateOwner[s] = kInvalidModuleId;
+            releaseOutBuffers(work_, s);
         }
     }
 
@@ -3679,6 +3732,15 @@ void PatchEngine::sync(const PatchModel& patch)
         if (s < 0)
         {
             continue;
+        }
+        {
+            uint8_t outs = 0;
+            for (uint8_t pi2 = 0; pi2 < type->portCount; ++pi2) outs += type->ports[pi2].direction == PortDirection::kOutput;
+            if (!ensureOutBuffers(work_, static_cast<uint8_t>(s), outs))
+            {
+                work_->stateOwner[s] = kInvalidModuleId;
+                continue; // the output pool is full: this module is not rendered
+            }
         }
         Node& n = c.nodes[c.nodeCount];
         n.id = id;
@@ -3800,7 +3862,7 @@ void PatchEngine::sync(const PatchModel& patch)
         e.dst = static_cast<uint8_t>(d);
         e.dstInput = static_cast<uint8_t>(in);
         e.gain = cr.strength;
-        c.nodes[s].outMask = static_cast<uint16_t>(c.nodes[s].outMask | (1u << out));
+        c.nodes[s].outMask = c.nodes[s].outMask | (1u << out);
     }
 
     // ---- processing order: depth-first from every Output over reversed edges. An edge back to a
@@ -3943,7 +4005,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         if (st.serial != n.stateSerial || st.rng == 0)
         {
             resetState(st, n.id, n.stateSerial);
-            std::memset(work_->out[n.stateIndex], 0, sizeof(work_->out[0]));
+            for (uint8_t k = 0; k < work_->outCount[n.stateIndex]; ++k) std::memset(outBuffer(work_, n.stateIndex, k), 0, sizeof(work_->outScratch));
         }
 
         if (n.constant && st.cfg == c.generation)
@@ -3966,7 +4028,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         for (uint8_t k = 0; k < c.edgeCountOf[ni]; ++k)
         {
             const Edge& e = c.edges[c.edgeIndex[c.edgeFirst[ni] + k]];
-            const float* src = work_->out[c.nodes[e.src].stateIndex][e.srcOutput];
+            const float* src = outBuffer(work_, c.nodes[e.src].stateIndex, e.srcOutput);
             if (e.direct)
             {
                 inPtr[e.dstInput] = src; // read in place
@@ -3989,7 +4051,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         }
         for (uint8_t k = 0; k < kMaxOutputs; ++k)
         {
-            ctx.out[k] = work_->out[n.stateIndex][k];
+            ctx.out[k] = outBuffer(work_, n.stateIndex, k);
         }
 
         switch (static_cast<NodeKind>(n.kind))

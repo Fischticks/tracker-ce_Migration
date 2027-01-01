@@ -128,13 +128,20 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
         for (int col = 0; col < 12; ++col)
         {
             BlockInfo b = s.blockAt(static_cast<uint8_t>(col), static_cast<uint8_t>(row));
-            if (!b.occupied || b.ordinal != 0)
+            if (!b.occupied || b.rowWidth == 0 || b.ordinal % b.rowWidth != 0)
             {
                 continue;
             }
+            // One frame per row of the module; a wrapped module's later rows carry a small tab at the
+            // top-left corner marking them as a continuation.
+            const int seg = (b.width - b.ordinal) < b.rowWidth ? (b.width - b.ordinal) : b.rowWidth;
             const bool sel = b.module == s.selectedModule();
-            frame(c, cellX(col) + 1, cellY(row) + 1, cellX(col + b.width) - 1,
-                  cellY(row + 1) - 1, 1, sel ? k.moduleFrameSelected : k.moduleFrame);
+            const uint32_t fc = sel ? k.moduleFrameSelected : k.moduleFrame;
+            frame(c, cellX(col) + 1, cellY(row) + 1, cellX(col + seg) - 1, cellY(row + 1) - 1, 1, fc);
+            if (b.ordinal != 0)
+            {
+                c.fillRect(cellX(col) + 1, cellY(row) + 1, cellX(col) + 9, cellY(row) + 4, fc);
+            }
         }
     }
 

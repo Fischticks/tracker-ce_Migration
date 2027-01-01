@@ -47,6 +47,7 @@ struct BlockInfo
     uint8_t blockIndex = 0; // index in the type's descriptor (stable identity of the block)
     uint8_t ordinal = 0;    // position among the module's present blocks (grid column offset)
     uint8_t width = 0;      // number of blocks the module currently shows
+    uint8_t rowWidth = 0;   // blocks per grid row (less than width when the module wraps)
     const model::ModuleTypeDescriptor* type = nullptr;
     const model::BlockDescriptor* desc = nullptr;
 };
@@ -148,6 +149,8 @@ class PatcherSession
     bool confirmMove();
     uint8_t widthOf(model::ModuleId id) const;
     uint8_t rowOfBlock(model::ModuleId id, uint8_t block) const;
+    // Origin cell of the selected module if the focused block lands on (column, row).
+    bool moveOrigin(uint8_t column, uint8_t row, uint8_t* originColumn, uint8_t* originRow) const;
     void repairSelection();
     bool deleteSelected();
     bool setPage(uint8_t page);

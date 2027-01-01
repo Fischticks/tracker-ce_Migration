@@ -102,20 +102,21 @@ BlockInfo PatcherSession::blockAt(uint8_t column, uint8_t row) const
     }
     LayoutEntry le;
     const ModuleTypeDescriptor* t = typeOf(id);
-    if (t == nullptr || t->blocks == nullptr || !patch_.getLayout(id, &le) || column < le.column ||
-        column - le.column >= widthOf(id))
+    if (t == nullptr || t->blocks == nullptr || !patch_.getLayout(id, &le))
     {
         return info;
     }
-    const int bi = blockAtOrdinal(patch_.findModule(id), *t, static_cast<uint8_t>(column - le.column));
+    const int ord = wrapOrdinalAt(le.column, le.row, widthOf(id), column, row);
+    const int bi = ord < 0 ? -1 : blockAtOrdinal(patch_.findModule(id), *t, static_cast<uint8_t>(ord));
     if (bi < 0)
     {
         return info;
     }
     info.occupied = true;
     info.module = id;
-    info.ordinal = static_cast<uint8_t>(column - le.column);
+    info.ordinal = static_cast<uint8_t>(ord);
     info.width = widthOf(id);
+    info.rowWidth = static_cast<uint8_t>(wrapRowWidth(le.column, info.width));
     info.blockIndex = static_cast<uint8_t>(bi);
     info.type = t;
     info.desc = &t->blocks[info.blockIndex];
@@ -221,9 +222,7 @@ bool PatcherSession::endpointCell(ModuleId module, PortKey port, uint8_t* page, 
         return false;
     }
     *page = le.page;
-    *column = static_cast<uint8_t>(le.column + o);
-    *row = le.row;
-    return true;
+    return wrapCellOf(le.column, le.row, widthOf(module), static_cast<unsigned>(o), column, row);
 }
 
 bool PatcherSession::link(uint16_t index, Link* out) const
@@ -268,8 +267,8 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
                 return 3;
             }
             const ModuleTypeDescriptor* t = catalogAt(chooser_);
-            if (cursorValid_ && t != nullptr && row == cursorRow_ && column > cursorColumn_ &&
-                column < cursorColumn_ + presentBlockCount(nullptr, *t) && !b.occupied)
+            if (cursorValid_ && t != nullptr && !b.occupied &&
+                ((wrapCellMask(cursorColumn_, cursorRow_, presentBlockCount(nullptr, *t)) >> pad) & 1u) != 0)
             {
                 return 2;
             }
@@ -305,9 +304,9 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
                 {
                     return 3;
                 }
-                const int origin = static_cast<int>(moveColumn_) - rowOfBlock(selected_, focus_);
-                if (row == moveRow_ && static_cast<int>(column) >= origin &&
-                    static_cast<int>(column) < origin + widthOf(selected_) &&
+                uint8_t oc, orow;
+                if (moveOrigin(moveColumn_, moveRow_, &oc, &orow) &&
+                    ((wrapCellMask(oc, orow, widthOf(selected_)) >> pad) & 1u) != 0 &&
                     !(b.occupied && b.module != selected_))
                 {
                     return 2;
@@ -871,34 +870,59 @@ bool PatcherSession::placeChosenModule()
 // Move is a latch like Add: pads choose where the module goes (the chosen pad is where the focused
 // block lands, the rest of the module follows it), Place confirms, Cancel abandons. Nothing changes
 // in the patch until Place.
-bool PatcherSession::moveTarget(uint8_t column, uint8_t row)
+bool PatcherSession::moveOrigin(uint8_t column, uint8_t row, uint8_t* originColumn, uint8_t* originRow) const
 {
     const int ord = rowOfBlock(selected_, focus_);
-    if (column < ord)
+    const unsigned width = widthOf(selected_);
+    // Single row first (the common case): the block row starts `ord` cells left of the pad.
+    if (column >= ord && column - ord + width <= kGridColumns)
+    {
+        *originColumn = static_cast<uint8_t>(column - ord);
+        *originRow = row;
+        return true;
+    }
+    // Wrapped: find the origin whose wrapped layout puts block `ord` on this cell.
+    for (int oc = column; oc >= 0; --oc)
+    {
+        const unsigned rw = wrapRowWidth(static_cast<uint8_t>(oc), width);
+        if (rw == 0 || static_cast<unsigned>(ord) % rw != column - oc)
+        {
+            continue;
+        }
+        const int orow = static_cast<int>(row) - static_cast<int>(ord / rw);
+        if (orow >= 0 && wrapCellMask(static_cast<uint8_t>(oc), static_cast<uint8_t>(orow), width) != 0)
+        {
+            *originColumn = static_cast<uint8_t>(oc);
+            *originRow = static_cast<uint8_t>(orow);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PatcherSession::moveTarget(uint8_t column, uint8_t row)
+{
+    uint8_t oc, orow;
+    if (!moveOrigin(column, row, &oc, &orow))
     {
         moveValid_ = false;
-        setMessage("Does not fit: past the start of the row");
+        setMessage("Does not fit there (off the page)");
         return true;
     }
     moveValid_ = true;
     moveColumn_ = column;
     moveRow_ = row;
-    const int origin = column - ord;
-    const int width = widthOf(selected_);
-    bool fits = origin + width <= kGridColumns;
-    for (int c = origin; fits && c < origin + width && c < kGridColumns; ++c)
+    const uint64_t mask = wrapCellMask(oc, orow, widthOf(selected_));
+    bool fits = mask != 0;
+    for (int pad = 0; fits && pad < kGridColumns * kGridRows; ++pad)
     {
-        const BlockInfo other = blockAt(static_cast<uint8_t>(c), row);
-        fits = !(other.occupied && other.module != selected_);
+        if (((mask >> pad) & 1u) != 0)
+        {
+            const BlockInfo other = blockAt(static_cast<uint8_t>(pad % kGridColumns), static_cast<uint8_t>(pad / kGridColumns));
+            fits = !(other.occupied && other.module != selected_);
+        }
     }
-    if (fits)
-    {
-        setMessage("Place confirms the move");
-    }
-    else
-    {
-        setMessage("Does not fit there (cells in use or off the page)");
-    }
+    setMessage(fits ? "Place confirms the move" : "Does not fit there (cells in use or off the page)");
     return true;
 }
 
@@ -909,13 +933,14 @@ bool PatcherSession::confirmMove()
         setMessage("Press a pad for the new place first");
         return true;
     }
-    const int origin = static_cast<int>(moveColumn_) - rowOfBlock(selected_, focus_);
+    uint8_t oc = 0, orow = 0;
+    moveOrigin(moveColumn_, moveRow_, &oc, &orow);
     Edit edit;
     edit.kind = EditKind::kMoveModule;
     edit.moduleId = selected_;
     edit.page = page_;
-    edit.column = static_cast<uint8_t>(origin < 0 ? 0 : origin);
-    edit.row = moveRow_;
+    edit.column = oc;
+    edit.row = orow;
     EditResult r = patch_.apply(edit);
     if (r == EditResult::kOk)
     {

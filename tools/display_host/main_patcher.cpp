@@ -287,6 +287,26 @@ int main(int argc, char** argv)
     }
     s.softKey(7); s.padPressed(0); s.softKeyReleased(7);
 
+    // Page 5: module wrapping. A 16-input switch (18 blocks) wraps onto a second row; an 8-voice
+    // MIDI Notes module (18 blocks) starts at column 6, so it wraps within 6 columns.
+    s.softKey(7); s.padPressed(4); s.softKeyReleased(7);
+    {
+        CHECK(place(s, 33, 0, 0));      // In Sw
+        {
+            model::Edit e; e.kind = model::EditKind::kSetValue; e.moduleId = s.selectedModule(); e.key = 2; e.value = 14.0f;
+            CHECK(patch.apply(e) == model::EditResult::kOk);
+        }
+        CHECK(place(s, 27, 6, 1));      // Midi Note
+        {
+            model::Edit e; e.kind = model::EditKind::kSetValue; e.moduleId = s.selectedModule(); e.key = 2; e.value = 7.0f;
+            CHECK(patch.apply(e) == model::EditResult::kOk);
+        }
+        tap(s, 0, 0);
+        render(dir, "19_wrapped_modules_page5");
+        CHECK(patch.checkInvariants());
+    }
+    s.softKey(7); s.padPressed(0); s.softKeyReleased(7);
+
     // Worst case: all 48 cells filled with SV Filters (6 blocks, 2 per row, 4 rows), 128 links.
     {
         static PatchModel stress;

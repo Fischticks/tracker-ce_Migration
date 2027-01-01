@@ -50,12 +50,12 @@ int main()
     struct Expect { int type; const char* name; int blocks; } ex[] = {
         { kOutput, "Output", 3 }, { kOsc, "Osc", 4 }, { kLfo, "LFO", 2 }, { kSvf, "SV Filter", 6 },
         { kVca, "VCA", 3 }, { kAdsr, "ADSR", 6 }, { kNoise, "Noise", 1 }, { kEnv, "Env Fol", 4 },
-        { kValue, "Value", 2 }, { kInvert, "Inverter", 2 }, { kClock, "Clk Div", 6 },
+        { kValue, "Value", 2 }, { kInvert, "Inverter", 3 }, { kClock, "Clk Div", 6 },
         { kSeq, "Seq", 6 }, { kTrigger, "Trigger", 2 }, { kSampleHold, "S and H", 3 },
         { kRandom, "Random", 2 }, { kTrkClk, "Trk Clk", 1 }, { kAudioIn, "Audio In", 2 },
         { kDelay, "Delay", 3 }, { kMixer, "Mixer", 5 }, { kPanner, "Panner", 4 }, { kSlew, "Slew", 3 },
         { kMult, "Multiply", 3 }, { kComp, "Compress", 3 },
-        { kQuant, "Quantize", 4 }, { kCmp, "Compare", 3 }, { kFlip, "Flip Flop", 2 }, { kRect, "Rectify", 2 },
+        { kQuant, "Quantize", 4 }, { kCmp, "Compare", 3 }, { kFlip, "Flip Flop", 2 }, { kRect, "Rectify", 3 },
         { kMidiNote, "Midi Note", 3 },
         { kSteps, "Steps", 3 }, { kCvMix, "CV Mixer", 5 }, { kTapCv, "Tap CV", 2 }, { kCrush, "Bit Crush", 3 },
         { kBalance, "Balance", 4 }, { kInSw, "In Sw", 4 }, { kOutSw, "Out Sw", 4 },
@@ -104,7 +104,7 @@ int main()
     CHECK(s.padLevel(pad(1, 0)) == 3 && s.padLevel(pad(3, 0)) == 2 && s.padLevel(pad(0, 0)) == 0);
     CHECK(!place(s, kSvf, 3, 0));   // pressing a block selects it: no empty cell to add at
     CHECK(s.mode() == Mode::kBrowse);
-    CHECK(!place(s, kSvf, 9, 0));   // 6 blocks do not fit from column 9
+    CHECK(!place(s, kSvf, 9, 3));   // 6 blocks do not fit from column 9
     CHECK(s.mode() == Mode::kChoose);
     s.softKey(2);                   // cancel out of the chooser
     CHECK(m.moduleCount() == 1);
@@ -394,25 +394,25 @@ int main()
         CHECK(setOpt(q, 22, 1.0f) == EditResult::kOk);           // gate out
         CHECK(setOpt(q, 21, 1.0f) == EditResult::kOk);           // restart: 12 blocks, the whole row
         CHECK(std::strcmp(s3.blockAt(11, 3).desc->label, "Gate") == 0);
-        CHECK(place(s3, kVca, 9, 1));                            // 3 wide at the right edge
+        CHECK(place(s3, kVca, 9, 2));                            // 3 wide at the right edge
         const ModuleId v = s3.selectedModule();
-        CHECK(setOpt(v, 2, 1.0f) == EditResult::kPlacementOutOfGrid); // 2 channels: 5 blocks do not fit
+        CHECK(setOpt(v, 2, 1.0f) == EditResult::kPlacementOverlap); // 2 channels: 5 blocks wrap onto the sequencer row
         CHECK(setOpt(q, 20, 0.0f) == EditResult::kOk);           // 1 step
         CHECK(s3.blockAt(0, 3).desc && std::strcmp(s3.blockAt(1, 3).desc->label, "Gate In") == 0);
         CHECK(m3.checkInvariants());
     }
 
-    // ---- fine key on a large linear range (Value: 0..100 %, step 1) ----
+    // ---- fine key (Value: -10..10 V, step 0.01 V; fine is a tenth of that) ----
     {
         PatchModel m2; PatcherSession s2(m2);
         CHECK(place(s2, kValue, 0, 0));
         ModuleId v = s2.selectedModule();
         tap(s2, 0, 0);
         s2.setFine(true); CHECK(s2.encoder(3)); s2.setFine(false);
-        float x = 0; m2.getValue(v, 1, &x); CHECK(std::fabs(x - 0.3f) < 1e-4f);
+        float x = 0; m2.getValue(v, 1, &x); CHECK(std::fabs(x - 0.003f) < 1e-5f);
         char n2[24], v2[24]; s2.paneRow(static_cast<uint8_t>(s2.paneCursor()), n2, 24, v2, 24);
-        CHECK(std::strstr(v2, "0.3") != nullptr);
-        CHECK(s2.encoder(2)); m2.getValue(v, 1, &x); CHECK(std::fabs(x - 2.0f) < 1e-3f || std::fabs(x - 2.3f) < 1e-3f);
+        CHECK(std::strstr(v2, "0.00") != nullptr && std::strstr(v2, "V") != nullptr);
+        CHECK(s2.encoder(2)); m2.getValue(v, 1, &x); CHECK(std::fabs(x - 0.02f) < 1e-4f); // the coarse step snaps to the 0.01 V grid
     }
 
     // ---- chooser lists the catalog ----
