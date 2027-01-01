@@ -58,7 +58,9 @@ int main()
         { 0x1D, "Sample and Hold", 20, 0, 0.1 }, { 0x1E, "Random", 20, 0, 0.1 },
         { 0x1F, "Tracker Clock", 20, 0, 0.1 }, { 0x20, "Audio In", 20, 0, 0.4 }, { 0x21, "Delay", 20, 0, 3 },
         { 0x22, "Mixer (2ch)", 20, 0, 3 }, { 0x23, "Panner", 20, 0, 1 }, { 0x24, "Slew", 20, 0, 0.2 },
-        { 0x25, "Multiplier", 20, 11, 0.2 }, { 0x26, "Compressor", 20, 0, 3 } };
+        { 0x25, "Multiplier", 20, 11, 0.2 }, { 0x26, "Compressor", 20, 0, 3 },
+        { 0x38, "Ring Mod", 20, 0, 14 }, { 0x39, "Tremolo", 20, 0, 2 }, { 0x3A, "Phaser", 20, 0, 15 },
+        { 0x3B, "Chorus", 20, 0, 13 }, { 0x3C, "Flanger", 20, 0, 11 }, { 0x3D, "Reverb", 20, 0, 22 } };
     double base = timeIt(0x10, 20, false, 0);
     double oscCost = timeIt(0x11, 20, false, 0) - base;
     std::printf("output alone %.3f us/block; oscillator %.3f us/block (=100%% of the Osc reference)\n", base, oscCost);

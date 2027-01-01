@@ -782,11 +782,142 @@ constexpr BlockDescriptor kReverbBlocks[] = { { "In L", BlockRole::kInput, 10 },
                                               { "Out L", BlockRole::kOutput, 20 },
                                               { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
 
+
+// ---------------------------------------------------------------------------------------------
+// Effects, second batch: Vibrato, Gate, Env Filter, Fuzz, OD & Distortion, Cabinet Sim and Mod Delay
+// (the ZOIA's Delay w/Mod and Ping Pong Delay in one module).
+// ---------------------------------------------------------------------------------------------
+constexpr const char* kVibWave[] = { "Sine", "Tri", "Swg Sin", "Swg Tri" };
+constexpr const char* kEnvFiltType[] = { "High", "Low", "Band" };
+constexpr const char* kUpDown[] = { "Up", "Down" };
+constexpr const char* kOdModels[] = { "Plexi", "Germ", "Classic", "Pushed" };
+constexpr const char* kFuzzModels[] = { "Efuzzy", "Burly", "Scoopy", "Ugly" };
+constexpr const char* kCabTypes[] = { "4x12 Full", "2x12 Dark", "2x12 Mod", "1x12", "1x8 Lofi", "1x12 Vint", "4x12 HiFi" };
+constexpr const char* kDelayTypes[] = { "Clean", "Tape", "Old Tape", "BBD" };
+constexpr const char* kNormalPing[] = { "Normal", "PingPong" };
+constexpr const char* kTimeTap[] = { "Time", "Tap" };
+constexpr const char* kTapRatioChoices[] = { "1:1", "2:3", "1:2", "1:3", "3:8", "1:4", "3:16", "1:8", "1:16", "1:32" };
+
+// Vibrato: in L, in R*, control in | rate, width, out L, out R*.
+constexpr PortDescriptor kVibPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kVibValues[] = {
+    { 1, kPar, 5.0f, 0.05f, 15.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxControl, 3, "", kLin, "Control" },
+    { 12, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kVibWave, 4, "", kLin, "Waveform" },
+};
+constexpr BlockDescriptor kVibBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                           { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                           { "Rate", BlockRole::kParameter, 1, 101, 11, kRateMode },
+                                           { "Ctl", BlockRole::kInput, 12, 0, 11, kCtlMode },
+                                           { "Width", BlockRole::kParameter, 2, 102 },
+                                           { "Out L", BlockRole::kOutput, 20 },
+                                           { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// Gate: in L, in R*, threshold, attack*, release*, sidechain in*, out L, out R*.
+constexpr PortDescriptor kGatePorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn },
+                                          { 12, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kGateValues[] = {
+    { 1, kPar, -40.0f, -80.0f, 0.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 2, kPar, 50.5f, 0.1f, 500.0f, 0.1f, nullptr, 0, "ms", kExp },
+    { 3, kPar, 1.03f, 0.01f, 4.0f, 0.01f, nullptr, 0, "s", kExp },
+    { 10, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Attack Ctl" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Rel Ctl" },
+    { 12, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 13, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Sidechain" },
+};
+constexpr BlockDescriptor kGateBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                            { "In R", BlockRole::kInput, 11, 0, 12, kStereoIn },
+                                            { "Thresh", BlockRole::kParameter, 1, 101 },
+                                            { "Attack", BlockRole::kParameter, 2, 102, 10, 0x2 },
+                                            { "Release", BlockRole::kParameter, 3, 103, 11, 0x2 },
+                                            { "SChain", BlockRole::kInput, 12, 0, 13, 0x2 },
+                                            { "Out L", BlockRole::kOutput, 20 },
+                                            { "Out R", BlockRole::kOutput, 21, 0, 12, kTwoOut } };
+
+// Env Filter: in L, in R*, sensitivity, min freq, max freq, filter Q, out L, out R*.
+constexpr PortDescriptor kEnvFiltPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn },
+                                             { 104, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kEnvFiltValues[] = {
+    { 1, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 2, kPar, 100.0f, 20.0f, 2000.0f, 1.0f, nullptr, 0, "Hz", kExp },
+    { 3, kPar, 2000.0f, 200.0f, 8000.0f, 1.0f, nullptr, 0, "Hz", kExp },
+    { 4, kPar, 3.0f, 0.5f, 20.0f, 0.1f, nullptr, 0, "", kExp },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 1.0f, 0.0f, 2.0f, 1.0f, kEnvFiltType, 3, "", kLin, "Type" },
+    { 12, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kUpDown, 2, "", kLin, "Direction" },
+};
+constexpr BlockDescriptor kEnvFiltBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                               { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                               { "Sens", BlockRole::kParameter, 1, 101 },
+                                               { "Min", BlockRole::kParameter, 2, 102 },
+                                               { "Max", BlockRole::kParameter, 3, 103 },
+                                               { "Q", BlockRole::kParameter, 4, 104 },
+                                               { "Out L", BlockRole::kOutput, 20 },
+                                               { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// OD & Distortion and Fuzz: audio in, input gain, output gain, audio out. Option: model.
+constexpr PortDescriptor kDistPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kOdValues[] = {
+    { 1, kPar, 10.0f, -20.0f, 50.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 2, kPar, -12.0f, -40.0f, 12.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kOdModels, 4, "", kLin, "Model" },
+};
+constexpr ValueDescriptor kFuzzValues[] = {
+    { 1, kPar, 20.0f, -20.0f, 50.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 2, kPar, -12.0f, -40.0f, 12.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kFuzzModels, 4, "", kLin, "Model" },
+};
+constexpr BlockDescriptor kDistBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                            { "In Gn", BlockRole::kParameter, 1, 101 },
+                                            { "Out Gn", BlockRole::kParameter, 2, 102 },
+                                            { "Out", BlockRole::kOutput, 20 } };
+
+// Cabinet Sim: in 1, in 2*, out 1, out 2*. Options: channels, type.
+constexpr PortDescriptor kCabPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kCabValues[] = {
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 6.0f, 1.0f, kCabTypes, 7, "", kLin, "Type" },
+};
+constexpr BlockDescriptor kCabBlocks[] = { { "In 1", BlockRole::kInput, 10 },
+                                           { "In 2", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                           { "Out 1", BlockRole::kOutput, 20 },
+                                           { "Out 2", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
+// Mod Delay: in L, in R*, time | tap in, feedback, mod rate, mod depth, mix, out L, out R*.
+constexpr PortDescriptor kModDelPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 101, kIn }, { 102, kIn },
+                                            { 103, kIn }, { 104, kIn }, { 105, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kModDelValues[] = {
+    { 1, kPar, 300.0f, 10.0f, 1400.0f, 1.0f, nullptr, 0, "ms", kExp },
+    { 2, kPar, 40.0f, 0.0f, 95.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 3, kPar, 0.5f, 0.05f, 10.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 4, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 5, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 1.0f, 0.0f, 2.0f, 1.0f, kFxChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kNormalPing, 2, "", kLin, "Mode" },
+    { 12, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kDelayTypes, 4, "", kLin, "Type" },
+    { 13, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kTimeTap, 2, "", kLin, "Control" },
+    { 14, kOpt, 0.0f, 0.0f, 9.0f, 1.0f, kTapRatioChoices, 10, "", kLin, "Ratio" },
+};
+constexpr BlockDescriptor kModDelBlocks[] = { { "In L", BlockRole::kInput, 10 },
+                                              { "In R", BlockRole::kInput, 11, 0, 10, kStereoIn },
+                                              { "Time", BlockRole::kParameter, 1, 101, 13, kWhenOff },
+                                              { "Tap", BlockRole::kInput, 12, 0, 13, kWhenOn },
+                                              { "Fdbk", BlockRole::kParameter, 2, 102 },
+                                              { "Mod Rt", BlockRole::kParameter, 3, 103 },
+                                              { "Mod Dp", BlockRole::kParameter, 4, 104 },
+                                              { "Mix", BlockRole::kParameter, 5, 105 },
+                                              { "Out L", BlockRole::kOutput, 20 },
+                                              { "Out R", BlockRole::kOutput, 21, 0, 10, kTwoOut } };
+
 constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C,
                    kTypeSteps = 0x2D, kTypeCvMix = 0x2E, kTypeTapCv = 0x2F, kTypeCrush = 0x30, kTypeAudInv = 0x31,
                    kTypeBalance = 0x32, kTypeInSw = 0x33, kTypeOutSw = 0x34, kTypeAudInSw = 0x35,
                    kTypeAudOutSw = 0x36, kTypeMidiCc = 0x37, kTypeRingMod = 0x38, kTypeTremolo = 0x39,
-                   kTypePhaser = 0x3A, kTypeChorus = 0x3B, kTypeFlanger = 0x3C, kTypeReverb = 0x3D;
+                   kTypePhaser = 0x3A, kTypeChorus = 0x3B, kTypeFlanger = 0x3C, kTypeReverb = 0x3D,
+                   kTypeVibrato = 0x3E, kTypeGate = 0x3F, kTypeEnvFilter = 0x40, kTypeFuzz = 0x41, kTypeOverdrive = 0x42,
+                   kTypeCabinet = 0x43, kTypeModDelay = 0x44;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -842,6 +973,13 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeChorus, 1, "Chorus", 9, 9, kChorusPorts, 7, kChorusValues, kChorusBlocks },
     { kTypeFlanger, 1, "Flanger", 10, 10, kFlangerPorts, 8, kFlangerValues, kFlangerBlocks },
     { kTypeReverb, 1, "Reverb", 8, 8, kReverbPorts, 6, kReverbValues, kReverbBlocks },
+    { kTypeVibrato, 1, "Vibrato", 7, 7, kVibPorts, 5, kVibValues, kVibBlocks },
+    { kTypeGate, 1, "Gate", 8, 8, kGatePorts, 7, kGateValues, kGateBlocks },
+    { kTypeEnvFilter, 1, "Env Filt", 8, 8, kEnvFiltPorts, 7, kEnvFiltValues, kEnvFiltBlocks },
+    { kTypeFuzz, 1, "Fuzz", 4, 4, kDistPorts, 3, kFuzzValues, kDistBlocks },
+    { kTypeOverdrive, 1, "OD Dist", 4, 4, kDistPorts, 3, kOdValues, kDistBlocks },
+    { kTypeCabinet, 1, "Cabinet", 4, 4, kCabPorts, 2, kCabValues, kCabBlocks },
+    { kTypeModDelay, 1, "Mod Delay", 10, 10, kModDelPorts, 10, kModDelValues, kModDelBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },

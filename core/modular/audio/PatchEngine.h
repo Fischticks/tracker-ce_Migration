@@ -78,7 +78,14 @@ enum class NodeKind : uint8_t
     kPhaser = 42,
     kChorus = 43,
     kFlanger = 44,
-    kReverb = 45
+    kReverb = 45,
+    kVibrato = 46,
+    kGate = 47,
+    kEnvFilter = 48,
+    kFuzz = 49,
+    kOverdrive = 50,
+    kCabinet = 51,
+    kModDelay = 52
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
