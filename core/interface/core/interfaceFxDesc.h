@@ -3,6 +3,10 @@
 
 // Section keys in /System/Text/fx_hints.txt (ordered to match InterfaceGlobals::fxIDs).
 // On FEATURE_SYNTH builds, "<KEY>.SYNTH" is checked first, falling back to "<KEY>".
+#ifdef MODULAR_INSTRUMENT
+// The modular FX list (InterfaceGlobals::fxIDs); "SPEED" has no text in fx_hints.txt yet.
+constexpr const char* const fxHintKeys[FX_COUNT] = { "NONE", "OFF", "SWING", "MICROMOVE", "GATE_LENGTH", "CHANCE", "SPEED" };
+#else
 constexpr const char* const fxHintKeys[FX_COUNT] = {
     "NONE",              // FX_TYPE_NONE
     "OFF",               // FX_TYPE_OFF
@@ -51,5 +55,6 @@ constexpr const char* const fxHintKeys[FX_COUNT] = {
     "MIDI_CHORD",        // FX_TYPE_MIDI_CHORD
     "BREAK_PATTERN",     // FX_TYPE_BREAK_PATTERN
 };
+#endif
 
 #endif /* INTERFACE_INTERFACEFXDESC_H_ */

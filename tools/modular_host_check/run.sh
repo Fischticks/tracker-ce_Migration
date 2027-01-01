@@ -39,7 +39,7 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
 SEQ="$HERE/../../core/modular/seq"
 SQOUT="${TMPDIR:-/tmp}/modular_seq_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$SEQ" "$HERE/SeqCheck.cpp" "$SEQ/PatternTiming.cpp" -o "$SQOUT"
+    -I"$SEQ" "$HERE/SeqCheck.cpp" "$SEQ/PatternTiming.cpp" "$SEQ/PatternSettings.cpp" -o "$SQOUT"
 "$SQOUT"
 
 PSOUT="${TMPDIR:-/tmp}/modular_patternseq_check"

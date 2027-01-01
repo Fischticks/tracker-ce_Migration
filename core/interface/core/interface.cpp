@@ -27,6 +27,9 @@
 #include "samplePlayback/samplePlayback.h"
 #include "sampleRecorder/sampleRecorder.h"
 #include "songEditor/songEditor.h"
+#ifdef MODULAR_INSTRUMENT
+#include "shiftPattern/shiftPattern.h"
+#endif
 
 #include "fileManager.h"
 #include "mtConfig.h"
@@ -737,6 +740,14 @@ void interfaceEnvents(uint8_t event, void* param1, void* param2, void* param3)
             mtInterface.activateModule(&infoViewer, param2 == nullptr ? 0 : *((uint8_t*)param2));
             break;
         }
+#ifdef MODULAR_INSTRUMENT
+        case eventActivateShiftPattern:
+        {
+            mtInterface.deactivateModule((hModule)param1);
+            mtInterface.activateModule(&shiftPattern, 0);
+            break;
+        }
+#endif
         case eventToggleActiveModule:
         {
             mtInterface.toggleActiveModule(*((uint8_t*)param3));

@@ -1411,6 +1411,9 @@ void Sequencer::clearPattern(strPattern* patt)
 {
 
     patt->swingRez = 0.0;
+#ifdef MODULAR_INSTRUMENT
+    patt->tempoRezerwa = 0.0; // with swingRez and rezerwa1..4: the modular pattern settings (core/modular/seq)
+#endif
     patt->rezerwa1 = 0;
     patt->rezerwa2 = 0;
     patt->rezerwa3 = 0;
@@ -1780,6 +1783,9 @@ AUDIO_CORE_RAM int16_t Sequencer::getFxMax(uint8_t fxID, bool forRandom)
         case fx.FX_TYPE_MICROMOVE: return 100;
         case fx.FX_TYPE_TEMPO: return MAX_TEMPO_FX;
         case fx.FX_TYPE_SWING: return 75;
+#ifdef MODULAR_INSTRUMENT
+        case fx.FX_TYPE_SPEED: return 255;
+#endif
         case fx.FX_TYPE_OFF: return 0;
         case fx.FX_TYPE_RANDOM_INSTRUMENT: return 47;
         case fx.FX_TYPE_RANDOM_VALUE: return 255;
@@ -1840,6 +1846,9 @@ int16_t Sequencer::getFxDefault(uint8_t fxID)
         case fx.FX_TYPE_OFF: return 0;
         case fx.FX_TYPE_TEMPO: return 60;
         case fx.FX_TYPE_SWING: return 50;
+#ifdef MODULAR_INSTRUMENT
+        case fx.FX_TYPE_SPEED: return 48;
+#endif
         case fx.FX_TYPE_ROLL: return 1;
         case fx.FX_TYPE_BREAK_PATTERN: return 1;
         case fx.FX_TYPE_PANNING: return 50;

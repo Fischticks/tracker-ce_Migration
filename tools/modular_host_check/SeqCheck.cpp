@@ -1,5 +1,6 @@
 // Host check of the pattern timing core (core/modular/seq/PatternTiming). Not hardware validation.
 #include "PatternTiming.h"
+#include "PatternSettings.h"
 
 #include <chrono>
 #include <cstdio>
@@ -331,6 +332,53 @@ int main()
         const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count() / n;
         std::printf("seq: %.1f ns per tick for 16 tracks on the host (unoptimised ASan build, indicative only)\n", ns);
         std::printf("seq: one Bank is %zu bytes (16 tracks), %zu for 8\n", sizeof(Bank), sizeof(PatternConfig) + 8 * sizeof(TrackTable));
+    }
+
+
+    {
+        // Pattern settings packed into the 12 unused pattern header bytes.
+        uint8_t zero[kSettingsBytes] = {};
+        PatternSettings d;
+        unpackSettings(zero, d);
+        CHECK(d.bpm == 0 && d.masterLength == 0 && d.masterScale == kScaleUnity);
+        CHECK(d.trackScale[0] == kScaleUnity && d.trackDirection[7] == Direction::kForward);
+        uint8_t garbage[kSettingsBytes] = { 0xFF, 0x12, 0x55, 0xAA, 0x03, 0xC0, 0x7F, 0x80, 1, 2, 3, 4 };
+        garbage[0] = 0xA0; // marker nibble is not 0xB
+        unpackSettings(garbage, d);
+        CHECK(d.bpm == 0 && d.masterLength == 0); // stale bytes read as defaults
+        PatternSettings s;
+        s.bpm = 173; s.masterLength = 1024; s.masterScale = 0;
+        for (int t = 0; t < kSettingsTracks; ++t)
+        {
+            s.trackScale[t] = static_cast<uint8_t>((t * 2 + 1) % kScaleCount);
+            s.trackDirection[t] = static_cast<Direction>(t % 3);
+        }
+        uint8_t packed[kSettingsBytes];
+        packSettings(s, packed);
+        PatternSettings r;
+        unpackSettings(packed, r);
+        bool same = r.bpm == 173 && r.masterLength == 1024 && r.masterScale == 0;
+        for (int t = 0; t < kSettingsTracks; ++t)
+            same = same && r.trackScale[t] == s.trackScale[t] && r.trackDirection[t] == s.trackDirection[t];
+        CHECK(same);
+        // every extreme round-trips
+        for (uint16_t bpm : { 0, 10, 400 })
+            for (uint16_t ml : { 0, 1, 1024 })
+            {
+                s.bpm = bpm; s.masterLength = ml;
+                packSettings(s, packed);
+                unpackSettings(packed, r);
+                CHECK(r.bpm == bpm && r.masterLength == ml);
+            }
+        s.bpm = 5; s.masterLength = 5000; s.masterScale = 99;
+        packSettings(s, packed);
+        unpackSettings(packed, r);
+        CHECK(r.bpm == 10 && r.masterLength == 1024 && r.masterScale == kScaleUnity); // clamped
+        // packing defaults leaves only the marker bits set
+        PatternSettings def;
+        packSettings(def, packed);
+        unpackSettings(packed, r);
+        CHECK(r.bpm == 0 && r.masterScale == kScaleUnity && r.trackScale[3] == kScaleUnity);
     }
 
     std::printf("seq check: %d checks, %d failures\n", gChecks, gFails);

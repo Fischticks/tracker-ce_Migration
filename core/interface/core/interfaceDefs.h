@@ -272,6 +272,9 @@ enum interfaceEvents
     eventSetFileTransferMode,
 
     eventActivateTestingProcedure,
+#ifdef MODULAR_INSTRUMENT
+    eventActivateShiftPattern,
+#endif
 
     interfaceEventsCount
 };
@@ -359,6 +362,32 @@ class InterfaceGlobals
         return 0;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    // Modular Instrument: the pattern editor offers only the FX that the pattern sequencer runs
+    // (core/modular/seq). The Tracker's sample-voice, filter, send, LFO and MIDI FX are not in the list.
+    static constexpr uint8_t fxIDs[FX_COUNT] = {
+        Sequencer::strFxConsts::enFxType::FX_TYPE_NONE,      Sequencer::strFxConsts::enFxType::FX_TYPE_OFF,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_SWING,     Sequencer::strFxConsts::enFxType::FX_TYPE_MICROMOVE,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_GATE_LENGTH, Sequencer::strFxConsts::enFxType::FX_TYPE_CHANCE,
+        Sequencer::strFxConsts::enFxType::FX_TYPE_SPEED,
+    };
+
+    static constexpr char rndFxName[FX_NAME_SIZE + 4] = "Random Fx";
+
+    static constexpr char fxNames[FX_COUNT][FX_NAME_SIZE + 4] = {
+        "- - None", "! - Off", "I - Swing", "m - Micro-move", "q - Gate Length", "C - Chance", "S - Speed"
+    };
+    static constexpr char fxShortNames[FX_COUNT][FX_NAME_SIZE + 4] = {
+        "None", "Off", "Swing", "Micro-move", "Gate Length", "Chance", "Speed"
+    };
+    static constexpr const char* ptrAllFxNames[FX_COUNT + 1] = {
+        rndFxName, &fxNames[0][0], &fxNames[1][0], &fxNames[2][0], &fxNames[3][0], &fxNames[4][0], &fxNames[5][0], &fxNames[6][0]
+    };
+    static constexpr const char* ptrAllFxNamesShort[FX_COUNT + 1] = {
+        rndFxName, &fxShortNames[0][0], &fxShortNames[1][0], &fxShortNames[2][0], &fxShortNames[3][0],
+        &fxShortNames[4][0], &fxShortNames[5][0], &fxShortNames[6][0]
+    };
+#else
     static constexpr uint8_t fxIDs[FX_COUNT] = {
         Sequencer::strFxConsts::enFxType::FX_TYPE_NONE,
         Sequencer::strFxConsts::enFxType::FX_TYPE_OFF,
@@ -585,6 +614,7 @@ class InterfaceGlobals
         &fxShortNames[44][0],
         &fxShortNames[45][0]
     };
+#endif
 
     static constexpr const char* const* ptrFxNames = &ptrAllFxNames[1];
 

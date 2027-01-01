@@ -51,7 +51,19 @@ uint32_t hashPattern(const Sequencer::strPattern& p)
     }
     return h;
 }
-seq::PatternHost* gPatternHost = nullptr; // in external RAM (gPatternHostMem), keeps the tightly packed DTC free
+seq::PatternHost* gPatternHost = nullptr;
+
+// Pattern BPM of the pattern being played (0 = off) replaces the project tempo on the internal clock.
+float patternTempo()
+{
+    const float project = sequencer.getCurrentTempo();
+    if (gPatternHost == nullptr || !sequencer.isSetInternalClock())
+    {
+        return project;
+    }
+    const seq::PatternData* active = gPatternHost->activePattern();
+    return (active != nullptr && active->bpm != 0) ? static_cast<float>(active->bpm) : project;
+} // in external RAM (gPatternHostMem), keeps the tightly packed DTC free
 
 
 PatchEngine gEngine;
@@ -125,7 +137,7 @@ class ModularAudioStream : public AudioStream
                              sequencer.modularMidiStartSerial);
         // The pattern sequencer follows the Tracker transport and tempo; its notes reach the Pattern Notes modules.
         seq::PatternEvent patternEvents[seq::kMaxBlockEvents];
-        const uint16_t patternCount = (gPatternHost != nullptr ? gPatternHost->runBlock(sequencer.getCurrentTempo(), sequencer.isPlay(),
+        const uint16_t patternCount = (gPatternHost != nullptr ? gPatternHost->runBlock(patternTempo(), sequencer.isPlay(),
                                                             AUDIO_BLOCK_SAMPLES, AUDIO_SAMPLE_RATE_EXACT, patternEvents,
                                                             seq::kMaxBlockEvents) : uint16_t(0));
         gEngine.setPatternEvents(patternEvents, patternCount);
@@ -134,7 +146,7 @@ class ModularAudioStream : public AudioStream
             // The pattern editor's playhead follows the modular sequencer.
             for (uint8_t t = 0; t < kAllTracks; ++t)
             {
-                sequencer.modularSetPlayhead(t, gPatternHost->playheadRow(t));
+                sequencer.modularSetPlayhead(t, gPatternHost->playheadRow(t), gPatternHost->playheadMicroStep(t));
             }
         }
 

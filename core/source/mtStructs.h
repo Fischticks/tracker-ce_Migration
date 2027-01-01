@@ -141,8 +141,13 @@ const uint8_t PATTERN_INDEX_MIN = 1;
 const uint8_t PATTERN_INDEX_MAX = 255;
 
 const uint8_t FX_MAX = 49;
+#ifdef MODULAR_INSTRUMENT
+const uint8_t FX_COUNT = 7; // None, Off, Swing, Micro-move, Gate Length, Chance, Speed (see InterfaceGlobals::fxIDs)
+const uint8_t FX_COUNT_HIDDEN_FXes = 0;
+#else
 const uint8_t FX_COUNT = 46;
 const uint8_t FX_COUNT_HIDDEN_FXes = 1; // ile fxów na końcu listy jest ukrytych
+#endif
 
 const uint8_t FX_VALUE_MAX = 127;
 

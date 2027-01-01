@@ -2,6 +2,8 @@
 
 #include "TrackerPatternAdapter.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 
 namespace modular::seq
@@ -34,23 +36,50 @@ Fx convertFx(uint8_t type, uint8_t value)
             out.type = static_cast<uint8_t>(FxType::kGate);
             out.value = static_cast<uint8_t>(std::max(1, std::min(64, (static_cast<int>(value) * 64 + 50) / 100)));
             break;
+        case ::Sequencer::strFxConsts::FX_TYPE_SPEED:
+            out.type = static_cast<uint8_t>(FxType::kSpeed);
+            out.value = value; // micro-steps per row, 0 = default (48)
+            break;
         default:
-            break; // not carried over yet
+            break; // not carried over
     }
     return out;
 }
 } // namespace
 
+static_assert(offsetof(::Sequencer::strPattern, rezerwa4) + 1 - offsetof(::Sequencer::strPattern, tempoRezerwa) ==
+                kSettingsBytes,
+              "the unused pattern header bytes must be contiguous");
+
+void readPatternSettings(const ::Sequencer::strPattern& source, PatternSettings& out)
+{
+    unpackSettings(reinterpret_cast<const uint8_t*>(&source.tempoRezerwa), out);
+}
+
+void writePatternSettings(::Sequencer::strPattern& target, const PatternSettings& settings)
+{
+    packSettings(settings, reinterpret_cast<uint8_t*>(&target.tempoRezerwa));
+}
+
 void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& out)
 {
     out = PatternData();
     out.cfg.tracks = kAllTracks;
-    out.cfg.masterLength = 0; // the tracks run free, each over its own length (polymetry)
+    PatternSettings settings;
+    readPatternSettings(source, settings);
+    out.bpm = settings.bpm;
+    out.cfg.masterLength = settings.masterLength; // 0: the tracks run free, each over its own length (polymetry)
+    out.cfg.masterScale = settings.masterScale;
     for (int t = 0; t < kAllTracks; ++t)
     {
         const ::Sequencer::strPattern::strTrack& src = source.track[t];
         const uint16_t rows = static_cast<uint16_t>(std::min<int>(src.length + 1, ::Sequencer::MAXSTEP + 1));
         out.cfg.track[t].length = rows;
+        if (t < kSettingsTracks)
+        {
+            out.cfg.track[t].scale = settings.trackScale[t];
+            out.cfg.track[t].direction = settings.trackDirection[t];
+        }
         for (uint16_t r = 0; r < rows; ++r)
         {
             const ::Sequencer::strPattern::strTrack::strStep& s = src.step[r];

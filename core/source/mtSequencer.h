@@ -184,6 +184,9 @@ class Sequencer
             FX_TYPE_R7,
             FX_TYPE_R8,
             FX_TYPE_R9,
+#ifdef MODULAR_INSTRUMENT
+            FX_TYPE_SPEED, // modular pattern sequencer: micro-steps per row (48 = normal), sticky for the track
+#endif
 
         };
 
@@ -934,10 +937,11 @@ class Sequencer
 #ifdef MODULAR_INSTRUMENT
     // The modular pattern sequencer (core/modular/seq) plays the patterns; the Tracker sequencer only keeps the
     // transport state and the editor's playhead, which the modular audio mirrors here.
-    void modularSetPlayhead(uint8_t track, uint16_t row)
+    void modularSetPlayhead(uint8_t track, uint16_t row, uint8_t microStep)
     {
         if (track < kAllTracks)
         {
+            player.track[track].uStep = microStep; // 1..48 inside the row, as the live recording path expects
             player.track[track].actual_pos = static_cast<int16_t>(row);
             player.track[track].actual_pos_absolute = static_cast<int16_t>(row);
         }

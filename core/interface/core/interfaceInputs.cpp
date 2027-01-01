@@ -1,5 +1,8 @@
 #include "core/interface.h"
 #include "core/interfacePopups.h"
+#ifdef MODULAR_INSTRUMENT
+#include "shiftPattern/shiftPattern.h"
+#endif
 
 #include "Platform.h"
 
@@ -25,6 +28,20 @@ void Interface::potChange(uint8_t n, int16_t value)
 //=======================================================================
 void Interface::buttonChange(uint8_t n, uint8_t value)
 {
+#ifdef MODULAR_INSTRUMENT
+    // Global Shift + Pattern shortcut: opens the pattern settings screen from any page.
+    if (n == interfaceButtonPattern && value == buttonPress && onScreenModule != nullptr &&
+        getPlatform()->getButtons()->isButtonPressed(interfaceButtonShift))
+    {
+        if (onScreenModule != &shiftPattern)
+        {
+            deactivateModule(onScreenModule);
+            activateModule(&shiftPattern, 0);
+        }
+        return;
+    }
+#endif
+
 #ifdef TRACKER_MINI
     if (isNavButton(n))
     {

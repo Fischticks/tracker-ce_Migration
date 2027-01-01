@@ -42,6 +42,14 @@ class PatternHost
     bool running() const { return running_; }
     // Row a track is on (for the editor's playhead); valid while running().
     uint16_t playheadRow(uint8_t track) const { return seq_.transport().player(track).row; }
+    // Position inside the row as the Tracker's micro-step, 1..48 (for live recording).
+    uint8_t playheadMicroStep(uint8_t track) const
+    {
+        const TrackPlayer& p = seq_.transport().player(track);
+        const uint32_t len = p.rowLength > 0 ? p.rowLength : 1;
+        const uint32_t pos = p.tickInRow < len ? p.tickInRow : len - 1;
+        return static_cast<uint8_t>(1 + (pos * kTicksPerRow) / len);
+    }
     Sequencer& sequencer() { return seq_; }
 
   private:

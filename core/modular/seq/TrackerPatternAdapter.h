@@ -7,10 +7,14 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "PatternSequencer.h"
+#include "PatternSettings.h"
 #include "mtSequencer.h"
 
 namespace modular::seq
 {
+// The settings stored in the pattern's unused header bytes (see PatternSettings.h).
+void readPatternSettings(const ::Sequencer::strPattern& source, PatternSettings& out);
+void writePatternSettings(::Sequencer::strPattern& target, const PatternSettings& settings);
 void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& out);
 } // namespace modular::seq
 
