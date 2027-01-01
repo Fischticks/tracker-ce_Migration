@@ -18,7 +18,8 @@ namespace
 // Catalog type ids (mirror ModuleRegistry.cpp; AudioCheck asserts the mapping by name).
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
                    kTypeVca = 0x14, kTypeAdsr = 0x15, kTypeNoise = 0x16, kTypeEnv = 0x17,
-                   kTypeValue = 0x18, kTypeInvert = 0x19;
+                   kTypeValue = 0x18, kTypeInvert = 0x19, kTypeClock = 0x1A, kTypeSeq = 0x1B,
+                   kTypeTrigger = 0x1C, kTypeSampleHold = 0x1D, kTypeRandom = 0x1E;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -100,9 +101,10 @@ void renderOsc(Ctx& c)
     const Param& duty = c.n.p[1];
     const float* fm = c.in[1];
     const float* cvFreq = c.cv(freq);
-    const float* cvDuty = c.cv(duty);
     const float fixedDt = paramValue(freq, 0.0f) / c.sr;
-    const float fixedPw = clampf(paramValue(duty, 0.0f) * 0.01f, 0.05f, 0.95f);
+    const bool dutyOn = c.n.options[2] != 0; // Duty Ctl off = 50 %
+    const float* cvDuty = dutyOn ? c.cv(duty) : nullptr;
+    const float fixedPw = dutyOn ? clampf(paramValue(duty, 0.0f) * 0.01f, 0.05f, 0.95f) : 0.5f;
     State& st = c.st;
     float* out = c.out[0];
     for (uint32_t i = 0; i < c.frames; ++i)
@@ -144,12 +146,27 @@ void renderLfo(Ctx& c)
     const float* cvFreq = c.cv(freq);
     const float fixedDt = clampf(paramValue(freq, 0.0f) / c.sr, 0.0f, 0.25f);
     const bool bipolar = c.n.options[1] != 0;
+    const float* phaseIn = c.in[1]; // Phase In block (option): offset in cycles
+    const float* resetIn = c.in[2]; // Reset In block (option): rising edge restarts the cycle
     State& st = c.st;
     float* out = c.out[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float dt = cvFreq ? clampf(paramValue(freq, cvFreq[i]) / c.sr, 0.0f, 0.25f) : fixedDt;
-        const float p = st.phase;
+        if (resetIn != nullptr)
+        {
+            if (resetIn[i] > 0.5f && st.z1 <= 0.5f)
+            {
+                st.phase = 0.0f;
+            }
+            st.z1 = resetIn[i];
+        }
+        float p = st.phase;
+        if (phaseIn != nullptr)
+        {
+            p += phaseIn[i];
+            p -= std::floor(p);
+        }
         float y;
         switch (c.n.options[0])
         {
@@ -216,32 +233,57 @@ void renderVca(Ctx& c)
     const Param& level = c.n.p[0];
     const float* cvLevel = c.cv(level);
     const float* in = c.in[0];
+    const float* in2 = c.in[1]; // second channel (Channels option); unconnected when hidden
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float g = clampf(paramValueAt(level, cvLevel, i) * 0.01f, 0.0f, 1.0f);
         c.out[0][i] = (in != nullptr ? in[i] : 0.0f) * g;
+        c.out[1][i] = (in2 != nullptr ? in2[i] : 0.0f) * g;
     }
 }
 
-enum AdsrStage : uint8_t { kIdle = 0, kAttack, kDecay, kSustain, kRelease };
+enum AdsrStage : uint8_t { kIdle = 0, kAttack, kDecay, kSustain, kRelease, kDelay };
 
-// CV input is the gate (on above 0.5). Linear segments. Output 0..1.
+// CV input is the gate (on above 0.5). Linear segments. Output 0..1. Optional blocks: Retrig (a
+// rising edge restarts the envelope while the gate is held) and Delay (time between the gate and
+// the start of the attack). Parameter slots follow block order: delay, attack, decay, sustain,
+// release.
 void renderAdsr(Ctx& c)
 {
     const float* gateIn = c.in[0];
+    const float* retrigIn = c.in[1];
     State& st = c.st;
     const float msToSamples = c.sr * 0.001f;
-    const float attack = std::fmax(1.0f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * msToSamples);
-    const float decay = std::fmax(1.0f, paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * msToSamples);
+    const float delay = c.n.options[1] != 0
+                          ? std::fmax(0.0f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * msToSamples)
+                          : 0.0f;
+    const float attack = std::fmax(1.0f, paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * msToSamples);
+    const float decay = std::fmax(1.0f, paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * msToSamples);
     const float sustain =
-      clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * 0.01f, 0.0f, 1.0f);
-    const float release = std::fmax(1.0f, paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * msToSamples);
+      clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * 0.01f, 0.0f, 1.0f);
+    const float release = std::fmax(1.0f, paramValueAt(c.n.p[4], c.cv(c.n.p[4]), 0) * msToSamples);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const bool gate = gateIn != nullptr && gateIn[i] > 0.5f;
-        if (gate && (st.stage == kIdle || st.stage == kRelease))
+        bool retrig = false;
+        if (retrigIn != nullptr)
         {
-            st.stage = kAttack;
+            retrig = retrigIn[i] > 0.5f && st.z1 <= 0.5f;
+            st.z1 = retrigIn[i];
+        }
+        const bool start = gate && (st.stage == kIdle || st.stage == kRelease ||
+                                    (retrig && st.stage != kDelay));
+        if (start)
+        {
+            if (delay >= 1.0f)
+            {
+                st.stage = kDelay;
+                st.z2 = delay;
+            }
+            else
+            {
+                st.stage = kAttack;
+            }
         }
         else if (!gate && st.stage != kIdle && st.stage != kRelease)
         {
@@ -250,6 +292,13 @@ void renderAdsr(Ctx& c)
         }
         switch (st.stage)
         {
+            case kDelay:
+                st.z2 -= 1.0f;
+                if (st.z2 <= 0.0f)
+                {
+                    st.stage = kAttack;
+                }
+                break;
             case kAttack:
                 st.level += 1.0f / attack;
                 if (st.level >= 1.0f)
@@ -293,8 +342,9 @@ void renderNoise(Ctx& c)
 void renderEnvFollower(Ctx& c)
 {
     const float* in = c.in[0];
-    const float rise = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0005f, 5.0f);
-    const float fall = clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.0005f, 5.0f);
+    const bool times = c.n.options[0] != 0; // Rise/Fall blocks shown; otherwise fixed 10 ms / 100 ms
+    const float rise = times ? clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0005f, 5.0f) : 0.01f;
+    const float fall = times ? clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.0005f, 5.0f) : 0.1f;
     const float cr = 1.0f - std::exp(-1.0f / (rise * c.sr));
     const float cf = 1.0f - std::exp(-1.0f / (fall * c.sr));
     float y = c.st.z1;
@@ -329,6 +379,184 @@ void renderInvert(Ctx& c)
     }
 }
 
+// ---------------------------------------------------------------- clock and sequencing blocks
+
+inline bool risingEdge(float now, float& prev)
+{
+    const bool edge = now > 0.5f && prev <= 0.5f;
+    prev = now;
+    return edge;
+}
+
+// Clock Divider. Output: a 0/1 clock with 50 % duty at (input rate x dividend / divisor), where the
+// input rate is the tempo in beats per minute (Tempo input) or the rate of the taps (Tap input).
+// Reset: a rising edge restarts the cycle (output goes high). Parameter slots: tempo, dividend,
+// divisor; inputs: tempo CV, tap, reset.
+void renderClock(Ctx& c)
+{
+    const bool tap = c.n.options[0] != 0;
+    const float* cvTempo = tap ? nullptr : c.cv(c.n.p[0]);
+    const float* tapIn = c.in[1];
+    const float* resetIn = c.in[2];
+    const float dividend = std::round(clampf(paramValue(c.n.p[1], 0.0f), 1.0f, 32.0f));
+    const float divisor = std::round(clampf(paramValue(c.n.p[2], 0.0f), 1.0f, 32.0f));
+    const float mult = dividend / divisor;
+    const float fixedHz = paramValue(c.n.p[0], 0.0f) / 60.0f;
+    State& st = c.st; // stage: a tap has been seen; aux: samples since the last tap; held: tap period
+    float prevReset = st.z1, prevTap = st.z2;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (resetIn != nullptr && risingEdge(resetIn[i], prevReset))
+        {
+            st.phase = 0.0f;
+        }
+        float hz = 0.0f;
+        if (tap)
+        {
+            if (tapIn != nullptr && risingEdge(tapIn[i], prevTap))
+            {
+                if (st.stage != 0 && st.aux > 8.0f)
+                {
+                    st.held = st.aux;
+                }
+                st.stage = 1;
+                st.aux = 0.0f;
+            }
+            st.aux += 1.0f;
+            if (st.held > 0.0f)
+            {
+                hz = c.sr / st.held;
+            }
+        }
+        else
+        {
+            hz = cvTempo != nullptr ? paramValue(c.n.p[0], cvTempo[i]) / 60.0f : fixedHz;
+        }
+        hz = clampf(hz * mult, 0.0f, 0.25f * c.sr);
+        c.out[0][i] = (hz > 0.0f && st.phase < 0.5f) ? 1.0f : 0.0f;
+        st.phase += hz / c.sr;
+        if (st.phase >= 1.0f)
+        {
+            st.phase -= 1.0f;
+        }
+    }
+    st.z1 = prevReset;
+    st.z2 = prevTap;
+}
+
+// Sequencer: one track of up to eight steps. Each rising edge on Gate In (above 0.5) advances to
+// the next step; the first edge after the start or a restart plays step 1. Restart (option) rewinds
+// so the next clock plays step 1. Out: the step value (0..1, or -1..1 with the Range option). Gate
+// (option): high while the clock is high on a step whose value is above 0, so a 0 % step is a rest.
+// Parameter slots: steps 1..8; options: steps, restart, gate out, range.
+void renderSeq(Ctx& c)
+{
+    const float* clk = c.in[0];
+    const float* restart = c.in[1];
+    State& st = c.st; // stage: position; reserved: started
+    const int steps = static_cast<int>(clampf(static_cast<float>(c.n.options[0]) + 1.0f, 1.0f, 8.0f));
+    const bool bipolar = c.n.options[3] != 0;
+    float vals[8];
+    for (int k = 0; k < 8; ++k)
+    {
+        vals[k] = clampf(paramValue(c.n.p[k], 0.0f) * 0.01f, 0.0f, 1.0f);
+    }
+    float prevClk = st.z1, prevRestart = st.z2;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float g = clk != nullptr ? clk[i] : 0.0f;
+        if (restart != nullptr && risingEdge(restart[i], prevRestart))
+        {
+            st.reserved = 0;
+            st.stage = 0;
+        }
+        if (risingEdge(g, prevClk))
+        {
+            if (st.reserved == 0)
+            {
+                st.reserved = 1;
+                st.stage = 0;
+            }
+            else
+            {
+                st.stage = static_cast<uint8_t>((st.stage + 1) % steps);
+            }
+        }
+        const float v = vals[st.stage % steps];
+        c.out[0][i] = bipolar ? 2.0f * v - 1.0f : v;
+        c.out[1][i] = (st.reserved != 0 && g > 0.5f && v > 0.0f) ? 1.0f : 0.0f;
+    }
+    st.z1 = prevClk;
+    st.z2 = prevRestart;
+}
+
+// Trigger: a 5 ms pulse each time the input rises through 0.5.
+void renderTrigger(Ctx& c)
+{
+    const float* in = c.in[0];
+    State& st = c.st; // aux: samples of pulse left
+    float prev = st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (in != nullptr && risingEdge(in[i], prev))
+        {
+            st.aux = 0.005f * c.sr;
+        }
+        else if (in == nullptr)
+        {
+            prev = 0.0f;
+        }
+        c.out[0][i] = st.aux > 0.0f ? 1.0f : 0.0f;
+        st.aux -= 1.0f;
+        if (st.aux < 0.0f)
+        {
+            st.aux = 0.0f;
+        }
+    }
+    st.z1 = prev;
+}
+
+// Sample and Hold: takes the input value on each rising edge of the trigger.
+void renderSampleHold(Ctx& c)
+{
+    const float* in = c.in[0];
+    const float* trig = c.in[1];
+    State& st = c.st;
+    float prev = st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (trig != nullptr && risingEdge(trig[i], prev))
+        {
+            st.held = in != nullptr ? in[i] : 0.0f;
+        }
+        c.out[0][i] = st.held;
+    }
+    st.z1 = prev;
+}
+
+// Random: one random value, renewed on each rising edge of Trig (when the Trig In option is on).
+void renderRandom(Ctx& c)
+{
+    const float* trig = c.in[0];
+    const bool bipolar = c.n.options[0] != 0;
+    State& st = c.st; // reserved: initialised; held: value -1..1
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        st.held = xorshift(st.rng);
+    }
+    float prev = st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (trig != nullptr && risingEdge(trig[i], prev))
+        {
+            st.held = xorshift(st.rng);
+        }
+        c.out[0][i] = bipolar ? st.held : 0.5f * (st.held + 1.0f);
+    }
+    st.z1 = prev;
+}
+
 inline float softClip(float x)
 {
     x = clampf(x, -1.5f, 1.5f);
@@ -340,13 +568,14 @@ void renderOutput(Ctx& c, float* left, float* right)
 {
     constexpr uint32_t kControlRate = 16;
     const Param& gain = c.n.p[0];
-    const float* cvGain = c.cv(gain);
+    const bool gainCtl = c.n.options[1] != 0; // Gain Ctl off: fixed 0 dB
+    const float* cvGain = gainCtl ? c.cv(gain) : nullptr;
     float g = 0.0f;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         if ((i % kControlRate) == 0)
         {
-            const float db = paramValueAt(gain, cvGain, i);
+            const float db = gainCtl ? paramValueAt(gain, cvGain, i) : 0.0f;
             g = db <= -99.5f ? 0.0f : kOutputCalibration * std::pow(10.0f, db * 0.05f);
         }
         if (c.in[0] != nullptr) left[i] += c.in[0][i] * g;
@@ -368,6 +597,11 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeEnv: *kind = NodeKind::kEnvFollower; return true;
         case kTypeValue: *kind = NodeKind::kValue; return true;
         case kTypeInvert: *kind = NodeKind::kInvert; return true;
+        case kTypeClock: *kind = NodeKind::kClock; return true;
+        case kTypeSeq: *kind = NodeKind::kSeq; return true;
+        case kTypeTrigger: *kind = NodeKind::kTrigger; return true;
+        case kTypeSampleHold: *kind = NodeKind::kSampleHold; return true;
+        case kTypeRandom: *kind = NodeKind::kRandom; return true;
         default: return false;
     }
 }
@@ -499,7 +733,7 @@ void PatchEngine::sync(const PatchModel& patch)
             p.cvInput = (ord >= 0 && ord < kMaxInputs) ? static_cast<uint8_t>(ord) : kNoInput;
         }
         uint8_t oi = 0;
-        for (uint8_t v = 0; v < type->valueCount && oi < 2; ++v)
+        for (uint8_t v = 0; v < type->valueCount && oi < kMaxOptions; ++v)
         {
             if (type->values[v].kind == ValueKind::kOption)
             {
@@ -681,6 +915,11 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kEnvFollower: renderEnvFollower(ctx); break;
             case NodeKind::kValue: renderValue(ctx); break;
             case NodeKind::kInvert: renderInvert(ctx); break;
+            case NodeKind::kClock: renderClock(ctx); break;
+            case NodeKind::kSeq: renderSeq(ctx); break;
+            case NodeKind::kTrigger: renderTrigger(ctx); break;
+            case NodeKind::kSampleHold: renderSampleHold(ctx); break;
+            case NodeKind::kRandom: renderRandom(ctx); break;
         }
     }
     for (uint32_t i = 0; i < frames; ++i)

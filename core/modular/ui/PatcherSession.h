@@ -35,7 +35,7 @@ enum class Mode : uint8_t
 {
     kBrowse,     // pads select blocks / empty cells
     kChoose,     // choosing a module type to place at the selected empty cell
-    kMove,       // next pad press is the new place of the grabbed block
+    kMove,       // latch: pads choose the new place of the module, Place confirms
     kConnect,    // next block pad press completes a connection
     kDisconnect  // next block pad press removes the connection to it
 };
@@ -44,7 +44,9 @@ struct BlockInfo
 {
     bool occupied = false;
     model::ModuleId module = model::kInvalidModuleId;
-    uint8_t blockIndex = 0;
+    uint8_t blockIndex = 0; // index in the type's descriptor (stable identity of the block)
+    uint8_t ordinal = 0;    // position among the module's present blocks (grid column offset)
+    uint8_t width = 0;      // number of blocks the module currently shows
     const model::ModuleTypeDescriptor* type = nullptr;
     const model::BlockDescriptor* desc = nullptr;
 };
@@ -135,7 +137,11 @@ class PatcherSession
     bool placeChosenModule();
     bool beginLink(Mode mode);
     bool finishLink(const BlockInfo& target);
-    bool moveTo(uint8_t column, uint8_t row);
+    bool moveTarget(uint8_t column, uint8_t row);
+    bool confirmMove();
+    uint8_t widthOf(model::ModuleId id) const;
+    uint8_t rowOfBlock(model::ModuleId id, uint8_t block) const;
+    void repairSelection();
     bool deleteSelected();
     bool changePage(int delta);
 
@@ -152,6 +158,9 @@ class PatcherSession
     uint8_t cursorColumn_ = 0;
     uint8_t cursorRow_ = 0;
     uint8_t chooser_ = 0;
+    bool moveValid_ = false; // a target pad has been chosen in Move mode
+    uint8_t moveColumn_ = 0; // the pad pressed: where the focused block goes
+    uint8_t moveRow_ = 0;
     model::ModuleId linkModule_ = model::kInvalidModuleId;
     uint8_t linkBlock_ = 0;
     uint32_t revision_ = 1;

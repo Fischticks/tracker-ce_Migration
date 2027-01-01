@@ -135,6 +135,7 @@ const char* PatchModel::pageName(uint8_t page) const
 // Row-major, no wrapping: the blocks of a module are consecutive cells of one row starting at the
 // origin cell. A footprint that would cross the right edge of the page is rejected (Q-M2, D-017).
 EditResult PatchModel::checkPlacement(const ModuleTypeDescriptor& type,
+                                      unsigned width,
                                       uint8_t page,
                                       uint8_t column,
                                       uint8_t row,
@@ -144,8 +145,9 @@ EditResult PatchModel::checkPlacement(const ModuleTypeDescriptor& type,
     {
         return EditResult::kNoSuchPage;
     }
-    if (type.blockCount == 0 || column >= kGridColumns || row >= kGridRows ||
-        static_cast<unsigned>(column) + type.blockCount > kGridColumns)
+    (void)type;
+    if (width == 0 || column >= kGridColumns || row >= kGridRows ||
+        static_cast<unsigned>(column) + width > kGridColumns)
     {
         return EditResult::kPlacementOutOfGrid;
     }
@@ -159,9 +161,9 @@ EditResult PatchModel::checkPlacement(const ModuleTypeDescriptor& type,
         }
         const ModuleRecord* om = findModule(other.id);
         const ModuleTypeDescriptor* ot = (om != nullptr) ? findModuleType(om->type) : nullptr;
-        unsigned otherBlocks = (ot != nullptr) ? ot->blockCount : 1u;
+        unsigned otherBlocks = (ot != nullptr) ? presentBlockCount(om, *ot) : 1u;
         unsigned aBegin = column;
-        unsigned aEnd = column + type.blockCount;
+        unsigned aEnd = column + width;
         unsigned bBegin = other.column;
         unsigned bEnd = other.column + otherBlocks;
         if (aBegin < bEnd && bBegin < aEnd)
@@ -195,7 +197,8 @@ EditResult PatchModel::checkConnection(const ConnectionRecord& c, bool pendingMo
     }
     const PortDescriptor* sp = findPort(*st, c.srcPort);
     const PortDescriptor* dp = findPort(*dt, c.dstPort);
-    if (sp == nullptr || dp == nullptr)
+    if (sp == nullptr || dp == nullptr || !portPresent(src, *st, c.srcPort) ||
+        !portPresent(dst, *dt, c.dstPort))
     {
         return EditResult::kNoSuchPort;
     }
@@ -240,7 +243,8 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
             {
                 return EditResult::kIdsExhausted;
             }
-            EditResult r = checkPlacement(*t, edit.page, edit.column, edit.row, kInvalidModuleId);
+            EditResult r = checkPlacement(*t, presentBlockCount(nullptr, *t), edit.page, edit.column,
+                                          edit.row, kInvalidModuleId);
             if (r != EditResult::kOk)
             {
                 return r;
@@ -345,7 +349,8 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
             {
                 return EditResult::kUnknownType;
             }
-            EditResult r = checkPlacement(*t, edit.page, edit.column, edit.row, edit.moduleId);
+            EditResult r = checkPlacement(*t, presentBlockCount(m, *t), edit.page, edit.column, edit.row,
+                                          edit.moduleId);
             if (r != EditResult::kOk)
             {
                 return r;
@@ -395,7 +400,8 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
             {
                 return EditResult::kModelFull;
             }
-            EditResult r = checkPlacement(*t, edit.page, edit.column, edit.row, kInvalidModuleId);
+            EditResult r = checkPlacement(*t, presentBlockCount(&rm, *t), edit.page, edit.column,
+                                          edit.row, kInvalidModuleId);
             if (r != EditResult::kOk)
             {
                 return r;
@@ -428,7 +434,8 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
                 }
                 const PortDescriptor* sp = findPort(*st, c.srcPort);
                 const PortDescriptor* dp = findPort(*dt, c.dstPort);
-                if (sp == nullptr || dp == nullptr)
+                if (sp == nullptr || dp == nullptr || !portPresent(srcM, *st, c.srcPort) ||
+                    !portPresent(dstM, *dt, c.dstPort))
                 {
                     return EditResult::kNoSuchPort;
                 }
@@ -551,23 +558,137 @@ EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
                 return EditResult::kInvalidValue;
             }
             ModuleRecord& m = modules_[slot];
+            int vi = -1;
             for (uint8_t i = 0; i < m.slotCount; ++i)
             {
                 if (m.slots[i].key == edit.key)
                 {
-                    if (inverse != nullptr)
-                    {
-                        resetEdit(inverse);
-                        inverse->kind = EditKind::kSetValue;
-                        inverse->moduleId = edit.moduleId;
-                        inverse->key = edit.key;
-                        inverse->value = m.slots[i].value;
-                    }
-                    m.slots[i].value = edit.value;
-                    return EditResult::kOk;
+                    vi = i;
+                    break;
                 }
             }
-            return EditResult::kNoSuchValue;
+            if (vi < 0)
+            {
+                return EditResult::kNoSuchValue;
+            }
+            const ModuleTypeDescriptor* t = findModuleType(m.type);
+            // An option that switches blocks changes the module's layout: the new footprint must
+            // fit, connections on blocks that disappear are removed (and restored by the inverse).
+            uint16_t removed[kMaxConnections];
+            uint16_t removedCount = 0;
+            ModuleRecord trial = m;
+            trial.slots[vi].value = edit.value;
+            const bool layoutChange = t != nullptr && optionAffectsLayout(*t, edit.key);
+            if (layoutChange)
+            {
+                const unsigned newWidth = presentBlockCount(&trial, *t);
+                if (newWidth > presentBlockCount(&m, *t))
+                {
+                    const int ls = findLayoutSlot(edit.moduleId);
+                    if (ls < 0)
+                    {
+                        return EditResult::kNoSuchModule;
+                    }
+                    EditResult r = checkPlacement(*t, newWidth, layout_[ls].page,
+                                                  layout_[ls].column, layout_[ls].row,
+                                                  edit.moduleId);
+                    if (r != EditResult::kOk)
+                    {
+                        return r;
+                    }
+                }
+                for (uint16_t i = 0; i < connectionCount_; ++i)
+                {
+                    const ConnectionRecord& c = connections_[i];
+                    const bool lost = (c.srcModule == m.id && !portPresent(&trial, *t, c.srcPort)) ||
+                                      (c.dstModule == m.id && !portPresent(&trial, *t, c.dstPort));
+                    if (lost)
+                    {
+                        removed[removedCount++] = i;
+                    }
+                }
+            }
+            // Connections handed back by an inverse edit.
+            if (edit.restoredConnectionCount > 0)
+            {
+                if (!layoutChange || edit.restoredConnectionCount > kMaxConnections ||
+                    static_cast<unsigned>(connectionCount_) - removedCount +
+                        edit.restoredConnectionCount > kMaxConnections)
+                {
+                    return EditResult::kModelFull;
+                }
+                for (uint16_t i = 0; i < edit.restoredConnectionCount; ++i)
+                {
+                    const ConnectionRecord& c = edit.restoredConnections[i];
+                    if (c.srcModule != m.id && c.dstModule != m.id)
+                    {
+                        return EditResult::kInvalidEdit;
+                    }
+                    if (isNaN(c.strength))
+                    {
+                        return EditResult::kInvalidValue;
+                    }
+                    const ModuleRecord* srcM = (c.srcModule == m.id) ? &trial : findModule(c.srcModule);
+                    const ModuleRecord* dstM = (c.dstModule == m.id) ? &trial : findModule(c.dstModule);
+                    if (srcM == nullptr || dstM == nullptr)
+                    {
+                        return EditResult::kNoSuchModule;
+                    }
+                    const ModuleTypeDescriptor* st = findModuleType(srcM->type);
+                    const ModuleTypeDescriptor* dt = findModuleType(dstM->type);
+                    if (st == nullptr || dt == nullptr)
+                    {
+                        return EditResult::kUnknownType;
+                    }
+                    const PortDescriptor* sp = findPort(*st, c.srcPort);
+                    const PortDescriptor* dp = findPort(*dt, c.dstPort);
+                    if (sp == nullptr || dp == nullptr || !portPresent(srcM, *st, c.srcPort) ||
+                        !portPresent(dstM, *dt, c.dstPort))
+                    {
+                        return EditResult::kNoSuchPort;
+                    }
+                    if (sp->direction != PortDirection::kOutput ||
+                        dp->direction != PortDirection::kInput)
+                    {
+                        return EditResult::kWrongDirection;
+                    }
+                    if (findConnection(c) >= 0)
+                    {
+                        return EditResult::kDuplicateConnection;
+                    }
+                    for (uint16_t j = 0; j < i; ++j)
+                    {
+                        if (sameEndpoints(edit.restoredConnections[j], c))
+                        {
+                            return EditResult::kDuplicateConnection;
+                        }
+                    }
+                }
+            }
+            // ---- validated; build the inverse, then mutate ----
+            if (inverse != nullptr)
+            {
+                resetEdit(inverse);
+                inverse->kind = EditKind::kSetValue;
+                inverse->moduleId = edit.moduleId;
+                inverse->key = edit.key;
+                inverse->value = m.slots[vi].value;
+                for (uint16_t i = 0; i < removedCount; ++i)
+                {
+                    inverse->restoredConnections[inverse->restoredConnectionCount++] =
+                      connections_[removed[i]];
+                }
+            }
+            for (int i = static_cast<int>(removedCount) - 1; i >= 0; --i)
+            {
+                removeConnectionAt(removed[i]);
+            }
+            m.slots[vi].value = edit.value;
+            for (uint16_t i = 0; i < edit.restoredConnectionCount; ++i)
+            {
+                connections_[connectionCount_++] = edit.restoredConnections[i];
+            }
+            return EditResult::kOk;
         }
 
         case EditKind::kSetPageName:
@@ -628,7 +749,7 @@ bool PatchModel::checkInvariants() const
             return false;
         }
         if (le.page >= kMaxPages || le.row >= kGridRows || le.column >= kGridColumns ||
-            static_cast<unsigned>(le.column) + t->blockCount > kGridColumns)
+            static_cast<unsigned>(le.column) + presentBlockCount(&m, *t) > kGridColumns)
         {
             return false;
         }
@@ -646,8 +767,8 @@ bool PatchModel::checkInvariants() const
             }
             if (lo.page == le.page && lo.row == le.row)
             {
-                unsigned aBegin = le.column, aEnd = le.column + t->blockCount;
-                unsigned bBegin = lo.column, bEnd = lo.column + to->blockCount;
+                unsigned aBegin = le.column, aEnd = le.column + presentBlockCount(&m, *t);
+                unsigned bBegin = lo.column, bEnd = lo.column + presentBlockCount(&modules_[j], *to);
                 if (aBegin < bEnd && bBegin < aEnd)
                 {
                     return false;
@@ -687,7 +808,7 @@ ModuleId PatchModel::moduleAtCell(uint8_t page, uint8_t column, uint8_t row) con
         }
         const ModuleRecord* m = findModule(l.id);
         const ModuleTypeDescriptor* t = (m != nullptr) ? findModuleType(m->type) : nullptr;
-        unsigned blocks = (t != nullptr) ? t->blockCount : 1u;
+        unsigned blocks = (t != nullptr) ? presentBlockCount(m, *t) : 1u;
         if (column >= l.column && column < l.column + blocks)
         {
             return l.id;

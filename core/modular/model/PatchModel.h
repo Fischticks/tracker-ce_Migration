@@ -24,7 +24,8 @@ enum class EditKind : uint8_t
     kRestoreModule, // module, page/column/row, restoredConnections (inverse of kRemoveModule)
     kConnect,       // connection
     kDisconnect,    // connection endpoints (strength/flags ignored when matching)
-    kSetValue,      // moduleId, key, value
+    kSetValue,      // moduleId, key, value (an option may change the layout; its inverse
+                    // then carries the connections removed with the hidden blocks)
     kSetStrength,   // connection endpoints + strength (-1..+1); flags untouched
     kSetPageName    // page, name
 };
@@ -87,8 +88,8 @@ class PatchModel
     const ConnectionRecord& connectionAt(uint16_t index) const { return connections_[index]; }
     bool getValue(ModuleId id, ValueKey key, float* out) const;
     const char* pageName(uint8_t page) const;
-    // Module whose blocks cover the given cell, or kInvalidModuleId. A module covers blockCount
-    // cells to the right of its origin cell.
+    // Module whose blocks cover the given cell, or kInvalidModuleId. A module covers its present
+    // blocks (option-dependent) cells to the right of its origin cell.
     ModuleId moduleAtCell(uint8_t page, uint8_t column, uint8_t row) const;
     // Id stored in table slot 0..kMaxModules-1, or kInvalidModuleId for an empty slot. Lets a
     // caller walk the live modules without scanning every id ever allocated.
@@ -104,6 +105,7 @@ class PatchModel
     int findLayoutSlot(ModuleId id) const;
     int findConnection(const ConnectionRecord& c) const;
     EditResult checkPlacement(const ModuleTypeDescriptor& type,
+                              unsigned width,
                               uint8_t page,
                               uint8_t column,
                               uint8_t row,

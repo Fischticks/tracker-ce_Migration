@@ -67,6 +67,12 @@ struct BlockDescriptor
     // the ZOIA, a parameter block is also a CV input), or 0 for none. The port is declared in the
     // module's ports[] like any other input.
     uint16_t cvPort = 0;
+    // Option-dependent layout (as on the ZOIA, where options switch optional blocks on and off):
+    // when optionKey != 0 the block exists only while that option's value v satisfies
+    // (optionMask >> v) & 1. Blocks keep their descriptor index as identity; the grid position of a
+    // block is its ordinal among the blocks that currently exist.
+    ValueKey optionKey = 0;
+    uint32_t optionMask = 0;
 };
 
 // True when a connection can end on this block (an input block, or a parameter with a CV port).
@@ -86,8 +92,8 @@ struct ModuleTypeDescriptor
     uint16_t typeId;
     uint16_t typeVersion;
     const char* name;
-    // Number of grid blocks the module occupies. Fixed per type in this step; later it may depend
-    // on options.
+    // Number of blocks in the descriptor = the widest layout. The blocks a module instance actually
+    // shows depend on its options (see BlockDescriptor::optionKey); use presentBlockCount().
     uint8_t blockCount;
     uint8_t portCount;
     const PortDescriptor* ports;
@@ -121,6 +127,20 @@ bool validateRegistry();
 // Enumeration for placement UIs: types are indexed 0..moduleTypeCount()-1 in registry order.
 uint8_t moduleTypeCount();
 const ModuleTypeDescriptor* moduleTypeAt(uint8_t index);
+
+// ---- option-dependent layout. `rec` may be null, meaning "a new module with default options".
+// Option values are read as the nearest integer.
+float recordValue(const ModuleRecord* rec, const ModuleTypeDescriptor& type, ValueKey key);
+bool blockPresent(const ModuleRecord* rec, const ModuleTypeDescriptor& type, uint8_t block);
+uint8_t presentBlockCount(const ModuleRecord* rec, const ModuleTypeDescriptor& type);
+// Ordinal of a present block among the present blocks (its grid column offset), or -1 if absent.
+int blockOrdinal(const ModuleRecord* rec, const ModuleTypeDescriptor& type, uint8_t block);
+// Descriptor index of the present block with the given ordinal, or -1.
+int blockAtOrdinal(const ModuleRecord* rec, const ModuleTypeDescriptor& type, uint8_t ordinal);
+// True when `port` is carried by a block that currently exists.
+bool portPresent(const ModuleRecord* rec, const ModuleTypeDescriptor& type, PortKey port);
+// True when changing option `key` can add or remove blocks.
+bool optionAffectsLayout(const ModuleTypeDescriptor& type, ValueKey key);
 
 const PortDescriptor* findPort(const ModuleTypeDescriptor& type, PortKey key);
 const ValueDescriptor* findValue(const ModuleTypeDescriptor& type, ValueKey key);

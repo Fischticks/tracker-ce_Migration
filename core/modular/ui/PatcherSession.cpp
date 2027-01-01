@@ -79,16 +79,57 @@ BlockInfo PatcherSession::blockAt(uint8_t column, uint8_t row) const
     LayoutEntry le;
     const ModuleTypeDescriptor* t = typeOf(id);
     if (t == nullptr || t->blocks == nullptr || !patch_.getLayout(id, &le) || column < le.column ||
-        column - le.column >= t->blockCount)
+        column - le.column >= widthOf(id))
+    {
+        return info;
+    }
+    const int bi = blockAtOrdinal(patch_.findModule(id), *t, static_cast<uint8_t>(column - le.column));
+    if (bi < 0)
     {
         return info;
     }
     info.occupied = true;
     info.module = id;
-    info.blockIndex = static_cast<uint8_t>(column - le.column);
+    info.ordinal = static_cast<uint8_t>(column - le.column);
+    info.width = widthOf(id);
+    info.blockIndex = static_cast<uint8_t>(bi);
     info.type = t;
     info.desc = &t->blocks[info.blockIndex];
     return info;
+}
+
+uint8_t PatcherSession::widthOf(ModuleId id) const
+{
+    const ModuleTypeDescriptor* t = typeOf(id);
+    return t != nullptr ? presentBlockCount(patch_.findModule(id), *t) : 0;
+}
+
+uint8_t PatcherSession::rowOfBlock(ModuleId id, uint8_t block) const
+{
+    const ModuleTypeDescriptor* t = typeOf(id);
+    const int o = t != nullptr ? blockOrdinal(patch_.findModule(id), *t, block) : -1;
+    return o < 0 ? 0 : static_cast<uint8_t>(o);
+}
+
+// After an option change the layout may differ: keep the focus on a block that exists and the
+// list row inside the list.
+void PatcherSession::repairSelection()
+{
+    const ModuleTypeDescriptor* t = typeOf(selected_);
+    if (t == nullptr)
+    {
+        return;
+    }
+    if (!blockPresent(patch_.findModule(selected_), *t, focus_))
+    {
+        const int b = blockAtOrdinal(patch_.findModule(selected_), *t, 0);
+        focus_ = b < 0 ? 0 : static_cast<uint8_t>(b);
+    }
+    const uint8_t n = paneRowCount();
+    if (n > 0 && row_ >= n)
+    {
+        row_ = static_cast<uint8_t>(n - 1);
+    }
 }
 
 bool PatcherSession::blockValueText(const BlockInfo& block, char* out, size_t size) const
@@ -150,12 +191,13 @@ bool PatcherSession::endpointCell(ModuleId module, PortKey port, uint8_t* page, 
         return false;
     }
     int b = findBlockForPort(*t, port);
-    if (b < 0)
+    const int o = b < 0 ? -1 : blockOrdinal(patch_.findModule(module), *t, static_cast<uint8_t>(b));
+    if (o < 0)
     {
         return false;
     }
     *page = le.page;
-    *column = static_cast<uint8_t>(le.column + b);
+    *column = static_cast<uint8_t>(le.column + o);
     *row = le.row;
     return true;
 }
@@ -199,7 +241,7 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
             }
             const ModuleTypeDescriptor* t = catalogAt(chooser_);
             if (cursorValid_ && t != nullptr && row == cursorRow_ && column > cursorColumn_ &&
-                column < cursorColumn_ + t->blockCount && !b.occupied)
+                column < cursorColumn_ + presentBlockCount(nullptr, *t) && !b.occupied)
             {
                 return 2;
             }
@@ -228,7 +270,23 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
             return 1;
         }
         case Mode::kMove:
-            return b.occupied ? (b.module == selected_ ? 2 : 1) : 0;
+        {
+            if (moveValid_)
+            {
+                if (row == moveRow_ && column == moveColumn_)
+                {
+                    return 3;
+                }
+                const int origin = static_cast<int>(moveColumn_) - rowOfBlock(selected_, focus_);
+                if (row == moveRow_ && static_cast<int>(column) >= origin &&
+                    static_cast<int>(column) < origin + widthOf(selected_) &&
+                    !(b.occupied && b.module != selected_))
+                {
+                    return 2;
+                }
+            }
+            return b.occupied ? 1 : 0;
+        }
         case Mode::kBrowse:
         default:
             break;
@@ -273,7 +331,7 @@ bool PatcherSession::padPressed(uint8_t pad)
                 }
                 selected_ = b.module;
                 focus_ = b.blockIndex;
-                row_ = b.blockIndex;
+                row_ = b.ordinal;
                 cursorValid_ = false;
                 heldPad_ = pad;
                 heldModule_ = b.module;
@@ -304,7 +362,7 @@ bool PatcherSession::padPressed(uint8_t pad)
                 touch();
             }
             return true;
-        case Mode::kMove: return moveTo(column, row);
+        case Mode::kMove: return moveTarget(column, row);
         case Mode::kConnect:
         case Mode::kDisconnect:
             if (!b.occupied || (!blockIsSource(*b.desc) && !blockIsDestination(*b.desc)))
@@ -347,13 +405,14 @@ PatcherSession::RowRef PatcherSession::rowRef(uint8_t row) const
     {
         return ref;
     }
-    if (row < t->blockCount)
+    const uint8_t width = widthOf(selected_);
+    if (row < width)
     {
         ref.kind = RowRef::kBlock;
-        ref.index = row;
+        ref.index = static_cast<uint8_t>(blockAtOrdinal(patch_.findModule(selected_), *t, row));
         return ref;
     }
-    uint8_t next = t->blockCount;
+    uint8_t next = width;
     for (uint8_t v = 0; v < t->valueCount && next < kMaxPaneRows; ++v)
     {
         if (t->values[v].kind == ValueKind::kOption)
@@ -425,7 +484,7 @@ bool PatcherSession::holdConnect(const BlockInfo& target)
     EditResult r = patch_.apply(edit);
     selected_ = heldModule_;
     focus_ = heldBlock_;
-    row_ = heldBlock_;
+    row_ = rowOfBlock(heldModule_, heldBlock_);
     cursorValid_ = false;
     if (r == EditResult::kOk || r == EditResult::kDuplicateConnection)
     {
@@ -513,12 +572,17 @@ bool PatcherSession::softKey(uint8_t index)
         if (index == 2)
         {
             mode_ = Mode::kBrowse;
+            moveValid_ = false;
             setMessage("Cancelled");
             return true;
         }
         if (mode_ == Mode::kChoose && index == 0)
         {
             return placeChosenModule();
+        }
+        if (mode_ == Mode::kMove && index == 0)
+        {
+            return confirmMove();
         }
         return false;
     }
@@ -541,7 +605,8 @@ bool PatcherSession::softKey(uint8_t index)
                 return true;
             }
             mode_ = Mode::kMove;
-            setMessage("Press the pad to put the selected block on");
+            moveValid_ = false;
+            setMessage("Press pads to position the block, then Place");
             return true;
         case 2: return focusedConnection() >= 0 ? deleteConnectionRow() : deleteSelected();
         case 3: return beginLink(Mode::kConnect);
@@ -581,9 +646,9 @@ bool PatcherSession::arrow(Arrow direction)
     }
     row_ = static_cast<uint8_t>(next);
     const ModuleTypeDescriptor* t = typeOf(selected_);
-    if (t != nullptr && row_ < t->blockCount)
+    if (t != nullptr && row_ < widthOf(selected_))
     {
-        focus_ = row_;
+        focus_ = static_cast<uint8_t>(blockAtOrdinal(patch_.findModule(selected_), *t, row_));
     }
     touch();
     return true;
@@ -653,9 +718,32 @@ bool PatcherSession::encoder(int delta)
     edit.moduleId = selected_;
     edit.key = vd->key;
     edit.value = next;
-    if (patch_.apply(edit) != EditResult::kOk)
+    const uint16_t linksBefore = patch_.connectionCount();
+    const EditResult r = patch_.apply(edit);
+    if (r != EditResult::kOk)
     {
-        return false;
+        setMessage(resultText(r)); // e.g. an option that adds blocks needs free cells to its right
+        return true;
+    }
+    if (vd->kind == ValueKind::kOption)
+    {
+        // Keep the cursor on the option that was edited: the blocks above it may have changed.
+        uint8_t optionOrdinal = 0;
+        for (uint8_t v = 0; v < t->valueCount && &t->values[v] != vd; ++v)
+        {
+            optionOrdinal += t->values[v].kind == ValueKind::kOption ? 1 : 0;
+        }
+        row_ = static_cast<uint8_t>(widthOf(selected_) + optionOrdinal);
+        repairSelection();
+        const unsigned dropped = linksBefore - patch_.connectionCount();
+        if (dropped > 0)
+        {
+            char text[56];
+            snprintf(text, sizeof(text), "%u connection%s removed with the hidden block%s", dropped,
+                     dropped == 1 ? "" : "s", dropped == 1 ? "" : "s");
+            setMessage(text);
+            return true;
+        }
     }
     touch();
     return true;
@@ -695,25 +783,65 @@ bool PatcherSession::placeChosenModule()
     return true;
 }
 
-bool PatcherSession::moveTo(uint8_t column, uint8_t row)
+// Move is a latch like Add: pads choose where the module goes (the chosen pad is where the focused
+// block lands, the rest of the module follows it), Place confirms, Cancel abandons. Nothing changes
+// in the patch until Place.
+bool PatcherSession::moveTarget(uint8_t column, uint8_t row)
 {
-    if (column < focus_)
+    const int ord = rowOfBlock(selected_, focus_);
+    if (column < ord)
     {
+        moveValid_ = false;
         setMessage("Does not fit: past the start of the row");
         return true;
     }
+    moveValid_ = true;
+    moveColumn_ = column;
+    moveRow_ = row;
+    const int origin = column - ord;
+    const int width = widthOf(selected_);
+    bool fits = origin + width <= kGridColumns;
+    for (int c = origin; fits && c < origin + width && c < kGridColumns; ++c)
+    {
+        const BlockInfo other = blockAt(static_cast<uint8_t>(c), row);
+        fits = !(other.occupied && other.module != selected_);
+    }
+    if (fits)
+    {
+        setMessage("Place confirms the move");
+    }
+    else
+    {
+        setMessage("Does not fit there (cells in use or off the page)");
+    }
+    return true;
+}
+
+bool PatcherSession::confirmMove()
+{
+    if (!moveValid_)
+    {
+        setMessage("Press a pad for the new place first");
+        return true;
+    }
+    const int origin = static_cast<int>(moveColumn_) - rowOfBlock(selected_, focus_);
     Edit edit;
     edit.kind = EditKind::kMoveModule;
     edit.moduleId = selected_;
     edit.page = page_;
-    edit.column = static_cast<uint8_t>(column - focus_);
-    edit.row = row;
+    edit.column = static_cast<uint8_t>(origin < 0 ? 0 : origin);
+    edit.row = moveRow_;
     EditResult r = patch_.apply(edit);
     if (r == EditResult::kOk)
     {
         mode_ = Mode::kBrowse;
+        moveValid_ = false;
+        setMessage("Moved");
     }
-    setResult("Moved", r);
+    else
+    {
+        setMessage(resultText(r)); // stay in Move: try another place, or Cancel
+    }
     return true;
 }
 
@@ -809,7 +937,7 @@ bool PatcherSession::finishLink(const BlockInfo& target)
         snprintf(text, sizeof(text), "%.10s %.20s > %.20s", mode_ == Mode::kConnect ? "Connected" : "Disconnected", a, b);
         selected_ = linkModule_;
         focus_ = linkBlock_;
-        row_ = linkBlock_;
+        row_ = rowOfBlock(linkModule_, linkBlock_);
         mode_ = Mode::kBrowse;
         setMessage(text);
     }
@@ -837,6 +965,10 @@ bool PatcherSession::changePage(int delta)
     {
         cursorValid_ = false;
         mode_ = Mode::kBrowse;
+    }
+    else if (mode_ == Mode::kMove)
+    {
+        moveValid_ = false; // the module keeps its place until a pad on this page is chosen
     }
     message_[0] = '\0';
     touch();
@@ -868,6 +1000,7 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
                 default: return "";
             }
         case Mode::kChoose:
+        case Mode::kMove:
             return index == 0 ? "Place" : (index == 2 ? "Cancel" : "");
         default: return index == 2 ? "Cancel" : "";
     }
@@ -894,7 +1027,7 @@ uint8_t PatcherSession::paneRowCount() const
     {
         return 0;
     }
-    uint8_t n = t->blockCount;
+    uint8_t n = widthOf(selected_);
     for (uint8_t v = 0; v < t->valueCount; ++v)
     {
         if (t->values[v].kind == ValueKind::kOption && n < kMaxPaneRows)
@@ -1004,7 +1137,7 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
         if (t != nullptr)
         {
             snprintf(name, nameSize, "%s", t->name);
-            snprintf(value, valueSize, "%u blocks", static_cast<unsigned>(t->blockCount));
+            snprintf(value, valueSize, "%u blocks", static_cast<unsigned>(presentBlockCount(nullptr, *t)));
         }
         return;
     }
@@ -1082,7 +1215,7 @@ const char* PatcherSession::statusLine() const
     switch (mode_)
     {
         case Mode::kChoose: return "Up/Down or knob: choose. Place to add.";
-        case Mode::kMove: return "Press the pad to put the selected block on";
+        case Mode::kMove: return "Press pads to position the block, then Place";
         case Mode::kConnect: return "Press a block to connect to";
         case Mode::kDisconnect: return "Press a block to disconnect from";
         case Mode::kBrowse: break;

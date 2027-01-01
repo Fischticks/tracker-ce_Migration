@@ -100,12 +100,12 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
         for (int col = 0; col < 12; ++col)
         {
             BlockInfo b = s.blockAt(static_cast<uint8_t>(col), static_cast<uint8_t>(row));
-            if (!b.occupied || b.blockIndex != 0)
+            if (!b.occupied || b.ordinal != 0)
             {
                 continue;
             }
             const bool sel = b.module == s.selectedModule();
-            frame(c, cellX(col) + 1, cellY(row) + 1, cellX(col + b.type->blockCount) - 1,
+            frame(c, cellX(col) + 1, cellY(row) + 1, cellX(col + b.width) - 1,
                   cellY(row + 1) - 1, 1, sel ? k.moduleFrameSelected : k.moduleFrame);
         }
     }
@@ -129,7 +129,7 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
                 frame(c, cellX(col) + 1, cellY(row) + 1, cellX(col + 1) - 1, cellY(row + 1) - 1, 1,
                       k.target);
             }
-            else if (level == 2 && mode == Mode::kChoose)
+            else if (level == 2 && (mode == Mode::kChoose || mode == Mode::kMove))
             {
                 frame(c, cellX(col) + 1, cellY(row) + 1, cellX(col + 1) - 1, cellY(row + 1) - 1, 1,
                       k.moduleFrameSelected);

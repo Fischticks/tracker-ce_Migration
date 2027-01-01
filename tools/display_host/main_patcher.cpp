@@ -211,8 +211,43 @@ int main(int argc, char** argv)
     s.softKey(1);
     CHECK(s.mode() == Mode::kMove);
     s.padPressed(pad(2, 3));
-    render(dir, "12_after_move");
+    CHECK(s.mode() == Mode::kMove && patch.moduleAtCell(0, 0, 3) != kInvalidModuleId);
+    render(dir, "12_move_latch_preview");
+    s.padPressed(pad(4, 3));            // change of mind: the module has not moved yet
+    s.softKey(0);                       // Place
+    CHECK(s.mode() == Mode::kBrowse);
+    render(dir, "12b_after_move");
     CHECK(patch.checkInvariants());
+
+    // Clock, sequencer and an option-dependent layout on page 2
+    s.softKey(7);
+    {
+        auto set = [&](ModuleId id, int key, float v) {
+            Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;
+            CHECK(patch.apply(e) == EditResult::kOk); };
+        CHECK(place(s, 10, 0, 0));      // Clock Divider
+        const ModuleId clk = s.selectedModule();
+        CHECK(place(s, 11, 0, 1));      // Sequencer, default 4 steps
+        const ModuleId seq = s.selectedModule();
+        CHECK(place(s, kOsc, 0, 2));
+        const ModuleId osc = s.selectedModule();
+        CHECK(place(s, kOutput, 5, 2));
+        set(clk, 2, 4.0f);
+        set(seq, 20, 7.0f); set(seq, 21, 1.0f);       // 8 steps + restart: 11 blocks
+        set(seq, 1, 20.0f); set(seq, 2, 45.0f); set(seq, 3, 70.0f);
+        holdConnect(s, 4, 0, 8, 1);    // Clock Out -> Seq Gate In
+        holdConnect(s, 10, 1, 1, 2);   // Seq Out -> Osc Freq (CV)
+        tap(s, 0, 1);
+        render(dir, "14_clock_sequencer_page2");
+        // switch the clock to tap: the first block becomes the Tap input
+        tap(s, 0, 0);
+        for (int i = 0; i < 5; ++i) s.arrow(Arrow::kDown);
+        s.encoder(1);
+        render(dir, "15_clock_tap_option");
+        CHECK(patch.checkInvariants());
+        (void)osc;
+    }
+    s.softKey(6);
 
     // Worst case: all 48 cells filled with SV Filters (6 blocks, 2 per row, 4 rows), 128 links.
     {

@@ -15,7 +15,8 @@ static int fails = 0, checks = 0;
 constexpr float kSr = 44117.647f;
 // Catalog type ids and port keys (see ModuleRegistry.cpp).
 enum { kOut = 0x10, kOsc = 0x11, kLfo = 0x12, kSvf = 0x13, kVca = 0x14, kAdsr = 0x15, kNoise = 0x16,
-       kEnv = 0x17, kValue = 0x18, kInv = 0x19 };
+       kEnv = 0x17, kValue = 0x18, kInv = 0x19, kClock = 0x1A, kSeq = 0x1B, kTrig = 0x1C,
+       kSH = 0x1D, kRand = 0x1E };
 
 static ModuleId add(PatchModel& m, int type, int col, int row, int page = 0)
 {
@@ -86,10 +87,11 @@ int main()
     // input/output ordinals the engine assumes
     {
         struct T { int id; const char* name; int inputs; int outputs; } t[] = {
-            { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 1, 1 },
-            { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 2, 1 }, { kAdsr, "ADSR", 5, 1 },
+            { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 3, 1 },
+            { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 7, 1 },
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
-            { kInv, "CV Inv", 1, 1 } };
+            { kInv, "CV Inv", 1, 1 }, { kClock, "Clk Div", 3, 1 }, { kSeq, "Seq", 2, 2 },
+            { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -256,6 +258,153 @@ int main()
         r.eng.sync(m); auto v = r.run(4); CHECK(peak(v) == 0.0f);
     }
 
+    // ---- Output: Gain Ctl off ignores the gain block (fixed 0 dB)
+    {
+        PatchModel m; Rig r; ModuleId o, out; wireOscOut(m, &o, &out);
+        set(m, out, 1, -100.0f); set(m, out, 3, 0.0f);
+        r.eng.sync(m); auto v = r.run(20); CHECK(peak(v, 512) > 0.095f);
+    }
+
+    // ---- helpers for the clock / sequencer tests
+    auto edges = [](const std::vector<float>& v, float thr) {
+        int n = 0; for (size_t i = 1; i < v.size(); ++i) if (v[i - 1] < thr && v[i] >= thr) ++n; return n; };
+
+    // ---- Clock Divider: tempo, dividend / divisor, tap
+    {
+        auto clockEdges = [&](float bpm, float dividend, float divisor, int blocks) {
+            PatchModel m; Rig r; ModuleId c = add(m, kClock, 0, 0), out = add(m, kOut, 6, 0);
+            set(m, c, 1, bpm); set(m, c, 2, dividend); set(m, c, 3, divisor);
+            conn(m, c, 20, out, 10); r.eng.sync(m); auto v = r.run(blocks);
+            CHECK(peak(v) > 0.09f && peak(v) <= 0.1001f);           // a 0/1 signal at -20 dBFS
+            return edges(v, 0.05f); };
+        // 2 s of audio = 689 blocks
+        int e1 = clockEdges(120.0f, 1, 1, 689);  CHECK(e1 >= 3 && e1 <= 5);        // 2 Hz
+        int e4 = clockEdges(120.0f, 4, 1, 689);  CHECK(e4 >= 15 && e4 <= 17);      // x4 = 8 Hz
+        int eh = clockEdges(120.0f, 1, 2, 689);  CHECK(eh >= 1 && eh <= 3);        // / 2 = 1 Hz
+        int e32 = clockEdges(60.0f, 3, 2, 689);  CHECK(e32 >= 2 && e32 <= 4);      // 1.5 Hz
+        // tap: a second clock taps at 2 Hz, the divider runs at x2 once it has seen two taps
+        PatchModel m; Rig r; ModuleId src = add(m, kClock, 0, 0), c = add(m, kClock, 0, 1), out = add(m, kOut, 6, 0);
+        set(m, src, 1, 120.0f); set(m, c, 4, 1.0f); set(m, c, 2, 2.0f);
+        CHECK(std::strcmp(blockPresent(m.findModule(c), *findModuleType({ kClock, 1 }), 0) ? "tempo" : "tap", "tap") == 0);
+        CHECK(conn(m, src, 20, c, 10)); CHECK(!conn(m, src, 20, c, 101));    // tempo CV block is hidden in tap mode
+        conn(m, c, 20, out, 10); r.eng.sync(m); auto v = r.run(1033);        // 3 s
+        int et = edges(v, 0.05f); CHECK(et >= 8 && et <= 12);                // ~ 4 Hz for ~2.5 s
+        // no taps, no clock
+        PatchModel m2; Rig r2; ModuleId c2 = add(m2, kClock, 0, 0), out2 = add(m2, kOut, 6, 0);
+        set(m2, c2, 4, 1.0f); conn(m2, c2, 20, out2, 10); r2.eng.sync(m2); CHECK(peak(r2.run(40)) == 0.0f);
+    }
+
+    // ---- Sequencer: steps advance on clock edges; values, wrap, steps option, restart, gate out
+    {
+        PatchModel m; Rig r;
+        ModuleId clk = add(m, kClock, 0, 0), seq = add(m, kSeq, 0, 1), out = add(m, kOut, 8, 0), rst = add(m, kValue, 8, 1);
+        set(m, clk, 1, 120.0f); set(m, clk, 2, 4.0f);                    // 8 Hz
+        set(m, seq, 1, 25.0f); set(m, seq, 2, 50.0f); set(m, seq, 3, 75.0f); set(m, seq, 4, 100.0f);
+        CHECK(conn(m, clk, 20, seq, 10)); CHECK(conn(m, seq, 20, out, 10));
+        r.eng.sync(m); auto v = r.run(344);                               // 1 s
+        // plateau sequence
+        std::vector<float> plateaus; float last = -1;
+        for (float x : v) { if (std::fabs(x - last) > 0.004f) { plateaus.push_back(x); last = x; } }
+        CHECK(plateaus.size() >= 7 && plateaus.size() <= 9);
+        const float want[4] = { 0.025f, 0.05f, 0.075f, 0.1f };
+        bool cyc = true; for (size_t i = 0; i < plateaus.size(); ++i) cyc &= std::fabs(plateaus[i] - want[i % 4]) < 0.003f;
+        CHECK(cyc);
+        // steps option: 2 steps cycle 25 % / 50 %
+        set(m, seq, 20, 1.0f); r.eng.sync(m); v = r.run(344);
+        float hi = 0; for (size_t i = 512; i < v.size(); ++i) hi = std::fmax(hi, v[i]); CHECK(hi < 0.055f && hi > 0.045f);
+        // restart: rewinds to step 1 immediately
+        set(m, seq, 20, 3.0f); set(m, seq, 21, 1.0f); CHECK(conn(m, rst, 20, seq, 11)); r.eng.sync(m); r.run(150);
+        set(m, rst, 1, 100.0f); r.eng.sync(m); v = r.run(1);
+        CHECK(std::fabs(v[100] - 0.025f) < 0.003f);
+        // gate out: a 0 % step is a rest (no gate), the others gate while the clock is high
+        PatchModel m2; Rig r2;
+        ModuleId clk2 = add(m2, kClock, 0, 0), seq2 = add(m2, kSeq, 0, 1), out2 = add(m2, kOut, 8, 0);
+        set(m2, clk2, 1, 120.0f); set(m2, clk2, 2, 4.0f); set(m2, seq2, 22, 1.0f); set(m2, seq2, 2, 0.0f);
+        conn(m2, clk2, 20, seq2, 10); CHECK(conn(m2, seq2, 21, out2, 11));
+        r2.eng.sync(m2); std::vector<float> R; r2.run(344, &R);
+        int ge = edges(R, 0.05f); CHECK(ge >= 5 && ge <= 7);              // 8 clocks in 1 s, 1 of 4 steps is a rest
+    }
+
+    // ---- Trigger, Sample and Hold, Random
+    {
+        PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 0), t = add(m, kTrig, 3, 0), out = add(m, kOut, 6, 0);
+        conn(m, v, 20, t, 10); conn(m, t, 20, out, 10); r.eng.sync(m); r.run(10);
+        set(m, v, 1, 100.0f); r.eng.sync(m); auto p = r.run(8);
+        int high = 0; for (float x : p) high += x > 0.05f; CHECK(high >= 215 && high <= 225);   // 5 ms
+        set(m, v, 1, 0.0f); r.eng.sync(m); r.run(4); set(m, v, 1, 100.0f); r.eng.sync(m);
+        p = r.run(8); high = 0; for (float x : p) high += x > 0.05f; CHECK(high >= 215 && high <= 225); // again
+
+        PatchModel m2; Rig r2;
+        ModuleId sig = add(m2, kValue, 0, 0), trg = add(m2, kValue, 0, 1), sh = add(m2, kSH, 3, 0), o2 = add(m2, kOut, 6, 0);
+        set(m2, sig, 1, 50.0f); conn(m2, sig, 20, sh, 10); conn(m2, trg, 20, sh, 11); conn(m2, sh, 20, o2, 10);
+        r2.eng.sync(m2); auto a = r2.run(4); CHECK(peak(a) == 0.0f);                 // nothing held yet
+        set(m2, trg, 1, 100.0f); r2.eng.sync(m2); a = r2.run(4); CHECK(std::fabs(a[300] - 0.05f) < 0.003f);
+        set(m2, sig, 1, 100.0f); r2.eng.sync(m2); a = r2.run(4); CHECK(std::fabs(a[300] - 0.05f) < 0.003f); // no new trigger
+        set(m2, trg, 1, 0.0f); r2.eng.sync(m2); r2.run(2); set(m2, trg, 1, 100.0f); r2.eng.sync(m2);
+        a = r2.run(4); CHECK(std::fabs(a[300] - 0.1f) < 0.003f);                      // second trigger samples 100 %
+
+        // Random: a held value in range; a trigger gives a new one; bipolar stays within -1..1
+        PatchModel m3; Rig r3;
+        ModuleId tv = add(m3, kValue, 0, 0), rn = add(m3, kRand, 3, 0), o3 = add(m3, kOut, 6, 0);
+        conn(m3, tv, 20, rn, 10); conn(m3, rn, 20, o3, 10);
+        r3.eng.sync(m3); auto b0 = r3.run(4); float x0 = b0[300]; CHECK(x0 >= 0.0f && x0 <= 0.1f);
+        CHECK(b0[0] == b0[400]);                                                        // held
+        std::vector<float> seen{ x0 };
+        for (int k = 0; k < 4; ++k)
+        {
+            set(m3, tv, 1, 100.0f); r3.eng.sync(m3); auto b = r3.run(2); seen.push_back(b[200]);
+            set(m3, tv, 1, 0.0f); r3.eng.sync(m3); r3.run(2);
+        }
+        int distinct = 0; for (size_t i = 0; i < seen.size(); ++i) { bool d = true; for (size_t j = 0; j < i; ++j) d &= std::fabs(seen[i] - seen[j]) > 1e-5f; distinct += d; }
+        CHECK(distinct >= 4);
+        set(m3, rn, 1, 1.0f); r3.eng.sync(m3); auto bp = r3.run(4); CHECK(bp[300] >= -0.1f && bp[300] <= 0.1f);
+    }
+
+    // ---- ADSR optional blocks: Delay (option 7, value 5) and Retrigger (option 6)
+    {
+        PatchModel m; Rig r;
+        ModuleId g = add(m, kValue, 0, 0), e = add(m, kAdsr, 0, 1), out = add(m, kOut, 8, 0);
+        set(m, e, 7, 1.0f); set(m, e, 5, 100.0f); set(m, e, 1, 10.0f); set(m, e, 3, 70.0f);
+        conn(m, g, 20, e, 10); conn(m, e, 20, out, 10);
+        r.eng.sync(m); r.run(4);
+        set(m, g, 1, 100.0f); r.eng.sync(m); auto v = r.run(60);
+        size_t first = 0; while (first < v.size() && v[first] < 0.005f) ++first;
+        CHECK(first > 4000 && first < 5000);                                   // ~100 ms delay (4412 samples)
+        // delay off again: attack starts at once
+        PatchModel m1; Rig r1; ModuleId g1 = add(m1, kValue, 0, 0), e1 = add(m1, kAdsr, 0, 1), o1 = add(m1, kOut, 8, 0);
+        set(m1, e1, 5, 100.0f); set(m1, e1, 1, 10.0f); conn(m1, g1, 20, e1, 10); conn(m1, e1, 20, o1, 10);
+        r1.eng.sync(m1); r1.run(2); set(m1, g1, 1, 100.0f); r1.eng.sync(m1); auto w = r1.run(8);
+        first = 0; while (first < w.size() && w[first] < 0.005f) ++first; CHECK(first < 200);
+        // retrigger restarts the attack while the gate is held
+        PatchModel m2; Rig r2; ModuleId g2 = add(m2, kValue, 0, 0), rt = add(m2, kValue, 0, 1), e2 = add(m2, kAdsr, 3, 1), o2 = add(m2, kOut, 8, 0);
+        set(m2, e2, 6, 1.0f); set(m2, e2, 1, 5.0f); set(m2, e2, 2, 20.0f); set(m2, e2, 3, 50.0f);
+        conn(m2, g2, 20, e2, 10); CHECK(conn(m2, rt, 20, e2, 11)); conn(m2, e2, 20, o2, 10);
+        set(m2, g2, 1, 100.0f); r2.eng.sync(m2); auto s1 = r2.run(120);          // reaches sustain 50 %
+        CHECK(peak(std::vector<float>(s1.end() - 512, s1.end())) < 0.06f);
+        set(m2, rt, 1, 100.0f); r2.eng.sync(m2); auto s2 = r2.run(10);
+        CHECK(peak(s2) > 0.095f);                                                 // back up to the peak
+    }
+
+    // ---- VCA with 2 channels, LFO phase input and reset
+    {
+        PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), v = add(m, kVca, 0, 1), out = add(m, kOut, 8, 0);
+        set(m, v, 2, 1.0f); set(m, v, 1, 100.0f);
+        conn(m, o, 20, v, 11); CHECK(conn(m, v, 21, out, 11));
+        r.eng.sync(m); std::vector<float> R; auto L = r.run(20, &R);
+        CHECK(peak(L) == 0.0f && peak(R) > 0.09f);
+        set(m, v, 2, 0.0f); r.eng.sync(m); L = r.run(20, &R);                   // mono again: the wires are gone
+        CHECK(m.connectionCount() == 0 && peak(L) == 0.0f);
+
+        PatchModel m2; Rig r2; ModuleId l = add(m2, kLfo, 0, 0), ph = add(m2, kValue, 0, 1), rs = add(m2, kValue, 0, 2), o2 = add(m2, kOut, 8, 0);
+        set(m2, l, 1, 0.01f); set(m2, l, 2, 1.0f); set(m2, l, 4, 1.0f); set(m2, l, 5, 1.0f);   // sine -1..1, phase + reset inputs
+        set(m2, ph, 1, 25.0f); conn(m2, ph, 20, l, 10); conn(m2, rs, 20, l, 11); conn(m2, l, 20, o2, 10);
+        r2.eng.sync(m2); auto a = r2.run(4); CHECK(a[200] > 0.095f);             // phase offset 0.25 cycle: sine peak
+        set(m2, l, 3, 1.0f); r2.eng.sync(m2); a = r2.run(4);
+        set(m2, ph, 1, 0.0f); set(m2, l, 2, 2.0f); r2.eng.sync(m2); r2.run(400); // triangle, free running
+        set(m2, rs, 1, 100.0f); r2.eng.sync(m2); a = r2.run(2);                  // reset edge: phase 0 = triangle minimum
+        CHECK(a[100] < -0.095f);
+    }
+
     // Randomised edit / render stress over the whole catalog: always finite and within +-1
     {
         PatchModel m; Rig r; std::srand(11);
@@ -264,7 +413,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 10, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 15, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];
@@ -276,12 +425,13 @@ int main()
                 conn(m, a, ta->ports[std::rand() % ta->portCount].key, b, tb->ports[std::rand() % tb->portCount].key,
                      (std::rand() % 201 - 100) / 100.0f);
             } else if (op == 4 && !ids.empty()) {
-                Edit se; se.kind = EditKind::kSetValue; se.moduleId = ids[std::rand() % ids.size()]; se.key = 1 + std::rand() % 4;
+                Edit se; se.kind = EditKind::kSetValue; se.moduleId = ids[std::rand() % ids.size()]; se.key = 1 + std::rand() % 24;
                 se.value = (float)(std::rand() % 2000) / 10.0f - 50.0f; m.apply(se);
             } else if (op == 5 && m.connectionCount() > 0) {
                 Edit se; se.kind = EditKind::kSetStrength; se.connection = m.connectionAt(std::rand() % m.connectionCount());
                 se.connection.strength = (std::rand() % 201 - 100) / 100.0f; m.apply(se);
             }
+            if (!m.checkInvariants()) { CHECK(false); break; }
             r.eng.sync(m);
             auto v = r.run(1);
             if (!finite(v) || peak(v) > 1.0001f) { CHECK(false); break; }

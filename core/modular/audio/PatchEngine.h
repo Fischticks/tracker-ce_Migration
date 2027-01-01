@@ -16,6 +16,9 @@
 //   - Osc FM In is exponential: 1.0 = one octave (times the connection strength)
 //   - a connection into a parameter block adds CV to the parameter's normalised position (0..1),
 //     scaled by the connection strength, as on the ZOIA; strength can be negative
+//   - signals used as gates or clocks are "high" above 0.5; clocks and gates made by the clock,
+//     sequencer and trigger modules are 0 or 1
+//   - a block hidden by an option cannot be connected, so it reads as an unconnected input
 //   - connections that form a cycle are allowed; the edge that closes the cycle reads the source's
 //     output from the previous block (one block of delay)
 #ifdef MODULAR_INSTRUMENT
@@ -40,12 +43,19 @@ enum class NodeKind : uint8_t
     kNoise = 7,
     kEnvFollower = 8,
     kValue = 9,
-    kInvert = 10
+    kInvert = 10,
+    kClock = 11,
+    kSeq = 12,
+    kTrigger = 13,
+    kSampleHold = 14,
+    kRandom = 15
 };
 
-inline constexpr uint8_t kMaxInputs = 5;  // signal inputs per module (registry input ports, in order)
+inline constexpr uint8_t kMaxInputs = 8;  // signal inputs per module (registry input ports, in order)
 inline constexpr uint8_t kMaxOutputs = 3; // signal outputs per module (registry output ports, in order)
-inline constexpr uint8_t kMaxParams = 4;
+inline constexpr uint8_t kMaxParams = 8;  // parameter blocks per module, in descriptor order (hidden
+                                          // blocks keep their slot so indices do not depend on options)
+inline constexpr uint8_t kMaxOptions = 8; // option values per module, in registry value order
 inline constexpr uint8_t kNoInput = 0xFF;
 
 // A parameter block. As on the ZOIA the stored value is the bias: connections add CV to the
@@ -66,8 +76,7 @@ struct Node
     uint16_t stateSerial; // changes when the state slot is handed to a different module
     uint8_t kind;         // NodeKind
     uint8_t stateIndex;   // index into Work::state and Work::out
-    uint8_t options[2];   // option values in registry order
-    uint8_t reserved[2];
+    uint8_t options[kMaxOptions]; // option values in registry order
     Param p[kMaxParams];  // parameter blocks in block order
 };
 
