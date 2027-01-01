@@ -130,6 +130,10 @@ class UsbMidi : public Midi
         void (*songPosition)(uint16_t);
         void (*controlChange)(uint8_t, uint8_t, uint8_t);
         void (*programChange)(uint8_t, uint8_t);
+#ifdef MODULAR_INSTRUMENT
+        void (*pitchBend)(uint8_t, uint16_t); // channel 1..16, 14-bit value (8192 = centre); may be null
+        void (*channelPressure)(uint8_t, uint8_t); // channel 1..16, pressure 0..127; may be null
+#endif
     };
 
     virtual void setReceiveActions(MidiReceiveActions* receiveActions) = 0;
@@ -149,6 +153,10 @@ class UartMidi : public Midi
         void (*continueMessage)(void);
         void (*controlChange)(uint8_t, uint8_t, uint8_t);
         void (*programChange)(uint8_t, uint8_t);
+#ifdef MODULAR_INSTRUMENT
+        void (*pitchBend)(uint8_t, uint16_t); // channel 1..16, 14-bit value (8192 = centre); may be null
+        void (*channelPressure)(uint8_t, uint8_t); // channel 1..16, pressure 0..127; may be null
+#endif
     };
     virtual void init() = 0;
     virtual void setReceiveActions(MidiReceiveActions* receiveActions) = 0;

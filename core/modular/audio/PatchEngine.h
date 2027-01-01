@@ -99,7 +99,15 @@ enum class NodeKind : uint8_t
     kLooper = 63,
     kCvLoop = 64,
     kRhythm = 65,
-    kGranular = 66
+    kGranular = 66,
+    kMidiBend = 67,
+    kMidiPressure = 68,
+    kMidiCcOut = 69,
+    kMidiPcOut = 70,
+    kMidiNoteOut = 71,
+    kMidiClockOut = 72,
+    kUiButton = 73,
+    kAliaser = 74
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
@@ -213,6 +221,20 @@ struct MidiEvent
     uint8_t kind;     // 0 = note (note, velocity, on); 1 = controller change (note = controller, velocity = value)
 };
 inline constexpr uint8_t kMidiRing = 64; // power of two
+// kind 2 = pitch bend (note = low 7 bits, velocity = high 7 bits); kind 3 = channel pressure (velocity = value)
+
+// One MIDI message the patch wants to send (audio thread -> main loop). kind: 0 note on, 1 note off,
+// 2 controller change, 3 program change, 4 real-time (d1 = 0xF8 clock, 0xFA start, 0xFB continue,
+// 0xFC stop).
+struct MidiOut
+{
+    uint8_t kind;
+    uint8_t channel; // 1..16
+    uint8_t d1;
+    uint8_t d2;
+};
+inline constexpr uint8_t kMidiOutRing = 64; // power of two
+inline constexpr uint8_t kUiButtons = 8;    // UI Button modules that can be held at once
 
 // All memory the engine uses. The firmware places one instance in external RAM; the host tests use
 // the heap. begin() initialises it, so it may come from an uninitialised (noinit) section.
@@ -238,6 +260,9 @@ struct Work
     volatile uint8_t extStartSerial; // changes whenever a MIDI Start / Continue arrives
     MidiEvent midiRing[kMidiRing];
     volatile uint8_t midiHead, midiTail;
+    MidiOut midiOutRing[kMidiOutRing];
+    volatile uint8_t midiOutHead, midiOutTail;
+    volatile model::ModuleId uiHeld[kUiButtons]; // ids of the UI Buttons being held (0 = free)
     model::ModuleId delayOwner[kPoolUnits];
 };
 
@@ -263,6 +288,13 @@ class PatchEngine
     void midiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on);
     // Same queue: a controller change (value 0..127) for the MIDI CC In modules.
     void midiCc(uint8_t channel, uint8_t controller, uint8_t value);
+    // Same queue: a pitch bend (14-bit, 0..16383, 8192 = centre) and channel pressure (0..127).
+    void midiPitchBend(uint8_t channel, uint16_t value);
+    void midiPressure(uint8_t channel, uint8_t value);
+    // Main loop: takes the next message the MIDI Out modules queued; false when there is none.
+    bool popMidiOut(MidiOut* out);
+    // UI thread: a UI Button module is pressed or released.
+    void uiButton(model::ModuleId id, bool down);
     // UI thread: compile the patch and publish it. Cheap enough to call after every edit.
     void sync(const model::PatchModel& patch);
     // Audio thread: renders `frames` (<= kBlockSamples) samples of mono output into left/right

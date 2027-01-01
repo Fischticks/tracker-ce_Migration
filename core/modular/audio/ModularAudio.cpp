@@ -123,6 +123,26 @@ void onMidiCc(uint8_t channel, uint8_t controller, uint8_t value)
     gEngine.midiCc(channel, controller, value);
 }
 
+void onMidiPitchBend(uint8_t channel, uint16_t value)
+{
+    gEngine.midiPitchBend(channel, value);
+}
+
+void onMidiPressure(uint8_t channel, uint8_t value)
+{
+    gEngine.midiPressure(channel, value);
+}
+
+bool popMidiOut(MidiOut* out)
+{
+    return gEngine.popMidiOut(out);
+}
+
+void uiButton(model::ModuleId id, bool down)
+{
+    gEngine.uiButton(id, down);
+}
+
 void sync(const model::PatchModel& patch)
 {
     gEngine.sync(patch);

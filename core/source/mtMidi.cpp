@@ -15,6 +15,10 @@
 #include "util_math.h"
 #include <cmath>
 
+#ifdef MODULAR_INSTRUMENT
+#include "../modular/audio/ModularAudio.h"
+#endif
+
 extern cPatternEditor patternEditor;
 
 static cSamplePlayback* SP = &samplePlayback;
@@ -49,6 +53,10 @@ void midiInit(UartMidi* uartMidi, UsbMidi* usbMidi)
     uartMidiReceiveActions.continueMessage = receiveJackContinue;
     uartMidiReceiveActions.controlChange = handleJackControlChange;
     uartMidiReceiveActions.programChange = handleJackProgramChange;
+#ifdef MODULAR_INSTRUMENT
+    uartMidiReceiveActions.pitchBend = modular::audio::onMidiPitchBend;
+    uartMidiReceiveActions.channelPressure = modular::audio::onMidiPressure;
+#endif
     uartMidi->setReceiveActions(&uartMidiReceiveActions);
 
     // usb
@@ -59,12 +67,65 @@ void midiInit(UartMidi* uartMidi, UsbMidi* usbMidi)
     usbMidiReceiveActions.songPosition = handleUsbSongPosition;
     usbMidiReceiveActions.controlChange = handleUSBControlChange;
     usbMidiReceiveActions.programChange = handleUsbProgramChange;
+#ifdef MODULAR_INSTRUMENT
+    usbMidiReceiveActions.pitchBend = modular::audio::onMidiPitchBend;
+    usbMidiReceiveActions.channelPressure = modular::audio::onMidiPressure;
+#endif
 
     usbMidi->setReceiveActions(&usbMidiReceiveActions);
 }
 
+#ifdef MODULAR_INSTRUMENT
+// Sends what the modular patch queued (the MIDI Out modules). Runs on the main loop, never in the audio
+// interrupt. Notes, controllers and programs follow the Tracker's notes-out port setting; clock and
+// transport messages follow its clock-out and transport-out settings.
+static void sendModularMidiOut()
+{
+    modular::audio::MidiOut m;
+    while (modular::audio::popMidiOut(&m))
+    {
+        const bool notesUsb = mtConfig.midi.notesOutMode == notesOut_mode_usb ||
+                              mtConfig.midi.notesOutMode == notesOut_mode_usb_and_jack;
+        const bool notesJack = mtConfig.midi.notesOutMode == notesOut_mode_jack ||
+                               mtConfig.midi.notesOutMode == notesOut_mode_usb_and_jack;
+        switch (m.kind)
+        {
+            case 0:
+                if (notesUsb && usbMidi != nullptr) usbMidi->sendNoteOn(m.d1, m.d2, m.channel);
+                if (notesJack && uartMidi != nullptr) uartMidi->sendNoteOn(m.d1, m.d2, m.channel);
+                break;
+            case 1:
+                if (notesUsb && usbMidi != nullptr) usbMidi->sendNoteOff(m.d1, m.d2, m.channel);
+                if (notesJack && uartMidi != nullptr) uartMidi->sendNoteOff(m.d1, m.d2, m.channel);
+                break;
+            case 2:
+                if (notesUsb && usbMidi != nullptr) usbMidi->sendControlChange(m.d1, m.d2, m.channel);
+                if (notesJack && uartMidi != nullptr) uartMidi->sendControlChange(m.d1, m.d2, m.channel);
+                break;
+            case 3:
+                if (notesUsb && usbMidi != nullptr) usbMidi->sendProgramChange(m.d1, m.channel);
+                if (notesJack && uartMidi != nullptr) uartMidi->sendProgramChange(m.d1, m.channel);
+                break;
+            case 4:
+            {
+                const bool isClock = m.d1 == Midi::MessageType::kClock;
+                const uint8_t port = isClock ? mtConfig.midi.clkOut : mtConfig.midi.transportOut;
+                const Midi::MessageType type = static_cast<Midi::MessageType>(m.d1);
+                if ((port == clockOut_usb || port == clockOut_usb_and_jack) && usbMidi != nullptr) usbMidi->sendRealTime(type);
+                if ((port == clockOut_jack || port == clockOut_usb_and_jack) && uartMidi != nullptr) uartMidi->sendRealTime(type);
+                break;
+            }
+            default: break;
+        }
+    }
+}
+#endif
+
 void midiUpdate()
 {
+#ifdef MODULAR_INSTRUMENT
+    sendModularMidiOut();
+#endif
     if (sequencer.isRenderMode())
         return;
 
@@ -85,9 +146,6 @@ void midiUpdate()
     }
 }
 
-#ifdef MODULAR_INSTRUMENT
-#include "../modular/audio/ModularAudio.h"
-#endif
 
 uint8_t isIncomingChannelDesired(uint8_t chan)
 {

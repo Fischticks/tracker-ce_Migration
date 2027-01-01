@@ -1075,6 +1075,68 @@ constexpr BlockDescriptor kGranBlocks[] = { { "In", BlockRole::kInput, 10 },
                                             { "Mix", BlockRole::kParameter, 5, 105 },
                                             { "Out", BlockRole::kOutput, 20 } };
 
+
+// MIDI Pitch Bend In and Pressure In: the bend (-1..1) or channel pressure (0..1) as a CV. Option: channel.
+constexpr PortDescriptor kMidiBendPorts[] = { { 20, kOut } };
+constexpr ValueDescriptor kMidiBendValues[] = {
+    { 1, kOpt, 0.0f, 0.0f, 16.0f, 1.0f, kMidiChannels, 17, "", kLin, "Channel" },
+};
+constexpr BlockDescriptor kMidiBendBlocks[] = { { "Bend", BlockRole::kOutput, 20 } };
+constexpr BlockDescriptor kMidiPressBlocks[] = { { "Press", BlockRole::kOutput, 20 } };
+
+// MIDI output modules. Channels are 1..16 (no omni on output).
+constexpr const char* kMidiOutChannels[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
+// CC Out: the value parameter (0..127, CV driven) is sent as a controller change when it changes.
+constexpr PortDescriptor kMidiCcOutPorts[] = { { 101, kIn } };
+constexpr ValueDescriptor kMidiCcOutValues[] = {
+    { 1, kPar, 0.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin },
+    { 2, kOpt, 0.0f, 0.0f, 15.0f, 1.0f, kMidiOutChannels, 16, "", kLin, "Channel" },
+    { 3, kOpt, 1.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "Controller", 0.0f, false, true },
+};
+constexpr BlockDescriptor kMidiCcOutBlocks[] = { { "Value", BlockRole::kParameter, 1, 101 } };
+// PC Out: the program parameter is sent on each rising edge of the trigger input.
+constexpr PortDescriptor kMidiPcOutPorts[] = { { 101, kIn }, { 10, kIn } };
+constexpr ValueDescriptor kMidiPcOutValues[] = {
+    { 1, kPar, 0.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin },
+    { 2, kOpt, 0.0f, 0.0f, 15.0f, 1.0f, kMidiOutChannels, 16, "", kLin, "Channel" },
+};
+constexpr BlockDescriptor kMidiPcOutBlocks[] = { { "Program", BlockRole::kParameter, 1, 101 },
+                                                 { "Trig", BlockRole::kInput, 10 } };
+// Note Out: note CV, gate, optional velocity.
+constexpr PortDescriptor kMidiNoteOutPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn } };
+constexpr ValueDescriptor kMidiNoteOutValues[] = {
+    { 1, kOpt, 0.0f, 0.0f, 15.0f, 1.0f, kMidiOutChannels, 16, "", kLin, "Channel" },
+    { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Velocity In" },
+};
+constexpr BlockDescriptor kMidiNoteOutBlocks[] = { { "Note", BlockRole::kInput, 10 },
+                                                   { "Gate", BlockRole::kInput, 11 },
+                                                   { "Vel", BlockRole::kInput, 12, 0, 2, kWhenOn } };
+// Clock Out: 24 ppqn at the tempo parameter or a tapped tempo, with optional run and reset inputs.
+constexpr const char* kBpmTap[] = { "BPM", "Tap" };
+constexpr PortDescriptor kMidiClockOutPorts[] = { { 101, kIn }, { 10, kIn }, { 11, kIn }, { 12, kIn } };
+constexpr ValueDescriptor kMidiClockOutValues[] = {
+    { 1, kPar, 120.0f, 20.0f, 300.0f, 0.1f, nullptr, 0, "BPM", kLin },
+    { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kBpmTap, 2, "", kLin, "Input" },
+    { 3, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Run In" },
+    { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Reset In" },
+};
+constexpr BlockDescriptor kMidiClockOutBlocks[] = { { "Tempo", BlockRole::kParameter, 1, 101, 2, kWhenOff },
+                                                    { "Tap", BlockRole::kInput, 10, 0, 2, kWhenOn },
+                                                    { "Run", BlockRole::kInput, 11, 0, 3, kWhenOn },
+                                                    { "Reset", BlockRole::kInput, 12, 0, 4, kWhenOn } };
+
+// UI Button: the output is 1 while the block is held on the grid. The input is reserved for the
+// colour and brightness the ZOIA shows; it is not displayed yet.
+constexpr PortDescriptor kUiButtonPorts[] = { { 10, kIn }, { 20, kOut } };
+constexpr BlockDescriptor kUiButtonBlocks[] = { { "In", BlockRole::kInput, 10 }, { "Out", BlockRole::kOutput, 20 } };
+
+// Aliaser (an interpretation, see the engine): audio in, alias amount in samples, audio out.
+constexpr PortDescriptor kAliaserPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kAliaserValues[] = { { 1, kPar, 8.0f, 1.0f, 512.0f, 1.0f, nullptr, 0, "smp", kExp } };
+constexpr BlockDescriptor kAliaserBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                               { "Amount", BlockRole::kParameter, 1, 101 },
+                                               { "Out", BlockRole::kOutput, 20 } };
+
 constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C,
                    kTypeSteps = 0x2D, kTypeCvMix = 0x2E, kTypeTapCv = 0x2F, kTypeCrush = 0x30, kTypeAudInv = 0x31,
                    kTypeBalance = 0x32, kTypeInSw = 0x33, kTypeOutSw = 0x34, kTypeAudInSw = 0x35,
@@ -1085,7 +1147,9 @@ constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRe
                    kTypeMultiFilter = 0x45, kTypeToneControl = 0x46, kTypeAllPass = 0x47, kTypeStereoSpread = 0x48,
                    kTypeBitMod = 0x49, kTypeDiffuser = 0x4A, kTypePitchShift = 0x4B, kTypeOnset = 0x4C,
                    kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
-                   kTypeRhythm = 0x51, kTypeGranular = 0x52;
+                   kTypeRhythm = 0x51, kTypeGranular = 0x52,
+                   kTypeMidiBend = 0x53, kTypeMidiPress = 0x54, kTypeMidiCcOut = 0x55, kTypeMidiPcOut = 0x56,
+                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -1158,6 +1222,14 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeCvLoop, 1, "CV Loop", 6, 6, kLoopPorts, 1, kCvLoopValues, kLoopBlocks },
     { kTypeRhythm, 1, "Rhythm", 3, 3, kRhythmPorts, 0, nullptr, kRhythmBlocks },
     { kTypeGranular, 1, "Granular", 8, 8, kGranPorts, 5, kGranValues, kGranBlocks },
+    { kTypeMidiBend, 1, "Midi Bend", 1, 1, kMidiBendPorts, 1, kMidiBendValues, kMidiBendBlocks },
+    { kTypeMidiPress, 1, "Midi Press", 1, 1, kMidiBendPorts, 1, kMidiBendValues, kMidiPressBlocks },
+    { kTypeMidiCcOut, 1, "CC Out", 1, 1, kMidiCcOutPorts, 3, kMidiCcOutValues, kMidiCcOutBlocks },
+    { kTypeMidiPcOut, 1, "PC Out", 2, 2, kMidiPcOutPorts, 2, kMidiPcOutValues, kMidiPcOutBlocks },
+    { kTypeMidiNoteOut, 1, "Note Out", 3, 3, kMidiNoteOutPorts, 2, kMidiNoteOutValues, kMidiNoteOutBlocks },
+    { kTypeMidiClockOut, 1, "Clk Out", 4, 4, kMidiClockOutPorts, 4, kMidiClockOutValues, kMidiClockOutBlocks },
+    { kTypeUiButton, 1, "UI Button", 2, 2, kUiButtonPorts, 0, nullptr, kUiButtonBlocks },
+    { kTypeAliaser, 1, "Aliaser", 3, 3, kAliaserPorts, 1, kAliaserValues, kAliaserBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },

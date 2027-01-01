@@ -12,6 +12,19 @@ void UartMidiImpl::init()
     midiDriver.turnThruOff();
 }
 
+#ifdef MODULAR_INSTRUMENT
+static void (*sPitchBendAction)(uint8_t, uint16_t) = nullptr;
+static void (*sPressureAction)(uint8_t, uint8_t) = nullptr;
+static void uartPitchBend(byte channel, int bend)
+{
+    if (sPitchBendAction != nullptr) sPitchBendAction(channel, static_cast<uint16_t>(bend + 8192));
+}
+static void uartPressure(byte channel, byte value)
+{
+    if (sPressureAction != nullptr) sPressureAction(channel, value);
+}
+#endif
+
 void UartMidiImpl::setReceiveActions(MidiReceiveActions* receiveActions)
 {
     midiDriver.setHandleNoteOn(receiveActions->noteOn);
@@ -23,6 +36,12 @@ void UartMidiImpl::setReceiveActions(MidiReceiveActions* receiveActions)
     midiDriver.setHandleContinue(receiveActions->continueMessage);
     midiDriver.setHandleControlChange(receiveActions->controlChange);
     midiDriver.setHandleProgramChange(receiveActions->programChange);
+#ifdef MODULAR_INSTRUMENT
+    sPitchBendAction = receiveActions->pitchBend;
+    sPressureAction = receiveActions->channelPressure;
+    midiDriver.setHandlePitchBend(uartPitchBend);
+    midiDriver.setHandleAfterTouchChannel(uartPressure);
+#endif
 }
 
 bool UartMidiImpl::isReadAvailable()

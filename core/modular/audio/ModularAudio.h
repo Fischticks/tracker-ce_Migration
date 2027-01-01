@@ -6,6 +6,7 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../model/PatchModel.h"
+#include "PatchEngine.h"
 
 namespace modular::audio
 {
@@ -19,6 +20,13 @@ void sync(const model::PatchModel& patch);
 void onMidiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on);
 // MIDI input: a controller change (channel 1..16), for the MIDI CC In modules.
 void onMidiCc(uint8_t channel, uint8_t controller, uint8_t value);
+// MIDI input: pitch bend (14-bit, 8192 = centre) and channel pressure, for the Pitch Bend and Pressure modules.
+void onMidiPitchBend(uint8_t channel, uint16_t value);
+void onMidiPressure(uint8_t channel, uint8_t value);
+// Main loop: the next message queued by the MIDI Out modules; false when there is none.
+bool popMidiOut(MidiOut* out);
+// UI thread: a UI Button module is pressed or released.
+void uiButton(model::ModuleId id, bool down);
 
 } // namespace modular::audio
 

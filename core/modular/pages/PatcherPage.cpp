@@ -98,8 +98,37 @@ static void functLeft(uint8_t) { patcher.onArrow(ui::Arrow::kLeft); }
 static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
 static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 
-void PatcherPage::onPad(uint8_t pad) { session.padPressed(pad); }
-void PatcherPage::onPadRelease(uint8_t pad) { session.padReleased(pad); }
+// A UI Button module is "pressed" while its pad is held: the press also selects the block, as for any
+// other module, and the engine drives the module's output high until the pad is released.
+static uint8_t sButtonPad = 0xFF;
+static model::ModuleId sButtonModule = model::kInvalidModuleId;
+
+void PatcherPage::onPad(uint8_t pad)
+{
+    session.padPressed(pad);
+    const model::ModuleId id = session.selectedModule();
+    if (id != model::kInvalidModuleId && session.holding())
+    {
+        const model::ModuleRecord* rec = patch().findModule(id);
+        if (rec != nullptr && rec->type.typeId == 0x59) // UI Button
+        {
+            sButtonPad = pad;
+            sButtonModule = id;
+            audio::uiButton(id, true);
+        }
+    }
+}
+
+void PatcherPage::onPadRelease(uint8_t pad)
+{
+    session.padReleased(pad);
+    if (pad == sButtonPad && sButtonModule != model::kInvalidModuleId)
+    {
+        audio::uiButton(sButtonModule, false);
+        sButtonPad = 0xFF;
+        sButtonModule = model::kInvalidModuleId;
+    }
+}
 void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
 void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(index); }
 void PatcherPage::onFine(bool fine) { session.setFine(fine); }

@@ -36,6 +36,21 @@ void UsbMidiImpl::read()
                 midiReceiveActions.programChange(message.channel, message.data1);
             }
             break;
+#ifdef MODULAR_INSTRUMENT
+        case MessageType::kPitchBend:
+            if (midiReceiveActions.pitchBend != nullptr)
+            {
+                midiReceiveActions.pitchBend(
+                  message.channel, (uint16_t)((message.data1 & 0x7f) | ((message.data2 & 0x7f) << 7)));
+            }
+            break;
+        case MessageType::kAfterTouchChannel:
+            if (midiReceiveActions.channelPressure != nullptr)
+            {
+                midiReceiveActions.channelPressure(message.channel, message.data1 & 0x7f);
+            }
+            break;
+#endif
         case MessageType::kSongPosition:
             midiReceiveActions.songPosition(
               (uint16_t)((message.data1 & 0x7f) | ((message.data2 & 0x7f) << 7)));

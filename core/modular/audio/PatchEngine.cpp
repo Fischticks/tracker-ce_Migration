@@ -32,7 +32,9 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypeMultiFilter = 0x45, kTypeToneControl = 0x46, kTypeAllPass = 0x47, kTypeStereoSpread = 0x48,
                    kTypeBitMod = 0x49, kTypeDiffuser = 0x4A, kTypePitchShift = 0x4B, kTypeOnset = 0x4C,
                    kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
-                   kTypeRhythm = 0x51, kTypeGranular = 0x52;
+                   kTypeRhythm = 0x51, kTypeGranular = 0x52,
+                   kTypeMidiBend = 0x53, kTypeMidiPress = 0x54, kTypeMidiCcOut = 0x55, kTypeMidiPcOut = 0x56,
+                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -134,6 +136,7 @@ struct Ctx
     double tick = 0.0;           // Tracker Clock position in ticks (24 per quarter), wrapped at 288
     float tickRate = 0.0f;       // ticks per sample
     float resetLeft = 0.0f;      // samples left of the transport-start pulse
+    Work* work = nullptr;        // mailboxes: MIDI output queue, held UI Buttons
     const float* cv(const Param& p) const { return p.cvInput == kNoInput ? nullptr : in[p.cvInput]; }
 };
 
@@ -2690,6 +2693,328 @@ void renderPitchDetector(Ctx& c)
     }
 }
 
+
+// ---- MIDI input modules beyond notes and controllers: pitch bend and channel pressure. Parameter-free.
+// Option 0 is the channel (0 = omni). Events take effect at the start of the block and the output ramps.
+void renderMidiBend(Ctx& c)
+{
+    State& st = c.st; // sw[0]: latest bend, -1..1
+    const uint8_t channel = c.n.options[0];
+    float target = st.sw[0];
+    for (uint8_t e = 0; e < c.eventCount; ++e)
+    {
+        const MidiEvent& ev = c.events[e];
+        if (ev.kind == 2 && (channel == 0 || ev.channel == channel))
+        {
+            target = clampf((static_cast<float>(ev.note | (ev.velocity << 7)) - 8192.0f) * (1.0f / 8192.0f), -1.0f, 1.0f);
+        }
+    }
+    st.sw[0] = target;
+    float y = st.z1;
+    const float inc = (target - y) / static_cast<float>(c.frames);
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        y += inc;
+        c.out[0][i] = y;
+    }
+    st.z1 = target;
+}
+
+void renderMidiPressure(Ctx& c)
+{
+    State& st = c.st; // sw[0]: latest pressure, 0..1
+    const uint8_t channel = c.n.options[0];
+    float target = st.sw[0];
+    for (uint8_t e = 0; e < c.eventCount; ++e)
+    {
+        const MidiEvent& ev = c.events[e];
+        if (ev.kind == 3 && (channel == 0 || ev.channel == channel))
+        {
+            target = static_cast<float>(ev.velocity) * (1.0f / 127.0f);
+        }
+    }
+    st.sw[0] = target;
+    float y = st.z1;
+    const float inc = (target - y) / static_cast<float>(c.frames);
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        y += inc;
+        c.out[0][i] = y;
+    }
+    st.z1 = target;
+}
+
+// ---- MIDI output modules. The audio thread queues messages; the main loop sends them (popMidiOut).
+inline void pushMidiOut(Ctx& c, uint8_t kind, uint8_t channel, uint8_t d1, uint8_t d2)
+{
+    Work* w = c.work;
+    if (w == nullptr)
+    {
+        return;
+    }
+    const uint8_t head = w->midiOutHead;
+    const uint8_t next = static_cast<uint8_t>((head + 1) & (kMidiOutRing - 1));
+    if (next == __atomic_load_n(&w->midiOutTail, __ATOMIC_ACQUIRE))
+    {
+        return; // full: drop
+    }
+    w->midiOutRing[head] = MidiOut{ kind, channel, d1, d2 };
+    __atomic_store_n(&w->midiOutHead, next, __ATOMIC_RELEASE);
+}
+
+// MIDI CC Out: sends the value parameter (0..127, CV driven) as a controller change whenever the whole
+// number changes, at most once per block. Options: 0 channel (value + 1), 1 controller.
+void renderMidiCcOut(Ctx& c)
+{
+    State& st = c.st; // fxi[0]: last value sent + 1 (0 = nothing yet)
+    const float v = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0f, 127.0f);
+    const uint16_t val = static_cast<uint16_t>(v + 0.5f);
+    if (st.fxi[0] == 0)
+    {
+        st.fxi[0] = static_cast<uint16_t>(val + 1); // the first block only records the value
+        return;
+    }
+    if (st.fxi[0] != val + 1)
+    {
+        st.fxi[0] = static_cast<uint16_t>(val + 1);
+        pushMidiOut(c, 2, static_cast<uint8_t>(c.n.options[0] + 1), c.n.options[1], static_cast<uint8_t>(val));
+    }
+}
+
+// MIDI PC Out: a program change (the Program parameter) on every rising edge of the trigger input.
+// Options: 0 channel (value + 1).
+void renderMidiPcOut(Ctx& c)
+{
+    State& st = c.st; // sw[0]: previous trigger level (1 = high)
+    const float* trig = c.in[1]; // in[0] is the Program parameter's CV
+    bool high = st.sw[0] > 0.5f;
+    bool fire = false;
+    for (uint32_t i = 0; trig != nullptr && i < c.frames; ++i)
+    {
+        const bool now = trig[i] > 0.5f;
+        fire = fire || (now && !high);
+        high = now;
+    }
+    st.sw[0] = high ? 1.0f : 0.0f;
+    if (fire)
+    {
+        const float v = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0f, 127.0f);
+        pushMidiOut(c, 3, static_cast<uint8_t>(c.n.options[0] + 1), static_cast<uint8_t>(v + 0.5f), 0);
+    }
+}
+
+// MIDI Note Out: inputs note CV (0.1 per octave, A0 = 0), gate, velocity (0..1, when the option is on).
+// A rising gate sends a note on, a falling gate the note off; a new note while the gate stays high
+// sends off and on. One decision per block. Options: 0 channel (value + 1), 1 velocity input.
+void renderMidiNoteOut(Ctx& c)
+{
+    State& st = c.st; // vgate bit 0: a note is sounding; vnote[0]: its number
+    const uint8_t channel = static_cast<uint8_t>(c.n.options[0] + 1);
+    const float* note = c.in[0];
+    const float* gate = c.in[1];
+    const float* vel = c.n.options[1] != 0 ? c.in[2] : nullptr;
+    if (gate == nullptr)
+    {
+        if (st.vgate & 1)
+        {
+            pushMidiOut(c, 1, channel, st.vnote[0], 0);
+            st.vgate = 0;
+        }
+        return;
+    }
+    int firstHigh = -1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (gate[i] > 0.5f)
+        {
+            firstHigh = static_cast<int>(i);
+            break;
+        }
+    }
+    const bool highEnd = gate[c.frames - 1] > 0.5f;
+    auto noteAt = [&](uint32_t i) {
+        const float cv = note != nullptr ? note[i] : 0.0f;
+        return static_cast<uint8_t>(clampf(cv * 120.0f + 21.0f + 0.5f, 0.0f, 127.0f));
+    };
+    auto velAt = [&](uint32_t i) {
+        return vel != nullptr ? static_cast<uint8_t>(clampf(vel[i] * 127.0f + 0.5f, 1.0f, 127.0f)) : static_cast<uint8_t>(100);
+    };
+    if (!(st.vgate & 1))
+    {
+        if (firstHigh >= 0)
+        {
+            const uint8_t n = noteAt(static_cast<uint32_t>(firstHigh));
+            pushMidiOut(c, 0, channel, n, velAt(static_cast<uint32_t>(firstHigh)));
+            if (highEnd)
+            {
+                st.vgate = 1;
+                st.vnote[0] = n;
+            }
+            else
+            {
+                pushMidiOut(c, 1, channel, n, 0); // a pulse shorter than a block
+            }
+        }
+    }
+    else if (!highEnd)
+    {
+        pushMidiOut(c, 1, channel, st.vnote[0], 0);
+        st.vgate = 0;
+    }
+    else
+    {
+        const uint8_t n = noteAt(c.frames - 1);
+        if (n != st.vnote[0])
+        {
+            pushMidiOut(c, 1, channel, st.vnote[0], 0);
+            pushMidiOut(c, 0, channel, n, velAt(c.frames - 1));
+            st.vnote[0] = n;
+        }
+    }
+}
+
+// MIDI Clock Out: 24 clocks per quarter note at the Tempo parameter (or the tapped tempo). Run In: the
+// clock runs while the input is high (a rising edge sends Start, or Continue after a stop; a falling
+// edge sends Stop). Reset In: a rising edge sends Stop then Start. Without Run In the clock always
+// runs and no transport messages are sent. Options: 0 input (BPM, Tap), 1 run in, 2 reset in.
+// Timing is block-granular: clocks leave in the block in which they fall due (about 3 ms of jitter).
+void renderMidiClockOut(Ctx& c)
+{
+    State& st = c.st; // phase: clock ticks owed; fx[0]: tapped BPM; fx[1]: samples since last tap;
+                      // sw[0]: run level; sw[1]: tap level; sw[2]: reset level; stage: 1 = has started
+    const bool tapMode = c.n.options[0] != 0, runIn = c.n.options[1] != 0, resetIn = c.n.options[2] != 0;
+    // inputs: 0 is the Tempo parameter's CV, 1 tap, 2 run, 3 reset (unconnected when their option is off)
+    const float* tap = tapMode ? c.in[1] : nullptr;
+    const float* run = runIn ? c.in[2] : nullptr;
+    const float* reset = resetIn ? c.in[3] : nullptr;
+    float bpm = clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 20.0f, 300.0f);
+    if (tapMode)
+    {
+        float since = st.fx[1] + static_cast<float>(c.frames);
+        bool prev = st.sw[1] > 0.5f;
+        for (uint32_t i = 0; tap != nullptr && i < c.frames; ++i)
+        {
+            const bool now = tap[i] > 0.5f;
+            if (now && !prev)
+            {
+                const float interval = st.fx[1] + static_cast<float>(i);
+                if (st.fx[1] > 0.0f && interval > 0.2f * c.sr && interval < 3.0f * c.sr)
+                {
+                    st.fx[0] = clampf(60.0f * c.sr / interval, 20.0f, 300.0f);
+                }
+                st.fx[1] = -static_cast<float>(i);
+                since = static_cast<float>(c.frames - i);
+            }
+            prev = now;
+        }
+        st.sw[1] = prev ? 1.0f : 0.0f;
+        st.fx[1] = since;
+        bpm = st.fx[0] > 0.0f ? st.fx[0] : bpm;
+    }
+    bool running = !runIn;
+    if (runIn)
+    {
+        const bool was = st.sw[0] > 0.5f;
+        bool now = was;
+        for (uint32_t i = 0; run != nullptr && i < c.frames; ++i)
+        {
+            now = run[i] > 0.5f;
+        }
+        if (now && !was)
+        {
+            pushMidiOut(c, 4, 0, st.stage ? 0xFB : 0xFA, 0);
+            st.stage = 1;
+        }
+        else if (!now && was)
+        {
+            pushMidiOut(c, 4, 0, 0xFC, 0);
+        }
+        st.sw[0] = now ? 1.0f : 0.0f;
+        running = now;
+    }
+    if (resetIn)
+    {
+        const bool was = st.sw[2] > 0.5f;
+        bool now = was, edge = false;
+        for (uint32_t i = 0; reset != nullptr && i < c.frames; ++i)
+        {
+            const bool h = reset[i] > 0.5f;
+            edge = edge || (h && !now);
+            now = h;
+        }
+        st.sw[2] = now ? 1.0f : 0.0f;
+        if (edge)
+        {
+            pushMidiOut(c, 4, 0, 0xFC, 0);
+            pushMidiOut(c, 4, 0, 0xFA, 0);
+            st.stage = 1;
+            st.phase = 0.0f;
+        }
+    }
+    if (running)
+    {
+        st.phase += bpm * (1.0f / 60.0f) * 24.0f * static_cast<float>(c.frames) / c.sr;
+        while (st.phase >= 1.0f)
+        {
+            st.phase -= 1.0f;
+            pushMidiOut(c, 4, 0, 0xF8, 0);
+        }
+    }
+}
+
+// UI Button: the output is 1 while the button's block is held on the grid. The input (colour and
+// brightness on a ZOIA) is accepted but not displayed yet.
+void renderUiButton(Ctx& c)
+{
+    float v = 0.0f;
+    if (c.work != nullptr)
+    {
+        for (uint8_t k = 0; k < kUiButtons; ++k)
+        {
+            if (c.work->uiHeld[k] == c.n.id)
+            {
+                v = 1.0f;
+            }
+        }
+    }
+    for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = v;
+}
+
+// Aliaser (an interpretation: Empress only says it compares samples of the input against each other
+// and the differences become the output). The output is half the difference between each sample and
+// the one `amount` samples earlier: a comb whose notches thicken as the amount grows. 1..512 samples.
+// Memory: one pool unit.
+void renderAliaser(Ctx& c)
+{
+    int16_t* buf = c.delay;
+    if (buf == nullptr)
+    {
+        std::memset(c.out[0], 0, c.frames * sizeof(float));
+        return;
+    }
+    constexpr uint32_t kRing = 1024, kMask = kRing - 1;
+    State& st = c.st;
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        std::memset(buf, 0, kRing * sizeof(int16_t));
+    }
+    const float* in = c.in[0];
+    const float* cv = c.cv(c.n.p[0]);
+    uint32_t wp = st.pos & kMask;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float amount = paramValue(c.n.p[0], cv != nullptr ? cv[i] : 0.0f);
+        const uint32_t d = static_cast<uint32_t>(clampf(amount + 0.5f, 1.0f, 512.0f));
+        const float x = clampf(in != nullptr ? in[i] : 0.0f, -3.99f, 3.99f);
+        buf[wp] = toS16(x, 8192.0f);
+        const float past = static_cast<float>(buf[(wp - d) & kMask]) * (1.0f / 8192.0f);
+        c.out[0][i] = 0.5f * (x - past);
+        wp = (wp + 1) & kMask;
+    }
+    st.pos = wp;
+}
+
 // CV Delay: delays a control signal by up to 1.5 s (16-bit storage, range +-4). Parameter: time (ms).
 void renderCvDelay(Ctx& c)
 {
@@ -2955,6 +3280,14 @@ void renderGranular(Ctx& c)
     st.pos = wp;
 }
 
+// Modules that act on the outside world are rendered even when nothing they feed reaches an Output.
+inline bool isEndpoint(uint8_t kind)
+{
+    return kind == static_cast<uint8_t>(NodeKind::kOutput) || kind == static_cast<uint8_t>(NodeKind::kMidiCcOut) ||
+           kind == static_cast<uint8_t>(NodeKind::kMidiPcOut) || kind == static_cast<uint8_t>(NodeKind::kMidiNoteOut) ||
+           kind == static_cast<uint8_t>(NodeKind::kMidiClockOut);
+}
+
 inline uint8_t poolUnitsFor(NodeKind k, const uint8_t* options)
 {
     switch (k)
@@ -2965,7 +3298,8 @@ inline uint8_t poolUnitsFor(NodeKind k, const uint8_t* options)
         case NodeKind::kReverb:
         case NodeKind::kVibrato:
         case NodeKind::kDiffuser:
-        case NodeKind::kPitchShifter: return 1;
+        case NodeKind::kPitchShifter:
+        case NodeKind::kAliaser: return 1;
         case NodeKind::kStereoSpread: return options[0] == 0 ? 1 : 0;
         case NodeKind::kModDelay:
         case NodeKind::kCvDelay:
@@ -3047,6 +3381,14 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeCvLoop: *kind = NodeKind::kCvLoop; return true;
         case kTypeRhythm: *kind = NodeKind::kRhythm; return true;
         case kTypeGranular: *kind = NodeKind::kGranular; return true;
+        case kTypeMidiBend: *kind = NodeKind::kMidiBend; return true;
+        case kTypeMidiPress: *kind = NodeKind::kMidiPressure; return true;
+        case kTypeMidiCcOut: *kind = NodeKind::kMidiCcOut; return true;
+        case kTypeMidiPcOut: *kind = NodeKind::kMidiPcOut; return true;
+        case kTypeMidiNoteOut: *kind = NodeKind::kMidiNoteOut; return true;
+        case kTypeMidiClockOut: *kind = NodeKind::kMidiClockOut; return true;
+        case kTypeUiButton: *kind = NodeKind::kUiButton; return true;
+        case kTypeAliaser: *kind = NodeKind::kAliaser; return true;
         default: return false;
     }
 }
@@ -3094,6 +3436,84 @@ void PatchEngine::midiCc(uint8_t channel, uint8_t controller, uint8_t value)
     }
     work_->midiRing[head] = MidiEvent{ channel, controller, value, 1, 1 };
     __atomic_store_n(&work_->midiHead, next, __ATOMIC_RELEASE);
+}
+
+void PatchEngine::midiPitchBend(uint8_t channel, uint16_t value)
+{
+    if (work_ == nullptr)
+    {
+        return;
+    }
+    const uint8_t head = work_->midiHead;
+    const uint8_t next = static_cast<uint8_t>((head + 1) & (kMidiRing - 1));
+    if (next == __atomic_load_n(&work_->midiTail, __ATOMIC_ACQUIRE))
+    {
+        return; // full
+    }
+    work_->midiRing[head] = MidiEvent{ channel, static_cast<uint8_t>(value & 0x7F), static_cast<uint8_t>((value >> 7) & 0x7F), 1, 2 };
+    __atomic_store_n(&work_->midiHead, next, __ATOMIC_RELEASE);
+}
+
+void PatchEngine::midiPressure(uint8_t channel, uint8_t value)
+{
+    if (work_ == nullptr)
+    {
+        return;
+    }
+    const uint8_t head = work_->midiHead;
+    const uint8_t next = static_cast<uint8_t>((head + 1) & (kMidiRing - 1));
+    if (next == __atomic_load_n(&work_->midiTail, __ATOMIC_ACQUIRE))
+    {
+        return; // full
+    }
+    work_->midiRing[head] = MidiEvent{ channel, 0, static_cast<uint8_t>(value & 0x7F), 1, 3 };
+    __atomic_store_n(&work_->midiHead, next, __ATOMIC_RELEASE);
+}
+
+bool PatchEngine::popMidiOut(MidiOut* out)
+{
+    if (work_ == nullptr)
+    {
+        return false;
+    }
+    const uint8_t tail = work_->midiOutTail;
+    if (tail == __atomic_load_n(&work_->midiOutHead, __ATOMIC_ACQUIRE))
+    {
+        return false;
+    }
+    *out = work_->midiOutRing[tail];
+    __atomic_store_n(&work_->midiOutTail, static_cast<uint8_t>((tail + 1) & (kMidiOutRing - 1)), __ATOMIC_RELEASE);
+    return true;
+}
+
+void PatchEngine::uiButton(model::ModuleId id, bool down)
+{
+    if (work_ == nullptr || id == 0)
+    {
+        return;
+    }
+    for (uint8_t k = 0; k < kUiButtons; ++k)
+    {
+        if (work_->uiHeld[k] == id)
+        {
+            if (!down)
+            {
+                work_->uiHeld[k] = 0;
+            }
+            return;
+        }
+    }
+    if (down)
+    {
+        for (uint8_t k = 0; k < kUiButtons; ++k)
+        {
+            if (work_->uiHeld[k] == 0)
+            {
+                work_->uiHeld[k] = id;
+                return;
+            }
+        }
+    }
 }
 
 void PatchEngine::setTransport(float bpm, bool running, uint32_t pulses, uint8_t startSerial)
@@ -3396,7 +3816,7 @@ void PatchEngine::sync(const PatchModel& patch)
     Frame stack[kMaxModules];
     for (uint8_t root = 0; root < c.nodeCount; ++root)
     {
-        if (c.nodes[root].kind != static_cast<uint8_t>(NodeKind::kOutput) || color[root] != 0)
+        if (!isEndpoint(c.nodes[root].kind) || color[root] != 0)
         {
             continue;
         }
@@ -3535,6 +3955,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         ctx.outMask = n.outMask;
         ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + static_cast<uint32_t>(n.slot) * kUnitLength : nullptr;
         ctx.events = events;
+        ctx.work = work_;
         ctx.eventCount = eventCount;
         ctx.tick = publishedTick_;
         ctx.tickRate = tickRate_;
@@ -3626,6 +4047,14 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kPitchShifter: renderPitchShifter(ctx); break;
             case NodeKind::kOnset: renderOnset(ctx); break;
             case NodeKind::kPitchDetector: renderPitchDetector(ctx); break;
+            case NodeKind::kMidiBend: renderMidiBend(ctx); break;
+            case NodeKind::kMidiPressure: renderMidiPressure(ctx); break;
+            case NodeKind::kMidiCcOut: renderMidiCcOut(ctx); break;
+            case NodeKind::kMidiPcOut: renderMidiPcOut(ctx); break;
+            case NodeKind::kMidiNoteOut: renderMidiNoteOut(ctx); break;
+            case NodeKind::kMidiClockOut: renderMidiClockOut(ctx); break;
+            case NodeKind::kUiButton: renderUiButton(ctx); break;
+            case NodeKind::kAliaser: renderAliaser(ctx); break;
             case NodeKind::kCvDelay: renderCvDelay(ctx); break;
             case NodeKind::kLooper: renderLooper(ctx); break;
             case NodeKind::kCvLoop: renderCvLoop(ctx); break;

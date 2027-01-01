@@ -112,7 +112,9 @@ int main()
             { 0x45, "Multi Flt", 4, 1 }, { 0x46, "Tone Ctl", 8, 2 }, { 0x47, "All Pass", 2, 1 }, { 0x48, "St Spread", 3, 2 },
             { 0x49, "Bit Mod", 2, 1 }, { 0x4A, "Diffuser", 5, 1 }, { 0x4B, "Pitch Shf", 2, 1 }, { 0x4C, "Onset", 3, 1 },
             { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 5, 1 }, { 0x50, "CV Loop", 5, 1 },
-            { 0x51, "Rhythm", 2, 1 }, { 0x52, "Granular", 7, 1 } };
+            { 0x51, "Rhythm", 2, 1 }, { 0x52, "Granular", 7, 1 },
+            { 0x53, "Midi Bend", 0, 1 }, { 0x54, "Midi Press", 0, 1 }, { 0x55, "CC Out", 1, 0 }, { 0x56, "PC Out", 2, 0 },
+            { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -1363,6 +1365,92 @@ int main()
             std::printf("granular: rms while input plays %.4f, after it stops (frozen) %.4f\n", rms(std::vector<float>(y.begin() + 5000, y.begin() + 15000), 0), rms(std::vector<float>(y.begin() + 30000, y.end()), 0));
             CHECK(finite(y) && peak(y) <= 1.0f && rms(std::vector<float>(y.begin() + 5000, y.begin() + 15000), 0) > 0.005f && rms(std::vector<float>(y.begin() + 30000, y.end()), 0) > 0.003f);
         }
+        // ---- Stage 15: MIDI bend / pressure in, MIDI out modules, UI Button, Aliaser
+        {
+            // Pitch bend and pressure
+            PatchModel m; Rig r; ModuleId b = add(m, 0x53, 0, 0), pr = add(m, 0x54, 3, 0), out = add(m, kOut, 6, 3), out2 = add(m, kOut, 6, 2);
+            (void)out2; conn(m, b, 20, out, 10); conn(m, pr, 20, out, 11);
+            r.eng.sync(m); r.eng.midiPitchBend(1, 16383); r.eng.midiPressure(1, 127);
+            std::vector<float> rr; auto y = r.run(6, &rr);
+            std::printf("bend %.3f pressure %.3f\n", y.back() * 10.0f, rr.back() * 10.0f);
+            CHECK(std::fabs(y.back() * 10.0f - 0.9999f) < 0.01f && std::fabs(rr.back() * 10.0f - 1.0f) < 0.01f);
+            r.eng.midiPitchBend(1, 0); r.eng.midiPressure(1, 0); y = r.run(6, &rr);
+            CHECK(std::fabs(y.back() * 10.0f + 1.0f) < 0.01f && std::fabs(rr.back()) < 0.001f);
+            set(m, b, 1, 2.0f); r.eng.sync(m); r.eng.midiPitchBend(1, 16383); y = r.run(6, &rr); // channel 2 only: channel 1 ignored
+            CHECK(std::fabs(y.back() * 10.0f + 1.0f) < 0.01f);
+            r.eng.midiPitchBend(2, 8192); y = r.run(6, &rr); CHECK(std::fabs(y.back()) < 0.001f);
+        }
+        {
+            // CC Out sends when the value changes; PC Out on a trigger edge
+            PatchModel m; Rig r; ModuleId cc = add(m, 0x55, 0, 0), pc = add(m, 0x56, 4, 0), trig = add(m, kValue, 8, 1);
+            set(m, cc, 2, 4.0f); set(m, cc, 3, 7.0f); set(m, pc, 1, 12.0f); set(m, pc, 2, 2.0f);
+            conn(m, trig, 20, pc, 10);
+            r.eng.sync(m); r.run(4);
+            MidiOut o; CHECK(!r.eng.popMidiOut(&o)); // nothing until something changes
+            set(m, cc, 1, 64.0f); r.eng.sync(m); r.run(2);
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 2 && o.channel == 5 && o.d1 == 7 && o.d2 == 64);
+            CHECK(!r.eng.popMidiOut(&o));
+            set(m, trig, 1, 100.0f); r.eng.sync(m); r.run(2);
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 3 && o.channel == 3 && o.d1 == 12);
+            r.run(10); CHECK(!r.eng.popMidiOut(&o)); // no repeat while the trigger stays high
+            set(m, trig, 1, 0.0f); r.eng.sync(m); r.run(2); set(m, trig, 1, 100.0f); r.eng.sync(m); r.run(2);
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 3);
+        }
+        {
+            // Note Out: note CV 0.3 is MIDI note 57; gate on sends note on, gate off sends note off, a new note re-triggers
+            PatchModel m; Rig r; ModuleId n = add(m, kValue, 0, 0), g = add(m, kValue, 2, 0), no = add(m, 0x57, 4, 0);
+            set(m, n, 1, 30.0f); set(m, g, 1, 0.0f); conn(m, n, 20, no, 10); conn(m, g, 20, no, 11);
+            r.eng.sync(m); r.run(4); MidiOut o; CHECK(!r.eng.popMidiOut(&o));
+            set(m, g, 1, 100.0f); r.eng.sync(m); r.run(2);
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 0 && o.channel == 1 && o.d1 == 57 && o.d2 == 100);
+            set(m, n, 1, 35.0f); r.eng.sync(m); r.run(2); // 0.35 * 120 + 21 = 63
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 1 && o.d1 == 57);
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 0 && o.d1 == 63);
+            set(m, g, 1, 0.0f); r.eng.sync(m); r.run(2);
+            CHECK(r.eng.popMidiOut(&o) && o.kind == 1 && o.d1 == 63);
+            CHECK(!r.eng.popMidiOut(&o));
+        }
+        {
+            // Clock Out: 24 clocks per quarter note; Run In gates it and sends start / stop
+            PatchModel m; Rig r; ModuleId ck = add(m, 0x58, 0, 0);
+            set(m, ck, 1, 120.0f); r.eng.sync(m);
+            const int blocks = (int)(2.0f * kSr / kBlockSamples); // 2 s
+            int clocks = 0; MidiOut o;
+            for (int bl = 0; bl < blocks; ++bl) { r.run(1); while (r.eng.popMidiOut(&o)) clocks += (o.kind == 4 && o.d1 == 0xF8); } // the main loop drains every few ms
+            std::printf("clock out: %d clocks in 2 s at 120 BPM (expected 96)\n", clocks);
+            CHECK(clocks >= 94 && clocks <= 98);
+            PatchModel m2; Rig r2; ModuleId ck2 = add(m2, 0x58, 0, 0), run = add(m2, kValue, 3, 0);
+            set(m2, ck2, 3, 1.0f); set(m2, run, 1, 0.0f); conn(m2, run, 20, ck2, 11); r2.eng.sync(m2);
+            r2.run(100); CHECK(!r2.eng.popMidiOut(&o));
+            set(m2, run, 1, 100.0f); r2.eng.sync(m2); r2.run(150);
+            CHECK(r2.eng.popMidiOut(&o) && o.kind == 4 && o.d1 == 0xFA);
+            int c2 = 0; while (r2.eng.popMidiOut(&o)) c2 += (o.d1 == 0xF8); CHECK(c2 > 5);
+            set(m2, run, 1, 0.0f); r2.eng.sync(m2); r2.run(5);
+            bool stop = false; while (r2.eng.popMidiOut(&o)) stop = stop || o.d1 == 0xFC; CHECK(stop);
+            set(m2, run, 1, 100.0f); r2.eng.sync(m2); r2.run(5);
+            CHECK(r2.eng.popMidiOut(&o) && o.d1 == 0xFB); // continue after a stop
+        }
+        {
+            // UI Button: the output follows the held state
+            PatchModel m; Rig r; ModuleId b = add(m, 0x59, 0, 0), out = add(m, kOut, 6, 3);
+            conn(m, b, 20, out, 10); r.eng.sync(m);
+            auto y = r.run(4); CHECK(std::fabs(y.back()) < 1e-6f);
+            r.eng.uiButton(b, true); y = r.run(4); std::printf("ui button held: %.5f (id %u)\n", y.back(), (unsigned)b); CHECK(std::fabs(y.back() - 0.1f) < 1e-3f);
+            r.eng.uiButton(b, false); y = r.run(4); CHECK(std::fabs(y.back()) < 1e-6f);
+        }
+        {
+            // Aliaser: half the difference between a sample and the one `amount` earlier. A 1 kHz sine with
+            // a 22 sample spacing (half a period) doubles back on itself; with 1 sample it nearly cancels.
+            float pk[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), a = add(m, 0x5A, 3, 0), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, a, 10); conn(m, a, 20, out, 10); set(m, a, 1, k ? 22.0f : 1.0f); r.feed = sine1k; r.eng.sync(m);
+                auto y = r.run(100); pk[k] = peak(y, 2000) * 10.0f;
+            }
+            std::printf("aliaser: amount 1 peak %.3f, amount 22 peak %.3f\n", pk[0], pk[1]);
+            CHECK(pk[1] > 8.0f * pk[0] && pk[0] > 0.01f);
+        }
         {   // every new module survives a long random patch and pool resizing (looper length change)
             PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 6, 3);
             conn(m, in, 20, lp, 10); conn(m, lp, 20, out, 10); r.feed = noise; r.eng.sync(m); CHECK(finite(r.run(20)));
@@ -1378,7 +1466,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 67, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 75, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];
