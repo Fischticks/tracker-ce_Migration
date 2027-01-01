@@ -314,7 +314,7 @@ void renderAdsr(Ctx& c)
     const float attack = std::fmax(1.0f, paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * msToSamples);
     const float decay = std::fmax(1.0f, paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * msToSamples);
     const float sustain =
-      clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * 0.1f, 0.0f, 1.0f); // Sustain is in volts (10 V = 1.0)
+      clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * 0.01f, 0.0f, 1.0f); // Sustain is a percentage of the peak
     const float release = std::fmax(1.0f, paramValueAt(c.n.p[4], c.cv(c.n.p[4]), 0) * msToSamples);
     for (uint32_t i = 0; i < c.frames; ++i)
     {

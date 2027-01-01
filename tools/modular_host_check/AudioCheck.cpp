@@ -44,7 +44,6 @@ static void set(PatchModel& m, ModuleId id, int key, float v)
     {
         const int t = rec->type.typeId;
         if (key == 1 && (t == 0x18 || t == 0x33 || t == 0x34 || t == 0x35 || t == 0x36)) v *= 0.1f;          // Value, In/Out Sw select
-        else if (key == 3 && t == 0x15) v *= 0.1f;                                                     // ADSR sustain
         else if (key == 1 && t == 0x14) v = v <= 0.0f ? -100.0f : 20.0f * std::log10(v * 0.01f);       // VCA level: percent to dB
     }
     Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;

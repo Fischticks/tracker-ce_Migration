@@ -144,7 +144,7 @@ constexpr PortDescriptor kAdsrPorts[] = { { 10, kIn },  { 11, kIn },  { 105, kIn
 constexpr ValueDescriptor kAdsrValues[] = {
     { 1, kPar, 10.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 2, kPar, 200.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
-    { 3, kPar, 7.0f, 0.0f, 10.0f, 0.01f, nullptr, 0, "V", kLin },
+    { 3, kPar, 70.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 4, kPar, 300.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 5, kPar, 0.0f, 0.0f, 5000.0f, 1.0f, nullptr, 0, "ms", kLin },
     { 6, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Retrig In" },
