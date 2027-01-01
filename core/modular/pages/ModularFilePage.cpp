@@ -3,6 +3,7 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../audio/ModularAudio.h"
+#include "../pool/PoolSession.h"
 #include "../storage/PlatformFileIo.h"
 #include "core/interface.h"
 #include "core/interfacePopups.h"
@@ -73,12 +74,17 @@ bool save(const char* name)
         failed("Could not save the project.", r);
         return false;
     }
+    if (!pool::saveProjectPool(name))
+    {
+        mtPopups.show(1, "The sample pool was not saved.", "SD card error.");
+    }
     return true;
 }
 
 void doNew()
 {
     store().newProject();
+    pool::resetPool();
     patchReplaced();
     PE->showDefaultScreen();
 }
@@ -92,6 +98,10 @@ void doOpen(const char* name)
     }
     else
     {
+        if (!pool::loadProjectPool(name))
+        {
+            mtPopups.show(1, "The sample pool was not loaded.", "SD card error or busy.");
+        }
         patchReplaced();
     }
     PE->showDefaultScreen();

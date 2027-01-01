@@ -29,3 +29,9 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
     -I"$MODEL" -I"$STO" "$HERE/StorageCheck.cpp" "$STO/ProjectStore.cpp" "$MODEL/PatchFile.cpp" \
     "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$SOUT"
 "$SOUT"
+
+POOL="$HERE/../../core/modular/pool"
+POUT="${TMPDIR:-/tmp}/modular_pool_check"
+g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
+    -I"$POOL" "$HERE/PoolCheck.cpp" "$POOL/PoolStore.cpp" -o "$POUT"
+"$POUT"
