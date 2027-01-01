@@ -19,7 +19,9 @@ namespace
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
                    kTypeVca = 0x14, kTypeAdsr = 0x15, kTypeNoise = 0x16, kTypeEnv = 0x17,
                    kTypeValue = 0x18, kTypeInvert = 0x19, kTypeClock = 0x1A, kTypeSeq = 0x1B,
-                   kTypeTrigger = 0x1C, kTypeSampleHold = 0x1D, kTypeRandom = 0x1E;
+                   kTypeTrigger = 0x1C, kTypeSampleHold = 0x1D, kTypeRandom = 0x1E, kTypeTrkClk = 0x1F,
+                   kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22, kTypePanner = 0x23,
+                   kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -73,6 +75,28 @@ inline float xorshift(uint32_t& s)
     return static_cast<float>(static_cast<int32_t>(s)) * (1.0f / 2147483648.0f); // -1..1
 }
 
+// log2(x) for x > 0: exponent plus a quartic on the mantissa, |error| < 1e-4.
+inline float fastLog2(float x)
+{
+    union { float f; uint32_t i; } u{ x };
+    const float e = static_cast<float>(static_cast<int>(u.i >> 23) - 127);
+    u.i = (u.i & 0x007FFFFFu) | 0x3F800000u;
+    const float m = u.f;
+    return e + (-1.7417939f + (2.8212026f + (-1.4699568f + (0.44717955f - 0.056570851f * m) * m) * m) * m);
+}
+
+// 2^x, relative error < 1e-4 for -100 < x < 100.
+inline float fastExp2(float x)
+{
+    x = clampf(x, -100.0f, 100.0f);
+    const float fi = static_cast<float>(static_cast<int>(x + 128.0f) - 128); // floor
+    const float f = x - fi;
+    const float p = 1.0f + f * (0.6931472f + f * (0.2402265f + f * (0.0555041f + f * 0.0096181f)));
+    union { float f; uint32_t i; } u;
+    u.i = static_cast<uint32_t>(static_cast<int>(fi) + 127) << 23;
+    return p * u.f;
+}
+
 void resetState(State& st, ModuleId id, uint16_t serial)
 {
     std::memset(&st, 0, sizeof(st));
@@ -89,6 +113,10 @@ struct Ctx
     float* out[kMaxOutputs];
     uint32_t frames;
     float sr;
+    uint8_t outMask = 0xFF;      // outputs that are connected
+    int16_t* delay = nullptr;    // this module's delay slot
+    float bpm = 120.0f;          // the Tracker's tempo
+    bool running = false;        // the Tracker transport
     const float* cv(const Param& p) const { return p.cvInput == kNoInput ? nullptr : in[p.cvInput]; }
 };
 
@@ -197,6 +225,7 @@ void renderSvf(Ctx& c)
     const float* cvFreq = c.cv(freq);
     const float* cvReso = c.cv(reso);
     const float* in = c.in[0];
+    const bool wantHp = (c.outMask & 2) != 0, wantBp = (c.outMask & 4) != 0;
     float a1 = 0, a2 = 0, a3 = 0, k = 1.0f;
     float z1 = c.st.z1, z2 = c.st.z2;
     for (uint32_t i = 0; i < c.frames; ++i)
@@ -218,8 +247,8 @@ void renderSvf(Ctx& c)
         z1 = 2.0f * v1 - z1;
         z2 = 2.0f * v2 - z2;
         c.out[0][i] = v2;
-        c.out[1][i] = x - k * v1 - v2;
-        c.out[2][i] = v1;
+        if (wantHp) c.out[1][i] = x - k * v1 - v2;
+        if (wantBp) c.out[2][i] = v1;
     }
     if (!(std::fabs(z1) > 1e-15f) || !(std::fabs(z1) < 1e6f)) z1 = 0.0f;
     if (!(std::fabs(z2) > 1e-15f) || !(std::fabs(z2) < 1e6f)) z2 = 0.0f;
@@ -234,11 +263,12 @@ void renderVca(Ctx& c)
     const float* cvLevel = c.cv(level);
     const float* in = c.in[0];
     const float* in2 = c.in[1]; // second channel (Channels option); unconnected when hidden
+    const bool wantOut2 = (c.outMask & 2) != 0;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float g = clampf(paramValueAt(level, cvLevel, i) * 0.01f, 0.0f, 1.0f);
         c.out[0][i] = (in != nullptr ? in[i] : 0.0f) * g;
-        c.out[1][i] = (in2 != nullptr ? in2[i] : 0.0f) * g;
+        if (wantOut2) c.out[1][i] = (in2 != nullptr ? in2[i] : 0.0f) * g;
     }
 }
 
@@ -388,24 +418,33 @@ inline bool risingEdge(float now, float& prev)
     return edge;
 }
 
-// Clock Divider. Output: a 0/1 clock with 50 % duty at (input rate x dividend / divisor), where the
-// input rate is the tempo in beats per minute (Tempo input) or the rate of the taps (Tap input).
-// Reset: a rising edge restarts the cycle (output goes high). Parameter slots: tempo, dividend,
-// divisor; inputs: tempo CV, tap, reset.
+// Clock Divider. Output: a 0/1 clock at (input rate x dividend / divisor) with an adjustable duty
+// cycle, where the input rate is the tempo in beats per minute (Tempo input) or the rate of the taps
+// (Tap input). Dividend, divisor and duty are CV targets (sampled every 32 samples). Reset: a rising
+// edge restarts the cycle (output goes high). Parameter slots: tempo, dividend, divisor, duty;
+// inputs: tempo CV, tap, reset, dividend CV, divisor CV, duty CV.
 void renderClock(Ctx& c)
 {
     const bool tap = c.n.options[0] != 0;
     const float* cvTempo = tap ? nullptr : c.cv(c.n.p[0]);
     const float* tapIn = c.in[1];
     const float* resetIn = c.in[2];
-    const float dividend = std::round(clampf(paramValue(c.n.p[1], 0.0f), 1.0f, 32.0f));
-    const float divisor = std::round(clampf(paramValue(c.n.p[2], 0.0f), 1.0f, 32.0f));
-    const float mult = dividend / divisor;
+    const float* cvDividend = c.cv(c.n.p[1]);
+    const float* cvDivisor = c.cv(c.n.p[2]);
+    const float* cvDuty = c.cv(c.n.p[3]);
     const float fixedHz = paramValue(c.n.p[0], 0.0f) / 60.0f;
     State& st = c.st; // stage: a tap has been seen; aux: samples since the last tap; held: tap period
     float prevReset = st.z1, prevTap = st.z2;
+    float mult = 1.0f, duty = 0.5f;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
+        if ((i & 31u) == 0)
+        {
+            const float dividend = std::round(clampf(paramValueAt(c.n.p[1], cvDividend, i), 1.0f, 32.0f));
+            const float divisor = std::round(clampf(paramValueAt(c.n.p[2], cvDivisor, i), 1.0f, 32.0f));
+            mult = dividend / divisor;
+            duty = clampf(paramValueAt(c.n.p[3], cvDuty, i) * 0.01f, 0.01f, 0.99f);
+        }
         if (resetIn != nullptr && risingEdge(resetIn[i], prevReset))
         {
             st.phase = 0.0f;
@@ -433,7 +472,7 @@ void renderClock(Ctx& c)
             hz = cvTempo != nullptr ? paramValue(c.n.p[0], cvTempo[i]) / 60.0f : fixedHz;
         }
         hz = clampf(hz * mult, 0.0f, 0.25f * c.sr);
-        c.out[0][i] = (hz > 0.0f && st.phase < 0.5f) ? 1.0f : 0.0f;
+        c.out[0][i] = (hz > 0.0f && st.phase < duty) ? 1.0f : 0.0f;
         st.phase += hz / c.sr;
         if (st.phase >= 1.0f)
         {
@@ -456,6 +495,7 @@ void renderSeq(Ctx& c)
     State& st = c.st; // stage: position; reserved: started
     const int steps = static_cast<int>(clampf(static_cast<float>(c.n.options[0]) + 1.0f, 1.0f, 8.0f));
     const bool bipolar = c.n.options[3] != 0;
+    const bool wantGate = (c.outMask & 2) != 0;
     float vals[8];
     for (int k = 0; k < 8; ++k)
     {
@@ -484,7 +524,7 @@ void renderSeq(Ctx& c)
         }
         const float v = vals[st.stage % steps];
         c.out[0][i] = bipolar ? 2.0f * v - 1.0f : v;
-        c.out[1][i] = (st.reserved != 0 && g > 0.5f && v > 0.0f) ? 1.0f : 0.0f;
+        if (wantGate) c.out[1][i] = (st.reserved != 0 && g > 0.5f && v > 0.0f) ? 1.0f : 0.0f;
     }
     st.z1 = prevClk;
     st.z2 = prevRestart;
@@ -557,6 +597,353 @@ void renderRandom(Ctx& c)
     st.z1 = prev;
 }
 
+// ------------------------------------------------------------------------------ new modules
+
+// Tracker Clock (the ZOIA's MIDI Clock In layout). Follows the Tracker's tempo (its own BPM, or the
+// tempo it measures from incoming MIDI clock). Outputs: 0 quarter (beat x modifier, 50 % duty), 1 clock
+// (24 per beat), 2 reset (5 ms pulse when the transport starts), 3 run (high while playing). The clock
+// free-runs at the Tracker's tempo and restarts in phase when the transport starts; it is not locked
+// to individual MIDI clock pulses.
+void renderTrackerClock(Ctx& c)
+{
+    static const float kBeat[11] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 12.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 1.0f / 12.0f };
+    State& st = c.st; // phase: quarter, z1: clock, stage: was running, aux: reset pulse samples left
+    const float bpm = clampf(c.bpm, 20.0f, 400.0f);
+    const float mult = kBeat[c.n.options[3] > 10 ? 10 : c.n.options[3]];
+    const float dtQuarter = bpm / 60.0f * mult / c.sr;
+    const float dtClock = bpm / 60.0f * 24.0f / c.sr;
+    if (c.running && st.stage == 0)
+    {
+        st.phase = 0.0f;
+        st.z1 = 0.0f;
+        st.aux = 0.005f * c.sr;
+    }
+    st.stage = c.running ? 1 : 0;
+    const bool wantClock = (c.outMask & 2) != 0, wantReset = (c.outMask & 4) != 0, wantRun = (c.outMask & 8) != 0;
+    float p = st.phase, q = st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        c.out[0][i] = p < 0.5f ? 1.0f : 0.0f;
+        p += dtQuarter;
+        if (p >= 1.0f) p -= 1.0f;
+    }
+    if (wantClock)
+    {
+        for (uint32_t i = 0; i < c.frames; ++i)
+        {
+            c.out[1][i] = q < 0.5f ? 1.0f : 0.0f;
+            q += dtClock;
+            if (q >= 1.0f) q -= 1.0f;
+        }
+    }
+    else
+    {
+        q += dtClock * static_cast<float>(c.frames);
+        q -= std::floor(q);
+    }
+    if (wantReset)
+    {
+        for (uint32_t i = 0; i < c.frames; ++i)
+        {
+            c.out[2][i] = st.aux > 0.0f ? 1.0f : 0.0f;
+            st.aux -= 1.0f;
+        }
+    }
+    if (st.aux < 0.0f) st.aux = 0.0f;
+    if (wantRun)
+    {
+        const float v = c.running ? 1.0f : 0.0f;
+        for (uint32_t i = 0; i < c.frames; ++i) c.out[3][i] = v;
+    }
+    st.phase = p;
+    st.z1 = q;
+}
+
+// Audio Input: the Tracker's line input (staged into Work::audioIn by the firmware).
+void renderAudioIn(Ctx& c, const float* inL, const float* inR)
+{
+    std::memcpy(c.out[0], inL, c.frames * sizeof(float));
+    if ((c.outMask & 2) != 0)
+    {
+        std::memcpy(c.out[1], inR, c.frames * sizeof(float));
+    }
+}
+
+constexpr float kDelayMaxMs[8] = { 100.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 11800.0f };
+
+// Delay Line. Options: max time, tap tempo, interpolation. With Interp on the delay time glides to
+// its target (pitch slides, as on the ZOIA) and reads are linearly interpolated; off jumps and reads
+// the nearest sample. Tap tempo: the delay time is the interval between taps (+ Mod, 1.0 = 100 ms).
+// Samples are stored as 16-bit integers. Parameter slot 0 = time; inputs: in, time CV, mod, tap.
+void renderDelay(Ctx& c)
+{
+    float* out = c.out[0];
+    if (c.delay == nullptr)
+    {
+        std::memset(out, 0, c.frames * sizeof(float));
+        return;
+    }
+    State& st = c.st; // pos/filled: ring state; z1: current delay (samples); z2: previous tap level;
+                      // held: tap interval (samples); aux: samples since the last tap; reserved: init
+    const float* in = c.in[0];
+    const float* mod = c.in[2];
+    const float* tapIn = c.in[3];
+    const bool tap = c.n.options[1] != 0;
+    const bool interp = c.n.options[2] != 0;
+    const float maxDelay = std::fmin(kDelayMaxMs[c.n.options[0] > 7 ? 7 : c.n.options[0]] * 0.001f * c.sr,
+                                     static_cast<float>(kDelayLength - 4));
+    float target = tap ? st.held : paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * 0.001f * c.sr;
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        st.z1 = clampf(target, 1.0f, maxDelay);
+    }
+    const float glide = interp ? 0.0015f : 1.0f;
+    const float modScale = 0.1f * c.sr;
+    int16_t* buf = c.delay;
+    constexpr uint32_t kMask = kDelayLength - 1;
+    uint32_t wp = st.pos;
+    float cur = st.z1, prevTap = st.z2;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        if (tap)
+        {
+            if (tapIn != nullptr && risingEdge(tapIn[i], prevTap))
+            {
+                if (st.aux > 8.0f && st.stage != 0)
+                {
+                    st.held = st.aux;
+                }
+                st.stage = 1;
+                st.aux = 0.0f;
+            }
+            st.aux += 1.0f;
+            target = st.held + (mod != nullptr ? mod[i] * modScale : 0.0f);
+        }
+        const float tgt = clampf(target, 1.0f, maxDelay);
+        cur += (tgt - cur) * glide;
+        const float x = in != nullptr ? clampf(in[i], -1.0f, 1.0f) : 0.0f;
+        buf[wp] = static_cast<int16_t>(x * 32767.0f);
+        const uint32_t di = static_cast<uint32_t>(cur);
+        float y = 0.0f;
+        if (di < st.filled)
+        {
+            const float a = static_cast<float>(buf[(wp - di) & kMask]);
+            if (interp)
+            {
+                const float b = static_cast<float>(buf[(wp - di - 1) & kMask]);
+                y = (a + (b - a) * (cur - static_cast<float>(di))) * (1.0f / 32768.0f);
+            }
+            else
+            {
+                y = a * (1.0f / 32768.0f);
+            }
+        }
+        out[i] = y;
+        wp = (wp + 1) & kMask;
+        if (st.filled < kDelayLength)
+        {
+            ++st.filled;
+        }
+    }
+    st.pos = wp;
+    st.z1 = cur;
+    st.z2 = prevTap;
+}
+
+// Audio Mixer: 2-4 channels, mono or stereo (L and R inputs per channel), optional pan (a balance for
+// stereo channels: unity at centre, the far side falls away). Gains in dB are applied in 16-sample
+// segments. Parameter slots: gain 1..4, pan 1..4. Inputs: audio (L1, R1, L2, ...), gain CVs, pan CVs.
+void renderMixer(Ctx& c)
+{
+    const int n = c.n.options[0] + 2;
+    const bool stereo = c.n.options[1] != 0;
+    const bool pan = stereo && c.n.options[2] != 0;
+    float* oL = c.out[0];
+    float* oR = c.out[1];
+    std::memset(oL, 0, c.frames * sizeof(float));
+    if (stereo)
+    {
+        std::memset(oR, 0, c.frames * sizeof(float));
+    }
+    for (int k = 0; k < n; ++k)
+    {
+        const float* l = c.in[2 * k];
+        const float* r = stereo ? c.in[2 * k + 1] : nullptr;
+        if (l == nullptr && r == nullptr)
+        {
+            continue;
+        }
+        const Param& g = c.n.p[k];
+        const Param& pn = c.n.p[4 + k];
+        const float* cvG = c.cv(g);
+        const float* cvP = pan ? c.cv(pn) : nullptr;
+        for (uint32_t seg = 0; seg < c.frames; seg += 16)
+        {
+            const float db = paramValueAt(g, cvG, seg);
+            const float gain = db <= -99.5f ? 0.0f : fastExp2(db * 0.16609640f);
+            float gl = gain, gr = gain;
+            if (pan)
+            {
+                const float p = clampf(paramValueAt(pn, cvP, seg) * 0.01f, 0.0f, 1.0f);
+                gl *= std::fmin(1.0f, 1.41421356f * sineOfPhase(0.25f - 0.25f * p));
+                gr *= std::fmin(1.0f, 1.41421356f * sineOfPhase(0.25f * p));
+            }
+            const uint32_t end = seg + 16 < c.frames ? seg + 16 : c.frames;
+            if (l != nullptr)
+            {
+                for (uint32_t i = seg; i < end; ++i) oL[i] += l[i] * gl;
+            }
+            if (r != nullptr)
+            {
+                for (uint32_t i = seg; i < end; ++i) oR[i] += r[i] * gr;
+            }
+        }
+    }
+}
+
+// Audio Panner. Pan 0..100 % (0 = all to Out 1, 100 = all to Out 2). One source feeds both outputs;
+// with two sources In 1 goes to Out 1 and In 2 to Out 2 (so pan acts as a balance). Pan types: equal
+// power, linear, and -4.5 dB at the centre (the geometric mean of the two).
+void renderPanner(Ctx& c)
+{
+    const bool two = c.n.options[0] != 0;
+    const int type = c.n.options[1];
+    const float* in1 = c.in[0];
+    const float* in2 = two ? c.in[1] : c.in[0];
+    const Param& pan = c.n.p[0];
+    const float* cvPan = c.cv(pan);
+    for (uint32_t seg = 0; seg < c.frames; seg += 16)
+    {
+        const float p = clampf(paramValueAt(pan, cvPan, seg) * 0.01f, 0.0f, 1.0f);
+        float g1, g2;
+        if (type == 1)
+        {
+            g1 = 1.0f - p;
+            g2 = p;
+        }
+        else
+        {
+            g1 = sineOfPhase(0.25f - 0.25f * p);
+            g2 = sineOfPhase(0.25f * p);
+            if (type == 2)
+            {
+                g1 = std::sqrt(g1 * (1.0f - p));
+                g2 = std::sqrt(g2 * p);
+            }
+        }
+        const uint32_t end = seg + 16 < c.frames ? seg + 16 : c.frames;
+        for (uint32_t i = seg; i < end; ++i)
+        {
+            c.out[0][i] = in1 != nullptr ? in1[i] * g1 : 0.0f;
+            c.out[1][i] = in2 != nullptr ? in2[i] * g2 : 0.0f;
+        }
+    }
+}
+
+// Slew Limiter: linear slew, the seconds a full 1.0 swing takes. Linked: one rate; separate: rising
+// and falling. Parameter slots: rate, rising, falling (read once per block).
+void renderSlew(Ctx& c)
+{
+    const bool separate = c.n.options[0] != 0;
+    const float* in = c.in[0];
+    const float tUp = clampf(paramValueAt(c.n.p[separate ? 1 : 0], c.cv(c.n.p[separate ? 1 : 0]), 0), 0.001f, 10.0f);
+    const float tDown = separate ? clampf(paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0), 0.001f, 10.0f) : tUp;
+    const float up = 1.0f / (tUp * c.sr), down = 1.0f / (tDown * c.sr);
+    float y = c.st.z1;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        const float d = (in != nullptr ? in[i] : 0.0f) - y;
+        y += d > up ? up : (d < -down ? -down : d);
+        c.out[0][i] = y;
+    }
+    c.st.z1 = y;
+}
+
+// Multiplier: the product of the connected inputs (0 when none is connected).
+void renderMultiply(Ctx& c)
+{
+    const float* first = nullptr;
+    float* out = c.out[0];
+    for (uint8_t k = 0; k < 8; ++k)
+    {
+        const float* x = c.in[k];
+        if (x == nullptr)
+        {
+            continue;
+        }
+        if (first == nullptr)
+        {
+            first = x;
+            std::memcpy(out, x, c.frames * sizeof(float));
+        }
+        else
+        {
+            for (uint32_t i = 0; i < c.frames; ++i) out[i] *= x[i];
+        }
+    }
+    if (first == nullptr)
+    {
+        std::memset(out, 0, c.frames * sizeof(float));
+    }
+}
+
+// Compressor: feed-forward peak compressor. The detector is a one-pole rise/fall follower on the
+// rectified key (the input, or the sidechain; stereo uses the larger of L and R); the gain computer
+// (hard knee, threshold in dB, ratio X:1) runs every 8 samples and the gain is interpolated between.
+// Without the Attack/Release/Ratio controls the values are fixed at 5 ms, 1.05 s and 10.5:1.
+// Parameter slots: threshold, attack, release, ratio. Options: attack ctl, release ctl, ratio ctl,
+// channels, sidechain. Inputs: in, in R, threshold CV, attack CV, release CV, ratio CV, sidechain.
+void renderCompressor(Ctx& c)
+{
+    const bool stereo = c.n.options[3] != 0;
+    const float* inL = c.in[0];
+    const float* inR = stereo ? c.in[1] : nullptr;
+    const float* key = (c.n.options[4] != 0 && c.in[6] != nullptr) ? c.in[6] : nullptr;
+    const float thr = paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0);
+    const float attackMs = c.n.options[0] ? paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) : 5.0f;
+    const float releaseS = c.n.options[1] ? paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) : 1.05f;
+    const float ratio = c.n.options[2] ? paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) : 10.5f;
+    const float ca = 1.0f - std::exp(-1.0f / (std::fmax(0.05f, attackMs) * 0.001f * c.sr));
+    const float cr = 1.0f - std::exp(-1.0f / (std::fmax(0.005f, releaseS) * c.sr));
+    const float slope = 1.0f - 1.0f / std::fmax(1.0f, ratio);
+    float env = c.st.z1, gain = c.st.z2 > 0.0f ? c.st.z2 : 1.0f;
+    float* outL = c.out[0];
+    float* outR = c.out[1];
+    const bool wantR = stereo && (c.outMask & 2) != 0;
+    for (uint32_t seg = 0; seg < c.frames; seg += 8)
+    {
+        const uint32_t end = seg + 8 < c.frames ? seg + 8 : c.frames;
+        for (uint32_t i = seg; i < end; ++i)
+        {
+            float det;
+            if (key != nullptr)
+            {
+                det = std::fabs(key[i]);
+            }
+            else
+            {
+                det = inL != nullptr ? std::fabs(inL[i]) : 0.0f;
+                if (inR != nullptr) det = std::fmax(det, std::fabs(inR[i]));
+            }
+            env += (det > env ? ca : cr) * (det - env);
+        }
+        const float levelDb = 6.0205999f * fastLog2(env + 1e-9f);
+        const float over = levelDb - thr;
+        const float target = over > 0.0f ? fastExp2(-over * slope * 0.16609640f) : 1.0f;
+        const float step = (target - gain) * 0.125f;
+        for (uint32_t i = seg; i < end; ++i)
+        {
+            gain += step;
+            outL[i] = inL != nullptr ? inL[i] * gain : 0.0f;
+            if (wantR) outR[i] = inR != nullptr ? inR[i] * gain : 0.0f;
+        }
+        gain = target;
+    }
+    c.st.z1 = std::fabs(env) > 1e-12f ? env : 0.0f;
+    c.st.z2 = gain;
+}
+
 inline float softClip(float x)
 {
     x = clampf(x, -1.5f, 1.5f);
@@ -602,6 +989,14 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeTrigger: *kind = NodeKind::kTrigger; return true;
         case kTypeSampleHold: *kind = NodeKind::kSampleHold; return true;
         case kTypeRandom: *kind = NodeKind::kRandom; return true;
+        case kTypeTrkClk: *kind = NodeKind::kTrackerClock; return true;
+        case kTypeAudioIn: *kind = NodeKind::kAudioIn; return true;
+        case kTypeDelay: *kind = NodeKind::kDelay; return true;
+        case kTypeMixer: *kind = NodeKind::kMixer; return true;
+        case kTypePanner: *kind = NodeKind::kPanner; return true;
+        case kTypeSlew: *kind = NodeKind::kSlew; return true;
+        case kTypeMult: *kind = NodeKind::kMultiply; return true;
+        case kTypeComp: *kind = NodeKind::kCompressor; return true;
         default: return false;
     }
 }
@@ -610,11 +1005,22 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
 
 // -------------------------------------------------------------------------------- PatchEngine
 
-void PatchEngine::begin(Work* work, float sampleRate)
+void PatchEngine::begin(Work* work, float sampleRate, int16_t* delayPool)
 {
     work_ = work;
     sampleRate_ = sampleRate;
+    delayPool_ = delayPool;
     std::memset(work_, 0, sizeof(Work));
+    work_->extBpm = 120.0f;
+}
+
+void PatchEngine::setTransport(float bpm, bool running)
+{
+    if (work_ != nullptr)
+    {
+        work_->extBpm = bpm;
+        work_->extRunning = running ? 1 : 0;
+    }
 }
 
 const Compiled* PatchEngine::published() const
@@ -662,6 +1068,15 @@ void PatchEngine::sync(const PatchModel& patch)
         }
     }
 
+    // Release delay slots whose module is gone.
+    for (uint8_t d = 0; d < kDelaySlots; ++d)
+    {
+        if (work_->delayOwner[d] != kInvalidModuleId && patch.findModule(work_->delayOwner[d]) == nullptr)
+        {
+            work_->delayOwner[d] = kInvalidModuleId;
+        }
+    }
+
     // ---- nodes: one per module whose type has DSP
     ModuleId nodeIds[kMaxModules];
     const ModuleTypeDescriptor* nodeTypes[kMaxModules];
@@ -706,6 +1121,26 @@ void PatchEngine::sync(const PatchModel& patch)
             continue;
         }
         Node& n = c.nodes[c.nodeCount];
+        n.slot = 0xFF;
+        if (kind == NodeKind::kDelay)
+        {
+            for (uint8_t d = 0; d < kDelaySlots && n.slot == 0xFF; ++d)
+            {
+                if (work_->delayOwner[d] == id)
+                {
+                    n.slot = d;
+                }
+            }
+            for (uint8_t d = 0; d < kDelaySlots && n.slot == 0xFF; ++d)
+            {
+                if (work_->delayOwner[d] == kInvalidModuleId)
+                {
+                    work_->delayOwner[d] = id;
+                    n.slot = d;
+                    ++work_->stateOwnerSerial[s]; // fresh, empty line
+                }
+            }
+        }
         n.id = id;
         n.kind = static_cast<uint8_t>(kind);
         n.stateIndex = static_cast<uint8_t>(s);
@@ -779,6 +1214,7 @@ void PatchEngine::sync(const PatchModel& patch)
         e.dst = static_cast<uint8_t>(d);
         e.dstInput = static_cast<uint8_t>(in);
         e.gain = cr.strength;
+        c.nodes[s].outMask = static_cast<uint8_t>(c.nodes[s].outMask | (1u << out));
     }
 
     // ---- processing order: depth-first from every Output over reversed edges. An edge back to a
@@ -874,6 +1310,10 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         }
 
         Ctx ctx{ n, st, {}, {}, frames, sampleRate_ };
+        ctx.outMask = n.outMask;
+        ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + n.slot * kDelayLength : nullptr;
+        ctx.bpm = work_->extBpm;
+        ctx.running = work_->extRunning != 0;
         bool have[kMaxInputs] = {};
         for (uint16_t ei = 0; ei < c.edgeCount; ++ei)
         {
@@ -920,6 +1360,14 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kTrigger: renderTrigger(ctx); break;
             case NodeKind::kSampleHold: renderSampleHold(ctx); break;
             case NodeKind::kRandom: renderRandom(ctx); break;
+            case NodeKind::kTrackerClock: renderTrackerClock(ctx); break;
+            case NodeKind::kAudioIn: renderAudioIn(ctx, work_->audioIn[0], work_->audioIn[1]); break;
+            case NodeKind::kDelay: renderDelay(ctx); break;
+            case NodeKind::kMixer: renderMixer(ctx); break;
+            case NodeKind::kPanner: renderPanner(ctx); break;
+            case NodeKind::kSlew: renderSlew(ctx); break;
+            case NodeKind::kMultiply: renderMultiply(ctx); break;
+            case NodeKind::kCompressor: renderCompressor(ctx); break;
         }
     }
     for (uint32_t i = 0; i < frames; ++i)

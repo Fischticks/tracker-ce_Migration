@@ -17,7 +17,7 @@ namespace modular::model
 // ---------------------------------------------------------------------------------------------
 inline constexpr uint8_t kGridColumns = 12;      // provisional (user decision Q-M1), not final
 inline constexpr uint8_t kGridRows = 4;          // provisional (user decision Q-M1), not final
-inline constexpr uint8_t kMaxPages = 4;          // provisional
+inline constexpr uint8_t kMaxPages = 48;         // provisional: one page per pad of the 4 x 12 grid
 inline constexpr uint8_t kMaxModules = 32;       // provisional
 inline constexpr uint16_t kMaxConnections = 128; // provisional
 inline constexpr uint8_t kMaxValueSlots = 16;    // provisional: options + parameters per module

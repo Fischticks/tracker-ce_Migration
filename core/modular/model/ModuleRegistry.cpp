@@ -52,6 +52,7 @@ constexpr const char* kOffOn[] = { "Off", "On" };
 constexpr const char* kChannelsChoices[] = { "Both", "Left", "Right" };
 constexpr const char* kVcaChannels[] = { "1", "2" };
 constexpr const char* kClockInputChoices[] = { "Tempo", "Tap" };
+constexpr const char* kChannelsChoices2[] = { "Left", "Right", "Both" };
 constexpr const char* kStepCounts[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 
 constexpr ValueLaw kLin = ValueLaw::kLinear;
@@ -189,22 +190,26 @@ constexpr PortDescriptor kInvPorts[] = { { 10, kIn }, { 20, kOut } };
 constexpr BlockDescriptor kInvBlocks[] = { { "In", BlockRole::kInput, 10 },
                                            { "Out", BlockRole::kOutput, 20 } };
 
-// Clock Divider: input (tempo knob/CV, or tap), reset, dividend, divisor, CV output. The output is
-// a 50 % duty clock at (input rate x dividend / divisor); the input rate is the tempo in beats per
-// minute. Option: input = tempo or tap (the first block is the tempo parameter or the tap input).
-constexpr PortDescriptor kClockPorts[] = { { 101, kIn }, { 10, kIn }, { 11, kIn }, { 20, kOut } };
+// Clock Divider: input (tempo knob/CV, or tap), reset, dividend, divisor, duty, CV output. The
+// output is a 0/1 clock at (input rate x dividend / divisor); the input rate is the tempo in beats
+// per minute. Dividend, divisor and duty are CV targets. Option: input = tempo or tap (the first
+// block is the tempo parameter or the tap input).
+constexpr PortDescriptor kClockPorts[] = { { 101, kIn }, { 10, kIn },  { 11, kIn }, { 102, kIn },
+                                           { 103, kIn }, { 105, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kClockValues[] = {
     { 1, kPar, 120.0f, 20.0f, 300.0f, 1.0f, nullptr, 0, "BPM", kExp },
     { 2, kPar, 1.0f, 1.0f, 32.0f, 1.0f, nullptr, 0, "", kLin },
     { 3, kPar, 1.0f, 1.0f, 32.0f, 1.0f, nullptr, 0, "", kLin },
     { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kClockInputChoices, 2, "", kLin, "Input" },
+    { 5, kPar, 50.0f, 1.0f, 99.0f, 1.0f, nullptr, 0, "%", kLin },
 };
 constexpr BlockDescriptor kClockBlocks[] = {
     { "Tempo", BlockRole::kParameter, 1, 101, 4, kWhenOff },
     { "Tap", BlockRole::kInput, 10, 0, 4, kWhenOn },
     { "Reset", BlockRole::kInput, 11 },
-    { "Dvdend", BlockRole::kParameter, 2 },
-    { "Divisor", BlockRole::kParameter, 3 },
+    { "Dvdend", BlockRole::kParameter, 2, 102 },
+    { "Divisor", BlockRole::kParameter, 3, 103 },
+    { "Duty", BlockRole::kParameter, 5, 105 },
     { "Out", BlockRole::kOutput, 20 } };
 
 // Sequencer: step 1..8, gate in, restart*, CV out, gate out*. Options: steps, restart jack, gate
@@ -259,6 +264,165 @@ constexpr ValueDescriptor kRandValues[] = {
 constexpr BlockDescriptor kRandBlocks[] = { { "Trig", BlockRole::kInput, 10, 0, 2, kWhenOn },
                                             { "Out", BlockRole::kOutput, 20 } };
 
+
+// ---- Interface / clock: Tracker Clock (the ZOIA's MIDI Clock In layout, driven by the Tracker's
+// tempo: its BPM, or the tempo it measures from incoming MIDI clock)
+constexpr const char* kBeatChoices[] = { "1", "2", "3", "4", "6", "12", "1/2", "1/3", "1/4", "1/6", "1/12" };
+constexpr PortDescriptor kTrkPorts[] = { { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut } };
+constexpr ValueDescriptor kTrkValues[] = {
+    { 1, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Clock Out" },
+    { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Reset Out" },
+    { 3, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Run Out" },
+    { 4, kOpt, 0.0f, 0.0f, 10.0f, 1.0f, kBeatChoices, 11, "", kLin, "Beat Mod" },
+};
+constexpr BlockDescriptor kTrkBlocks[] = { { "Quarter", BlockRole::kOutput, 20 },
+                                           { "Clock", BlockRole::kOutput, 21, 0, 1, kWhenOn },
+                                           { "Reset", BlockRole::kOutput, 22, 0, 2, kWhenOn },
+                                           { "Run", BlockRole::kOutput, 23, 0, 3, kWhenOn } };
+
+// Audio Input: pedal input L, R. Option: channels (left / right / both).
+constexpr PortDescriptor kAinPorts[] = { { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kAinValues[] = {
+    { 1, kOpt, 2.0f, 0.0f, 2.0f, 1.0f, kChannelsChoices2, 3, "", kLin, "Channels" } };
+constexpr BlockDescriptor kAinBlocks[] = { { "In L", BlockRole::kOutput, 20, 0, 1, 0x5 },
+                                           { "In R", BlockRole::kOutput, 21, 0, 1, 0x6 } };
+
+// Delay Line: audio in, delay time (ms) | modulation in + tap tempo in, audio out. Options: max
+// time, tap tempo in, interpolation. (The ZOIA's linear CV option is not implemented.)
+constexpr const char* kMaxTimeChoices[] = { "100 ms", "250 ms", "500 ms", "1 s", "2 s", "4 s", "8 s", "11.8 s" };
+constexpr PortDescriptor kDelayPorts[] = { { 10, kIn }, { 101, kIn }, { 11, kIn }, { 12, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kDelayValues[] = {
+    { 1, kPar, 250.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
+    { 2, kOpt, 3.0f, 0.0f, 7.0f, 1.0f, kMaxTimeChoices, 8, "", kLin, "Max Time" },
+    { 3, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Tap Tempo" },
+    { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Interp" },
+};
+constexpr BlockDescriptor kDelayBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                             { "Time", BlockRole::kParameter, 1, 101, 3, kWhenOff },
+                                             { "Mod", BlockRole::kInput, 11, 0, 3, kWhenOn },
+                                             { "Tap", BlockRole::kInput, 12, 0, 3, kWhenOn },
+                                             { "Out", BlockRole::kOutput, 20 } };
+
+// Audio Mixer: in L1, in R1*, in L2, in R2*, (in L3*, in R3*, in L4*, in R4*), gains, pans*, out L,
+// out R*. Options: channels (2-4; the ZOIA goes to 8, which needs modules wider than one row),
+// stereo, panning. Changing an option is refused when the module would no longer fit its row.
+constexpr const char* kMixChannels[] = { "2", "3", "4" };
+constexpr const char* kMonoStereo[] = { "Mono", "Stereo" };
+constexpr PortDescriptor kMixPorts[] = {
+    { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn }, { 14, kIn }, { 15, kIn }, { 16, kIn }, { 17, kIn },
+    { 101, kIn }, { 102, kIn }, { 103, kIn }, { 104, kIn }, { 105, kIn }, { 106, kIn }, { 107, kIn },
+    { 108, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kMixValues[] = {
+    { 1, kPar, 0.0f, -100.0f, 20.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 2, kPar, 0.0f, -100.0f, 20.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 3, kPar, 0.0f, -100.0f, 20.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 4, kPar, 0.0f, -100.0f, 20.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 5, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 6, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 7, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 8, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 10, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kMixChannels, 3, "", kLin, "Channels" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kMonoStereo, 2, "", kLin, "Stereo" },
+    { 12, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Panning" },
+};
+constexpr BlockDescriptor kMixBlocks[] = {
+    { "In L1", BlockRole::kInput, 10 },
+    { "In R1", BlockRole::kInput, 11, 0, 11, 0x2 },
+    { "In L2", BlockRole::kInput, 12 },
+    { "In R2", BlockRole::kInput, 13, 0, 11, 0x2 },
+    { "In L3", BlockRole::kInput, 14, 0, 10, 0x6 },
+    { "In R3", BlockRole::kInput, 15, 0, 10, 0x6, 11, 0x2 },
+    { "In L4", BlockRole::kInput, 16, 0, 10, 0x4 },
+    { "In R4", BlockRole::kInput, 17, 0, 10, 0x4, 11, 0x2 },
+    { "Gain 1", BlockRole::kParameter, 1, 101 },
+    { "Gain 2", BlockRole::kParameter, 2, 102 },
+    { "Gain 3", BlockRole::kParameter, 3, 103, 10, 0x6 },
+    { "Gain 4", BlockRole::kParameter, 4, 104, 10, 0x4 },
+    { "Pan 1", BlockRole::kParameter, 5, 105, 12, 0x2 },
+    { "Pan 2", BlockRole::kParameter, 6, 106, 12, 0x2 },
+    { "Pan 3", BlockRole::kParameter, 7, 107, 12, 0x2, 10, 0x6 },
+    { "Pan 4", BlockRole::kParameter, 8, 108, 12, 0x2, 10, 0x4 },
+    { "Out L", BlockRole::kOutput, 20 },
+    { "Out R", BlockRole::kOutput, 21, 0, 11, 0x2 } };
+
+// Audio Panner: audio in 1, audio in 2*, pan, audio out 1, audio out 2. Options: channels, pan type.
+constexpr const char* kPanChannels[] = { "1", "2" };
+constexpr const char* kPanTypes[] = { "Equal Pwr", "Linear", "-4.5 dB" };
+constexpr PortDescriptor kPanPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kPanValues[] = {
+    { 1, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 2, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kPanChannels, 2, "", kLin, "Channels" },
+    { 3, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kPanTypes, 3, "", kLin, "Pan Type" },
+};
+constexpr BlockDescriptor kPanBlocks[] = { { "In 1", BlockRole::kInput, 10 },
+                                           { "In 2", BlockRole::kInput, 11, 0, 2, kWhenOn },
+                                           { "Pan", BlockRole::kParameter, 1, 101 },
+                                           { "Out 1", BlockRole::kOutput, 20 },
+                                           { "Out 2", BlockRole::kOutput, 21 } };
+
+// Slew Limiter: CV in, slew rate | rising, falling lag, CV out. Option: control (linked/separate).
+// Times are the seconds a full 1.0 swing takes (linear slew).
+constexpr const char* kLinkedSeparate[] = { "Linked", "Separate" };
+constexpr PortDescriptor kSlewPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kSlewValues[] = {
+    { 1, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
+    { 2, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
+    { 3, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
+    { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kLinkedSeparate, 2, "", kLin, "Control" },
+};
+constexpr BlockDescriptor kSlewBlocks[] = { { "In", BlockRole::kInput, 10 },
+                                            { "Rate", BlockRole::kParameter, 1, 101, 4, kWhenOff },
+                                            { "Rising", BlockRole::kParameter, 2, 102, 4, kWhenOn },
+                                            { "Falling", BlockRole::kParameter, 3, 103, 4, kWhenOn },
+                                            { "Out", BlockRole::kOutput, 20 } };
+
+// Multiplier: CV inputs 1..8, CV out. Option: number of inputs (2-8).
+constexpr const char* kMultInputs[] = { "2", "3", "4", "5", "6", "7", "8" };
+constexpr PortDescriptor kMultPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn },
+                                          { 14, kIn }, { 15, kIn }, { 16, kIn }, { 17, kIn }, { 20, kOut } };
+constexpr ValueDescriptor kMultValues[] = {
+    { 1, kOpt, 0.0f, 0.0f, 6.0f, 1.0f, kMultInputs, 7, "", kLin, "Inputs" } };
+constexpr BlockDescriptor kMultBlocks[] = {
+    { "In 1", BlockRole::kInput, 10 },
+    { "In 2", BlockRole::kInput, 11 },
+    { "In 3", BlockRole::kInput, 12, 0, 1, 0x7E },
+    { "In 4", BlockRole::kInput, 13, 0, 1, 0x7C },
+    { "In 5", BlockRole::kInput, 14, 0, 1, 0x78 },
+    { "In 6", BlockRole::kInput, 15, 0, 1, 0x70 },
+    { "In 7", BlockRole::kInput, 16, 0, 1, 0x60 },
+    { "In 8", BlockRole::kInput, 17, 0, 1, 0x40 },
+    { "Out", BlockRole::kOutput, 20 } };
+
+// Compressor: audio in, audio in R*, threshold, attack*, release*, ratio*, sidechain in*, audio
+// out, audio out R*. Options: attack / release / ratio control (off = fixed 5 ms / 1.05 s / 10.5:1),
+// channels, sidechain.
+constexpr const char* kOneTwo[] = { "1", "2" };
+constexpr PortDescriptor kCompPorts[] = { { 10, kIn }, { 11, kIn }, { 101, kIn }, { 102, kIn },
+                                          { 103, kIn }, { 104, kIn }, { 12, kIn }, { 20, kOut }, { 21, kOut } };
+constexpr ValueDescriptor kCompValues[] = {
+    { 1, kPar, -20.0f, -60.0f, 0.0f, 1.0f, nullptr, 0, "dB", kLin },
+    { 2, kPar, 5.0f, 0.1f, 100.0f, 0.1f, nullptr, 0, "ms", kExp },
+    { 3, kPar, 1.05f, 0.01f, 4.0f, 0.01f, nullptr, 0, "s", kExp },
+    { 4, kPar, 10.5f, 1.0f, 20.0f, 0.1f, nullptr, 0, ":1", kExp },
+    { 10, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Attack Ctl" },
+    { 11, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Rel Ctl" },
+    { 12, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Ratio Ctl" },
+    { 13, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOneTwo, 2, "", kLin, "Channels" },
+    { 14, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Sidechain" },
+};
+constexpr BlockDescriptor kCompBlocks[] = {
+    { "In", BlockRole::kInput, 10 },
+    { "In R", BlockRole::kInput, 11, 0, 13, 0x2 },
+    { "Thresh", BlockRole::kParameter, 1, 101 },
+    { "Attack", BlockRole::kParameter, 2, 102, 10, 0x2 },
+    { "Release", BlockRole::kParameter, 3, 103, 11, 0x2 },
+    { "Ratio", BlockRole::kParameter, 4, 104, 12, 0x2 },
+    { "SChain", BlockRole::kInput, 12, 0, 14, 0x2 },
+    { "Out", BlockRole::kOutput, 20 },
+    { "Out R", BlockRole::kOutput, 21, 0, 13, 0x2 } };
+
+constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
+                   kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
                    kTypeVca = 0x14, kTypeAdsr = 0x15, kTypeNoise = 0x16, kTypeEnv = 0x17,
                    kTypeValue = 0x18, kTypeInvert = 0x19, kTypeClock = 0x1A, kTypeSeq = 0x1B,
@@ -276,11 +440,19 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeEnv, 1, "Env Fol", 4, 4, kEnvPorts, 3, kEnvValues, kEnvBlocks },
     { kTypeValue, 1, "Value", 2, 2, kValuePorts, 2, kValueValues, kValueBlocks },
     { kTypeInvert, 1, "CV Inv", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
-    { kTypeClock, 1, "Clk Div", 6, 4, kClockPorts, 4, kClockValues, kClockBlocks },
+    { kTypeClock, 1, "Clk Div", 7, 7, kClockPorts, 5, kClockValues, kClockBlocks },
     { kTypeSeq, 1, "Seq", 12, 4, kSeqPorts, 12, kSeqValues, kSeqBlocks },
     { kTypeTrigger, 1, "Trigger", 2, 2, kTrigPorts, 0, nullptr, kTrigBlocks },
     { kTypeSampleHold, 1, "S and H", 3, 3, kShPorts, 0, nullptr, kShBlocks },
     { kTypeRandom, 1, "Random", 2, 2, kRandPorts, 2, kRandValues, kRandBlocks },
+    { kTypeTrkClk, 1, "Trk Clk", 4, 4, kTrkPorts, 4, kTrkValues, kTrkBlocks },
+    { kTypeAudioIn, 1, "Audio In", 2, 2, kAinPorts, 1, kAinValues, kAinBlocks },
+    { kTypeDelay, 1, "Delay", 5, 5, kDelayPorts, 4, kDelayValues, kDelayBlocks },
+    { kTypeMixer, 1, "Mixer", 18, 18, kMixPorts, 11, kMixValues, kMixBlocks },
+    { kTypePanner, 1, "Panner", 5, 5, kPanPorts, 3, kPanValues, kPanBlocks },
+    { kTypeSlew, 1, "Slew", 5, 5, kSlewPorts, 4, kSlewValues, kSlewBlocks },
+    { kTypeMult, 1, "Multiply", 9, 9, kMultPorts, 1, kMultValues, kMultBlocks },
+    { kTypeComp, 1, "Compress", 9, 9, kCompPorts, 9, kCompValues, kCompBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },
@@ -344,6 +516,18 @@ float recordValue(const ModuleRecord* rec, const ModuleTypeDescriptor& type, Val
     return v != nullptr ? v->defaultValue : 0.0f;
 }
 
+static bool optionMatches(const ModuleRecord* rec, const ModuleTypeDescriptor& type, ValueKey key,
+                          uint32_t mask)
+{
+    if (key == 0)
+    {
+        return true;
+    }
+    const float f = recordValue(rec, type, key);
+    const int v = f < 0.0f ? 0 : (f > 31.0f ? 31 : static_cast<int>(f + 0.5f));
+    return ((mask >> v) & 1u) != 0;
+}
+
 bool blockPresent(const ModuleRecord* rec, const ModuleTypeDescriptor& type, uint8_t block)
 {
     if (block >= type.blockCount)
@@ -351,13 +535,8 @@ bool blockPresent(const ModuleRecord* rec, const ModuleTypeDescriptor& type, uin
         return false;
     }
     const BlockDescriptor& b = type.blocks[block];
-    if (b.optionKey == 0)
-    {
-        return true;
-    }
-    const float f = recordValue(rec, type, b.optionKey);
-    const int v = f < 0.0f ? 0 : (f > 31.0f ? 31 : static_cast<int>(f + 0.5f));
-    return ((b.optionMask >> v) & 1u) != 0;
+    return optionMatches(rec, type, b.optionKey, b.optionMask) &&
+           optionMatches(rec, type, b.optionKey2, b.optionMask2);
 }
 
 uint8_t presentBlockCount(const ModuleRecord* rec, const ModuleTypeDescriptor& type)
@@ -411,7 +590,7 @@ bool optionAffectsLayout(const ModuleTypeDescriptor& type, ValueKey key)
 {
     for (uint8_t i = 0; i < type.blockCount; ++i)
     {
-        if (type.blocks[i].optionKey == key && key != 0)
+        if (key != 0 && (type.blocks[i].optionKey == key || type.blocks[i].optionKey2 == key))
         {
             return true;
         }
@@ -433,6 +612,14 @@ bool validateRegistry()
             if (b.label == nullptr)
             {
                 return false;
+            }
+            if (b.optionKey2 != 0)
+            {
+                const ValueDescriptor* o2 = findValue(t, b.optionKey2);
+                if (o2 == nullptr || o2->kind != ValueKind::kOption || b.optionMask2 == 0)
+                {
+                    return false;
+                }
             }
             if (b.optionKey != 0)
             {

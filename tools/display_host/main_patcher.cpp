@@ -219,8 +219,13 @@ int main(int argc, char** argv)
     render(dir, "12b_after_move");
     CHECK(patch.checkInvariants());
 
-    // Clock, sequencer and an option-dependent layout on page 2
+    // Page picker: hold the page button, the pads become pages 1-48
     s.softKey(7);
+    render(dir, "16_page_picker_held");
+    s.padPressed(1); s.softKeyReleased(7);
+    CHECK(s.page() == 1);
+
+    // Clock, sequencer and an option-dependent layout on page 2
     {
         auto set = [&](ModuleId id, int key, float v) {
             Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;
@@ -235,7 +240,7 @@ int main(int argc, char** argv)
         set(clk, 2, 4.0f);
         set(seq, 20, 7.0f); set(seq, 21, 1.0f);       // 8 steps + restart: 11 blocks
         set(seq, 1, 20.0f); set(seq, 2, 45.0f); set(seq, 3, 70.0f);
-        holdConnect(s, 4, 0, 8, 1);    // Clock Out -> Seq Gate In
+        holdConnect(s, 5, 0, 8, 1);    // Clock Out -> Seq Gate In
         holdConnect(s, 10, 1, 1, 2);   // Seq Out -> Osc Freq (CV)
         tap(s, 0, 1);
         render(dir, "14_clock_sequencer_page2");
@@ -247,7 +252,25 @@ int main(int argc, char** argv)
         CHECK(patch.checkInvariants());
         (void)osc;
     }
-    s.softKey(6);
+    s.softKey(7); s.padPressed(2); s.softKeyReleased(7);
+
+    // Page 3: the larger modules added in round 2 stage 7
+    {
+        auto set = [&](ModuleId id, int key, float v) {
+            Edit e; e.kind = EditKind::kSetValue; e.moduleId = id; e.key = key; e.value = v;
+            CHECK(patch.apply(e) == EditResult::kOk); };
+        CHECK(place(s, 18, 0, 0));      // Mixer
+        const ModuleId mx = s.selectedModule();
+        set(mx, 10, 2.0f);              // 4 channels
+        CHECK(place(s, 22, 0, 1));      // Compressor
+        CHECK(place(s, 17, 0, 2));      // Delay
+        CHECK(place(s, 15, 0, 3));      // Tracker Clock
+        CHECK(place(s, 19, 6, 3));      // Panner
+        tap(s, 0, 0);
+        render(dir, "17_mixer_compressor_delay_page3");
+        CHECK(patch.checkInvariants());
+    }
+    s.softKey(7); s.padPressed(0); s.softKeyReleased(7);
 
     // Worst case: all 48 cells filled with SV Filters (6 blocks, 2 per row, 4 rows), 128 links.
     {

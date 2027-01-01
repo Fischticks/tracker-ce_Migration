@@ -47,6 +47,34 @@ void drawGrid(const PatcherSession& s, Canvas& c, const GridColors& k)
         c.line(kOriginX, cellY(row), kOriginX + kWidth, cellY(row), 1, k.gridLine);
     }
 
+    // Page picker (the page button is held): the grid shows the 48 pages, one per pad.
+    if (s.pageSelecting())
+    {
+        for (int row = 0; row < 4; ++row)
+        {
+            for (int col = 0; col < 12; ++col)
+            {
+                const uint8_t page = static_cast<uint8_t>(row * 12 + col);
+                const uint8_t level = s.padLevel(page);
+                if (level >= 2)
+                {
+                    c.fillRect(cellX(col) + kInset, cellY(row) + kInset, cellX(col + 1) - kInset,
+                               cellY(row + 1) - kInset, level == 3 ? k.blockSelected : k.blockFill);
+                }
+                if (level == 3)
+                {
+                    frame(c, cellX(col), cellY(row), cellX(col + 1), cellY(row + 1), 2, k.focus);
+                }
+                char num[4];
+                snprintf(num, sizeof(num), "%u", static_cast<unsigned>(page + 1));
+                c.text(cellX(col) + kCellW / 2, cellY(row) + kCellH / 2, kFontSmall,
+                       kTextCenterX | kTextCenterY, num, level >= 2 ? k.text : k.textDim);
+            }
+        }
+        c.end();
+        return;
+    }
+
     // 2. Block fills. Selected module slightly lighter (D-020 on the pads, mirrored here).
     for (int row = 0; row < 4; ++row)
     {

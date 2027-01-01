@@ -22,10 +22,16 @@ static bool place(PatcherSession& s, int typeIndex, int col, int row)
     s.softKey(0); // Place
     return s.mode() == Mode::kBrowse && s.selectedModule() != kInvalidModuleId;
 }
+// The page button: hold soft key 7, press the pad of the page, release.
+static void gotoPage(PatcherSession& s, int page)
+{
+    s.softKey(7); s.padPressed(static_cast<uint8_t>(page)); s.padReleased(static_cast<uint8_t>(page)); s.softKeyReleased(7);
+}
 static void tap(PatcherSession& s, int col, int row) { s.padPressed(pad(col, row)); s.padReleased(pad(col, row)); }
 
 enum { kOutput = 0, kOsc = 1, kLfo = 2, kSvf = 3, kVca = 4, kAdsr = 5, kNoise = 6, kEnv = 7, kValue = 8, kInvert = 9,
-       kClock = 10, kSeq = 11, kTrigger = 12, kSampleHold = 13, kRandom = 14 };
+       kClock = 10, kSeq = 11, kTrigger = 12, kSampleHold = 13, kRandom = 14,
+       kTrkClk = 15, kAudioIn = 16, kDelay = 17, kMixer = 18, kPanner = 19, kSlew = 20, kMult = 21, kComp = 22 };
 
 static void rowText(PatcherSession& s, int r, char* name, char* val)
 {
@@ -36,20 +42,22 @@ int main()
 {
     // ---- registry: ZOIA-style block layouts ----
     CHECK(validateRegistry());
-    CHECK(catalogCount() == 15);
+    CHECK(catalogCount() == 23);
     for (uint8_t i = 0; i < catalogCount(); ++i) CHECK(!isTestType(catalogAt(i)->typeId));
     struct Expect { int type; const char* name; int blocks; } ex[] = {
         { kOutput, "Output", 3 }, { kOsc, "Osc", 4 }, { kLfo, "LFO", 2 }, { kSvf, "SV Filter", 6 },
         { kVca, "VCA", 3 }, { kAdsr, "ADSR", 6 }, { kNoise, "Noise", 1 }, { kEnv, "Env Fol", 4 },
-        { kValue, "Value", 2 }, { kInvert, "CV Inv", 2 }, { kClock, "Clk Div", 5 },
+        { kValue, "Value", 2 }, { kInvert, "CV Inv", 2 }, { kClock, "Clk Div", 6 },
         { kSeq, "Seq", 6 }, { kTrigger, "Trigger", 2 }, { kSampleHold, "S and H", 3 },
-        { kRandom, "Random", 2 } };
+        { kRandom, "Random", 2 }, { kTrkClk, "Trk Clk", 1 }, { kAudioIn, "Audio In", 2 },
+        { kDelay, "Delay", 3 }, { kMixer, "Mixer", 5 }, { kPanner, "Panner", 4 }, { kSlew, "Slew", 3 },
+        { kMult, "Multiply", 3 }, { kComp, "Compress", 3 } };
     // blocks = width of a new module with default options; blockCount = widest layout
     for (auto& e : ex)
     {
         const ModuleTypeDescriptor* t = catalogAt(e.type);
         CHECK(t && std::strcmp(t->name, e.name) == 0 && presentBlockCount(nullptr, *t) == e.blocks &&
-              t->blockCount >= e.blocks && t->blockCount <= 12);
+              t->blockCount >= e.blocks && t->blockCount <= 18);
     }
     const ModuleTypeDescriptor* osc = catalogAt(kOsc);
     CHECK(osc->blocks[0].role == BlockRole::kParameter && osc->blocks[0].cvPort == 101);
@@ -256,27 +264,38 @@ int main()
     CHECK(s.softKey(1 + 0 - 1));                                      // Place
     CHECK(s.mode() == Mode::kBrowse && s.blockAt(5, 2).module == lfoId && !s.blockAt(0, 1).occupied);
     tap(s, 5, 2); s.softKey(1);                                       // move again, across a page change
-    CHECK(s.softKey(7) && s.mode() == Mode::kMove && s.page() == 1);
+    gotoPage(s, 1);
+    CHECK(s.mode() == Mode::kMove && s.page() == 1);
     s.padPressed(pad(2, 2));
     CHECK(s.softKey(0) && s.mode() == Mode::kBrowse && s.page() == 1 && s.blockAt(2, 2).module == lfoId);
-    CHECK(s.softKey(6) && s.page() == 0);
-    s.softKey(7);
+    gotoPage(s, 0);
+    CHECK(s.page() == 0);
+    gotoPage(s, 1);
     tap(s, 2, 2); s.softKey(1); s.padPressed(pad(2, 2)); s.softKey(0);  // stays where it is: fine
     CHECK(s.blockAt(2, 2).module == lfoId);
-    s.softKey(6);
     {
         int before = m.connectionCount();
-        s.softKey(7);
         tap(s, 2, 2);
         CHECK(s.softKey(2)); // Delete module (block row focused)
         CHECK(m.findModule(lfoId) == nullptr && m.connectionCount() == before - 1);
     }
 
-    // ---- page bounds ----
-    s.softKey(6);
-    CHECK(!s.softKey(6));
-    for (int i = 0; i < 3; ++i) CHECK(s.softKey(7));
-    CHECK(s.page() == 3 && !s.softKey(7));
+    // ---- page selector: one button, hold it and press a pad ----
+    gotoPage(s, 0);
+    CHECK(std::strcmp(s.softKeyLabel(7), "Page 1") == 0 && std::strcmp(s.softKeyLabel(6), "") == 0);
+    CHECK(s.softKey(7) && s.pageSelecting());
+    CHECK(!s.arrow(Arrow::kDown) && !s.encoder(1) && !s.softKey(0));   // only the pads work while it is held
+    CHECK(s.padLevel(0) == 3 && s.padLevel(1) == 0 && s.padLevel(2) == 0 && s.pageHasModules(0));  // current page lit; empty pages dark
+    CHECK(s.padPressed(47) && s.page() == 47 && s.pageSelecting() && s.padLevel(47) == 3);
+    CHECK(std::strcmp(s.softKeyLabel(7), "Page 48") == 0);
+    CHECK(s.padPressed(12) && s.page() == 12);
+    CHECK(s.softKeyReleased(7) && !s.pageSelecting());
+    CHECK(!s.padPressed(48));
+    CHECK(s.blockAt(0, 0).occupied == false && s.page() == 12);       // an empty page
+    tap(s, 3, 3); CHECK(s.hasCursor());
+    gotoPage(s, 5); CHECK(s.page() == 5 && !s.hasCursor());           // leaving the page clears the selection
+    gotoPage(s, 0); CHECK(s.blockAt(1, 0).occupied);
+    CHECK(kMaxPages == 48);
 
     // ---- option-dependent layouts ----
     {

@@ -33,6 +33,7 @@ class PatcherPage : public ModuleBase
     void onPad(uint8_t pad);
     void onPadRelease(uint8_t pad);
     void onSoftKey(uint8_t index);
+    void onSoftKeyRelease(uint8_t index);
     void onArrow(ui::Arrow direction);
     void onEncoder(int16_t delta);
 
@@ -59,7 +60,7 @@ class PatcherPage : public ModuleBase
     char paramBuf[kMaxRows][24] = {};
     char valueBuf[kMaxRows][24] = {};
     char pageText[16] = {};
-    const char* labelShown[8] = {};
+    char labelShown[8][12] = {};
 };
 
 // The one Patcher page (Interface::modules[] slot for the Params button).

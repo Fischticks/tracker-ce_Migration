@@ -228,6 +228,10 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
     {
         return 0;
     }
+    if (pageSelect_)
+    {
+        return pad == page_ ? 3 : (pageHasModules(pad) ? 2 : 0);
+    }
     const uint8_t column = pad % kGridColumns, row = pad / kGridColumns;
     BlockInfo b = blockAt(column, row);
 
@@ -310,6 +314,10 @@ bool PatcherSession::padPressed(uint8_t pad)
     {
         return false;
     }
+    if (pageSelect_)
+    {
+        return setPage(pad);
+    }
     const uint8_t column = pad % kGridColumns, row = pad / kGridColumns;
     const BlockInfo b = blockAt(column, row);
 
@@ -377,6 +385,10 @@ bool PatcherSession::padPressed(uint8_t pad)
 
 bool PatcherSession::padReleased(uint8_t pad)
 {
+    if (pageSelect_)
+    {
+        return false;
+    }
     if (pad == heldPad_)
     {
         heldPad_ = 0xFF;
@@ -561,11 +573,45 @@ bool PatcherSession::deleteConnectionRow()
     return true;
 }
 
+bool PatcherSession::pageHasModules(uint8_t page) const
+{
+    for (uint8_t slot = 0; slot < kMaxModules; ++slot)
+    {
+        const ModuleId id = patch_.moduleIdAtSlot(slot);
+        LayoutEntry le;
+        if (id != kInvalidModuleId && patch_.getLayout(id, &le) && le.page == page)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PatcherSession::softKeyReleased(uint8_t index)
+{
+    if (index == 7 && pageSelect_)
+    {
+        pageSelect_ = false;
+        message_[0] = '\0';
+        touch();
+        return true;
+    }
+    return false;
+}
+
 bool PatcherSession::softKey(uint8_t index)
 {
-    if (index == 6 || index == 7)
+    if (index == 7)
     {
-        return changePage(index == 6 ? -1 : +1);
+        pageSelect_ = true;
+        heldPad_ = 0xFF;
+        message_[0] = '\0';
+        touch();
+        return true;
+    }
+    if (pageSelect_ || index == 6)
+    {
+        return false;
     }
     if (mode_ != Mode::kBrowse)
     {
@@ -617,6 +663,10 @@ bool PatcherSession::softKey(uint8_t index)
 
 bool PatcherSession::arrow(Arrow direction)
 {
+    if (pageSelect_)
+    {
+        return false;
+    }
     const int step = (direction == Arrow::kUp || direction == Arrow::kLeft) ? -1 : +1;
     if (mode_ == Mode::kChoose)
     {
@@ -656,7 +706,7 @@ bool PatcherSession::arrow(Arrow direction)
 
 bool PatcherSession::encoder(int delta)
 {
-    if (delta == 0)
+    if (delta == 0 || pageSelect_)
     {
         return false;
     }
@@ -948,15 +998,17 @@ bool PatcherSession::finishLink(const BlockInfo& target)
     return true;
 }
 
-bool PatcherSession::changePage(int delta)
+bool PatcherSession::setPage(uint8_t next)
 {
-    int next = static_cast<int>(page_) + delta;
-    next = next < 0 ? 0 : (next >= kMaxPages ? kMaxPages - 1 : next);
-    if (next == page_)
+    if (next >= kMaxPages)
     {
         return false;
     }
-    page_ = static_cast<uint8_t>(next);
+    if (next == page_)
+    {
+        return true;
+    }
+    page_ = next;
     if (mode_ == Mode::kBrowse)
     {
         clearSelection();
@@ -981,11 +1033,12 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
 {
     if (index == 6)
     {
-        return "Page -";
+        return "";
     }
     if (index == 7)
     {
-        return "Page +";
+        snprintf(pageLabel_, sizeof(pageLabel_), "Page %u", static_cast<unsigned>(page_ + 1));
+        return pageLabel_;
     }
     switch (mode_)
     {
@@ -1208,6 +1261,10 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
 
 const char* PatcherSession::statusLine() const
 {
+    if (pageSelect_)
+    {
+        return "Hold Page and press a pad to pick the page (1-48)";
+    }
     if (message_[0] != '\0')
     {
         return message_;

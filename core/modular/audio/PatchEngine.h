@@ -48,15 +48,29 @@ enum class NodeKind : uint8_t
     kSeq = 12,
     kTrigger = 13,
     kSampleHold = 14,
-    kRandom = 15
+    kRandom = 15,
+    kTrackerClock = 16,
+    kAudioIn = 17,
+    kDelay = 18,
+    kMixer = 19,
+    kPanner = 20,
+    kSlew = 21,
+    kMultiply = 22,
+    kCompressor = 23
 };
 
-inline constexpr uint8_t kMaxInputs = 8;  // signal inputs per module (registry input ports, in order)
-inline constexpr uint8_t kMaxOutputs = 3; // signal outputs per module (registry output ports, in order)
+inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
+inline constexpr uint8_t kMaxOutputs = 4; // signal outputs per module (registry output ports, in order)
 inline constexpr uint8_t kMaxParams = 8;  // parameter blocks per module, in descriptor order (hidden
                                           // blocks keep their slot so indices do not depend on options)
 inline constexpr uint8_t kMaxOptions = 8; // option values per module, in registry value order
 inline constexpr uint8_t kNoInput = 0xFF;
+
+// Delay lines live in a separate pool of 16-bit samples (external RAM on the device): a few fixed
+// slots, each long enough for the longest Max Time option (11.8 s). A delay module owns one slot.
+inline constexpr uint8_t kDelaySlots = 4;
+inline constexpr uint32_t kDelayLength = 1u << 19; // samples per slot (power of two)
+inline constexpr uint32_t kDelayPoolSamples = kDelaySlots * kDelayLength;
 
 // A parameter block. As on the ZOIA the stored value is the bias: connections add CV to the
 // normalised position and the sum (clamped to 0..1) is mapped back through the law.
@@ -77,6 +91,8 @@ struct Node
     uint8_t kind;         // NodeKind
     uint8_t stateIndex;   // index into Work::state and Work::out
     uint8_t options[kMaxOptions]; // option values in registry order
+    uint8_t outMask;              // bit n set: output n has at least one connection
+    uint8_t slot;                 // delay pool slot, or 0xFF
     Param p[kMaxParams];  // parameter blocks in block order
 };
 
@@ -111,6 +127,8 @@ struct State
     float level;  // ADSR level
     float aux;    // ADSR release step
     uint32_t rng;
+    uint32_t pos;    // delay write position
+    uint32_t filled; // delay samples written so far (reads beyond it are silence)
 };
 
 // All memory the engine uses. The firmware places one instance in external RAM; the host tests use
@@ -129,6 +147,11 @@ struct Work
     uint16_t stateOwnerSerial[model::kMaxModules];
     model::ModuleId stateOwner[model::kMaxModules];
     volatile uint32_t blocksRendered;
+    // Inputs the firmware feeds before each block.
+    float audioIn[2][kBlockSamples];
+    volatile float extBpm;         // the Tracker's current tempo (its own BPM or measured MIDI clock)
+    volatile uint8_t extRunning;   // the Tracker transport is playing
+    model::ModuleId delayOwner[kDelaySlots];
 };
 
 // Output calibration: a module signal of +-1 leaves the Output module at 0 dB gain as this
@@ -140,7 +163,12 @@ class PatchEngine
 {
   public:
     // `work` must stay valid for the lifetime of the engine.
-    void begin(Work* work, float sampleRate);
+    // `delayPool` (optional) holds kDelayPoolSamples 16-bit samples for the Delay modules; without it
+    // Delay modules are silent.
+    void begin(Work* work, float sampleRate, int16_t* delayPool = nullptr);
+    // Firmware, before each render(): the Tracker's tempo and transport state, and the line input.
+    void setTransport(float bpm, bool running);
+    float* audioInput(int channel) { return work_->audioIn[channel & 1]; }
     // UI thread: compile the patch and publish it. Cheap enough to call after every edit.
     void sync(const model::PatchModel& patch);
     // Audio thread: renders `frames` (<= kBlockSamples) samples of mono output into left/right
@@ -154,6 +182,7 @@ class PatchEngine
   private:
     Work* work_ = nullptr;
     float sampleRate_ = 44100.0f;
+    int16_t* delayPool_ = nullptr;
 };
 
 } // namespace modular::audio

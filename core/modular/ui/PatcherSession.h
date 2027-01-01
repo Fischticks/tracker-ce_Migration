@@ -21,7 +21,7 @@ namespace modular::ui
 inline constexpr uint8_t kPadCount = 48;
 inline constexpr uint8_t kSoftKeyCount = 8;
 // Rows of the parameter list: blocks, then options, then the selected module's connections.
-inline constexpr uint8_t kMaxPaneRows = 16;
+inline constexpr uint8_t kMaxPaneRows = 24;
 
 enum class Arrow : uint8_t
 {
@@ -70,6 +70,8 @@ class PatcherSession
     // connects the two (output to input or parameter) - the ZOIA gesture.
     bool padReleased(uint8_t pad);
     bool softKey(uint8_t index);
+    // The page button (soft key 7): while it is held the pads pick the page (pad n = page n + 1).
+    bool softKeyReleased(uint8_t index);
     bool arrow(Arrow direction);
     bool encoder(int delta);
 
@@ -81,6 +83,8 @@ class PatcherSession
     // Index into the patch's connection table of the connection row that has focus, or -1.
     int focusedConnection() const;
     bool holding() const { return heldPad_ != 0xFF; }
+    bool pageSelecting() const { return pageSelect_; }
+    bool pageHasModules(uint8_t page) const;
     bool hasCursor() const { return cursorValid_; }
     uint8_t cursorColumn() const { return cursorColumn_; }
     uint8_t cursorRow() const { return cursorRow_; }
@@ -143,7 +147,7 @@ class PatcherSession
     uint8_t rowOfBlock(model::ModuleId id, uint8_t block) const;
     void repairSelection();
     bool deleteSelected();
-    bool changePage(int delta);
+    bool setPage(uint8_t page);
 
     model::PatchModel& patch_;
     Mode mode_ = Mode::kBrowse;
@@ -157,6 +161,7 @@ class PatcherSession
     bool cursorValid_ = false;
     uint8_t cursorColumn_ = 0;
     uint8_t cursorRow_ = 0;
+    bool pageSelect_ = false; // the page button is held: pads pick the page
     uint8_t chooser_ = 0;
     bool moveValid_ = false; // a target pad has been chosen in Move mode
     uint8_t moveColumn_ = 0; // the pad pressed: where the focused block goes
@@ -165,6 +170,7 @@ class PatcherSession
     uint8_t linkBlock_ = 0;
     uint32_t revision_ = 1;
     char message_[56] = {};
+    mutable char pageLabel_[12] = {};
 };
 
 } // namespace modular::ui

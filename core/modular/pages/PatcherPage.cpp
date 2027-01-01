@@ -43,6 +43,11 @@ static void functSoftKey(uint8_t button)
     patcher.onSoftKey(static_cast<uint8_t>(button - interfaceButton0));
 }
 
+static void functSoftKeyRelease(uint8_t button)
+{
+    patcher.onSoftKeyRelease(static_cast<uint8_t>(button - interfaceButton0));
+}
+
 static void functUp(uint8_t) { patcher.onArrow(ui::Arrow::kUp); }
 static void functDown(uint8_t) { patcher.onArrow(ui::Arrow::kDown); }
 static void functLeft(uint8_t) { patcher.onArrow(ui::Arrow::kLeft); }
@@ -52,6 +57,7 @@ static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 void PatcherPage::onPad(uint8_t pad) { session.padPressed(pad); }
 void PatcherPage::onPadRelease(uint8_t pad) { session.padReleased(pad); }
 void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
+void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(index); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
 void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
 
@@ -72,6 +78,7 @@ void PatcherPage::start(uint32_t options)
     {
         ip->setButtonObj(static_cast<uint8_t>(interfaceButton0 + i), buttonPress, functSoftKey);
     }
+    ip->setButtonObj(interfaceButton7, buttonRelease, functSoftKeyRelease); // the page button is held
     ip->setButtonObj(interfaceButtonUp, buttonPress, functUp);
     ip->setButtonObj(interfaceButtonDown, buttonPress, functDown);
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
@@ -113,7 +120,8 @@ void PatcherPage::initDisplayControls()
         labelProp.text = "";
         labelProp.style = controlStyleShow | controlStyleCenterX | controlStyleCenterY | controlStyleFont3;
         softLabel[i] = display.createControl<cLabel>(&labelProp);
-        labelShown[i] = nullptr;
+        labelShown[i][0] = '\x01'; // never equal to a label: the first refresh sets it
+        labelShown[i][1] = '\0';
     }
 
     // Controls are drawn in reverse creation order, so the strip is created AFTER the labels to sit
@@ -217,9 +225,9 @@ void PatcherPage::refresh()
     for (uint8_t i = 0; i < 8; ++i)
     {
         const char* text = session.softKeyLabel(i);
-        if (text != labelShown[i])
+        if (strcmp(text, labelShown[i]) != 0)
         {
-            labelShown[i] = text;
+            snprintf(labelShown[i], sizeof(labelShown[i]), "%s", text);
             display.setControlText(softLabel[i], text);
             display.refreshControl(softLabel[i]);
         }

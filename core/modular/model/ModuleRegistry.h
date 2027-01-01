@@ -73,6 +73,10 @@ struct BlockDescriptor
     // block is its ordinal among the blocks that currently exist.
     ValueKey optionKey = 0;
     uint32_t optionMask = 0;
+    // An optional second condition, ANDed with the first (e.g. a mixer's right input exists only
+    // for a stereo mixer with enough channels).
+    ValueKey optionKey2 = 0;
+    uint32_t optionMask2 = 0;
 };
 
 // True when a connection can end on this block (an input block, or a parameter with a CV port).

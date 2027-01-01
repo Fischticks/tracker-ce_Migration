@@ -72,7 +72,7 @@ const uint32_t PSYN_RAM_POOL_SIZE = (6 * 1024 * 1024);      // 6 MB for .psyn pl
 #ifdef MODULAR_INSTRUMENT
 // The modular audio engine's working memory (modular/audio, 128 KB reserved, placed in .noinit.$EXTERNAL_RAM)
 // comes out of sample memory, which the modular build does not use.
-const uint32_t MODULAR_ENGINE_RESERVE = 128 * 1024;
+const uint32_t MODULAR_ENGINE_RESERVE = 4 * 1024 * 1024 + 384 * 1024; // engine state + 4 delay lines
 #else
 const uint32_t MODULAR_ENGINE_RESERVE = 0;
 #endif

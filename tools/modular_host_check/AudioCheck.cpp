@@ -42,8 +42,11 @@ static void set(PatchModel& m, ModuleId id, int key, float v)
 struct Rig
 {
     std::unique_ptr<Work> work{ new Work };
+    std::vector<int16_t> pool = std::vector<int16_t>(kDelayPoolSamples);
     PatchEngine eng;
-    Rig() { eng.begin(work.get(), kSr); }
+    void (*feed)(float* l, float* r, int block, long firstSample) = nullptr; // line-input source
+    long pos = 0;
+    Rig() { eng.begin(work.get(), kSr, pool.data()); }
     // Render `blocks` blocks, return concatenated left channel.
     std::vector<float> run(int blocks, std::vector<float>* right = nullptr)
     {
@@ -51,7 +54,9 @@ struct Rig
         float l[kBlockSamples], r[kBlockSamples];
         for (int b = 0; b < blocks; ++b)
         {
+            if (feed) feed(eng.audioInput(0), eng.audioInput(1), b, pos);
             eng.render(l, r, kBlockSamples);
+            pos += kBlockSamples;
             out.insert(out.end(), l, l + kBlockSamples);
             if (right) right->insert(right->end(), r, r + kBlockSamples);
         }
@@ -90,8 +95,11 @@ int main()
             { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 3, 1 },
             { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 7, 1 },
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
-            { kInv, "CV Inv", 1, 1 }, { kClock, "Clk Div", 3, 1 }, { kSeq, "Seq", 2, 2 },
-            { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 } };
+            { kInv, "CV Inv", 1, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
+            { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 },
+            { 0x1F, "Trk Clk", 0, 4 }, { 0x20, "Audio In", 0, 2 }, { 0x21, "Delay", 4, 1 },
+            { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
+            { 0x25, "Multiply", 8, 1 }, { 0x26, "Compress", 7, 2 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -405,6 +413,131 @@ int main()
         CHECK(a[100] < -0.095f);
     }
 
+
+    // ---- Round 2 stage 7: clock duty and CV, Tracker clock, line input, delay, mixer, panner,
+    //      slew, multiplier, compressor (host behaviour only)
+    {
+        auto highFraction = [](const std::vector<float>& v, float th) {
+            size_t n = 0; for (float x : v) n += x > th; return (double)n / v.size(); };
+        auto edges = [](const std::vector<float>& v, float th) {
+            int n = 0; for (size_t i = 1; i < v.size(); ++i) n += (v[i - 1] <= th && v[i] > th); return n; };
+        // clock duty: key 5
+        for (float duty : { 25.0f, 75.0f })
+        {
+            PatchModel m; Rig r; ModuleId c = add(m, kClock, 0, 0), out = add(m, kOut, 6, 0);
+            conn(m, c, 20, out, 10); set(m, c, 5, duty); r.eng.sync(m);
+            auto v = r.run(1400);
+            double f = highFraction(v, 0.05f);
+            std::printf("duty %.0f -> %.3f\n", duty, f);
+            CHECK(std::fabs(f - duty / 100.0) < 0.05);
+        }
+        // clock dividend / divisor take CV: a Value module raises the divisor, slowing the clock
+        {
+            PatchModel m; Rig r; ModuleId c = add(m, kClock, 0, 0), out = add(m, kOut, 6, 0), val = add(m, kValue, 0, 1);
+            conn(m, c, 20, out, 10); r.eng.sync(m);
+            set(m, c, 1, 240.0f); r.eng.sync(m);
+            int base = edges(r.run(800), 0.05f);
+            CHECK(conn(m, val, 20, c, 103, 1.0f)); set(m, val, 1, 100.0f); r.eng.sync(m);
+            int slower = edges(r.run(800), 0.05f);
+            std::printf("divisor cv: %d -> %d\n", base, slower);
+            CHECK(base > 2 && slower < base);
+        }
+        // Tracker clock follows the transport tempo
+        {
+            int n[2] = { 0, 0 };
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId t = add(m, 0x1F, 0, 0), out = add(m, kOut, 6, 0);
+                conn(m, t, 20, out, 10); r.eng.sync(m);
+                r.eng.setTransport(k ? 240.0f : 120.0f, true);
+                n[k] = edges(r.run(1400), 0.02f);   // ~4 s
+            }
+            CHECK(n[0] >= 6 && n[0] <= 9 && n[1] >= 2 * n[0] - 2 && n[1] <= 2 * n[0] + 2);
+            PatchModel m; Rig r; ModuleId t = add(m, 0x1F, 0, 0), out = add(m, kOut, 6, 0);
+            set(m, t, 3, 1.0f); // Run Out on (value key order: 1 Clock Out, 2 Reset Out, 3 Run Out)
+            r.eng.sync(m); r.eng.setTransport(120.0f, false);
+            CHECK(edges(r.run(600), 0.02f) == 0);  // stopped: nothing (no crash, no output wiring needed)
+        }
+        // line input reaches the output; Left/Right/Both routing
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), out = add(m, kOut, 6, 0);
+            conn(m, in, 20, out, 10);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.5f * std::sin(0.05f * (p + i)); rr[i] = 0.0f; } };
+            r.eng.sync(m);
+            auto v = r.run(20);
+            CHECK(rms(v, 1280) > 0.02f && finite(v));
+        }
+        // delay: an impulse comes out after the set time
+        {
+            PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), d = add(m, 0x21, 3, 0), out = add(m, kOut, 6, 0);
+            conn(m, in, 20, d, 10); conn(m, d, 20, out, 10);
+            set(m, d, 1, 10.0f);
+            r.feed = [](float* l, float* rr, int, long p) {
+                for (int i = 0; i < kBlockSamples; ++i) { l[i] = (p + i == 1000) ? 0.8f : 0.0f; rr[i] = l[i]; } };
+            r.eng.sync(m);
+            auto v = r.run(20);
+            size_t at = 0; float best = 0;
+            for (size_t i = 0; i < v.size(); ++i) if (std::fabs(v[i]) > best) { best = std::fabs(v[i]); at = i; }
+            const long expect = 1000 + (long)(0.010f * kSr);
+            std::printf("delay peak at %zu (expected ~%ld), level %.4f\n", at, expect, best);
+            CHECK(best > 0.02f && std::labs((long)at - expect) <= 4);
+        }
+        // mixer at unity equals the direct path; panner centre is balanced
+        {
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), mx = add(m, 0x22, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, o, 20, mx, 10); conn(m, mx, 20, out, 10); set(m, mx, 1, 0.0f); r.eng.sync(m);
+            float viaMixer = rms(r.run(60), 1280);
+            PatchModel m2; Rig r2; ModuleId o2 = add(m2, kOsc, 0, 0), out2 = add(m2, kOut, 6, 3);
+            conn(m2, o2, 20, out2, 10); r2.eng.sync(m2);
+            float direct = rms(r2.run(60), 1280);
+            std::printf("mixer unity %.4f direct %.4f\n", viaMixer, direct);
+            CHECK(direct > 0.01f && std::fabs(viaMixer - direct) < 0.1f * direct);
+            set(m, mx, 1, -100.0f); r.eng.sync(m);
+            CHECK(rms(r.run(60), 1280) < 0.01f * direct);   // -100 dB is silence
+        }
+        {
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), p = add(m, 0x23, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, o, 20, p, 10); conn(m, p, 20, out, 10); conn(m, p, 21, out, 11); r.eng.sync(m);
+            std::vector<float> rr; auto l = r.run(60, &rr);
+            float a = rms(l, 1280), b = rms(rr, 1280);
+            CHECK(a > 0.005f && std::fabs(a - b) < 0.05f * a);
+        }
+        // slew limiter rounds fast edges off; multiplier squares; compressor reduces level
+        {
+            float lvl[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), s = add(m, 0x24, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, o, 3, 4.0f); // a hard-edged waveform option
+                conn(m, o, 20, s, 10); conn(m, s, 20, out, 10); set(m, s, 1, k ? 0.5f : 0.001f); r.eng.sync(m);
+                lvl[k] = rms(r.run(60), 1280);
+            }
+            std::printf("slew fast %.4f slow %.4f\n", lvl[0], lvl[1]);
+            CHECK(lvl[1] < 0.8f * lvl[0] && lvl[0] > 0.005f);
+        }
+        {
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), x = add(m, 0x25, 0, 1), out = add(m, kOut, 6, 3);
+            conn(m, o, 20, x, 10); conn(m, o, 20, x, 11); conn(m, x, 20, out, 10); r.eng.sync(m);
+            auto v = r.run(60); float mn = 1; for (size_t i = 1280; i < v.size(); ++i) mn = std::fmin(mn, v[i]);
+            CHECK(mn > -1e-4f && peak(v, 1280) > 0.01f && finite(v));
+        }
+        {
+            float lvl[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), c = add(m, 0x26, 3, 0), out = add(m, kOut, 6, 3);
+                conn(m, in, 20, c, 10); conn(m, c, 20, out, 10); set(m, c, 1, k ? -40.0f : 0.0f);
+                r.feed = [](float* l, float* rr, int, long p) {
+                    for (int i = 0; i < kBlockSamples; ++i) { l[i] = 0.8f * std::sin(0.05f * (p + i)); rr[i] = l[i]; } };
+                r.eng.sync(m);
+                lvl[k] = rms(r.run(200), 4000);
+            }
+            std::printf("compressor open %.4f squashed %.4f\n", lvl[0], lvl[1]);
+            CHECK(lvl[1] < 0.7f * lvl[0] && lvl[0] > 0.01f);
+        }
+    }
+
     // Randomised edit / render stress over the whole catalog: always finite and within +-1
     {
         PatchModel m; Rig r; std::srand(11);
@@ -413,7 +546,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 15, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 23, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];

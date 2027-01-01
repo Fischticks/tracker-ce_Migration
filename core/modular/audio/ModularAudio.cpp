@@ -6,6 +6,7 @@
 
 #include "Audio.h"
 #include "mtAudioEngine.h"
+#include "mtSequencer.h"
 
 namespace modular::audio
 {
@@ -18,7 +19,10 @@ constexpr int kModularInstrumentMixerInput = 2;
 
 // Working memory lives in external RAM (space reserved out of sample memory, see mtStructs.h).
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) Work gWork;
-static_assert(sizeof(Work) <= 128 * 1024, "engine working memory exceeds the reserved space");
+// Delay lines: 16-bit samples, a few fixed slots (see PatchEngine.h).
+__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) int16_t gDelayPool[kDelayPoolSamples];
+static_assert(sizeof(Work) + sizeof(gDelayPool) + 64 <= MODULAR_ENGINE_RESERVE,
+              "engine working memory exceeds the reserved space");
 
 PatchEngine gEngine;
 
@@ -26,14 +30,38 @@ class ModularAudioStream : public AudioStream
 {
   public:
     ModularAudioStream()
-      : AudioStream(0, nullptr)
+      : AudioStream(2, inputQueue)
     {
     }
 
     void start() { active = true; }
 
+  private:
+    audio_block_t* inputQueue[2] = {};
+
+  public:
+
     void update() override
     {
+        // Line input for the Audio Input module, and the Tracker's tempo and transport for the
+        // Tracker Clock module.
+        audio_block_t* inL = receiveReadOnly(0);
+        audio_block_t* inR = receiveReadOnly(1);
+        float* fin[2] = { gEngine.audioInput(0), gEngine.audioInput(1) };
+        audio_block_t* blocks[2] = { inL, inR };
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
+            {
+                fin[ch][i] = blocks[ch] != nullptr ? blocks[ch]->data[i] * (1.0f / 32768.0f) : 0.0f;
+            }
+            if (blocks[ch] != nullptr)
+            {
+                release(blocks[ch]);
+            }
+        }
+        gEngine.setTransport(sequencer.getCurrentTempo(), sequencer.isPlay());
+
         audio_block_t* left = allocate();
         audio_block_t* right = allocate();
         if (left == nullptr || right == nullptr)
@@ -59,14 +87,20 @@ class ModularAudioStream : public AudioStream
 
 ModularAudioStream gStream;
 AudioConnection* gConnections[2];
+AudioConnection* gInputConnections[2];
 
 } // namespace
 
 void begin()
 {
-    gEngine.begin(&gWork, AUDIO_SAMPLE_RATE_EXACT);
+    gEngine.begin(&gWork, AUDIO_SAMPLE_RATE_EXACT, gDelayPool);
 
     gStream.start();
+
+    // Line input: the Tracker's I2S input stream (left, right) feeds the Audio Input module.
+    AudioInputStream* line = engine.getAudioInput()->getI2sStream();
+    gInputConnections[0] = new AudioConnection(line, 0, &gStream, 0);
+    gInputConnections[1] = new AudioConnection(line, 1, &gStream, 1);
 
     AudioOutput* output = engine.getAudioOutput();
     for (int channel = 0; channel < AudioOutput::OutputChannels::kChannelsCount; ++channel)
