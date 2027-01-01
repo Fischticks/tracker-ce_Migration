@@ -44,5 +44,5 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
 
 PSOUT="${TMPDIR:-/tmp}/modular_patternseq_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$SEQ" "$HERE/PatternSeqCheck.cpp" "$SEQ/PatternSequencer.cpp" "$SEQ/PatternTiming.cpp" -o "$PSOUT"
+    -I"$SEQ" "$HERE/PatternSeqCheck.cpp" "$SEQ/PatternSequencer.cpp" "$SEQ/PatternTiming.cpp" "$SEQ/PatternHost.cpp" -o "$PSOUT"
 "$PSOUT"

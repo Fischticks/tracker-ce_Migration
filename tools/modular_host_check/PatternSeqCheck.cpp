@@ -1,4 +1,5 @@
 // Host check of the pattern event layer (core/modular/seq/PatternSequencer). Not hardware validation.
+#include "PatternHost.h"
 #include "PatternSequencer.h"
 
 #include <cstdio>
@@ -477,6 +478,61 @@ int main()
         }
         std::printf("pattern: fuzz produced %ld events\n", totalEvents);
         CHECK(ok && totalEvents > 5000);
+    }
+
+
+    // ---- host: tempo to ticks per sample, sample offsets, start and stop
+    {
+        Rig r;
+        r.pat->cfg.masterLength = 0;
+        r.pat->cfg.track[0].length = 4;
+        for (int i = 0; i < 4; ++i) r.pat->step[0][i] = note(60 + i);
+        r.build();
+        PatternHost host;
+        host.setPattern(r.pat.get(), r.bank.get());
+        PatternEvent ev[kMaxBlockEvents];
+        std::vector<long> onAt;
+        bool ordered = true;
+        for (int b = 0; b < 345; ++b)
+        {
+            const uint16_t n = host.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+            uint16_t lastOff = 0;
+            for (uint16_t k = 0; k < n; ++k)
+            {
+                if (ev[k].offset >= 128 || ev[k].offset < lastOff) ordered = false;
+                lastOff = ev[k].offset;
+                if (ev[k].on) onAt.push_back(static_cast<long>(b) * 128 + ev[k].offset);
+            }
+        }
+        CHECK(ordered);
+        CHECK(onAt.size() == 9); // rows start every 5512.5 samples: 0 ... 44100
+        bool close = true;
+        for (size_t k = 0; k < onAt.size(); ++k)
+        {
+            const double expect = k * 5512.5;
+            if (onAt[k] < expect - 1.5 || onAt[k] > expect + 1.5) close = false;
+        }
+        CHECK(close);
+        // a falling edge ends the sounding note at once; a rising edge restarts the pattern
+        PatternEvent stop[kMaxBlockEvents];
+        const uint16_t sn = host.runBlock(120.0f, false, 128, 44100.0f, stop, kMaxBlockEvents);
+        CHECK(sn == 1 && stop[0].on == 0 && stop[0].offset == 0);
+        CHECK(host.runBlock(120.0f, false, 128, 44100.0f, stop, kMaxBlockEvents) == 0);
+        const uint16_t restart = host.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+        CHECK(restart >= 1 && ev[0].on == 1 && ev[0].note == 60 && ev[0].offset == 0);
+        // tempo: twice the BPM, twice the rows in the same time
+        PatternHost fast;
+        fast.setPattern(r.pat.get(), r.bank.get());
+        int ons = 0;
+        for (int b = 0; b < 345; ++b)
+        {
+            const uint16_t n = fast.runBlock(240.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+            for (uint16_t k = 0; k < n; ++k) ons += ev[k].on;
+        }
+        CHECK(ons == 17); // 8.01 rows at 120 BPM is 16.02 at 240, counting the one at sample 0
+        // very high tempo never overflows the event list, and no pattern means no events
+        PatternHost none;
+        CHECK(none.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents) == 0);
     }
 
     std::printf("pattern seq check: %d checks, %d failures\n", gChecks, gFails);

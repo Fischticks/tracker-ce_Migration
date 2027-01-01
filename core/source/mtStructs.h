@@ -80,7 +80,7 @@ const uint32_t SYNTH_SAMPLE_POOL_SIZE = (4 * 1024 * 1024);
 #ifdef MODULAR_INSTRUMENT
 // The modular audio engine's working memory (modular/audio, 128 KB reserved, placed in .noinit.$EXTERNAL_RAM)
 // comes out of sample memory, which the modular build does not use.
-const uint32_t MODULAR_ENGINE_RESERVE = 4 * 1024 * 1024 + 384 * 1024; // engine state + 4 delay lines
+const uint32_t MODULAR_ENGINE_RESERVE = 4 * 1024 * 1024 + 384 * 1024 + 128 * 1024; // engine state + 4 delay lines + pattern sequencer (about 50 KB)
 #else
 const uint32_t MODULAR_ENGINE_RESERVE = 0;
 #endif

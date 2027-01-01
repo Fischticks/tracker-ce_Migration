@@ -34,7 +34,7 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
                    kTypeRhythm = 0x51, kTypeGranular = 0x52,
                    kTypeMidiBend = 0x53, kTypeMidiPress = 0x54, kTypeMidiCcOut = 0x55, kTypeMidiPcOut = 0x56,
-                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A, kTypeSampler = 0x5B;
+                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A, kTypeSampler = 0x5B, kTypePatternNotes = 0x5C;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -128,6 +128,8 @@ struct Ctx
     uint32_t frames;
     float sr;
     uint32_t outMask = 0xFFFFFFFFu; // outputs that are connected
+    const seq::PatternEvent* pattern = nullptr; // pattern sequencer note events of this block
+    uint16_t patternCount = 0;
     const MidiEvent* events = nullptr; // MIDI note events of this block
     uint8_t eventCount = 0;
     int16_t* delay = nullptr;    // this module's delay slot
@@ -3679,6 +3681,104 @@ void renderSampler(Ctx& c)
     st.fx[0] = static_cast<float>(pos - static_cast<double>(st.pos));
 }
 
+// Pattern Notes: the notes that the pattern sequencer sends to one instrument slot (option Slot), on up to four
+// voices (option Voices). Each voice has a pitch CV (0 = A4), a gate and a velocity (0..1). A new note takes the first
+// free voice, else the oldest one (an interpretation; the allocation is local to the module). Events carry their sample
+// offset, so gates rise and fall at the right sample. A note that starts in the same sample as another ends on the same
+// voice gets a one-sample gate gap, so envelopes retrigger. State: fx[4v] pitch, fx[4v+1] gate, fx[4v+2] velocity,
+// fx[4v+3] held note (-1 none); fxi[v] track, fxi[4+v] age, fxi[8+v] rise on the next sample, fxi[12+v] last fall sample + 1.
+void renderPatternNotes(Ctx& c)
+{
+    State& st = c.st;
+    const uint8_t slot = static_cast<uint8_t>(c.n.options[0]);
+    int voices = c.n.options[1] + 1;
+    voices = voices < 1 ? 1 : (voices > 4 ? 4 : voices);
+    if (st.reserved == 0)
+    {
+        st.reserved = 1;
+        for (int v = 0; v < 4; ++v)
+        {
+            st.fx[4 * v] = 0.0f;
+            st.fx[4 * v + 1] = 0.0f;
+            st.fx[4 * v + 2] = 0.0f;
+            st.fx[4 * v + 3] = -1.0f;
+            st.fxi[v] = 255;
+            st.fx[16 + v] = 0.0f;
+            st.fxi[8 + v] = 0;
+            st.fxi[12 + v] = 0;
+        }
+        st.pos = 0;
+    }
+    for (int v = 0; v < 4; ++v) st.fxi[12 + v] = 0;
+    uint16_t e = 0;
+    for (uint32_t i = 0; i < c.frames; ++i)
+    {
+        while (e < c.patternCount && c.pattern[e].offset <= i)
+        {
+            const seq::PatternEvent& ev = c.pattern[e++];
+            if (ev.slot != slot)
+            {
+                continue;
+            }
+            if (ev.on == 0)
+            {
+                for (int v = 0; v < voices; ++v)
+                {
+                    if (static_cast<int>(st.fx[4 * v + 3]) == ev.note && st.fxi[v] == ev.track)
+                    {
+                        st.fx[4 * v + 1] = 0.0f;
+                        st.fx[4 * v + 3] = -1.0f;
+                        st.fxi[8 + v] = 0;
+                        st.fxi[12 + v] = i + 1;
+                        break;
+                    }
+                }
+                continue;
+            }
+            int pick = -1;
+            for (int v = 0; v < voices && pick < 0; ++v)
+            {
+                if (st.fx[4 * v + 3] < 0.0f) pick = v; // free (released)
+            }
+            if (pick < 0)
+            {
+                pick = 0;
+                for (int v = 1; v < voices; ++v)
+                {
+                    if (st.fx[16 + v] < st.fx[16 + pick]) pick = v; // the oldest
+                }
+            }
+            const bool wasHigh = st.fx[4 * pick + 1] > 0.5f;
+            const bool fellNow = st.fxi[12 + pick] == i + 1;
+            st.fx[4 * pick] = (static_cast<float>(ev.note) - 69.0f) * (1.0f / 12.0f);
+            st.fx[4 * pick + 2] = static_cast<float>(ev.velocity) * (1.0f / 127.0f);
+            st.fx[4 * pick + 3] = static_cast<float>(ev.note);
+            st.fxi[pick] = ev.track;
+            st.fx[16 + pick] = static_cast<float>(++st.pos);
+            if (wasHigh || fellNow)
+            {
+                st.fx[4 * pick + 1] = 0.0f; // a gap of one sample so that an envelope retriggers
+                st.fxi[8 + pick] = 1;
+            }
+            else
+            {
+                st.fx[4 * pick + 1] = 1.0f;
+            }
+        }
+        for (int v = 0; v < voices; ++v)
+        {
+            if (c.outMask & (1u << (3 * v))) c.out[3 * v][i] = st.fx[4 * v];
+            if (c.outMask & (1u << (3 * v + 1))) c.out[3 * v + 1][i] = st.fx[4 * v + 1];
+            if (c.outMask & (1u << (3 * v + 2))) c.out[3 * v + 2][i] = st.fx[4 * v + 2];
+            if (st.fxi[8 + v] != 0)
+            {
+                st.fxi[8 + v] = 0;
+                st.fx[4 * v + 1] = 1.0f; // high from the next sample
+            }
+        }
+    }
+}
+
 // Granular: the input is written continuously into a 1.5 s buffer (unless Freeze is high) and up to 12
 // overlapping grains read from it. Each grain is a squared-sine windowed piece at the set size, pitch
 // (semitones) and a start position that is random within the spread (% of the buffer). Density is the
@@ -3984,6 +4084,7 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeUiButton: *kind = NodeKind::kUiButton; return true;
         case kTypeAliaser: *kind = NodeKind::kAliaser; return true;
         case kTypeSampler: *kind = NodeKind::kSampler; return true;
+        case kTypePatternNotes: *kind = NodeKind::kPatternNotes; return true;
         default: return false;
     }
 }
@@ -4518,6 +4619,10 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
     }
     std::memset(left, 0, frames * sizeof(float));
     std::memset(right, 0, frames * sizeof(float));
+    const seq::PatternEvent* patternEvents = patEvents_; // valid for this block only
+    const uint16_t patternCount = patCount_;
+    patEvents_ = nullptr;
+    patCount_ = 0;
     if (work_ == nullptr || !__atomic_load_n(&work_->hasPublished, __ATOMIC_ACQUIRE))
     {
         return;
@@ -4565,6 +4670,8 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         ctx.outMask = n.outMask;
         ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + static_cast<uint32_t>(n.slot) * kUnitLength : nullptr;
         ctx.events = events;
+        ctx.pattern = patternEvents;
+        ctx.patternCount = patternCount;
         ctx.work = work_;
         ctx.eventCount = eventCount;
         ctx.tick = publishedTick_;
@@ -4666,6 +4773,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kUiButton: renderUiButton(ctx); break;
             case NodeKind::kAliaser: renderAliaser(ctx); break;
             case NodeKind::kSampler: renderSampler(ctx); break;
+            case NodeKind::kPatternNotes: renderPatternNotes(ctx); break;
             case NodeKind::kCvDelay: renderCvDelay(ctx); break;
             case NodeKind::kLooper: renderLooper(ctx); break;
             case NodeKind::kCvLoop: renderCvLoop(ctx); break;

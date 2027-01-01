@@ -1331,6 +1331,21 @@ constexpr BlockDescriptor kSamplerBlocks[] = { { "Play", BlockRole::kInput, 10 }
                                                { "Pos", BlockRole::kOutput, 22, 0, 13, kWhenOn },
                                                { "End", BlockRole::kOutput, 23, 0, 13, kWhenOn } };
 
+// Pattern Notes: the notes the pattern sequencer sends to one instrument slot. Per voice (1-4): pitch CV
+// (0 = A4, (note - 69) / 12), gate, velocity (0..1). A new note takes the first free voice, else the oldest.
+constexpr const char* kPatternVoices[] = { "1", "2", "3", "4" };
+constexpr PortDescriptor kPatternNotesPorts[] = { { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut }, { 24, kOut }, { 25, kOut },
+                                                 { 26, kOut }, { 27, kOut }, { 28, kOut }, { 29, kOut }, { 30, kOut }, { 31, kOut } };
+constexpr ValueDescriptor kPatternNotesValues[] = {
+    { 10, kOpt, 0.0f, 0.0f, 47.0f, 1.0f, kSamplerSlots, 48, "", kLin, "Slot" },
+    { 11, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kPatternVoices, 4, "", kLin, "Voices" },
+};
+constexpr BlockDescriptor kPatternNotesBlocks[] = {
+    { "Pitch 1", BlockRole::kOutput, 20 }, { "Gate 1", BlockRole::kOutput, 21 }, { "Vel 1", BlockRole::kOutput, 22 },
+    { "Pitch 2", BlockRole::kOutput, 23, 0, 11, 0xE }, { "Gate 2", BlockRole::kOutput, 24, 0, 11, 0xE }, { "Vel 2", BlockRole::kOutput, 25, 0, 11, 0xE },
+    { "Pitch 3", BlockRole::kOutput, 26, 0, 11, 0xC }, { "Gate 3", BlockRole::kOutput, 27, 0, 11, 0xC }, { "Vel 3", BlockRole::kOutput, 28, 0, 11, 0xC },
+    { "Pitch 4", BlockRole::kOutput, 29, 0, 11, 0x8 }, { "Gate 4", BlockRole::kOutput, 30, 0, 11, 0x8 }, { "Vel 4", BlockRole::kOutput, 31, 0, 11, 0x8 } };
+
 // Aliaser (an interpretation, see the engine): audio in, alias amount in samples, audio out.
 constexpr PortDescriptor kAliaserPorts[] = { { 10, kIn }, { 101, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kAliaserValues[] = { { 1, kPar, 8.0f, 1.0f, 512.0f, 1.0f, nullptr, 0, "smp", kExp } };
@@ -1350,7 +1365,7 @@ constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRe
                    kTypePitchDet = 0x4D, kTypeCvDelay = 0x4E, kTypeLooper = 0x4F, kTypeCvLoop = 0x50,
                    kTypeRhythm = 0x51, kTypeGranular = 0x52,
                    kTypeMidiBend = 0x53, kTypeMidiPress = 0x54, kTypeMidiCcOut = 0x55, kTypeMidiPcOut = 0x56,
-                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A, kTypeSampler = 0x5B;
+                   kTypeMidiNoteOut = 0x57, kTypeMidiClockOut = 0x58, kTypeUiButton = 0x59, kTypeAliaser = 0x5A, kTypeSampler = 0x5B, kTypePatternNotes = 0x5C;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -1432,6 +1447,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeUiButton, 1, "UI Button", 2, 2, kUiButtonPorts, 1, kUiButtonValues, kUiButtonBlocks },
     { kTypeAliaser, 1, "Aliaser", 3, 3, kAliaserPorts, 1, kAliaserValues, kAliaserBlocks },
     { kTypeSampler, 1, "Sampler", 11, 11, kSamplerPorts, 11, kSamplerValues, kSamplerBlocks },
+    { kTypePatternNotes, 1, "Pat Notes", 12, 12, kPatternNotesPorts, 2, kPatternNotesValues, kPatternNotesBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },

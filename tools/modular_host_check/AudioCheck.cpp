@@ -126,7 +126,7 @@ int main()
             { 0x4D, "Pitch Det", 2, 2 }, { 0x4E, "CV Delay", 2, 1 }, { 0x4F, "Looper", 12, 1 }, { 0x50, "CV Loop", 12, 1 },
             { 0x51, "Rhythm", 3, 2 }, { 0x52, "Granular", 12, 2 },
             { 0x53, "Midi Bend", 0, 1 }, { 0x54, "Midi Press", 0, 1 }, { 0x55, "CC Out", 1, 0 }, { 0x56, "PC Out", 2, 0 },
-            { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 }, { 0x5B, "Sampler", 7, 4 } };
+            { 0x57, "Note Out", 3, 0 }, { 0x58, "Clk Out", 4, 0 }, { 0x59, "UI Button", 1, 1 }, { 0x5A, "Aliaser", 2, 1 }, { 0x5B, "Sampler", 7, 4 }, { 0x5C, "Pat Notes", 0, 12 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -1932,6 +1932,83 @@ int main()
             CHECK(finite(P) && pmax > 0.08f && pmax < 0.11f && endPulses == 1.0f);
         }
         setSampleLookup(nullptr);
+    }
+
+
+    // ---- Stage 27: Pattern Notes (note events from the pattern sequencer, sample-accurate)
+    {
+        using modular::seq::PatternEvent;
+        // Connect one output port of a Pat Notes module (0x5C) to the Output's left channel and play `events`
+        // (absolute sample positions in `at`) through render(); returns the left channel times 10.
+        auto probe = [&](int port, int voices, int slot, const std::vector<std::pair<long, PatternEvent>>& evs, int blocks) {
+            PatchModel m;
+            Rig r;
+            ModuleId pn = add(m, 0x5C, 0, 0), out = add(m, kOut, 8, 3);
+            setRaw(m, pn, 10, (float)slot);
+            setRaw(m, pn, 11, (float)(voices - 1));
+            conn(m, pn, port, out, 10);
+            r.eng.sync(m);
+            std::vector<float> y;
+            float l[kBlockSamples], rr[kBlockSamples];
+            for (int b = 0; b < blocks; ++b)
+            {
+                PatternEvent blockEv[64];
+                uint16_t n = 0;
+                for (const auto& e : evs)
+                {
+                    if (e.first >= (long)b * kBlockSamples && e.first < (long)(b + 1) * kBlockSamples)
+                    {
+                        blockEv[n] = e.second;
+                        blockEv[n].offset = (uint16_t)(e.first - (long)b * kBlockSamples);
+                        ++n;
+                    }
+                }
+                r.eng.setPatternEvents(blockEv, n);
+                r.eng.render(l, rr, kBlockSamples);
+                for (int i = 0; i < kBlockSamples; ++i) y.push_back(l[i] * 10.0f);
+            }
+            return y;
+        };
+        auto on = [](uint8_t track, uint8_t slot, uint8_t note, uint8_t vel) { return PatternEvent{ 0, 1, track, slot, note, vel }; };
+        auto off = [](uint8_t track, uint8_t slot, uint8_t note) { return PatternEvent{ 0, 0, track, slot, note, 0 }; };
+
+        // one voice: the gate rises and falls on the event's sample
+        std::vector<std::pair<long, PatternEvent>> ev = { { 37, on(0, 2, 81, 127) }, { 290, off(0, 2, 81) } };
+        auto gate = probe(21, 1, 2, ev, 4);
+        CHECK(gate[36] == 0.0f && std::fabs(gate[37] - 1.0f) < 0.02f && std::fabs(gate[289] - 1.0f) < 0.02f && gate[290] == 0.0f);
+        auto pitch = probe(20, 1, 2, ev, 4);
+        CHECK(std::fabs(pitch[100] - 1.0f) < 0.02f);                      // A5 = +1 octave
+        CHECK(std::fabs(pitch[400] - 1.0f) < 0.02f);                      // the pitch stays after the gate falls
+        auto vel = probe(22, 1, 2, ev, 4);
+        CHECK(std::fabs(vel[100] - 1.0f) < 0.02f);
+        // another slot is ignored
+        auto other = probe(21, 1, 5, ev, 4);
+        CHECK(peak(other) == 0.0f);
+        // the note-off of another note or another track leaves the gate alone
+        std::vector<std::pair<long, PatternEvent>> ev2 = { { 10, on(0, 2, 60, 100) }, { 50, off(0, 2, 61) }, { 60, off(1, 2, 60) }, { 200, off(0, 2, 60) } };
+        auto g2 = probe(21, 1, 2, ev2, 3);
+        CHECK(std::fabs(g2[150] - 1.0f) < 0.02f && g2[200] == 0.0f);
+        // a note that replaces another on the same sample gets a one sample gap so that envelopes retrigger
+        std::vector<std::pair<long, PatternEvent>> ev3 = { { 10, on(0, 2, 60, 100) }, { 100, off(0, 2, 60) }, { 100, on(0, 2, 64, 100) } };
+        auto g3 = probe(21, 1, 2, ev3, 2);
+        CHECK(std::fabs(g3[99] - 1.0f) < 0.02f && g3[100] == 0.0f && std::fabs(g3[101] - 1.0f) < 0.02f);
+        auto p3 = probe(20, 1, 2, ev3, 2);
+        CHECK(std::fabs(p3[150] - (64.0f - 69.0f) / 12.0f) < 0.02f);
+        // with one voice a second held note steals it, also with a gap
+        std::vector<std::pair<long, PatternEvent>> ev4 = { { 10, on(0, 2, 60, 100) }, { 100, on(1, 2, 67, 100) } };
+        auto g4 = probe(21, 1, 2, ev4, 2);
+        CHECK(std::fabs(g4[99] - 1.0f) < 0.02f && g4[100] == 0.0f && std::fabs(g4[101] - 1.0f) < 0.02f);
+        // two voices: the second note goes to voice 2 and voice 1 keeps playing
+        auto v1 = probe(20, 2, 2, ev4, 2), v2 = probe(23, 2, 2, ev4, 2);
+        auto gv1 = probe(21, 2, 2, ev4, 2), gv2 = probe(24, 2, 2, ev4, 2);
+        CHECK(std::fabs(v1[200] - (60.0f - 69.0f) / 12.0f) < 0.02f && std::fabs(v2[200] - (67.0f - 69.0f) / 12.0f) < 0.02f);
+        CHECK(std::fabs(gv1[200] - 1.0f) < 0.02f && std::fabs(gv2[200] - 1.0f) < 0.02f && gv2[50] == 0.0f);
+        // three notes on two voices: the oldest is taken
+        std::vector<std::pair<long, PatternEvent>> ev5 = { { 10, on(0, 2, 60, 100) }, { 50, on(1, 2, 62, 100) }, { 100, on(2, 2, 64, 100) } };
+        auto s1 = probe(20, 2, 2, ev5, 2), s2 = probe(23, 2, 2, ev5, 2);
+        CHECK(std::fabs(s1[200] - (64.0f - 69.0f) / 12.0f) < 0.02f && std::fabs(s2[200] - (62.0f - 69.0f) / 12.0f) < 0.02f);
+        // no events: silence; the module never reads past the event list
+        CHECK(peak(probe(21, 4, 0, {}, 2)) == 0.0f);
     }
 
     std::printf("audio check: %d checks, %d failures\n", checks, fails);

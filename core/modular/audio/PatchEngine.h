@@ -24,6 +24,7 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../model/PatchModel.h"
+#include "../seq/PatternEvent.h"
 
 #include <cstdint>
 
@@ -108,7 +109,8 @@ enum class NodeKind : uint8_t
     kMidiClockOut = 72,
     kUiButton = 73,
     kAliaser = 74,
-    kSampler = 75
+    kSampler = 75,
+    kPatternNotes = 76
 };
 
 inline constexpr uint8_t kMaxInputs = 18;  // signal inputs per module (registry input ports, in order)
@@ -301,6 +303,13 @@ class PatchEngine
     // `pulses` is the running count of MIDI clock pulses and `startSerial` changes on every MIDI
     // Start / Continue; the Tracker Clock locks to them while pulses arrive.
     void setTransport(float bpm, bool running, uint32_t pulses = 0, uint8_t startSerial = 0);
+    // The pattern sequencer's note events for the next render() call (ascending offsets). The list must stay valid
+    // until then; it is cleared after the block.
+    void setPatternEvents(const seq::PatternEvent* events, uint16_t count)
+    {
+        patEvents_ = events;
+        patCount_ = count;
+    }
     float* audioInput(int channel) { return work_->audioIn[channel & 1]; }
     // MIDI input thread: queue a note event for the MIDI Notes In modules (drops it when the queue is
     // full). One producer thread only.
@@ -325,6 +334,8 @@ class PatchEngine
     const Compiled* published() const;
 
   private:
+    const seq::PatternEvent* patEvents_ = nullptr;
+    uint16_t patCount_ = 0;
     Work* work_ = nullptr;
     float sampleRate_ = 44100.0f;
     int16_t* delayPool_ = nullptr;
