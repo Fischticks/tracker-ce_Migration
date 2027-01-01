@@ -61,11 +61,12 @@ enum class NodeKind : uint8_t
     kComparator = 25,
     kFlipFlop = 26,
     kRectify = 27,
-    kCvFilter = 28
+    kCvFilter = 28,
+    kMidiNotes = 29
 };
 
 inline constexpr uint8_t kMaxInputs = 16;  // signal inputs per module (registry input ports, in order)
-inline constexpr uint8_t kMaxOutputs = 4; // signal outputs per module (registry output ports, in order)
+inline constexpr uint8_t kMaxOutputs = 10; // signal outputs per module (registry output ports, in order)
 inline constexpr uint8_t kMaxParams = 8;  // parameter blocks per module, in descriptor order (hidden
                                           // blocks keep their slot so indices do not depend on options)
 inline constexpr uint8_t kMaxOptions = 8; // option values per module, in registry value order
@@ -97,8 +98,9 @@ struct Node
     uint8_t kind;         // NodeKind
     uint8_t stateIndex;   // index into Work::state and Work::out
     uint8_t options[kMaxOptions]; // option values in registry order
-    uint8_t outMask;              // bit n set: output n has at least one connection
+    uint16_t outMask;             // bit n set: output n has at least one connection
     uint8_t slot;                 // delay pool slot, or 0xFF
+    uint8_t constant;             // output is constant for this compile: rendered once, then skipped
     Param p[kMaxParams];  // parameter blocks in block order
 };
 
@@ -109,22 +111,30 @@ struct Edge
     uint8_t dst;       // node index
     uint8_t dstInput;  // input ordinal of the destination
     uint8_t delayed;   // 1 = closes a cycle, reads the previous block
-    uint8_t pad[3];
+    uint8_t direct;    // 1 = the only, unity-gain, undelayed edge into its input: read the source in place
+    uint8_t pad[2];
     float gain;        // connection strength, -1..+1
 };
 
 struct Compiled
 {
+    uint16_t generation; // changes on every sync
     uint8_t nodeCount;
     uint16_t edgeCount;
     uint8_t order[model::kMaxModules]; // node indices in processing order, 0xFF terminated
     Node nodes[model::kMaxModules];
     Edge edges[model::kMaxConnections];
+    // Incoming edges grouped by destination node: edgeIndex[edgeFirst[n] .. edgeFirst[n] + edgeCountOf[n])
+    // are the indices into edges[] that feed node n.
+    uint16_t edgeIndex[model::kMaxConnections];
+    uint16_t edgeFirst[model::kMaxModules];
+    uint8_t edgeCountOf[model::kMaxModules];
 };
 
 struct State
 {
     uint16_t serial;
+    uint16_t cfg;  // Compiled::generation at which a constant node last rendered
     uint8_t stage; // ADSR stage
     uint8_t reserved;
     float phase;
@@ -135,7 +145,26 @@ struct State
     uint32_t rng;
     uint32_t pos;    // delay write position
     uint32_t filled; // delay samples written so far (reads beyond it are silence)
+    // MIDI Notes In voices
+    uint8_t vnote[4];
+    uint32_t vage[4];
+    uint8_t vgate;   // bit k: voice k is held
+    uint8_t vretrig; // bit k: drop voice k's gate at the start of the next block
+    uint8_t vrr;     // round-robin pointer
+    uint32_t vseq;
+    float vvel;
+    float vtrig;     // samples left of the trigger pulse
 };
+
+// One MIDI note event from the Tracker's MIDI input (firmware side -> audio thread).
+struct MidiEvent
+{
+    uint8_t channel; // 1..16
+    uint8_t note;
+    uint8_t velocity;
+    uint8_t on;
+};
+inline constexpr uint8_t kMidiRing = 64; // power of two
 
 // All memory the engine uses. The firmware places one instance in external RAM; the host tests use
 // the heap. begin() initialises it, so it may come from an uninitialised (noinit) section.
@@ -159,6 +188,8 @@ struct Work
     volatile uint8_t extRunning;   // the Tracker transport is playing
     volatile uint32_t extPulses;   // MIDI clock pulses received so far (24 per quarter note)
     volatile uint8_t extStartSerial; // changes whenever a MIDI Start / Continue arrives
+    MidiEvent midiRing[kMidiRing];
+    volatile uint8_t midiHead, midiTail;
     model::ModuleId delayOwner[kDelaySlots];
 };
 
@@ -179,6 +210,9 @@ class PatchEngine
     // Start / Continue; the Tracker Clock locks to them while pulses arrive.
     void setTransport(float bpm, bool running, uint32_t pulses = 0, uint8_t startSerial = 0);
     float* audioInput(int channel) { return work_->audioIn[channel & 1]; }
+    // MIDI input thread: queue a note event for the MIDI Notes In modules (drops it when the queue is
+    // full). One producer thread only.
+    void midiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on);
     // UI thread: compile the patch and publish it. Cheap enough to call after every edit.
     void sync(const model::PatchModel& patch);
     // Audio thread: renders `frames` (<= kBlockSamples) samples of mono output into left/right
@@ -193,6 +227,7 @@ class PatchEngine
     Work* work_ = nullptr;
     float sampleRate_ = 44100.0f;
     int16_t* delayPool_ = nullptr;
+    uint16_t syncGeneration_ = 0;
     // Tracker Clock timeline (24 ticks per quarter note), advanced once per block.
     void advanceClock(uint32_t frames);
     double tick_ = 0.0;          // tick position at the start of the block being rendered

@@ -49,6 +49,8 @@ struct ValueDescriptor
     // Exponential parameters only: octaves moved per 1.0 of CV (0 = the CV sweeps the whole range).
     // 10 gives the 1 V/oct convention over a 10 V range (0.1 CV per octave, 12 semitones = 0.1).
     float cvOctaves = 0.0f;
+    // Options only: the value is a MIDI note number (0..127) shown as a note name (C4 = 60).
+    bool noteName = false;
 };
 
 // A module is a row of independently selectable blocks (D-020). Each block is one function or

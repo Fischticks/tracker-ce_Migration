@@ -430,6 +430,40 @@ constexpr BlockDescriptor kCvFiltBlocks[] = { { "In", BlockRole::kInput, 10 },
                                               { "Falling", BlockRole::kParameter, 3, 103, 4, kWhenOn },
                                               { "Out", BlockRole::kOutput, 20 } };
 
+// MIDI Notes In: the notes arriving on the Tracker's MIDI input (jack and/or USB as set in the MIDI
+// config), each as a note CV and a gate. Note CV = (MIDI note - 21) / 120, so A0 = 0 and it is 0.1 per
+// octave (the same convention as the pitch CV inputs); set an oscillator's Freq to 27.5 Hz to play
+// concert pitch. Options: channel (Omni or 1-16), number of voices (1-4; the ZOIA goes to 8), priority
+// for when more notes are held than there are voices, velocity and trigger outputs, and the note range.
+// (The ZOIA's "greedy" option is not implemented.)
+constexpr const char* kMidiChannels[] = { "Omni", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
+constexpr const char* kMidiVoices[] = { "1", "2", "3", "4" };
+constexpr const char* kMidiPriority[] = { "Newest", "Oldest", "Highest", "Lowest", "Round Rbn" };
+constexpr PortDescriptor kMidiNotePorts[] = { { 20, kOut }, { 21, kOut }, { 22, kOut }, { 23, kOut }, { 24, kOut },
+                                              { 25, kOut }, { 26, kOut }, { 27, kOut }, { 28, kOut }, { 29, kOut } };
+constexpr ValueDescriptor kMidiNoteValues[] = {
+    { 1, kOpt, 0.0f, 0.0f, 16.0f, 1.0f, kMidiChannels, 17, "", kLin, "Channel" },
+    { 2, kOpt, 0.0f, 0.0f, 3.0f, 1.0f, kMidiVoices, 4, "", kLin, "Voices" },
+    { 3, kOpt, 0.0f, 0.0f, 4.0f, 1.0f, kMidiPriority, 5, "", kLin, "Priority" },
+    { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Velocity Out" },
+    { 5, kOpt, 0.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "Low Note", 0.0f, true },
+    { 6, kOpt, 127.0f, 0.0f, 127.0f, 1.0f, nullptr, 0, "", kLin, "High Note", 0.0f, true },
+    { 7, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Trigger Out" },
+};
+// Voice k exists while Voices >= k (option 2 value >= k - 1).
+constexpr BlockDescriptor kMidiNoteBlocks[] = {
+    { "Note 1", BlockRole::kOutput, 20 },
+    { "Gate 1", BlockRole::kOutput, 21 },
+    { "Note 2", BlockRole::kOutput, 22, 0, 2, 0xE },
+    { "Gate 2", BlockRole::kOutput, 23, 0, 2, 0xE },
+    { "Note 3", BlockRole::kOutput, 24, 0, 2, 0xC },
+    { "Gate 3", BlockRole::kOutput, 25, 0, 2, 0xC },
+    { "Note 4", BlockRole::kOutput, 26, 0, 2, 0x8 },
+    { "Gate 4", BlockRole::kOutput, 27, 0, 2, 0x8 },
+    { "Vel", BlockRole::kOutput, 28, 0, 4, kWhenOn },
+    { "Trig", BlockRole::kOutput, 29, 0, 7, kWhenOn },
+};
+
 // Multiplier: CV inputs 1..8, CV out. Option: number of inputs (2-8).
 constexpr const char* kMultInputs[] = { "2", "3", "4", "5", "6", "7", "8" };
 constexpr PortDescriptor kMultPorts[] = { { 10, kIn }, { 11, kIn }, { 12, kIn }, { 13, kIn },
@@ -475,7 +509,7 @@ constexpr BlockDescriptor kCompBlocks[] = {
     { "Out", BlockRole::kOutput, 20 },
     { "Out R", BlockRole::kOutput, 21, 0, 13, 0x2 } };
 
-constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B;
+constexpr uint16_t kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C;
 constexpr uint16_t kTypeTrkClk = 0x1F, kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22,
                    kTypePanner = 0x23, kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26;
 constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSvf = 0x13,
@@ -513,6 +547,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeFlip, 1, "Flip Flop", 2, 2, kFlipPorts, 0, nullptr, kFlipBlocks },
     { kTypeRect, 1, "Rectify", 2, 2, kFlipPorts, 0, nullptr, kRectBlocks },
     { kTypeCvFilt, 1, "CV Filter", 5, 5, kCvFiltPorts, 4, kCvFiltValues, kCvFiltBlocks },
+    { kTypeMidiNote, 1, "Midi Note", 10, 10, kMidiNotePorts, 7, kMidiNoteValues, kMidiNoteBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },
@@ -734,7 +769,7 @@ bool validateRegistry()
         for (uint8_t i = 0; i < t.valueCount; ++i)
         {
             const ValueDescriptor& v = t.values[i];
-            if (v.kind == ValueKind::kOption && (v.choices == nullptr || v.choiceCount == 0))
+            if (v.kind == ValueKind::kOption && !v.noteName && (v.choices == nullptr || v.choiceCount == 0))
             {
                 return false;
             }

@@ -34,6 +34,14 @@ int decimalsFor(float step)
     return step >= 1.0f ? 0 : (step >= 0.1f ? 1 : 2);
 }
 
+// MIDI note number as a name, C4 = 60 (for example "C4", "F#2").
+void writeNoteName(char* out, size_t size, int note)
+{
+    static const char* const kNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    note = note < 0 ? 0 : (note > 127 ? 127 : note);
+    snprintf(out, size, "%s%d", kNames[note % 12], note / 12 - 1);
+}
+
 // Decimals to show for a value: the step's own, plus as many more (up to 3) as fine edits need.
 int decimalsForValue(float step, float v)
 {
@@ -743,7 +751,9 @@ bool PatcherSession::encoder(int delta)
     if (ref.kind == RowRef::kConnection)
     {
         const ConnectionRecord& c = patch_.connectionAt(ref.index);
-        float next = std::round((c.strength + static_cast<float>(delta) * 0.01f) * 100.0f) / 100.0f;
+        // Strength is shown in volts: 1.0 stored = 10 V. The knob moves 0.01 V, with the fine key 1 V.
+        const float stepV = fine_ ? 1.0f : 0.01f;
+        float next = std::round((c.strength * 10.0f + static_cast<float>(delta) * stepV) * 100.0f) / 1000.0f;
         next = next < -1.0f ? -1.0f : (next > 1.0f ? 1.0f : next);
         return next != c.strength && setStrength(ref.index, next);
     }
@@ -1260,6 +1270,11 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
             float v = 0.0f;
             patch_.getValue(selected_, vd.key, &v);
             int idx = static_cast<int>(v + 0.5f);
+            if (vd.noteName)
+            {
+                writeNoteName(value, valueSize, idx);
+                break;
+            }
             idx = idx < 0 ? 0 : (idx >= vd.choiceCount ? vd.choiceCount - 1 : idx);
             snprintf(value, valueSize, "%s", vd.choices[idx]);
             break;
@@ -1276,7 +1291,7 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
             const int ob = findBlockForPort(*t, ownPort);
             snprintf(name, nameSize, "%s %s %s.%s", ob >= 0 ? t->blocks[ob].label : "?",
                      outgoing ? ">" : "<", pt ? pt->name : "?", pb >= 0 ? pt->blocks[pb].label : "?");
-            snprintf(value, valueSize, "%+d%%", static_cast<int>(std::lround(c.strength * 100.0f)));
+            snprintf(value, valueSize, "%+.2f V", static_cast<double>(c.strength) * 10.0);
             break;
         }
         default: break;

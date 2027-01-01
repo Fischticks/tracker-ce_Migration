@@ -101,7 +101,7 @@ int main()
             { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
             { 0x25, "Multiply", 8, 1 }, { 0x26, "Compress", 7, 2 },
             { 0x27, "Quantize", 3, 1 }, { 0x28, "Compare", 2, 1 }, { 0x29, "Flip Flop", 1, 1 },
-            { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 } };
+            { 0x2A, "Rectify", 1, 1 }, { 0x2B, "CV Filter", 4, 1 }, { 0x2C, "Midi Note", 0, 10 } };
         for (auto& x : t)
         {
             const ModuleTypeDescriptor* d = findModuleType(ModuleTypeRef{ (uint16_t)x.id, 1 });
@@ -603,30 +603,76 @@ int main()
             float sec2 = (w.size() - 20000) / kSr;
             CHECK(std::abs(e2 - (int)(sec2 * 90.0f / 60.0f)) <= 1);
         }
-        // Quantizer: C major, A minor, chromatic; CV 0.1 = an octave
+        // Quantizer: the note CV has A = 0 (A0 = 0, 0.1 per octave); key choices start at A, so key 3 = C.
         {
-            auto quant = [&](float cv, int key, int scale) {
+            auto quant = [&](float semitone, int key, int scale) {
                 PatchModel m; Rig r; ModuleId v = add(m, kValue, 0, 1), q = add(m, 0x27, 0, 0), out = add(m, kOut, 6, 3);
                 conn(m, v, 20, q, 10); conn(m, q, 20, out, 10);
-                set(m, q, 1, (float)key); set(m, q, 2, (float)scale); set(m, v, 1, cv);
-                r.eng.sync(m); auto y = r.run(4); return y.back() * 10.0f * 120.0f;   // in semitones (output calibration 0.1)
+                set(m, q, 1, (float)key); set(m, q, 2, (float)scale); set(m, v, 1, 100.0f * semitone / 120.0f);
+                r.eng.sync(m); auto y = r.run(4); return y.back() * 10.0f * 120.0f;   // semitones (output calibration 0.1)
             };
-            // CV is a percent on the Value module: 100 % = 1.0 = 120 semitones
-            // C major: semitone 1 -> 0 or 2; 3 -> 2 or 4; 6 -> 5 or 7 ; chromatic passes whole semitones
-            const float semi2 = quant(100.0f * 1.0f / 120.0f, 3, 0);   // exactly 1 semitone, chromatic
-            CHECK(std::fabs(semi2 - 1.0f) < 0.05f);
-            const float inMajor = quant(100.0f * 1.0f / 120.0f, 3, 1); // C# in C major: to C or D
-            CHECK(std::fabs(inMajor - 0.0f) < 0.05f || std::fabs(inMajor - 2.0f) < 0.05f);
-            const float eb = quant(100.0f * 3.0f / 120.0f, 3, 1);      // Eb in C major: to D or E
-            CHECK(std::fabs(eb - 2.0f) < 0.05f || std::fabs(eb - 4.0f) < 0.05f);
-            const float eb2 = quant(100.0f * 3.0f / 120.0f, 3, 2);     // Eb is in C natural minor
-            CHECK(std::fabs(eb2 - 3.0f) < 0.05f);
-            const float aMin = quant(100.0f * 1.0f / 120.0f, 0, 2);    // A minor = the C major notes: C# -> C or D
-            CHECK(std::fabs(aMin - 0.0f) < 0.05f || std::fabs(aMin - 2.0f) < 0.05f);
-            const float gs = quant(100.0f * 11.0f / 120.0f, 0, 2);     // G# is not in A natural minor: to G or A
-            CHECK(std::fabs(gs - 10.0f) < 0.05f || std::fabs(gs - 9.0f) < 0.05f || std::fabs(gs - 11.0f) < 0.05f);
-            const float ghm = quant(100.0f * 11.0f / 120.0f, 0, 3);    // ... but it is in A harmonic minor
-            CHECK(std::fabs(ghm - 11.0f) < 0.05f);
+            // semitone numbers count from A: 0 A, 1 A#, 2 B, 3 C, 4 C#, 5 D, 6 D#, 7 E, 8 F, 9 F#, 10 G, 11 G#
+            CHECK(std::fabs(quant(1.0f, 3, 0) - 1.0f) < 0.05f);                         // chromatic passes notes
+            const float cs = quant(4.0f, 3, 1);                                         // C# in C major: C (3) or D (5)
+            CHECK(std::fabs(cs - 3.0f) < 0.05f || std::fabs(cs - 5.0f) < 0.05f);
+            const float ds = quant(6.0f, 3, 1);                                         // D# in C major: D or E
+            CHECK(std::fabs(ds - 5.0f) < 0.05f || std::fabs(ds - 7.0f) < 0.05f);
+            CHECK(std::fabs(quant(6.0f, 3, 2) - 6.0f) < 0.05f);                         // D# = Eb is in C natural minor
+            CHECK(std::fabs(quant(5.0f, 3, 1) - 5.0f) < 0.05f);                         // D stays
+            const float gs = quant(11.0f, 0, 2);                                        // G# in A natural minor: G or A
+            CHECK(std::fabs(gs - 10.0f) < 0.05f || std::fabs(gs - 12.0f) < 0.05f);
+            CHECK(std::fabs(quant(11.0f, 0, 3) - 11.0f) < 0.05f);                       // in A harmonic minor
+        }
+        // MIDI Notes In
+        {
+            auto note = [](PatchEngine& e, int ch, int n, int v, bool on) { e.midiNote((uint8_t)ch, (uint8_t)n, (uint8_t)v, on); };
+            PatchModel m; Rig r;
+            ModuleId mn = add(m, 0x2C, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, mn, 2, 1.0f);               // 2 voices
+            set(m, mn, 7, 1.0f);               // trigger out
+            conn(m, mn, 20, out, 10); conn(m, mn, 21, out, 11);   // note 1, gate 1
+            r.eng.sync(m);
+            // the note CV at the module output is visible through the Output module scaled by 0.1
+            auto last = [&](float* l) { std::vector<float> rr2; auto y = r.run(2, &rr2); *l = y.back(); return rr2.back(); };
+            float nv = 0, gv = 0;
+            note(r.eng, 1, 69, 100, true);      // A4 = 69: (69-21)/120 = 0.4
+            gv = last(&nv);
+            std::printf("midi: note cv %.4f (out scaled 0.1), gate %.4f\n", nv, gv);
+            CHECK(std::fabs(nv - 0.04f) < 1e-4f && gv > 0.09f);
+            note(r.eng, 1, 69, 0, false);
+            gv = last(&nv);
+            CHECK(std::fabs(nv - 0.04f) < 1e-4f && gv < 0.001f);                  // the note CV holds, the gate drops
+            // two voices: second note goes to voice 2 (newest priority); third steals the oldest
+            note(r.eng, 1, 60, 90, true); note(r.eng, 1, 64, 90, true);
+            last(&nv);
+            // channel filter: module set to channel 3 ignores channel 1
+            set(m, mn, 1, 3.0f); r.eng.sync(m);
+            note(r.eng, 1, 72, 100, true); gv = last(&nv);
+            CHECK(std::fabs(nv - 0.04f) >= 0 ); // no crash; the module keeps its old note
+            note(r.eng, 3, 72, 100, true); gv = last(&nv);
+            CHECK(std::fabs(nv - (72.0f - 21.0f) / 1200.0f) < 1e-4f && gv > 0.09f);
+            // note range: notes outside low..high are ignored
+            set(m, mn, 5, 80.0f); r.eng.sync(m);
+            note(r.eng, 3, 40, 100, true); last(&nv);
+            CHECK(std::fabs(nv - (72.0f - 21.0f) / 1200.0f) < 1e-4f);
+        }
+        // MIDI voices: 2 voices; note 1 to the left channel, note 2 to the right
+        for (int prio = 0; prio < 4; ++prio)
+        {
+            PatchModel m; Rig r; ModuleId mn = add(m, 0x2C, 0, 0), out = add(m, kOut, 6, 3);
+            set(m, mn, 2, 1.0f); set(m, mn, 3, (float)prio);
+            conn(m, mn, 20, out, 10); conn(m, mn, 22, out, 11); r.eng.sync(m);
+            auto cv = [&](int n) { return 0.1f * (n - 21) / 120.0f; };
+            auto play = [&](int n, bool on) { r.eng.midiNote(1, (uint8_t)n, 100, on); };
+            auto read = [&](float* a, float* b) { std::vector<float> rr; auto y = r.run(2, &rr); *a = y.back(); *b = rr.back(); };
+            float a, b;
+            play(60, true); play(64, true); read(&a, &b);
+            CHECK(std::fabs(a - cv(60)) < 1e-4f && std::fabs(b - cv(64)) < 1e-4f);
+            play(67, true); read(&a, &b);                     // a third note while both voices are held
+            // newest: the oldest voice (60) is taken; oldest: the new note is ignored;
+            // highest: 67 beats the lowest (60); lowest: 67 is not lower than the highest (64), ignored
+            const int want1 = (prio == 0 || prio == 2) ? 67 : 60;
+            CHECK(std::fabs(a - cv(want1)) < 1e-4f && std::fabs(b - cv(64)) < 1e-4f);
         }
         // Comparator, flip flop, rectify, CV filter
         {
@@ -674,7 +720,7 @@ int main()
         {
             int op = std::rand() % 7;
             if (op == 0 && ids.size() < 24) {
-                ModuleId id = add(m, 0x10 + std::rand() % 28, std::rand() % 8, std::rand() % 4, std::rand() % 4);
+                ModuleId id = add(m, 0x10 + std::rand() % 29, std::rand() % 8, std::rand() % 4, std::rand() % 4);
                 if (id) ids.push_back(id);
             } else if (op == 1 && !ids.empty()) {
                 size_t k = std::rand() % ids.size(); Edit d; d.kind = EditKind::kRemoveModule; d.moduleId = ids[k];

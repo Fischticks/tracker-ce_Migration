@@ -32,7 +32,7 @@ static void tap(PatcherSession& s, int col, int row) { s.padPressed(pad(col, row
 enum { kOutput = 0, kOsc = 1, kLfo = 2, kSvf = 3, kVca = 4, kAdsr = 5, kNoise = 6, kEnv = 7, kValue = 8, kInvert = 9,
        kClock = 10, kSeq = 11, kTrigger = 12, kSampleHold = 13, kRandom = 14,
        kTrkClk = 15, kAudioIn = 16, kDelay = 17, kMixer = 18, kPanner = 19, kSlew = 20, kMult = 21, kComp = 22,
-       kQuant = 23, kCmp = 24, kFlip = 25, kRect = 26, kCvFilt = 27 };
+       kQuant = 23, kCmp = 24, kFlip = 25, kRect = 26, kCvFilt = 27, kMidiNote = 28 };
 
 static void rowText(PatcherSession& s, int r, char* name, char* val)
 {
@@ -43,7 +43,7 @@ int main()
 {
     // ---- registry: ZOIA-style block layouts ----
     CHECK(validateRegistry());
-    CHECK(catalogCount() == 28);
+    CHECK(catalogCount() == 29);
     for (uint8_t i = 0; i < catalogCount(); ++i) CHECK(!isTestType(catalogAt(i)->typeId));
     struct Expect { int type; const char* name; int blocks; } ex[] = {
         { kOutput, "Output", 3 }, { kOsc, "Osc", 4 }, { kLfo, "LFO", 2 }, { kSvf, "SV Filter", 6 },
@@ -54,7 +54,7 @@ int main()
         { kDelay, "Delay", 3 }, { kMixer, "Mixer", 5 }, { kPanner, "Panner", 4 }, { kSlew, "Slew", 3 },
         { kMult, "Multiply", 3 }, { kComp, "Compress", 3 },
         { kQuant, "Quantize", 4 }, { kCmp, "Compare", 3 }, { kFlip, "Flip Flop", 2 }, { kRect, "Rectify", 2 },
-        { kCvFilt, "CV Filter", 3 } };
+        { kCvFilt, "CV Filter", 3 }, { kMidiNote, "Midi Note", 3 } };
     // blocks = width of a new module with default options; blockCount = widest layout
     for (auto& e : ex)
     {
@@ -181,17 +181,20 @@ int main()
     // the selected module (LFO) lists the connection as a row: 2 blocks + 2 options + 1 connection
     CHECK(s.selectedModule() == lfoId && s.paneRowCount() == 7);
     rowText(s, 6, name, val);
-    CHECK(std::strstr(name, "> Osc.Freq") != nullptr && std::strcmp(val, "+100%") == 0);
+    CHECK(std::strstr(name, "> Osc.Freq") != nullptr && std::strcmp(val, "+10.00 V") == 0);
 
-    // ---- strength: arrow to the connection row, knob edits, clamps at +-100 % ----
+    // ---- strength: arrow to the connection row, knob edits, in volts (+-10.00 V; knob 0.01 V, fine key 1 V) ----
     for (int i = 0; i < 6; ++i) s.arrow(Arrow::kDown);
     CHECK(s.focusedConnection() == 0);
     CHECK(std::strcmp(s.softKeyLabel(2), "Del Con.") == 0);
-    CHECK(s.encoder(-25)); CHECK(std::fabs(m.connectionAt(0).strength - 0.75f) < 1e-4f);
-    CHECK(s.encoder(-200)); CHECK(m.connectionAt(0).strength == -1.0f);
+    CHECK(s.encoder(-25)); CHECK(std::fabs(m.connectionAt(0).strength - 0.975f) < 1e-4f);
+    rowText(s, 6, name, val); CHECK(std::strcmp(val, "+9.75 V") == 0);
+    s.setFine(true); CHECK(s.encoder(-2)); s.setFine(false);
+    CHECK(std::fabs(m.connectionAt(0).strength - 0.775f) < 1e-4f);      // Shift: whole volts
+    CHECK(s.encoder(-5000)); CHECK(m.connectionAt(0).strength == -1.0f);
     CHECK(!s.encoder(-1));
-    CHECK(s.encoder(150)); CHECK(m.connectionAt(0).strength == 0.5f);
-    rowText(s, 6, name, val); CHECK(std::strcmp(val, "+50%") == 0);
+    CHECK(s.encoder(1500)); CHECK(m.connectionAt(0).strength == 0.5f);
+    rowText(s, 6, name, val); CHECK(std::strcmp(val, "+5.00 V") == 0);
     Link lk; CHECK(s.link(0, &lk) && lk.focused && lk.touchesSelection);
     // Edit::kSetStrength validation
     { Edit e; e.kind = EditKind::kSetStrength; e.connection = m.connectionAt(0); e.connection.strength = 1.5f;
@@ -215,7 +218,7 @@ int main()
         CHECK(c.srcModule == svfId && c.srcPort == 20 && c.dstModule == outId && c.dstPort == 10 && c.strength == 1.0f);
     }
     CHECK(s.selectedModule() == svfId && s.focusedConnection() == 1);
-    CHECK(s.encoder(-30)); CHECK(std::fabs(m.connectionAt(1).strength - 0.7f) < 1e-4f);
+    CHECK(s.encoder(-30)); CHECK(std::fabs(m.connectionAt(1).strength - 0.97f) < 1e-4f);
     // while still holding, a second press connects the same held block to another target
     CHECK(s.padPressed(pad(1, 3)));
     CHECK(m.connectionCount() == 3 && m.connectionAt(2).dstPort == 11);

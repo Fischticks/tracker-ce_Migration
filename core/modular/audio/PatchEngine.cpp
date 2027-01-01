@@ -22,7 +22,7 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
                    kTypeTrigger = 0x1C, kTypeSampleHold = 0x1D, kTypeRandom = 0x1E, kTypeTrkClk = 0x1F,
                    kTypeAudioIn = 0x20, kTypeDelay = 0x21, kTypeMixer = 0x22, kTypePanner = 0x23,
                    kTypeSlew = 0x24, kTypeMult = 0x25, kTypeComp = 0x26,
-                   kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B;
+                   kTypeQuant = 0x27, kTypeCmp = 0x28, kTypeFlip = 0x29, kTypeRect = 0x2A, kTypeCvFilt = 0x2B, kTypeMidiNote = 0x2C;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -114,7 +114,9 @@ struct Ctx
     float* out[kMaxOutputs];
     uint32_t frames;
     float sr;
-    uint8_t outMask = 0xFF;      // outputs that are connected
+    uint16_t outMask = 0xFFFF;   // outputs that are connected
+    const MidiEvent* events = nullptr; // MIDI note events of this block
+    uint8_t eventCount = 0;
     int16_t* delay = nullptr;    // this module's delay slot
     float bpm = 120.0f;          // the Tracker's tempo
     bool running = false;        // the Tracker transport
@@ -873,7 +875,7 @@ void renderQuantizer(Ctx& c)
         (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11) }; // melodic minor (up)
     const int key = static_cast<int>(clampf(paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0), 0.0f, 11.0f) + 0.5f);
     const int scale = static_cast<int>(clampf(paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0), 0.0f, 4.0f) + 0.5f);
-    const int root = (9 + key) % 12; // choices start at A
+    const int root = key; // the note CV has A = 0, and the key choices start at A
     uint16_t mask = 0;
     for (int d = 0; d < 12; ++d)
     {
@@ -957,6 +959,122 @@ void renderCvFilter(Ctx& c)
     }
     if (!(std::fabs(y) > 1e-15f) || !(std::fabs(y) < 1e6f)) y = 0.0f;
     c.st.z1 = y;
+}
+
+// MIDI Notes In. Options (value order): 0 channel (0 = Omni), 1 voices - 1, 2 priority (newest, oldest,
+// highest, lowest, round robin), 3 velocity out, 4 low note, 5 high note, 6 trigger out. Outputs:
+// note k = 2k, gate k = 2k + 1 (k = 0..3), 8 velocity, 9 trigger. Note CV = (note - 21) / 120 (A0 = 0).
+// Events take effect at the start of the block. A voice that is taken over while held drops its gate
+// for 16 samples so that envelopes retrigger.
+void renderMidiNotes(Ctx& c)
+{
+    State& st = c.st;
+    const uint8_t channel = c.n.options[0];
+    const uint8_t voices = static_cast<uint8_t>(c.n.options[1] + 1);
+    const uint8_t prio = c.n.options[2];
+    const uint8_t low = c.n.options[4], high = c.n.options[5];
+    const float trigSamples = 0.005f * c.sr;
+    for (uint8_t e = 0; e < c.eventCount; ++e)
+    {
+        const MidiEvent& ev = c.events[e];
+        if ((channel != 0 && ev.channel != channel) || ev.note < low || ev.note > high)
+        {
+            continue;
+        }
+        if (!ev.on)
+        {
+            for (uint8_t v = 0; v < voices; ++v)
+            {
+                if ((st.vgate & (1u << v)) && st.vnote[v] == ev.note)
+                {
+                    st.vgate = static_cast<uint8_t>(st.vgate & ~(1u << v));
+                }
+            }
+            continue;
+        }
+        int pick = -1;
+        for (uint8_t v = 0; v < voices; ++v) // the same note again: retrigger its voice
+        {
+            if ((st.vgate & (1u << v)) && st.vnote[v] == ev.note)
+            {
+                pick = v;
+                break;
+            }
+        }
+        if (pick < 0)
+        {
+            for (uint8_t k = 0; k < voices && pick < 0; ++k) // a free voice (round robin starts after the last)
+            {
+                const uint8_t v = static_cast<uint8_t>(prio == 4 ? (st.vrr + k) % voices : k);
+                if (!(st.vgate & (1u << v)))
+                {
+                    pick = v;
+                }
+            }
+        }
+        if (pick < 0) // all voices held: the priority decides who is given up
+        {
+            int oldest = 0, lowest = 0, highest = 0;
+            for (uint8_t v = 1; v < voices; ++v)
+            {
+                if (st.vage[v] < st.vage[oldest]) oldest = v;
+                if (st.vnote[v] < st.vnote[lowest]) lowest = v;
+                if (st.vnote[v] > st.vnote[highest]) highest = v;
+            }
+            switch (prio)
+            {
+                case 0: pick = oldest; break;                                   // newest notes win
+                case 1: pick = -1; break;                                       // oldest notes win
+                case 2: pick = ev.note > st.vnote[lowest] ? lowest : -1; break; // highest notes win
+                case 3: pick = ev.note < st.vnote[highest] ? highest : -1; break; // lowest notes win
+                default: pick = st.vrr % voices; break;
+            }
+            if (pick < 0)
+            {
+                continue;
+            }
+            st.vretrig = static_cast<uint8_t>(st.vretrig | (1u << pick));
+        }
+        else if (st.vgate & (1u << pick))
+        {
+            st.vretrig = static_cast<uint8_t>(st.vretrig | (1u << pick)); // same note struck again
+        }
+        st.vnote[pick] = ev.note;
+        st.vage[pick] = ++st.vseq;
+        st.vgate = static_cast<uint8_t>(st.vgate | (1u << pick));
+        st.vvel = static_cast<float>(ev.velocity) * (1.0f / 127.0f);
+        st.vtrig = trigSamples;
+        st.vrr = static_cast<uint8_t>((pick + 1) % voices);
+    }
+    const uint32_t retrigLen = c.frames < 16u ? c.frames : 16u;
+    for (uint8_t v = 0; v < 4; ++v)
+    {
+        if (v >= voices)
+        {
+            continue;
+        }
+        if (c.outMask & (1u << (2 * v)))
+        {
+            const float cv = (static_cast<float>(st.vnote[v]) - 21.0f) * (1.0f / 120.0f);
+            for (uint32_t i = 0; i < c.frames; ++i) c.out[2 * v][i] = cv;
+        }
+        if (c.outMask & (1u << (2 * v + 1)))
+        {
+            const bool on = (st.vgate & (1u << v)) != 0;
+            const uint32_t drop = (on && (st.vretrig & (1u << v))) ? retrigLen : 0;
+            for (uint32_t i = 0; i < c.frames; ++i) c.out[2 * v + 1][i] = (on && i >= drop) ? 1.0f : 0.0f;
+        }
+    }
+    st.vretrig = 0;
+    if (c.outMask & (1u << 8))
+    {
+        for (uint32_t i = 0; i < c.frames; ++i) c.out[8][i] = st.vvel;
+    }
+    if (c.outMask & (1u << 9))
+    {
+        for (uint32_t i = 0; i < c.frames; ++i) c.out[9][i] = static_cast<float>(i) < st.vtrig ? 1.0f : 0.0f;
+    }
+    st.vtrig = st.vtrig > static_cast<float>(c.frames) ? st.vtrig - static_cast<float>(c.frames) : 0.0f;
 }
 
 // Multiplier: the product of the connected inputs (0 when none is connected).
@@ -1101,6 +1219,7 @@ bool kindFor(uint16_t typeId, NodeKind* kind)
         case kTypeFlip: *kind = NodeKind::kFlipFlop; return true;
         case kTypeRect: *kind = NodeKind::kRectify; return true;
         case kTypeCvFilt: *kind = NodeKind::kCvFilter; return true;
+        case kTypeMidiNote: *kind = NodeKind::kMidiNotes; return true;
         default: return false;
     }
 }
@@ -1116,6 +1235,22 @@ void PatchEngine::begin(Work* work, float sampleRate, int16_t* delayPool)
     delayPool_ = delayPool;
     std::memset(work_, 0, sizeof(Work));
     work_->extBpm = 120.0f;
+}
+
+void PatchEngine::midiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on)
+{
+    if (work_ == nullptr)
+    {
+        return;
+    }
+    const uint8_t head = work_->midiHead;
+    const uint8_t next = static_cast<uint8_t>((head + 1) & (kMidiRing - 1));
+    if (next == __atomic_load_n(&work_->midiTail, __ATOMIC_ACQUIRE))
+    {
+        return; // full
+    }
+    work_->midiRing[head] = MidiEvent{ channel, note, velocity, static_cast<uint8_t>(on ? 1 : 0) };
+    __atomic_store_n(&work_->midiHead, next, __ATOMIC_RELEASE);
 }
 
 void PatchEngine::setTransport(float bpm, bool running, uint32_t pulses, uint8_t startSerial)
@@ -1377,7 +1512,7 @@ void PatchEngine::sync(const PatchModel& patch)
         e.dst = static_cast<uint8_t>(d);
         e.dstInput = static_cast<uint8_t>(in);
         e.gain = cr.strength;
-        c.nodes[s].outMask = static_cast<uint8_t>(c.nodes[s].outMask | (1u << out));
+        c.nodes[s].outMask = static_cast<uint16_t>(c.nodes[s].outMask | (1u << out));
     }
 
     // ---- processing order: depth-first from every Output over reversed edges. An edge back to a
@@ -1436,6 +1571,43 @@ void PatchEngine::sync(const PatchModel& patch)
         c.order[i] = 0xFF;
     }
 
+    // Generation: lets constant nodes re-render exactly once after every sync.
+    c.generation = static_cast<uint16_t>(++syncGeneration_ == 0 ? ++syncGeneration_ : syncGeneration_);
+
+    // ---- per-node incoming edge lists, and the inputs that can be read in place (no copy): an input
+    // ---- fed by exactly one edge that has unity gain and is not a feedback edge
+    {
+        uint16_t fill = 0;
+        for (uint8_t n = 0; n < c.nodeCount; ++n)
+        {
+            c.edgeFirst[n] = fill;
+            c.edgeCountOf[n] = 0;
+            for (uint16_t ei = 0; ei < c.edgeCount; ++ei)
+            {
+                if (c.edges[ei].dst == n)
+                {
+                    c.edgeIndex[fill++] = ei;
+                    ++c.edgeCountOf[n];
+                }
+            }
+        }
+        // a Value module with nothing driving it is a constant
+        for (uint8_t n = 0; n < c.nodeCount; ++n)
+        {
+            c.nodes[n].constant = (c.nodes[n].kind == static_cast<uint8_t>(NodeKind::kValue) && c.edgeCountOf[n] == 0) ? 1 : 0;
+        }
+        for (uint16_t ei = 0; ei < c.edgeCount; ++ei)
+        {
+            Edge& e = c.edges[ei];
+            uint8_t same = 0;
+            for (uint16_t ej = 0; ej < c.edgeCount; ++ej)
+            {
+                same = static_cast<uint8_t>(same + (c.edges[ej].dst == e.dst && c.edges[ej].dstInput == e.dstInput));
+            }
+            e.direct = (same == 1 && e.delayed == 0 && e.gain == 1.0f) ? 1 : 0;
+        }
+    }
+
     __atomic_store_n(&work_->published, w, __ATOMIC_RELEASE);
     __atomic_store_n(&work_->hasPublished, static_cast<uint8_t>(1), __ATOMIC_RELEASE);
 }
@@ -1462,6 +1634,18 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
     const Compiled& c = work_->config[idx];
 
     advanceClock(frames);
+    MidiEvent events[kMidiRing];
+    uint8_t eventCount = 0;
+    {
+        uint8_t tail = work_->midiTail;
+        const uint8_t head = __atomic_load_n(&work_->midiHead, __ATOMIC_ACQUIRE);
+        while (tail != head && eventCount < kMidiRing)
+        {
+            events[eventCount++] = work_->midiRing[tail];
+            tail = static_cast<uint8_t>((tail + 1) & (kMidiRing - 1));
+        }
+        __atomic_store_n(&work_->midiTail, tail, __ATOMIC_RELEASE);
+    }
 
     for (uint8_t oi = 0; oi < kMaxModules && c.order[oi] != 0xFF; ++oi)
     {
@@ -1474,37 +1658,45 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             std::memset(work_->out[n.stateIndex], 0, sizeof(work_->out[0]));
         }
 
+        if (n.constant && st.cfg == c.generation)
+        {
+            continue; // its output buffer still holds the value
+        }
+        st.cfg = n.constant ? c.generation : st.cfg;
         Ctx ctx{ n, st, {}, {}, frames, sampleRate_ };
         ctx.outMask = n.outMask;
         ctx.delay = (n.slot != 0xFF && delayPool_ != nullptr) ? delayPool_ + n.slot * kDelayLength : nullptr;
+        ctx.events = events;
+        ctx.eventCount = eventCount;
         ctx.tick = publishedTick_;
         ctx.tickRate = tickRate_;
         ctx.resetLeft = publishedReset_;
         ctx.bpm = work_->extBpm;
         ctx.running = work_->extRunning != 0;
-        bool have[kMaxInputs] = {};
-        for (uint16_t ei = 0; ei < c.edgeCount; ++ei)
+        const float* inPtr[kMaxInputs] = {};
+        for (uint8_t k = 0; k < c.edgeCountOf[ni]; ++k)
         {
-            const Edge& e = c.edges[ei];
-            if (e.dst != ni)
+            const Edge& e = c.edges[c.edgeIndex[c.edgeFirst[ni] + k]];
+            const float* src = work_->out[c.nodes[e.src].stateIndex][e.srcOutput];
+            if (e.direct)
             {
+                inPtr[e.dstInput] = src; // read in place
                 continue;
             }
-            const float* src = work_->out[c.nodes[e.src].stateIndex][e.srcOutput];
             float* acc = work_->in[e.dstInput];
-            if (!have[e.dstInput])
+            if (inPtr[e.dstInput] == nullptr)
             {
-                std::memset(acc, 0, frames * sizeof(float));
-                have[e.dstInput] = true;
+                for (uint32_t i = 0; i < frames; ++i) acc[i] = src[i] * e.gain;
+                inPtr[e.dstInput] = acc;
             }
-            for (uint32_t i = 0; i < frames; ++i)
+            else
             {
-                acc[i] += src[i] * e.gain;
+                for (uint32_t i = 0; i < frames; ++i) acc[i] += src[i] * e.gain;
             }
         }
         for (uint8_t k = 0; k < kMaxInputs; ++k)
         {
-            ctx.in[k] = have[k] ? work_->in[k] : nullptr;
+            ctx.in[k] = inPtr[k];
         }
         for (uint8_t k = 0; k < kMaxOutputs; ++k)
         {
@@ -1533,6 +1725,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kFlipFlop: renderFlipFlop(ctx); break;
             case NodeKind::kRectify: renderRectify(ctx); break;
             case NodeKind::kCvFilter: renderCvFilter(ctx); break;
+            case NodeKind::kMidiNotes: renderMidiNotes(ctx); break;
             case NodeKind::kTrackerClock: renderTrackerClock(ctx); break;
             case NodeKind::kAudioIn: renderAudioIn(ctx, work_->audioIn[0], work_->audioIn[1]); break;
             case NodeKind::kDelay: renderDelay(ctx); break;

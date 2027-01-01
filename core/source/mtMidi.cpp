@@ -85,6 +85,10 @@ void midiUpdate()
     }
 }
 
+#ifdef MODULAR_INSTRUMENT
+#include "../modular/audio/ModularAudio.h"
+#endif
+
 uint8_t isIncomingChannelDesired(uint8_t chan)
 {
     return (mtConfig.midi.notesInChannel == chan || mtConfig.midi.notesInChannel == 0);
@@ -106,6 +110,9 @@ void handleJackNoteOn(byte channel, byte pitch, byte velocity)
         mtConfig.midi.notesInMode == notesIn_usb_and_jack)
     {
 
+        #ifdef MODULAR_INSTRUMENT
+        modular::audio::onMidiNote(channel, pitch, velocity, true);
+#endif
         if (isIncomingChannelDesired(channel))
         {
 
@@ -151,6 +158,9 @@ void handleUsbNoteOn(byte channel, byte pitch, byte velocity)
     if (mtConfig.midi.notesInMode == notesIn_usb ||
         mtConfig.midi.notesInMode == notesIn_usb_and_jack)
     {
+        #ifdef MODULAR_INSTRUMENT
+        modular::audio::onMidiNote(channel, pitch, velocity, true);
+#endif
         if (isIncomingChannelDesired(channel))
         {
             int8_t transp = 12 * (mtConfig.midi.middleC - 2);
@@ -190,6 +200,9 @@ void handleJackNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
     if (mtConfig.midi.notesInMode == notesIn_jack ||
         mtConfig.midi.notesInMode == notesIn_usb_and_jack)
     {
+        #ifdef MODULAR_INSTRUMENT
+        modular::audio::onMidiNote(channel, pitch, 0, false);
+#endif
         if (isIncomingChannelDesired(channel))
         {
             int8_t transp = 12 * (mtConfig.midi.middleC - 2);
@@ -236,6 +249,9 @@ void handleUsbNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
     if (mtConfig.midi.notesInMode == notesIn_usb ||
         mtConfig.midi.notesInMode == notesIn_usb_and_jack)
     {
+        #ifdef MODULAR_INSTRUMENT
+        modular::audio::onMidiNote(channel, pitch, 0, false);
+#endif
         if (isIncomingChannelDesired(channel))
         {
             int8_t transp = 12 * (mtConfig.midi.middleC - 2);
