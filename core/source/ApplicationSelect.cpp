@@ -1,24 +1,15 @@
-// Application selection (compile-time).
+// Application selection.
 //
-// The platform asks for its application through Tracker::getInstance(). Exactly one application is
-// compiled in: the modular instrument when MODULAR_INSTRUMENT is defined, the Tracker application
-// otherwise. This file deliberately contains nothing else, so that selecting the modular
-// application does not link the Tracker application.
+// The platform asks for its application through Tracker::getInstance(). The Tracker application
+// (TrackerImpl, including its Interface shell with the Config screen) is always the application.
+// A MODULAR_INSTRUMENT build changes which pages the Interface hosts (see Interface::modules[]
+// and core/modular/pages), not which application runs.
 #include "Tracker.h"
-
-#ifdef MODULAR_INSTRUMENT
-#include "../modular/ModularApp.h"
-#else
 #include "TrackerImpl.h"
-#endif
 
 Tracker* Tracker::getInstance()
 {
-#ifdef MODULAR_INSTRUMENT
-    return ModularApp::getInstance();
-#else
     return TrackerImpl::getInstance();
-#endif
 }
 
 const char* Tracker::getVersion()

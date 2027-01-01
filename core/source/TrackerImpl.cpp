@@ -18,8 +18,6 @@
 #include "mtSliceDetector.h"
 #include <cr_section_macros.h>
 
-// Tracker application. Compiled out of the modular build (see ApplicationSelect.cpp).
-#ifndef MODULAR_INSTRUMENT
 
 static TrackerImpl instance;
 
@@ -184,4 +182,4 @@ void (*TrackerImpl::getStartDisplayFunc())(Platform*)
     return startDisplay;
 }
 
-#endif // !MODULAR_INSTRUMENT
+

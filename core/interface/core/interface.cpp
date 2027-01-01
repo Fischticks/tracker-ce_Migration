@@ -1,3 +1,6 @@
+#ifdef MODULAR_INSTRUMENT
+#include "../../modular/pages/ModularPages.h"
+#endif
 #include <string.h>
 
 #include "core/interface.h"
@@ -58,6 +61,26 @@ extern uint8_t isAudioOutMuted();
 //=======================================================================
 
 const uint8_t Interface::modulesCount = 14;
+#ifdef MODULAR_INSTRUMENT
+// Modular Instrument: the Tracker shell is kept, but only the Config page is a Tracker page. The
+// Params slot hosts the Patcher; every other page is a placeholder (core/modular/pages).
+const hModule Interface::modules[modulesCount] = {
+    &modular::pages::file,        // 0
+    &modular::pages::sampleLoad,  // 1
+    &modular::pages::pattern,     // 2
+    &modular::pages::samplePlay,  // 3
+    &modular::pages::song,        // 4
+    &modular::pages::patcher,     // 5 (Params button)
+    &modular::pages::sampleEdit,  // 6
+    &configEditor,                // 7
+    &modular::pages::sampleRec,   // 8
+    &modular::pages::performance, // 9
+    &modular::pages::info,        // 10
+    &modular::pages::browser,     // 11
+    &modular::pages::master,      // 12
+    &modular::pages::fileManager, // 13
+};
+#else
 const hModule Interface::modules[modulesCount] = {
     &projectEditor,    // 0
     &sampleImporter,   // 1
@@ -74,6 +97,7 @@ const hModule Interface::modules[modulesCount] = {
     &masterParams,      // 12
     &fileManagerModule, // 13
 };
+#endif
 
 const uint8_t Interface::modulesButtonsCount = 11;
 const uint32_t Interface::modulesButtons[modulesButtonsCount][3] = {
@@ -285,7 +309,11 @@ void Interface::processStartScreen()
 #ifdef TRACKER_MINI
             initSpecialMiniTrackerButtons();
 #endif
+#ifdef MODULAR_INSTRUMENT
+            activateModule(&modular::pages::patcher, 0);
+#else
             activateModule(&patternEditor, 0);
+#endif
             unmuteAudioOutByKey();
 
             if (!SdPaths::isSystemContentCurrent(fileSystem))

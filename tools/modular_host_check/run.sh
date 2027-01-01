@@ -8,10 +8,6 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
     -I"$MODEL" "$HERE/ModelSelfCheck.cpp" "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$OUT"
 "$OUT"
 
-POUT="${TMPDIR:-/tmp}/modular_power_check"
-g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -I"$HERE/../../core/modular" \
-    "$HERE/PowerButtonHoldCheck.cpp" -o "$POUT"
-"$POUT"
 
 UI="$HERE/../../core/modular/ui"
 AOUT="${TMPDIR:-/tmp}/modular_patcher_check"

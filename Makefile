@@ -81,9 +81,10 @@ plus:
 	@echo "-> Output: $(OUT_DIR)/TrackerPlus_$(PLUS_POSTFIX).ptf"
 
 # Modular Instrument firmware for Tracker Plus. Explicitly selected; NOT part of `all`.
-# Re-runs the ordinary `plus` recipe with -DMODULAR_INSTRUMENT (which makes
-# ApplicationSelect.cpp return ModularApp instead of TrackerImpl, enables the modular link order
-# and the link-map guard in platforms/imx/makefile). The Plus object directories are shared with the
+# Re-runs the ordinary `plus` recipe with -DMODULAR_INSTRUMENT. The Tracker application and its
+# Config screen still run; the Tracker pages other than Config become placeholders, and the Params
+# page hosts the modular Patcher (core/modular/pages). Also enables the link map and the link-map
+# check in platforms/imx/makefile. The Plus object directories are shared with the
 # standard build, so they are wiped before and after to keep modular and standard objects apart.
 # Output goes to build/modular/ (never build/*.ptf), with a _MODULAR postfix in the file name:
 #   build/modular/TrackerPlus_<postfix>_MODULAR.ptf (+ .axf and .map for verification)

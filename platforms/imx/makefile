@@ -85,12 +85,9 @@ CC_OPTIONS=
 SYNTH_ENGINE_LIBS ?=
 LIBS:= -Wl,--start-group -lTracker -larm_cortexM4lf_math -lPolySynth $(SYNTH_ENGINE_LIBS) -Wl,--end-group -Xlinker -z -Xlinker muldefs
 
-# Modular build only: put the C++ runtime first in the link group. Several libTracker members emit
-# weak copies of std::string members; searched before the runtime, a weak copy in
-# GlobalFileBrowser.o would be selected and pull the Tracker Interface into the image (see
-# Modular_Instrument R1 and Experiment E1). The default Tracker build is left untouched.
+# Modular build only: keep the linker map and check that the Tracker shell and the modular pages
+# are in the image (platforms/imx/tools/check_modular_link_map.sh). The default build is untouched.
 ifneq (,$(findstring -DMODULAR_INSTRUMENT,$(CUSTOM_DEFINES)))
-LIBS:= -Wl,--start-group -lstdc++_nano -lTracker -larm_cortexM4lf_math -lPolySynth $(SYNTH_ENGINE_LIBS) -Wl,--end-group -Xlinker -z -Xlinker muldefs
 LINK_MAP_FLAGS:= -Xlinker -Map=$(BUILD_DIR)/$(TARGET).map
 MODULAR_LINK_CHECK:= sh tools/check_modular_link_map.sh $(BUILD_DIR)/$(TARGET).map
 endif
