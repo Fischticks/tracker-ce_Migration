@@ -221,23 +221,32 @@ constexpr BlockDescriptor kClockBlocks[] = {
     { "Duty", BlockRole::kParameter, 5, 105 },
     { "Out", BlockRole::kOutput, 20 } };
 
-// Sequencer: step 1..8, gate in, restart*, CV out, gate out*. Options: steps, restart jack, gate
-// out, output range. (One track; the ZOIA's multiple tracks, ratchet output and behaviour option
-// are not implemented, and the step count is limited to 8 so the module fits one grid row.)
-constexpr PortDescriptor kSeqPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut }, { 21, kOut } };
+// Sequencer: up to eight steps whose values are plain numbers in the Value module's range (-10..10).
+// Mode Gate: each rising edge on Gate In advances one step (restart* rewinds). Mode Index: the Index input
+// (0..1 covers all steps) selects the step, either stepped or interpolated (Output option); Wrap decides
+// what happens outside 0..1 (clamp, or wrap around with negative values running backwards). Gate out*
+// is high while the step value is above 0 (in Gate mode also only while the clock is high). Trig out*
+// gives a short pulse whenever the step changes. Options: steps, restart, gate out, mode, output, wrap, trig out.
+constexpr const char* kSeqModes[] = { "Gate", "Index" };
+constexpr const char* kSeqOutputs[] = { "Stepped", "Interp" };
+constexpr PortDescriptor kSeqPorts[] = { { 10, kIn }, { 11, kIn }, { 20, kOut }, { 21, kOut },
+                                         { 12, kIn }, { 22, kOut } };
 constexpr ValueDescriptor kSeqValues[] = {
-    { 1, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 3, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 4, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 5, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 6, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 7, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
-    { 8, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 1, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 2, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 3, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 4, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 5, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 6, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 7, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
+    { 8, kPar, 0.0f, -10.0f, 10.0f, 0.01f, nullptr, 0, "", kLin },
     { 20, kOpt, 3.0f, 0.0f, 7.0f, 1.0f, kStepCounts, 8, "", kLin, "Steps" },
     { 21, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Restart" },
     { 22, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Gate Out" },
-    { 23, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kRangeChoices, 2, "", kLin, "Range" },
+    { 24, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kSeqModes, 2, "", kLin, "Mode" },
+    { 25, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kSeqOutputs, 2, "", kLin, "Output" },
+    { 26, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Wrap" },
+    { 27, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Trig Out" },
 };
 constexpr BlockDescriptor kSeqBlocks[] = {
     { "Step 1", BlockRole::kParameter, 1 },
@@ -248,10 +257,12 @@ constexpr BlockDescriptor kSeqBlocks[] = {
     { "Step 6", BlockRole::kParameter, 6, 0, 20, 0xE0 },
     { "Step 7", BlockRole::kParameter, 7, 0, 20, 0xC0 },
     { "Step 8", BlockRole::kParameter, 8, 0, 20, 0x80 },
-    { "Gate In", BlockRole::kInput, 10 },
-    { "Restart", BlockRole::kInput, 11, 0, 21, kWhenOn },
+    { "Gate In", BlockRole::kInput, 10, 0, 24, kWhenOff },
+    { "Index", BlockRole::kInput, 12, 0, 24, kWhenOn },
+    { "Restart", BlockRole::kInput, 11, 0, 21, kWhenOn, 24, kWhenOff },
     { "Out", BlockRole::kOutput, 20 },
-    { "Gate", BlockRole::kOutput, 21, 0, 22, kWhenOn } };
+    { "Gate", BlockRole::kOutput, 21, 0, 22, kWhenOn },
+    { "Trig", BlockRole::kOutput, 22, 0, 27, kWhenOn } };
 
 // Trigger: CV input, CV output (a short pulse on each upward crossing).
 constexpr PortDescriptor kTrigPorts[] = { { 10, kIn }, { 20, kOut } };
@@ -1206,7 +1217,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeValue, 1, "Value", 2, 2, kValuePorts, 1, kValueValues, kValueBlocks },
     { kTypeInvert, 1, "Inverter", 3, 3, kInvBiasPorts, 1, kBiasValues, kInvBiasBlocks },
     { kTypeClock, 1, "Clk Div", 7, 7, kClockPorts, 5, kClockValues, kClockBlocks },
-    { kTypeSeq, 1, "Seq", 12, 4, kSeqPorts, 12, kSeqValues, kSeqBlocks },
+    { kTypeSeq, 1, "Seq", 14, 6, kSeqPorts, 15, kSeqValues, kSeqBlocks },
     { kTypeTrigger, 1, "Trigger", 2, 2, kTrigPorts, 0, nullptr, kTrigBlocks },
     { kTypeSampleHold, 1, "S and H", 3, 3, kShPorts, 0, nullptr, kShBlocks },
     { kTypeRandom, 1, "Random", 2, 2, kRandPorts, 2, kRandValues, kRandBlocks },

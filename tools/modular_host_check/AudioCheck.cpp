@@ -106,7 +106,7 @@ int main()
             { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 3, 1 },
             { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 7, 1 },
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
-            { kInv, "Inverter", 2, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
+            { kInv, "Inverter", 2, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 3, 3 },
             { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 },
             { 0x1F, "Trk Clk", 0, 4 }, { 0x20, "Audio In", 0, 2 }, { 0x21, "Delay", 5, 1 },
             { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
@@ -333,7 +333,7 @@ int main()
         PatchModel m; Rig r;
         ModuleId clk = add(m, kClock, 0, 0), seq = add(m, kSeq, 0, 1), out = add(m, kOut, 8, 0), rst = add(m, kValue, 8, 1);
         set(m, clk, 1, 120.0f); set(m, clk, 2, 4.0f);                    // 8 Hz
-        set(m, seq, 1, 25.0f); set(m, seq, 2, 50.0f); set(m, seq, 3, 75.0f); set(m, seq, 4, 100.0f);
+        setRaw(m, seq, 1, 0.25f); setRaw(m, seq, 2, 0.5f); setRaw(m, seq, 3, 0.75f); setRaw(m, seq, 4, 1.0f); // plain numbers; the Output module scales by 0.1
         CHECK(conn(m, clk, 20, seq, 10)); CHECK(conn(m, seq, 20, out, 10));
         r.eng.sync(m); auto v = r.run(344);                               // 1 s
         // plateau sequence
@@ -353,10 +353,42 @@ int main()
         // gate out: a 0 % step is a rest (no gate), the others gate while the clock is high
         PatchModel m2; Rig r2;
         ModuleId clk2 = add(m2, kClock, 0, 0), seq2 = add(m2, kSeq, 0, 1), out2 = add(m2, kOut, 8, 0);
-        set(m2, clk2, 1, 120.0f); set(m2, clk2, 2, 4.0f); set(m2, seq2, 22, 1.0f); set(m2, seq2, 2, 0.0f);
+        set(m2, clk2, 1, 120.0f); set(m2, clk2, 2, 4.0f); set(m2, seq2, 22, 1.0f); setRaw(m2, seq2, 1, 0.5f); setRaw(m2, seq2, 2, 0.0f); setRaw(m2, seq2, 3, 0.5f); setRaw(m2, seq2, 4, 0.5f);
         conn(m2, clk2, 20, seq2, 10); CHECK(conn(m2, seq2, 21, out2, 11));
         r2.eng.sync(m2); std::vector<float> R; r2.run(344, &R);
         int ge = edges(R, 0.05f); CHECK(ge >= 5 && ge <= 7);              // 8 clocks in 1 s, 1 of 4 steps is a rest
+    }
+
+    // ---- Sequencer Index mode: the index input selects the step (stepped or interpolated), Wrap, trigger out
+    {
+        PatchModel m; Rig r;
+        ModuleId idx = add(m, kValue, 0, 0), seq = add(m, kSeq, 0, 1), out = add(m, kOut, 8, 0);
+        set(m, seq, 20, 3.0f); set(m, seq, 24, 1.0f);                      // 4 steps, Index mode
+        setRaw(m, seq, 1, 0.25f); setRaw(m, seq, 2, 0.5f); setRaw(m, seq, 3, 0.75f); setRaw(m, seq, 4, 1.0f); // at() scales the output back to 1..4
+        CHECK(conn(m, idx, 20, seq, 12)); CHECK(conn(m, seq, 20, out, 10));
+        auto at = [&](float x) { set(m, idx, 1, x * 100.0f); r.eng.sync(m); auto y = r.run(4); std::printf("idx %.2f -> %.3f\n", x, y.back() * 10.0f); return y.back() * 40.0f; };
+        CHECK(std::fabs(at(0.0f) - 1.0f) < 0.01f && std::fabs(at(0.30f) - 2.0f) < 0.01f);   // stepped: 0.25..0.5 is step 2
+        CHECK(std::fabs(at(0.99f) - 4.0f) < 0.01f && std::fabs(at(1.0f) - 4.0f) < 0.01f);
+        CHECK(std::fabs(at(2.5f) - 4.0f) < 0.01f && std::fabs(at(-1.0f) - 1.0f) < 0.01f);  // clamped without Wrap
+        set(m, seq, 26, 1.0f);                                                              // Wrap on
+        CHECK(std::fabs(at(1.30f) - 2.0f) < 0.01f && std::fabs(at(-0.10f) - 4.0f) < 0.01f);  // -0.1 wraps to 0.9: reverse
+        CHECK(std::fabs(at(-0.80f) - 1.0f) < 0.01f || std::fabs(at(-0.80f) - 2.0f) < 0.01f);
+        set(m, seq, 26, 0.0f); set(m, seq, 25, 1.0f);                                       // Interp, clamped
+        CHECK(std::fabs(at(0.0f) - 1.0f) < 0.01f && std::fabs(at(1.0f) - 4.0f) < 0.01f);
+        CHECK(std::fabs(at(0.5f) - 2.5f) < 0.02f && std::fabs(at(1.0f / 6.0f) - 1.5f) < 0.02f);
+        set(m, seq, 26, 1.0f);                                                              // Interp with Wrap: last blends into first
+        CHECK(std::fabs(at(0.875f) - 2.5f) < 0.02f);                                        // halfway between step 4 (4) and step 1 (1)
+        // trigger out: a pulse when the index crosses a step boundary
+        PatchModel m2; Rig r2;
+        ModuleId idx2 = add(m2, kValue, 0, 0), seq2 = add(m2, kSeq, 0, 1), out2 = add(m2, kOut, 8, 0);
+        set(m2, seq2, 20, 3.0f); set(m2, seq2, 24, 1.0f); set(m2, seq2, 27, 1.0f);
+        CHECK(conn(m2, idx2, 20, seq2, 12)); CHECK(conn(m2, seq2, 22, out2, 11));
+        set(m2, idx2, 1, 10.0f); r2.eng.sync(m2); std::vector<float> R; r2.run(10, &R);
+        CHECK(peak(R) == 0.0f);                 // no trigger for the first reading or staying put
+        set(m2, idx2, 1, 30.0f); r2.eng.sync(m2); R.clear(); r2.run(1, &R);
+        CHECK(peak(R) > 0.05f);                                                             // 0.1 -> 0.3 crosses a boundary
+        r2.run(2, &R); R.clear(); r2.run(40, &R); CHECK(peak(R) == 0.0f);                                             // the pulse ends
+        set(m2, idx2, 1, 40.0f); r2.eng.sync(m2); R.clear(); r2.run(1, &R); CHECK(peak(R) == 0.0f);    // 0.3 -> 0.4 same step
     }
 
     // ---- Trigger, Sample and Hold, Random

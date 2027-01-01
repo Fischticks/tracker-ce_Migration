@@ -404,6 +404,12 @@ int main()
         CHECK(setOpt(v, 2, 1.0f) == EditResult::kPlacementOverlap); // 2 channels: 5 blocks wrap onto the sequencer row
         CHECK(setOpt(q, 20, 0.0f) == EditResult::kOk);           // 1 step
         CHECK(s3.blockAt(0, 3).desc && std::strcmp(s3.blockAt(1, 3).desc->label, "Gate In") == 0);
+        CHECK(setOpt(q, 21, 1.0f) == EditResult::kOk);           // restart shows in Gate mode only
+        CHECK(std::strcmp(s3.blockAt(2, 3).desc->label, "Restart") == 0);
+        CHECK(setOpt(q, 24, 1.0f) == EditResult::kOk);           // Index mode: Gate In and Restart give way to Index
+        CHECK(std::strcmp(s3.blockAt(1, 3).desc->label, "Index") == 0 && std::strcmp(s3.blockAt(2, 3).desc->label, "Out") == 0);
+        CHECK(setOpt(q, 27, 1.0f) == EditResult::kOk);           // trigger out
+        CHECK(std::strcmp(s3.blockAt(3, 3).desc->label, "Gate") == 0 && std::strcmp(s3.blockAt(4, 3).desc->label, "Trig") == 0);
         CHECK(m3.checkInvariants());
     }
 

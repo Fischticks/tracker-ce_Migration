@@ -513,48 +513,101 @@ void renderClock(Ctx& c)
     st.z2 = prevTap;
 }
 
-// Sequencer: one track of up to eight steps. Each rising edge on Gate In (above 0.5) advances to
-// the next step; the first edge after the start or a restart plays step 1. Restart (option) rewinds
-// so the next clock plays step 1. Out: the step value (0..1, or -1..1 with the Range option). Gate
-// (option): high while the clock is high on a step whose value is above 0, so a 0 % step is a rest.
-// Parameter slots: steps 1..8; options: steps, restart, gate out, range.
+// Sequencer: one track of up to eight steps; step values are plain numbers (-10..10).
+// Mode Gate: each rising edge on Gate In (above 0.5) advances to the next step; the first edge after the
+// start or a restart plays step 1. Restart (option) rewinds so the next clock plays step 1.
+// Mode Index: the Index input selects the step; 0..1 covers all steps. Output Stepped plays the step the
+// index falls in, Interp blends linearly between neighbouring steps (step 1 at 0, the last step at 1; with
+// Wrap the last step blends back into the first). Without Wrap the index is clamped to 0..1; with Wrap it
+// is wrapped into it, so negative values run the sequence backwards.
+// Gate (option): high while the step value is above 0 (Gate mode: and the clock is high), so 0 is a rest.
+// Trig (option): a 5 ms pulse whenever the played step changes.
+// Options (order): steps, restart, gate out, mode, output, wrap, trig out.
 void renderSeq(Ctx& c)
 {
     const float* clk = c.in[0];
     const float* restart = c.in[1];
-    State& st = c.st; // stage: position; reserved: started
+    const float* index = c.in[2];
+    State& st = c.st; // stage: position; reserved: started; aux: trigger samples left
     const int steps = static_cast<int>(clampf(static_cast<float>(c.n.options[0]) + 1.0f, 1.0f, 8.0f));
-    const bool bipolar = c.n.options[3] != 0;
+    const bool indexMode = c.n.options[3] != 0;
+    const bool interp = c.n.options[4] != 0;
+    const bool wrap = c.n.options[5] != 0;
     const bool wantGate = (c.outMask & 2) != 0;
+    const bool wantTrig = (c.outMask & 4) != 0;
     float vals[8];
     for (int k = 0; k < 8; ++k)
     {
-        vals[k] = clampf(paramValue(c.n.p[k], 0.0f) * 0.01f, 0.0f, 1.0f);
+        vals[k] = paramValue(c.n.p[k], 0.0f);
     }
     float prevClk = st.z1, prevRestart = st.z2;
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const float g = clk != nullptr ? clk[i] : 0.0f;
-        if (restart != nullptr && risingEdge(restart[i], prevRestart))
+        bool changed = false;
+        float v;
+        if (indexMode)
         {
-            st.reserved = 0;
-            st.stage = 0;
-        }
-        if (risingEdge(g, prevClk))
-        {
-            if (st.reserved == 0)
+            float x = index != nullptr ? index[i] : 0.0f;
+            x = wrap ? x - std::floor(x) : clampf(x, 0.0f, 1.0f);
+            int at = static_cast<int>(x * static_cast<float>(steps));
+            at = at > steps - 1 ? steps - 1 : (at < 0 ? 0 : at);
+            if (interp && steps > 1)
             {
-                st.reserved = 1;
-                st.stage = 0;
+                const float f = wrap ? x * static_cast<float>(steps) : x * static_cast<float>(steps - 1);
+                int a = static_cast<int>(f);
+                a = a > steps - 1 ? steps - 1 : a;
+                const float frac = f - static_cast<float>(a);
+                const int b = wrap ? (a + 1) % steps : (a + 1 > steps - 1 ? steps - 1 : a + 1);
+                v = vals[a] + (vals[b] - vals[a]) * frac;
             }
             else
             {
-                st.stage = static_cast<uint8_t>((st.stage + 1) % steps);
+                v = vals[at];
             }
+            if (st.reserved != 0 && at != st.stage)
+            {
+                changed = true;
+            }
+            st.reserved = 1;
+            st.stage = static_cast<uint8_t>(at);
         }
-        const float v = vals[st.stage % steps];
-        c.out[0][i] = bipolar ? 2.0f * v - 1.0f : v;
-        if (wantGate) c.out[1][i] = (st.reserved != 0 && g > 0.5f && v > 0.0f) ? 1.0f : 0.0f;
+        else
+        {
+            if (restart != nullptr && risingEdge(restart[i], prevRestart))
+            {
+                st.reserved = 0;
+                st.stage = 0;
+            }
+            if (risingEdge(g, prevClk))
+            {
+                if (st.reserved == 0)
+                {
+                    st.reserved = 1;
+                    st.stage = 0;
+                }
+                else
+                {
+                    st.stage = static_cast<uint8_t>((st.stage + 1) % steps);
+                }
+                changed = true;
+            }
+            v = vals[st.stage % steps];
+        }
+        c.out[0][i] = v;
+        if (wantGate)
+        {
+            c.out[1][i] = (st.reserved != 0 && (indexMode || g > 0.5f) && v > 0.0f) ? 1.0f : 0.0f;
+        }
+        if (wantTrig)
+        {
+            if (changed)
+            {
+                st.aux = 0.005f * c.sr;
+            }
+            c.out[2][i] = st.aux > 0.0f ? 1.0f : 0.0f;
+            st.aux = st.aux > 0.0f ? st.aux - 1.0f : 0.0f;
+        }
     }
     st.z1 = prevClk;
     st.z2 = prevRestart;
