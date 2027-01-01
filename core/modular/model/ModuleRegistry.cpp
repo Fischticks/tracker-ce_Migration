@@ -1279,6 +1279,10 @@ constexpr BlockDescriptor kMidiClockOutBlocks[] = { { "Tempo", BlockRole::kParam
 // UI Button: the output is 1 while the block is held on the grid. The input is reserved for the
 // colour and brightness the ZOIA shows; it is not displayed yet.
 constexpr PortDescriptor kUiButtonPorts[] = { { 10, kIn }, { 20, kOut } };
+constexpr const char* kUiButtonModes[] = { "Momentary", "Latched" };
+constexpr ValueDescriptor kUiButtonValues[] = {
+    { 10, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kUiButtonModes, 2, "", kLin, "Press" },
+};
 constexpr BlockDescriptor kUiButtonBlocks[] = { { "In", BlockRole::kInput, 10 }, { "Out", BlockRole::kOutput, 20 } };
 
 // Sampler: plays a sample of the sample pool (the slot is chosen with the Slot option; an empty slot plays
@@ -1425,7 +1429,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeMidiPcOut, 1, "PC Out", 2, 2, kMidiPcOutPorts, 2, kMidiPcOutValues, kMidiPcOutBlocks },
     { kTypeMidiNoteOut, 1, "Note Out", 3, 3, kMidiNoteOutPorts, 2, kMidiNoteOutValues, kMidiNoteOutBlocks },
     { kTypeMidiClockOut, 1, "Clk Out", 4, 4, kMidiClockOutPorts, 4, kMidiClockOutValues, kMidiClockOutBlocks },
-    { kTypeUiButton, 1, "UI Button", 2, 2, kUiButtonPorts, 0, nullptr, kUiButtonBlocks },
+    { kTypeUiButton, 1, "UI Button", 2, 2, kUiButtonPorts, 1, kUiButtonValues, kUiButtonBlocks },
     { kTypeAliaser, 1, "Aliaser", 3, 3, kAliaserPorts, 1, kAliaserValues, kAliaserBlocks },
     { kTypeSampler, 1, "Sampler", 11, 11, kSamplerPorts, 11, kSamplerValues, kSamplerBlocks },
     { kTestTypeSource, 1, "test.source", 1, 1, kSourcePorts, 1, kSourceValues, kSourceBlocks },

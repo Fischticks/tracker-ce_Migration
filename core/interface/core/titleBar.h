@@ -19,6 +19,7 @@ class TitleBar
     void hide();
 
     void setTitle(const char* text);
+    void setTitleAccent(bool on); // title text in the theme's red (the modular Patcher's Interaction mode)
     void setRightLabel(const char* text);
     void showCurrentInstrumentOnRightLabel();
     void setBatteryValue(int valuePercent, bool charging);

@@ -3150,21 +3150,35 @@ void renderMidiClockOut(Ctx& c)
     }
 }
 
-// UI Button: the output is 1 while the button's block is held on the grid. The input (colour and
-// brightness on a ZOIA) is accepted but not displayed yet.
+// UI Button: the output is 1 while the button is pressed (Momentary), or each press toggles it (Latched).
+// A press is only delivered while the Patcher is in Interaction mode. The input (colour and brightness on a
+// ZOIA) is accepted but not displayed yet. State: fx[0] = was held, fx[1] = latched.
 void renderUiButton(Ctx& c)
 {
-    float v = 0.0f;
+    State& st = c.st;
+    bool held = false;
     if (c.work != nullptr)
     {
         for (uint8_t k = 0; k < kUiButtons; ++k)
         {
             if (c.work->uiHeld[k] == c.n.id)
             {
-                v = 1.0f;
+                held = true;
             }
         }
     }
+    float v;
+    if (c.n.options[0] == 1)
+    {
+        if (held && st.fx[0] < 0.5f) st.fx[1] = st.fx[1] > 0.5f ? 0.0f : 1.0f;
+        v = st.fx[1];
+    }
+    else
+    {
+        st.fx[1] = 0.0f; // leaving Latched mode clears the latch
+        v = held ? 1.0f : 0.0f;
+    }
+    st.fx[0] = held ? 1.0f : 0.0f;
     for (uint32_t i = 0; i < c.frames; ++i) c.out[0][i] = v;
 }
 

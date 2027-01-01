@@ -127,6 +127,22 @@ void TitleBar::setTitle(const char* text)
     display.refreshControl(titleLabel);
 }
 
+void TitleBar::setTitleAccent(bool on)
+{
+    static uint32_t accentColors[4];
+    if (on)
+    {
+        for (int i = 0; i < 4; ++i) accentColors[i] = display.getTheme().topBarLabelColors[i];
+        accentColors[0] = display.getTheme().red;
+        display.setControlColors(titleLabel, accentColors);
+    }
+    else
+    {
+        display.setControlColors(titleLabel, display.getTheme().topBarLabelColors);
+    }
+    display.refreshControl(titleLabel);
+}
+
 void TitleBar::setRightLabel(const char* text)
 {
     display.setControlText(rightLabel, text);

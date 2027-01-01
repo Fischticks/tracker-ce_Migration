@@ -38,6 +38,7 @@ class PatcherPage : public ModuleBase
     void onArrow(ui::Arrow direction);
     void onEncoder(int16_t delta);
     void onDelete();
+    void onToggleInteraction();
     // The patch was replaced (File page: Open or New); selection and cursor refer to old modules.
     void notifyPatchReplaced() { resetPending = true; }
 
@@ -47,10 +48,13 @@ class PatcherPage : public ModuleBase
 
     void refresh();
     void applyPadLeds();
+    void showMode();
+    void releaseUiButton();
 
     ui::PatcherSession session;
     uint32_t shownRevision = 0;
     bool resetPending = false;
+    bool interaction = false; // Interaction mode (Record key); Edit mode otherwise
 
     hControl bgLabel = -1;
     hControl softLabel[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };

@@ -1745,6 +1745,19 @@ int main()
             r.eng.uiButton(b, false); y = r.run(4); CHECK(std::fabs(y.back()) < 1e-6f);
         }
         {
+            // UI Button, Latched: each press toggles the output; releasing does not change it
+            PatchModel m; Rig r; ModuleId b = add(m, 0x59, 0, 0), out = add(m, kOut, 6, 3);
+            conn(m, b, 20, out, 10); setRaw(m, b, 10, 1.0f); r.eng.sync(m);
+            auto y = r.run(4); CHECK(std::fabs(y.back()) < 1e-6f);
+            r.eng.uiButton(b, true); y = r.run(4); CHECK(std::fabs(y.back() - 0.1f) < 1e-3f);
+            r.eng.uiButton(b, false); y = r.run(4); CHECK(std::fabs(y.back() - 0.1f) < 1e-3f); // still on after release
+            r.eng.uiButton(b, true); y = r.run(4); CHECK(std::fabs(y.back()) < 1e-6f);         // second press turns it off
+            r.eng.uiButton(b, false); y = r.run(4); CHECK(std::fabs(y.back()) < 1e-6f);
+            r.eng.uiButton(b, true); y = r.run(4); CHECK(std::fabs(y.back() - 0.1f) < 1e-3f);  // third press on again
+            r.eng.uiButton(b, false); setRaw(m, b, 10, 0.0f); r.eng.sync(m); y = r.run(4);
+            CHECK(std::fabs(y.back()) < 1e-6f); // back to Momentary: the latch is cleared
+        }
+        {
             // Aliaser: half the difference between a sample and the one `amount` earlier. A 1 kHz sine with
             // a 22 sample spacing (half a period) doubles back on itself; with 1 sample it nearly cancels.
             float pk[2];

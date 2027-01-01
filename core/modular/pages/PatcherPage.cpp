@@ -99,9 +99,11 @@ static void functLeft(uint8_t) { patcher.onArrow(ui::Arrow::kLeft); }
 static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
 static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 static void functDelete(uint8_t) { patcher.onDelete(); }
+static void functRec(uint8_t) { patcher.onToggleInteraction(); }
 
-// A UI Button module is "pressed" while its pad is held: the press also selects the block, as for any
-// other module, and the engine drives the module's output high until the pad is released.
+// A UI Button module is "pressed" while its pad is held, and only in Interaction mode (Record key). The press
+// also selects the block, as for any other module. Momentary: the output is high until the pad is released;
+// Latched (a module option): each press toggles the output. Edit mode never presses.
 static uint8_t sButtonPad = 0xFF;
 static model::ModuleId sButtonModule = model::kInvalidModuleId;
 
@@ -109,7 +111,7 @@ void PatcherPage::onPad(uint8_t pad)
 {
     session.padPressed(pad);
     const model::ModuleId id = session.selectedModule();
-    if (id != model::kInvalidModuleId && session.holding())
+    if (interaction && id != model::kInvalidModuleId && session.holding())
     {
         const model::ModuleRecord* rec = patch().findModule(id);
         if (rec != nullptr && rec->type.typeId == 0x59) // UI Button
@@ -131,6 +133,33 @@ void PatcherPage::onPadRelease(uint8_t pad)
         sButtonModule = model::kInvalidModuleId;
     }
 }
+void PatcherPage::releaseUiButton()
+{
+    if (sButtonModule != model::kInvalidModuleId)
+    {
+        audio::uiButton(sButtonModule, false);
+    }
+    sButtonPad = 0xFF;
+    sButtonModule = model::kInvalidModuleId;
+}
+
+void PatcherPage::showMode()
+{
+    titleBar->setTitle(interaction ? "Patcher - Interact" : "Patcher");
+    titleBar->setTitleAccent(interaction);
+}
+
+// Record toggles Edit / Interaction mode.
+void PatcherPage::onToggleInteraction()
+{
+    interaction = !interaction;
+    if (!interaction)
+    {
+        releaseUiButton();
+    }
+    showMode();
+}
+
 void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
 void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(index); }
 void PatcherPage::onFine(bool fine) { session.setFine(fine); }
@@ -153,7 +182,7 @@ void PatcherPage::start(uint32_t options)
     }
 
     titleBar->show(true);
-    titleBar->setTitle("Patcher");
+    showMode();
     titleBar->showRightLabel(true);
 
     registerPageSwitchButtons(this);
@@ -168,6 +197,7 @@ void PatcherPage::start(uint32_t options)
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
     ip->setButtonObj(interfaceButtonRight, buttonPress, functRight);
     ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
+    ip->setButtonObj(interfaceButtonRec, buttonPress, functRec);
     ip->setPotObj(interfacePot0, functEncoder);
     ip->setPadsGlobal(functPads);
 
@@ -183,6 +213,9 @@ void PatcherPage::stop()
         store().autosaveWorkspace(); // working copy; a failure is not fatal
     }
     ip->clearButton(interfaceButtonDelete);
+    ip->clearButton(interfaceButtonRec);
+    releaseUiButton();
+    titleBar->setTitleAccent(false);
     unregisterPageSwitchOwner(this);
     padsBacklight.clearGlobalPads(1, 1, 1);
 }
