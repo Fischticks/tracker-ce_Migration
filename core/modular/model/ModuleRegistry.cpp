@@ -92,18 +92,31 @@ constexpr BlockDescriptor kOscBlocks[] = { { "Freq", BlockRole::kParameter, 1, 1
                                            { "Duty", BlockRole::kParameter, 2, 102, 5, kWhenOn },
                                            { "Out", BlockRole::kOutput, 20 } };
 
-// LFO: frequency, phase input*, phase reset*, output. Options: waveform, output range, phase input,
-// phase reset. (Swing and the tap/trigger frequency source are not implemented.)
-constexpr PortDescriptor kLfoPorts[] = { { 101, kIn }, { 10, kIn }, { 11, kIn }, { 20, kOut } };
+// LFO: frequency or tap input, phase*, swing*, phase input*, phase reset*, output. Options: waveform, output
+// range, phase input, phase reset, source (Freq: the Freq parameter; Tap: the rate follows the time between
+// rising edges on the Tap input, and each tap restarts the cycle), phase control (a Phase offset parameter, in
+// percent of a cycle) and swing control (Swing 0-100 %: the first half of the cycle lasts 50-90 % of the
+// period and the second half the rest, so the waveform is stretched and squeezed; 0 % is no swing).
+constexpr const char* kLfoSources[] = { "Freq", "Tap" };
+constexpr PortDescriptor kLfoPorts[] = { { 101, kIn }, { 10, kIn }, { 11, kIn }, { 20, kOut },
+                                         { 12, kIn },  { 102, kIn }, { 103, kIn } };
 constexpr ValueDescriptor kLfoValues[] = {
     { 1, kPar, 1.0f, 0.01f, 100.0f, 0.01f, nullptr, 0, "Hz", kExp },
+    { 6, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
+    { 8, kPar, 0.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 2, kOpt, 1.0f, 0.0f, 5.0f, 1.0f, kLfoWaveChoices, 6, "", kLin, "Wave" },
     { 3, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kRangeChoices, 2, "", kLin, "Range" },
     { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Phase In" },
     { 5, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Reset In" },
+    { 9, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kLfoSources, 2, "", kLin, "Source" },
+    { 7, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Phase Ctl" },
+    { 10, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Swing Ctl" },
 };
-constexpr BlockDescriptor kLfoBlocks[] = { { "Freq", BlockRole::kParameter, 1, 101 },
-                                           { "Phase", BlockRole::kInput, 10, 0, 4, kWhenOn },
+constexpr BlockDescriptor kLfoBlocks[] = { { "Freq", BlockRole::kParameter, 1, 101, 9, kWhenOff },
+                                           { "Tap", BlockRole::kInput, 12, 0, 9, kWhenOn },
+                                           { "Phase", BlockRole::kParameter, 6, 102, 7, kWhenOn },
+                                           { "Swing", BlockRole::kParameter, 8, 103, 10, kWhenOn },
+                                           { "Phs In", BlockRole::kInput, 10, 0, 4, kWhenOn },
                                            { "Reset", BlockRole::kInput, 11, 0, 5, kWhenOn },
                                            { "Out", BlockRole::kOutput, 20 } };
 
@@ -137,10 +150,13 @@ constexpr BlockDescriptor kVcaBlocks[] = { { "In", BlockRole::kInput, 10 },
                                            { "Out", BlockRole::kOutput, 20 },
                                            { "Out 2", BlockRole::kOutput, 21, 0, 2, kWhenOn } };
 
-// ADSR: cv input (gate), retrigger*, delay*, attack, decay, sustain, release, cv output.
-// (The ZOIA's hold blocks and release-time options are not implemented.)
+// ADSR: cv input (gate), retrigger*, delay*, attack, hold*, decay, sustain, release, cv output.
+// Options: retrigger input, delay, hold (time the peak is held between attack and decay), sustain on/off
+// (off: the envelope goes straight into its release once the decay ends, whether or not the gate is still
+// high), and a time scale (x1, x10, x0.1) applied to every time. The peak is 1.0.
 constexpr PortDescriptor kAdsrPorts[] = { { 10, kIn },  { 11, kIn },  { 105, kIn }, { 101, kIn },
-                                          { 102, kIn }, { 103, kIn }, { 104, kIn }, { 20, kOut } };
+                                          { 102, kIn }, { 103, kIn }, { 104, kIn }, { 20, kOut }, { 106, kIn } };
+constexpr const char* kAdsrTimeScales[] = { "x1", "x10", "x0.1" };
 constexpr ValueDescriptor kAdsrValues[] = {
     { 1, kPar, 10.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
     { 2, kPar, 200.0f, 1.0f, 10000.0f, 1.0f, nullptr, 0, "ms", kExp },
@@ -149,12 +165,17 @@ constexpr ValueDescriptor kAdsrValues[] = {
     { 5, kPar, 0.0f, 0.0f, 5000.0f, 1.0f, nullptr, 0, "ms", kLin },
     { 6, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Retrig In" },
     { 7, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Delay Ctl" },
+    { 8, kPar, 0.0f, 0.0f, 5000.0f, 1.0f, nullptr, 0, "ms", kLin },
+    { 9, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Hold" },
+    { 10, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Sustain" },
+    { 11, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kAdsrTimeScales, 3, "", kLin, "Time" },
 };
 constexpr BlockDescriptor kAdsrBlocks[] = {
     { "In", BlockRole::kInput, 10 },
     { "Retrig", BlockRole::kInput, 11, 0, 6, kWhenOn },
     { "Delay", BlockRole::kParameter, 5, 105, 7, kWhenOn },
     { "Attack", BlockRole::kParameter, 1, 101 },
+    { "Hold", BlockRole::kParameter, 8, 106, 9, kWhenOn },
     { "Decay", BlockRole::kParameter, 2, 102 },
     { "Sustain", BlockRole::kParameter, 3, 103 },
     { "Release", BlockRole::kParameter, 4, 104 },
@@ -1208,10 +1229,10 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
 constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeOutput, 1, "Output", 3, 3, kOutputPorts, 3, kOutputValues, kOutputBlocks },
     { kTypeOsc, 1, "Osc", 4, 4, kOscPorts, 5, kOscValues, kOscBlocks },
-    { kTypeLfo, 1, "LFO", 4, 4, kLfoPorts, 5, kLfoValues, kLfoBlocks },
+    { kTypeLfo, 1, "LFO", 7, 7, kLfoPorts, 10, kLfoValues, kLfoBlocks },
     { kTypeSvf, 1, "SV Filter", 6, 6, kSvfPorts, 5, kSvfValues, kSvfBlocks },
     { kTypeVca, 1, "VCA", 5, 5, kVcaPorts, 2, kVcaValues, kVcaBlocks },
-    { kTypeAdsr, 1, "ADSR", 8, 8, kAdsrPorts, 7, kAdsrValues, kAdsrBlocks },
+    { kTypeAdsr, 1, "ADSR", 9, 9, kAdsrPorts, 11, kAdsrValues, kAdsrBlocks },
     { kTypeNoise, 1, "Noise", 1, 1, kNoisePorts, 0, nullptr, kNoiseBlocks },
     { kTypeEnv, 1, "Env Fol", 4, 4, kEnvPorts, 4, kEnvValues, kEnvBlocks },
     { kTypeValue, 1, "Value", 2, 2, kValuePorts, 1, kValueValues, kValueBlocks },

@@ -198,11 +198,41 @@ void renderLfo(Ctx& c)
     const bool bipolar = c.n.options[1] != 0;
     const float* phaseIn = c.in[1]; // Phase In block (option): offset in cycles
     const float* resetIn = c.in[2]; // Reset In block (option): rising edge restarts the cycle
-    State& st = c.st;
+    const float* tapIn = c.in[3];   // Tap block (Source = Tap)
+    const bool tapSource = c.n.options[4] != 0;
+    const bool phaseCtl = c.n.options[5] != 0;
+    const bool swingCtl = c.n.options[6] != 0;
+    const Param& phasePar = c.n.p[1];
+    const Param& swingPar = c.n.p[2];
+    const float* cvPhase = phaseCtl ? c.cv(phasePar) : nullptr;
+    const float* cvSwing = swingCtl ? c.cv(swingPar) : nullptr;
+    const float phaseFixed = phaseCtl ? paramValue(phasePar, 0.0f) * 0.01f : 0.0f;
+    const float swingFixed = swingCtl ? paramValue(swingPar, 0.0f) * 0.01f : 0.0f;
+    State& st = c.st; // z1: reset edge, z2: tap edge, aux: samples since the last tap, level: tapped Hz
     float* out = c.out[0];
     for (uint32_t i = 0; i < c.frames; ++i)
     {
-        const float dt = cvFreq ? clampf(baseHz * clampf(1.0f + cvFreq[i], 0.0f, 100.0f) / c.sr, 0.0f, 0.25f) : fixedDt;
+        float dt;
+        if (tapSource)
+        {
+            st.aux += 1.0f;
+            if (tapIn != nullptr && tapIn[i] > 0.5f && st.z2 <= 0.5f)
+            {
+                if (st.reserved != 0 && st.aux > 0.002f * c.sr && st.aux < 30.0f * c.sr)
+                {
+                    st.level = c.sr / st.aux;
+                }
+                st.reserved = 1;
+                st.aux = 0.0f;
+                st.phase = 0.0f;
+            }
+            st.z2 = tapIn != nullptr ? tapIn[i] : 0.0f;
+            dt = clampf(st.level / c.sr, 0.0f, 0.25f);
+        }
+        else
+        {
+            dt = cvFreq ? clampf(baseHz * clampf(1.0f + cvFreq[i], 0.0f, 100.0f) / c.sr, 0.0f, 0.25f) : fixedDt;
+        }
         if (resetIn != nullptr)
         {
             if (resetIn[i] > 0.5f && st.z1 <= 0.5f)
@@ -212,10 +242,17 @@ void renderLfo(Ctx& c)
             st.z1 = resetIn[i];
         }
         float p = st.phase;
-        if (phaseIn != nullptr)
+        if (phaseIn != nullptr || phaseCtl)
         {
-            p += phaseIn[i];
+            p += (phaseIn != nullptr ? phaseIn[i] : 0.0f) +
+                 (cvPhase != nullptr ? paramValue(phasePar, cvPhase[i]) * 0.01f : phaseFixed);
             p -= std::floor(p);
+        }
+        const float swing = cvSwing != nullptr ? paramValue(swingPar, cvSwing[i]) * 0.01f : swingFixed;
+        if (swing > 0.0f)
+        {
+            const float b = 0.5f + 0.4f * clampf(swing, 0.0f, 1.0f); // the first half lasts b of the cycle
+            p = p < b ? 0.5f * p / b : 0.5f + 0.5f * (p - b) / (1.0f - b);
         }
         float y;
         switch (c.n.options[0])
@@ -298,7 +335,7 @@ void renderVca(Ctx& c)
     }
 }
 
-enum AdsrStage : uint8_t { kIdle = 0, kAttack, kDecay, kSustain, kRelease, kDelay };
+enum AdsrStage : uint8_t { kIdle = 0, kAttack, kDecay, kSustain, kRelease, kDelay, kHold };
 
 // CV input is the gate (on above 0.5). Linear segments. Output 0..1. Optional blocks: Retrig (a
 // rising edge restarts the envelope while the gate is held) and Delay (time between the gate and
@@ -309,15 +346,20 @@ void renderAdsr(Ctx& c)
     const float* gateIn = c.in[0];
     const float* retrigIn = c.in[1];
     State& st = c.st;
-    const float msToSamples = c.sr * 0.001f;
+    static const float kScales[3] = { 1.0f, 10.0f, 0.1f };
+    const float msToSamples = c.sr * 0.001f * kScales[c.n.options[4] > 2 ? 0 : c.n.options[4]];
+    const bool sustainOn = c.n.options[3] != 0;
     const float delay = c.n.options[1] != 0
                           ? std::fmax(0.0f, paramValueAt(c.n.p[0], c.cv(c.n.p[0]), 0) * msToSamples)
                           : 0.0f;
     const float attack = std::fmax(1.0f, paramValueAt(c.n.p[1], c.cv(c.n.p[1]), 0) * msToSamples);
-    const float decay = std::fmax(1.0f, paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * msToSamples);
+    const float hold = c.n.options[2] != 0
+                         ? std::fmax(0.0f, paramValueAt(c.n.p[2], c.cv(c.n.p[2]), 0) * msToSamples)
+                         : 0.0f;
+    const float decay = std::fmax(1.0f, paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * msToSamples);
     const float sustain =
-      clampf(paramValueAt(c.n.p[3], c.cv(c.n.p[3]), 0) * 0.01f, 0.0f, 1.0f); // Sustain is a percentage of the peak
-    const float release = std::fmax(1.0f, paramValueAt(c.n.p[4], c.cv(c.n.p[4]), 0) * msToSamples);
+      clampf(paramValueAt(c.n.p[4], c.cv(c.n.p[4]), 0) * 0.01f, 0.0f, 1.0f); // Sustain is a percentage of the peak
+    const float release = std::fmax(1.0f, paramValueAt(c.n.p[5], c.cv(c.n.p[5]), 0) * msToSamples);
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         const bool gate = gateIn != nullptr && gateIn[i] > 0.5f;
@@ -327,10 +369,17 @@ void renderAdsr(Ctx& c)
             retrig = retrigIn[i] > 0.5f && st.z1 <= 0.5f;
             st.z1 = retrigIn[i];
         }
-        const bool start = gate && (st.stage == kIdle || st.stage == kRelease ||
+        // reserved: this gate pulse has already started the envelope (with Sustain off the release can run while
+        // the gate is still high; it must not restart until the gate has fallen)
+        const bool start = gate && ((st.reserved == 0 && (st.stage == kIdle || st.stage == kRelease)) ||
                                     (retrig && st.stage != kDelay));
+        if (!gate)
+        {
+            st.reserved = 0;
+        }
         if (start)
         {
+            st.reserved = 1;
             if (delay >= 1.0f)
             {
                 st.stage = kDelay;
@@ -360,6 +409,21 @@ void renderAdsr(Ctx& c)
                 if (st.level >= 1.0f)
                 {
                     st.level = 1.0f;
+                    if (hold >= 1.0f)
+                    {
+                        st.stage = kHold;
+                        st.z2 = hold;
+                    }
+                    else
+                    {
+                        st.stage = kDecay;
+                    }
+                }
+                break;
+            case kHold:
+                st.z2 -= 1.0f;
+                if (st.z2 <= 0.0f)
+                {
                     st.stage = kDecay;
                 }
                 break;
@@ -371,7 +435,14 @@ void renderAdsr(Ctx& c)
                     st.stage = kSustain;
                 }
                 break;
-            case kSustain: st.level = sustain; break;
+            case kSustain:
+                st.level = sustain;
+                if (!sustainOn)
+                {
+                    st.stage = kRelease;
+                    st.aux = st.level / release;
+                }
+                break;
             case kRelease:
                 st.level -= st.aux;
                 if (st.level <= 0.0f)

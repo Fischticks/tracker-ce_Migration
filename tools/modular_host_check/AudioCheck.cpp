@@ -103,8 +103,8 @@ int main()
     // input/output ordinals the engine assumes
     {
         struct T { int id; const char* name; int inputs; int outputs; } t[] = {
-            { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 3, 1 },
-            { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 7, 1 },
+            { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 6, 1 },
+            { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 8, 1 },
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
             { kInv, "Inverter", 2, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 3, 3 },
             { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 },
@@ -424,6 +424,69 @@ int main()
         int distinct = 0; for (size_t i = 0; i < seen.size(); ++i) { bool d = true; for (size_t j = 0; j < i; ++j) d &= std::fabs(seen[i] - seen[j]) > 1e-5f; distinct += d; }
         CHECK(distinct >= 4);
         set(m3, rn, 1, 1.0f); r3.eng.sync(m3); auto bp = r3.run(4); CHECK(bp[300] >= -0.1f && bp[300] <= 0.1f);
+    }
+
+    // ---- LFO: Tap source (keys: source 9, phase ctl 7 / phase 6, swing ctl 10 / swing 8)
+    {
+        // Tap: the rate follows the time between rising edges on the Tap input
+        PatchModel m; Rig r; ModuleId l = add(m, kLfo, 0, 0), t = add(m, kValue, 0, 1), out = add(m, kOut, 8, 0);
+        set(m, l, 9, 1.0f);                                                   // Source: Tap (range stays bipolar)
+        auto freqOf = [](const std::vector<float>& v, size_t from) {
+            int n = 0; for (size_t i = from + 1; i < v.size(); ++i) n += (v[i - 1] < 0 && v[i] >= 0);
+            return n * kSr / (float)(v.size() - from); };
+        CHECK(conn(m, t, 20, l, 12)); CHECK(conn(m, l, 20, out, 10));
+        r.eng.sync(m); std::vector<float> all;
+        for (int k = 0; k < 6; ++k)                                           // taps every ~0.2 s = 5 Hz
+        {
+            set(m, t, 1, 100.0f); r.eng.sync(m); r.run(2);
+            set(m, t, 1, 0.0f); r.eng.sync(m); auto y = r.run(64); all.insert(all.end(), y.begin(), y.end());
+        }
+        auto y2 = r.run(400); const float f = freqOf(y2, 2000);
+        std::printf("lfo tap: %.2f Hz (tap spacing %.3f s)\n", f, 66.0f * 128.0f / kSr);
+        CHECK(std::fabs(f - kSr / (66.0f * 128.0f)) < 0.5f);
+        // Swing: stretched first half, the output at a quarter cycle moves
+        PatchModel m3; Rig r3; ModuleId l3 = add(m3, kLfo, 0, 0), o3 = add(m3, kOut, 8, 0);
+        set(m3, l3, 1, 10.0f); set(m3, l3, 2, 3.0f); set(m3, l3, 3, 0.0f); // 10 Hz saw, unipolar
+        conn(m3, l3, 20, o3, 10); r3.eng.sync(m3); auto plain = r3.run(20);
+        set(m3, l3, 10, 1.0f); set(m3, l3, 8, 100.0f); r3.eng.sync(m3); auto sw = r3.run(20);
+        CHECK(finite(plain) && finite(sw) && peak(sw) > 0.0f && sw != plain);
+        // Phase: a 50 % offset shifts a saw by half a cycle (same start, so the outputs differ by 0.05 = half of 0.1)
+        auto sawRun = [&](bool phase) {
+            PatchModel m4; Rig r4; ModuleId l4 = add(m4, kLfo, 0, 0), o4 = add(m4, kOut, 8, 0);
+            set(m4, l4, 1, 10.0f); set(m4, l4, 2, 3.0f); set(m4, l4, 3, 0.0f);
+            if (phase) { set(m4, l4, 7, 1.0f); set(m4, l4, 6, 50.0f); }
+            conn(m4, l4, 20, o4, 10); r4.eng.sync(m4); return r4.run(20); };
+        auto a4 = sawRun(false), b4 = sawRun(true);
+        CHECK(finite(a4) && finite(b4) && std::fabs(std::fabs(b4[1000] - a4[1000]) - 0.05f) < 0.005f);
+    }
+
+    // ---- ADSR Hold (option 9, value 8), Sustain off (option 10) and Time scale (option 11)
+    {
+        auto run = [&](float hold, float sustainOn, float scale, std::vector<float>& tail) {
+            PatchModel m; Rig r; ModuleId g = add(m, kValue, 0, 0), e = add(m, kAdsr, 0, 1), out = add(m, kOut, 8, 0);
+            set(m, e, 1, 10.0f); set(m, e, 2, 10.0f); set(m, e, 3, 50.0f); set(m, e, 4, 50.0f);
+            if (hold > 0.0f) { set(m, e, 9, 1.0f); set(m, e, 8, hold); }
+            set(m, e, 10, sustainOn); set(m, e, 11, scale);
+            conn(m, g, 20, e, 10); conn(m, e, 20, out, 10);
+            r.eng.sync(m); r.run(2); set(m, g, 1, 100.0f); r.eng.sync(m);
+            auto v = r.run(300); tail.assign(v.end() - 512, v.end()); return v;
+        };
+        std::vector<float> t;
+        auto plain = run(0.0f, 1.0f, 0.0f, t);
+        auto held = run(100.0f, 1.0f, 0.0f, t);
+        auto count = [](const std::vector<float>& v) { int n = 0; for (float x : v) n += x > 0.095f; return n; };
+        const int cp = count(plain), ch = count(held);
+        std::printf("adsr hold: %d vs %d samples at the peak (expected +%d)\n", cp, ch, (int)(0.1f * kSr));
+        CHECK(ch - cp > (int)(0.1f * kSr) - 200 && ch - cp < (int)(0.1f * kSr) + 200);
+        auto sus = run(0.0f, 1.0f, 0.0f, t); CHECK(peak(t) > 0.04f && peak(t) < 0.06f);   // 50 % sustain while the gate is high
+        auto nosus = run(0.0f, 0.0f, 0.0f, t); CHECK(peak(t) < 0.002f);                   // sustain off: back to 0 with the gate still high
+        auto slow = run(0.0f, 1.0f, 1.0f, t);                                              // x10: the 10 ms attack takes 100 ms
+        size_t reach = 0; while (reach < slow.size() && slow[reach] < 0.095f) ++reach;
+        size_t reachPlain = 0; while (reachPlain < plain.size() && plain[reachPlain] < 0.095f) ++reachPlain;
+        CHECK(reach > 9 * reachPlain && reach < 11 * reachPlain);
+        auto fast = run(0.0f, 1.0f, 2.0f, t);                                              // x0.1
+        size_t reachF = 0; while (reachF < fast.size() && fast[reachF] < 0.095f) ++reachF;
+        CHECK(reachF * 9 < reachPlain && reachF * 11 > reachPlain);
     }
 
     // ---- ADSR optional blocks: Delay (option 7, value 5) and Retrigger (option 6)
