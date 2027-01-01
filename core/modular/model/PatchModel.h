@@ -9,6 +9,7 @@
 // (D-018). There is no undo ring (Q-M6): the caller keeps whatever inverse records it wants.
 #ifdef MODULAR_INSTRUMENT
 
+#include <cstddef>
 #include "ModelTypes.h"
 #include "ModuleRegistry.h"
 
@@ -76,6 +77,24 @@ class PatchModel
     // edit that undoes this one. On failure the model and `inverse` are unchanged.
     EditResult apply(const Edit& edit, Edit* inverse = nullptr);
 
+    // Counts successful edits and loads; lets a caller tell whether the patch changed (unsaved
+    // indicator, workspace autosave). Not stored in the file.
+    uint32_t revision() const { return revision_; }
+    // Empties the patch (no modules, connections or page names); ids restart.
+    void clear();
+
+    // ---- Patch file (core/modular/model/PatchFile.cpp) ----
+    // Binary, little-endian, versioned, CRC-protected. See PatchFile.cpp for the layout.
+    static constexpr size_t kMaxFileBytes = 16 * 1024;
+    // Writes the patch into `out`; returns the byte count, or 0 if `capacity` is too small.
+    size_t serialize(uint8_t* out, size_t capacity) const;
+    enum class LoadResult : uint8_t
+    {
+        kOk, kTooShort, kBadMagic, kBadVersion, kBadChecksum, kCorrupt, kUnknownType, kNoMemory
+    };
+    // Replaces the patch with the file content. On any failure the patch is left unchanged.
+    LoadResult deserialize(const uint8_t* data, size_t size);
+
     // Queries
     uint8_t moduleCount() const { return moduleCount_; }
     uint16_t connectionCount() const { return connectionCount_; }
@@ -101,6 +120,7 @@ class PatchModel
     bool checkInvariants() const;
 
   private:
+    EditResult applyImpl(const Edit& edit, Edit* inverse);
     int findModuleSlot(ModuleId id) const;
     int findLayoutSlot(ModuleId id) const;
     int findConnection(const ConnectionRecord& c) const;
@@ -118,6 +138,7 @@ class PatchModel
     ConnectionRecord connections_[kMaxConnections];
     PageRecord pages_[kMaxPages];
     uint16_t connectionCount_ = 0;
+    uint32_t revision_ = 0;
     uint16_t idCounter_ = 0; // all-zero initial state so the object can live in .bss
     uint8_t moduleCount_ = 0;
     ModuleId lastAdded_ = kInvalidModuleId;

@@ -94,6 +94,8 @@ class PatcherSession
     uint8_t cursorRow() const { return cursorRow_; }
     // Incremented on every change that may alter what is drawn.
     uint32_t revision() const { return revision_; }
+    // Forgets selection, cursor and modes after the patch was replaced wholesale (project load / new).
+    void resetForNewPatch();
 
     // ---- grid ----
     BlockInfo blockAt(uint8_t column, uint8_t row) const;

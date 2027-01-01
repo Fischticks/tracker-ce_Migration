@@ -1,5 +1,6 @@
 #ifdef MODULAR_INSTRUMENT
 #include "../../modular/pages/ModularPages.h"
+#include "../../modular/pages/ModularFilePage.h"
 #endif
 #include <string.h>
 
@@ -65,7 +66,7 @@ const uint8_t Interface::modulesCount = 14;
 // Modular Instrument: the Tracker shell is kept, but only the Config page is a Tracker page. The
 // Params slot hosts the Patcher; every other page is a placeholder (core/modular/pages).
 const hModule Interface::modules[modulesCount] = {
-    &modular::pages::file,        // 0
+    &modular::pages::filePage,    // 0 (File button)
     &modular::pages::sampleLoad,  // 1
     &modular::pages::pattern,     // 2
     &modular::pages::samplePlay,  // 3

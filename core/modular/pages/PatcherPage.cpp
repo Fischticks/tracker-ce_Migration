@@ -3,6 +3,7 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../audio/ModularAudio.h"
+#include "../storage/PlatformFileIo.h"
 #include "../ui/PatcherGridControl.h"
 #include "ModularPages.h"
 #include "core/interface.h"
@@ -142,6 +143,12 @@ void PatcherPage::start(uint32_t options)
     (void)options;
     moduleRefresh = 1;
     songTimer.hide();
+    ensureWorkspaceRestored();
+    if (resetPending)
+    {
+        resetPending = false;
+        session.resetForNewPatch();
+    }
 
     titleBar->show(true);
     titleBar->setTitle("Patcher");
@@ -168,6 +175,10 @@ void PatcherPage::start(uint32_t options)
 void PatcherPage::stop()
 {
     moduleRefresh = 0;
+    if (storage::cardInserted())
+    {
+        store().autosaveWorkspace(); // working copy; a failure is not fatal
+    }
     unregisterPageSwitchOwner(this);
     padsBacklight.clearGlobalPads(1, 1, 1);
 }

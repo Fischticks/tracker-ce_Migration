@@ -12,6 +12,7 @@
 
 #include "core/modulesBase.h"
 #include "PatcherPage.h"
+#include "../storage/ProjectStore.h"
 
 namespace modular::model
 {
@@ -23,6 +24,10 @@ namespace modular::pages
 
 // The one authored patch held by the modular application.
 model::PatchModel& patch();
+// Projects on the SD card (ModularProjects / hidden ModularWorkspace).
+storage::ProjectStore& store();
+// Restores the workspace copy of the patch once per power-up, when an SD card is present.
+void ensureWorkspaceRestored();
 
 // Shared behaviour: Tracker page-switch buttons, title bar, and a centred text block.
 class PageBase : public ModuleBase
@@ -62,7 +67,7 @@ class PlaceholderPage : public PageBase
 void registerPageSwitchButtons(ModuleBase* self);
 void unregisterPageSwitchOwner(ModuleBase* self);
 
-extern PlaceholderPage file, sampleLoad, pattern, samplePlay, song, sampleEdit, sampleRec,
+extern PlaceholderPage sampleLoad, pattern, samplePlay, song, sampleEdit, sampleRec,
   performance, info, browser, master, fileManager;
 
 } // namespace modular::pages

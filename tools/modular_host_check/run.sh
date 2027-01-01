@@ -5,20 +5,27 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 MODEL="$HERE/../../core/modular/model"
 OUT="${TMPDIR:-/tmp}/modular_model_selfcheck"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$MODEL" "$HERE/ModelSelfCheck.cpp" "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$OUT"
+    -I"$MODEL" "$HERE/ModelSelfCheck.cpp" "$MODEL/PatchModel.cpp" "$MODEL/PatchFile.cpp" "$MODEL/ModuleRegistry.cpp" -o "$OUT"
 "$OUT"
 
 
 UI="$HERE/../../core/modular/ui"
 AOUT="${TMPDIR:-/tmp}/modular_session_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$MODEL" -I"$UI" "$HERE/SessionCheck.cpp" "$UI/PatcherSession.cpp" \
+    -I"$MODEL" -I"$UI" "$HERE/SessionCheck.cpp" "$UI/PatcherSession.cpp" "$MODEL/PatchFile.cpp" \
     "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$AOUT"
 "$AOUT"
 
 AUD="$HERE/../../core/modular/audio"
 AUOUT="${TMPDIR:-/tmp}/modular_audio_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$MODEL" -I"$AUD" "$HERE/AudioCheck.cpp" "$AUD/PatchEngine.cpp" \
+    -I"$MODEL" -I"$AUD" "$HERE/AudioCheck.cpp" "$AUD/PatchEngine.cpp" "$MODEL/PatchFile.cpp" \
     "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$AUOUT"
 "$AUOUT"
+
+STO="$HERE/../../core/modular/storage"
+SOUT="${TMPDIR:-/tmp}/modular_storage_check"
+g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
+    -I"$MODEL" -I"$STO" "$HERE/StorageCheck.cpp" "$STO/ProjectStore.cpp" "$MODEL/PatchFile.cpp" \
+    "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$SOUT"
+"$SOUT"

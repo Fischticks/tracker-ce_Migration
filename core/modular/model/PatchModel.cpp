@@ -221,6 +221,16 @@ void PatchModel::removeConnectionAt(uint16_t index)
 
 EditResult PatchModel::apply(const Edit& edit, Edit* inverse)
 {
+    const EditResult r = applyImpl(edit, inverse);
+    if (r == EditResult::kOk)
+    {
+        ++revision_;
+    }
+    return r;
+}
+
+EditResult PatchModel::applyImpl(const Edit& edit, Edit* inverse)
+{
     switch (edit.kind)
     {
         case EditKind::kAddModule:

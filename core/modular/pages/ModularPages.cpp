@@ -3,6 +3,8 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../model/PatchModel.h"
+#include "../storage/PlatformFileIo.h"
+#include "ModularFilePage.h"
 #include "core/interface.h"
 #include "core/songTimer.h"
 
@@ -17,6 +19,22 @@ static ModuleBase* activePage = nullptr;
 model::PatchModel& patch()
 {
     return patchInstance;
+}
+
+storage::ProjectStore& store()
+{
+    static storage::ProjectStore instance(storage::platformFileIo(), patchInstance);
+    return instance;
+}
+
+void ensureWorkspaceRestored()
+{
+    static bool done = false;
+    if (!done && storage::cardInserted())
+    {
+        done = true;
+        store().loadWorkspace(); // a missing or damaged workspace simply leaves the empty patch
+    }
 }
 
 // Same switch mechanism every Tracker page uses (see cInfoViewer): forward the pressed page
@@ -109,7 +127,7 @@ void PageBase::refreshText()
     }
 }
 
-PlaceholderPage file("File"), sampleLoad("Sample Load"), pattern("Pattern"),
+PlaceholderPage sampleLoad("Sample Load"), pattern("Pattern"),
   samplePlay("Sample Play"), song("Song"), sampleEdit("Sample Edit"), sampleRec("Sample Rec"),
   performance("Performance"), info("Info"), browser("File Browser"), master("Master"),
   fileManager("File Manager");

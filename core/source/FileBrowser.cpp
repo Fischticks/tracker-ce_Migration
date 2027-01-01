@@ -70,6 +70,9 @@ void FileBrowser::refresh()
                   }
                   return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
               }
+#ifdef MODULAR_INSTRUMENT
+              if (strcasecmp(name, "modularworkspace") == 0) { return false; }
+#endif
               return name[0] != '.' && strcasecmp(name, "workspace") != 0;
           },
           data->fileNamesBuffer,

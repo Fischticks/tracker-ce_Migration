@@ -1,0 +1,90 @@
+#ifndef MODULAR_STORAGE_PROJECTSTORE_H_
+#define MODULAR_STORAGE_PROJECTSTORE_H_
+
+// Modular Instrument projects on the SD card.
+//
+//   /ModularProjects/<name>/patch.mdp   saved projects (a folder per project, so the Tracker CE
+//                                       global file browser can treat it as a "package")
+//   /ModularWorkspace/                  hidden working folder of the Modular firmware:
+//       workspace.mdp                   the patch being edited (autosave)
+//       workspace.txt                   name of the project it came from ("" = untitled)
+//
+// The Tracker CE folders ("Projects", "Workspace") are never read, written or removed here.
+// All file access goes through FileIo so the logic is host-testable.
+#ifdef MODULAR_INSTRUMENT
+
+#include "../model/PatchModel.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace modular::storage
+{
+
+inline constexpr const char* kProjectsDir = "ModularProjects";
+inline constexpr const char* kWorkspaceDir = "ModularWorkspace";
+inline constexpr const char* kPatchFileName = "patch.mdp";
+inline constexpr size_t kMaxProjectName = 30;
+
+class FileIo
+{
+  public:
+    virtual ~FileIo() = default;
+    virtual bool exists(const char* path) = 0;
+    virtual bool makeDir(const char* path, bool hidden) = 0; // creates parents; ok if it exists
+    virtual bool readAll(const char* path, uint8_t* buffer, size_t capacity, size_t* size) = 0;
+    virtual bool writeAll(const char* path, const uint8_t* data, size_t size) = 0; // creates or replaces
+    virtual bool rename(const char* from, const char* to) = 0;
+    virtual bool remove(const char* path) = 0;
+};
+
+enum class StoreResult : uint8_t
+{
+    kOk,
+    kNoCard,       // reserved for the firmware adapter
+    kBadName,
+    kNotFound,
+    kIoError,
+    kBadFile,      // present but not a valid patch (nothing was changed)
+    kNoMemory,
+};
+
+class ProjectStore
+{
+  public:
+    ProjectStore(FileIo& io, model::PatchModel& patch) : io_(io), patch_(patch) {}
+
+    // Valid project name: 1..30 printable characters, none of  / \ : * ? " < > |, not starting
+    // with '.', no trailing space or dot.
+    static bool validName(const char* name);
+
+    StoreResult saveProject(const char* name);   // becomes the current project on success
+    StoreResult loadProject(const char* name);   // becomes the current project on success
+    void newProject();                           // empty untitled patch
+    StoreResult saveWorkspace();                 // working copy of the current patch
+    StoreResult loadWorkspace();                 // restores patch and current project name
+    // Writes the workspace only if the patch changed since the last save/autosave.
+    StoreResult autosaveWorkspace();
+
+    // "" when untitled.
+    const char* currentName() const { return name_; }
+    bool hasName() const { return name_[0] != '\0'; }
+    // True when the patch differs from the last save/load of the project.
+    bool modified() const { return patch_.revision() != savedRevision_; }
+
+  private:
+    StoreResult writePatch(const char* path);
+    StoreResult readPatch(const char* path);
+    void setName(const char* name);
+
+    FileIo& io_;
+    model::PatchModel& patch_;
+    char name_[kMaxProjectName + 1] = {};
+    uint32_t savedRevision_ = 0;
+    uint32_t workspaceRevision_ = 0;
+};
+
+} // namespace modular::storage
+
+#endif // MODULAR_INSTRUMENT
+#endif

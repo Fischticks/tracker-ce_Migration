@@ -65,6 +65,19 @@ PatcherSession::PatcherSession(PatchModel& patch)
 {
 }
 
+void PatcherSession::resetForNewPatch()
+{
+    mode_ = Mode::kBrowse;
+    page_ = 0;
+    selected_ = kInvalidModuleId;
+    focus_ = 0;
+    row_ = 0;
+    cursorValid_ = false;
+    moveValid_ = false;
+    pageSelect_ = false;
+    touch();
+}
+
 const ModuleTypeDescriptor* PatcherSession::typeOf(ModuleId id) const
 {
     const ModuleRecord* m = patch_.findModule(id);

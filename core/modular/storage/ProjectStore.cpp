@@ -1,0 +1,192 @@
+#include "ProjectStore.h"
+
+#ifdef MODULAR_INSTRUMENT
+
+#include <cstdio>
+#include <cstring>
+#include <new>
+
+namespace modular::storage
+{
+using model::PatchModel;
+
+bool ProjectStore::validName(const char* name)
+{
+    if (name == nullptr)
+    {
+        return false;
+    }
+    const size_t n = std::strlen(name);
+    if (n == 0 || n > kMaxProjectName || name[0] == '.' || name[n - 1] == ' ' || name[n - 1] == '.')
+    {
+        return false;
+    }
+    for (size_t i = 0; i < n; ++i)
+    {
+        const unsigned char c = static_cast<unsigned char>(name[i]);
+        if (c < 0x20 || c == 0x7F || std::strchr("/\\:*?\"<>|", c) != nullptr)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ProjectStore::setName(const char* name)
+{
+    std::snprintf(name_, sizeof(name_), "%s", name != nullptr ? name : "");
+}
+
+// Write to a temporary file, then replace the target, so a failed write never destroys the
+// previous good file.
+StoreResult ProjectStore::writePatch(const char* path)
+{
+    uint8_t* buf = new (std::nothrow) uint8_t[PatchModel::kMaxFileBytes];
+    if (buf == nullptr)
+    {
+        return StoreResult::kNoMemory;
+    }
+    StoreResult r = StoreResult::kIoError;
+    const size_t n = patch_.serialize(buf, PatchModel::kMaxFileBytes);
+    char tmp[96];
+    std::snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (n != 0 && io_.writeAll(tmp, buf, n))
+    {
+        if (io_.exists(path))
+        {
+            io_.remove(path);
+        }
+        if (io_.rename(tmp, path))
+        {
+            r = StoreResult::kOk;
+        }
+    }
+    delete[] buf;
+    return r;
+}
+
+StoreResult ProjectStore::readPatch(const char* path)
+{
+    if (!io_.exists(path))
+    {
+        return StoreResult::kNotFound;
+    }
+    uint8_t* buf = new (std::nothrow) uint8_t[PatchModel::kMaxFileBytes];
+    if (buf == nullptr)
+    {
+        return StoreResult::kNoMemory;
+    }
+    StoreResult r = StoreResult::kIoError;
+    size_t n = 0;
+    if (io_.readAll(path, buf, PatchModel::kMaxFileBytes, &n))
+    {
+        r = patch_.deserialize(buf, n) == PatchModel::LoadResult::kOk ? StoreResult::kOk : StoreResult::kBadFile;
+    }
+    delete[] buf;
+    return r;
+}
+
+StoreResult ProjectStore::saveProject(const char* name)
+{
+    if (!validName(name))
+    {
+        return StoreResult::kBadName;
+    }
+    char dir[96], file[128];
+    std::snprintf(dir, sizeof(dir), "%s/%s", kProjectsDir, name);
+    std::snprintf(file, sizeof(file), "%s/%s", dir, kPatchFileName);
+    if (!io_.makeDir(kProjectsDir, false) || !io_.makeDir(dir, false))
+    {
+        return StoreResult::kIoError;
+    }
+    const StoreResult r = writePatch(file);
+    if (r == StoreResult::kOk)
+    {
+        setName(name);
+        savedRevision_ = patch_.revision();
+        saveWorkspace();
+    }
+    return r;
+}
+
+StoreResult ProjectStore::loadProject(const char* name)
+{
+    if (!validName(name))
+    {
+        return StoreResult::kBadName;
+    }
+    char file[128];
+    std::snprintf(file, sizeof(file), "%s/%s/%s", kProjectsDir, name, kPatchFileName);
+    const StoreResult r = readPatch(file);
+    if (r == StoreResult::kOk)
+    {
+        setName(name);
+        savedRevision_ = patch_.revision();
+        saveWorkspace();
+    }
+    return r;
+}
+
+void ProjectStore::newProject()
+{
+    patch_.clear();
+    setName("");
+    savedRevision_ = patch_.revision();
+    saveWorkspace();
+}
+
+StoreResult ProjectStore::saveWorkspace()
+{
+    if (!io_.makeDir(kWorkspaceDir, true))
+    {
+        return StoreResult::kIoError;
+    }
+    char file[96];
+    std::snprintf(file, sizeof(file), "%s/workspace.mdp", kWorkspaceDir);
+    const StoreResult r = writePatch(file);
+    if (r != StoreResult::kOk)
+    {
+        return r;
+    }
+    char meta[96];
+    std::snprintf(meta, sizeof(meta), "%s/workspace.txt", kWorkspaceDir);
+    const size_t n = std::strlen(name_);
+    if (!io_.writeAll(meta, reinterpret_cast<const uint8_t*>(name_), n))
+    {
+        return StoreResult::kIoError;
+    }
+    workspaceRevision_ = patch_.revision();
+    return StoreResult::kOk;
+}
+
+StoreResult ProjectStore::loadWorkspace()
+{
+    char file[96], meta[96];
+    std::snprintf(file, sizeof(file), "%s/workspace.mdp", kWorkspaceDir);
+    std::snprintf(meta, sizeof(meta), "%s/workspace.txt", kWorkspaceDir);
+    const StoreResult r = readPatch(file);
+    if (r != StoreResult::kOk)
+    {
+        return r;
+    }
+    char nm[kMaxProjectName + 1] = {};
+    size_t n = 0;
+    if (io_.exists(meta) && io_.readAll(meta, reinterpret_cast<uint8_t*>(nm), kMaxProjectName, &n))
+    {
+        nm[n < kMaxProjectName ? n : kMaxProjectName] = '\0';
+    }
+    setName(validName(nm) ? nm : "");
+    // A restored workspace counts as unsaved work unless it is untitled and empty.
+    savedRevision_ = patch_.revision() - 1;
+    workspaceRevision_ = patch_.revision();
+    return StoreResult::kOk;
+}
+
+StoreResult ProjectStore::autosaveWorkspace()
+{
+    return patch_.revision() == workspaceRevision_ ? StoreResult::kOk : saveWorkspace();
+}
+
+} // namespace modular::storage
+
+#endif // MODULAR_INSTRUMENT

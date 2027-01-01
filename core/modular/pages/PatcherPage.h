@@ -37,6 +37,8 @@ class PatcherPage : public ModuleBase
     void onSoftKeyRelease(uint8_t index);
     void onArrow(ui::Arrow direction);
     void onEncoder(int16_t delta);
+    // The patch was replaced (File page: Open or New); selection and cursor refer to old modules.
+    void notifyPatchReplaced() { resetPending = true; }
 
   private:
     static constexpr uint8_t kMaxRows = ui::kMaxPaneRows;
@@ -47,6 +49,7 @@ class PatcherPage : public ModuleBase
 
     ui::PatcherSession session;
     uint32_t shownRevision = 0;
+    bool resetPending = false;
 
     hControl bgLabel = -1;
     hControl softLabel[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
