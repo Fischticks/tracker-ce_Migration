@@ -35,3 +35,9 @@ POUT="${TMPDIR:-/tmp}/modular_pool_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
     -I"$POOL" "$HERE/PoolCheck.cpp" "$POOL/PoolStore.cpp" -o "$POUT"
 "$POUT"
+
+SEQ="$HERE/../../core/modular/seq"
+SQOUT="${TMPDIR:-/tmp}/modular_seq_check"
+g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
+    -I"$SEQ" "$HERE/SeqCheck.cpp" "$SEQ/PatternTiming.cpp" -o "$SQOUT"
+"$SQOUT"
