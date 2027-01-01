@@ -164,7 +164,7 @@ void Synth::init(Platform* platform, std::function<tiny_optional<float>()> getTe
       std::make_unique<FileSystemAdapter>(samplesDir + "/", filesystem));
 
     sampleStore = synth->createSampleStore(polysynth::Synth::FileSystemId::kSamples);
-    synth->initSamplePool(4 * 1024 * 1024, sampleStore);
+    synth->initSamplePool(SYNTH_SAMPLE_POOL_SIZE, sampleStore);
 
     synthTypes.clear();
     const auto availableIds = synth->getInstrumentTypeIds();
