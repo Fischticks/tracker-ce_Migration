@@ -1,0 +1,76 @@
+name: Build Modular Instrument Firmware (Tracker Plus only)
+
+# Fast path for the Modular Instrument branches: builds ONLY the modular Tracker Plus image and
+# its checks. It does not build the standard Original / Plus / Mini firmware, plugins or SD
+# content; build.yml (unchanged) remains the full Tracker CE build for main, PRs and tags.
+on:
+  push:
+    branches: [ 'modular/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-modular:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cache GNU Arm Embedded Toolchain 10.3-2021.10
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: agt/10.3
+          key: gcc-arm-none-eabi-10.3-2021.10-linux-x86_64
+
+      - name: Install GNU Arm Embedded Toolchain 10.3-2021.10
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget bzip2 make python3
+          mkdir -p agt/10.3
+          wget -q https://developer.arm.com/-/media/Files/downloads/gnu-rm/10.3-2021.10/gcc-arm-none-eabi-10.3-2021.10-x86_64-linux.tar.bz2 -O /tmp/agt.tar.bz2
+          tar -xjf /tmp/agt.tar.bz2 -C agt/10.3 --strip-components=1
+
+      - name: Build MODULAR INSTRUMENT firmware for Tracker Plus
+        run: |
+          set -o pipefail
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          export TOOLCHAIN="$PWD/agt/10.3/bin/arm-none-eabi-"
+          make plus-modular PLUS_POSTFIX=CE_${SHORT_SHA} 2>&1 | tee modular_build_output.log
+          grep -q "check_modular_link_map: OK" modular_build_output.log || { echo "::error::Modular link-map guard did not report OK"; exit 1; }
+
+      - name: Verify MODULAR image and assemble artifact
+        run: |
+          set -o pipefail
+          export TOOLCHAIN="$PWD/agt/10.3/bin/arm-none-eabi-"
+          PTF=$(ls build/modular/TrackerPlus_*_MODULAR.ptf)
+          [ "$(echo "$PTF" | wc -w)" = 1 ] || { echo "::error::expected exactly one modular .ptf"; exit 1; }
+          AXF="${PTF%.ptf}.axf"
+          MAP="${PTF%.ptf}.map"
+          sh tools/verify_app_selection.sh modular "$AXF" "$PTF" 2>&1 | tee modular_verify.log
+          sh platforms/imx/tools/check_modular_link_map.sh "$MAP" 2>&1 | tee -a modular_verify.log
+          rm -rf build/modular-artifact
+          mkdir -p build/modular-artifact
+          cp "$PTF" "$MAP" build/modular-artifact/
+          {
+            echo "MODULAR INSTRUMENT firmware for Polyend Tracker Plus (NOT the standard Tracker)."
+            echo "File: $(basename "$PTF")"
+            echo "Commit: $(git rev-parse HEAD)"
+            echo "Verified in CI: image symbol check and link-map guard (below). Not hardware-tested by CI."
+            echo
+            cat modular_verify.log
+            echo
+            grep -E "QSPI_FLASH|SRAM_DTC|EXTERNAL_RAM" modular_build_output.log | tail -3
+          } > build/modular-artifact/MODULAR_BUILD_INFO.txt
+
+      - name: Upload MODULAR INSTRUMENT Tracker Plus firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: polyend-tracker-plus-MODULAR-INSTRUMENT-firmware
+          path: build/modular-artifact/
+          if-no-files-found: error
