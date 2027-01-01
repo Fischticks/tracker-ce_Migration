@@ -275,12 +275,12 @@ int main(int argc, char** argv)
     // Page 4: the effects added in round 2 stage 11
     s.softKey(7); s.padPressed(3); s.softKeyReleased(7);
     {
-        CHECK(place(s, 40, 0, 0));      // Ring Mod
-        CHECK(place(s, 41, 6, 0));      // Tremolo
-        CHECK(place(s, 42, 0, 1));      // Phaser
-        CHECK(place(s, 43, 0, 2));      // Chorus
-        CHECK(place(s, 44, 0, 3));      // Flanger
-        CHECK(place(s, 45, 6, 2));      // Reverb
+        CHECK(place(s, 36, 0, 0));      // Ring Mod
+        CHECK(place(s, 37, 6, 0));      // Tremolo
+        CHECK(place(s, 38, 0, 1));      // Phaser
+        CHECK(place(s, 39, 0, 2));      // Chorus
+        CHECK(place(s, 40, 0, 3));      // Flanger
+        CHECK(place(s, 41, 6, 2));      // Reverb
         tap(s, 0, 0);
         render(dir, "18_effects_page4");
         CHECK(patch.checkInvariants());

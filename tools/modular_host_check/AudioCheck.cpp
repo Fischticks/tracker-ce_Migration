@@ -95,7 +95,7 @@ int main()
             { kOut, "Output", 3, 0 }, { kOsc, "Osc", 3, 1 }, { kLfo, "LFO", 3, 1 },
             { kSvf, "SV Filter", 3, 3 }, { kVca, "VCA", 3, 2 }, { kAdsr, "ADSR", 7, 1 },
             { kNoise, "Noise", 0, 1 }, { kEnv, "Env Fol", 3, 1 }, { kValue, "Value", 1, 1 },
-            { kInv, "CV Inv", 1, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
+            { kInv, "Inverter", 1, 1 }, { kClock, "Clk Div", 6, 1 }, { kSeq, "Seq", 2, 2 },
             { kTrig, "Trigger", 1, 1 }, { kSH, "S and H", 2, 1 }, { kRand, "Random", 1, 1 },
             { 0x1F, "Trk Clk", 0, 4 }, { 0x20, "Audio In", 0, 2 }, { 0x21, "Delay", 5, 1 },
             { 0x22, "Mixer", 16, 2 }, { 0x23, "Panner", 3, 2 }, { 0x24, "Slew", 4, 1 },
@@ -528,6 +528,28 @@ int main()
             }
             std::printf("slew fast %.4f slow %.4f\n", lvl[0], lvl[1]);
             CHECK(lvl[1] < 0.8f * lvl[0] && lvl[0] > 0.005f);
+        }
+        // Slew in Filter mode (option 2 = 1) reproduces the legacy CV Filter; Slew mode does not
+        {
+            std::vector<float> y[3];
+            for (int k = 0; k < 3; ++k)
+            {
+                PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), s = add(m, k == 0 ? 0x2B : 0x24, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, o, 3, 0.0f); set(m, o, 1, 50.0f);
+                if (k == 2) set(m, s, 5, 1.0f);      // Slew mode: linear
+                if (k == 1) set(m, s, 5, 1.0f);
+                if (k == 1) {}
+                conn(m, o, 20, s, 10); conn(m, s, 20, out, 10); set(m, s, 1, 0.01f); r.eng.sync(m);
+                y[k] = r.run(60);
+            }
+            // k == 0 legacy CV Filter, k == 1 Slew with Mode = Filter (set above), k == 2 the same again
+            float d = 0; for (size_t i = 0; i < y[0].size(); ++i) d = std::fmax(d, std::fabs(y[0][i] - y[1][i]));
+            std::printf("slew mode filter vs legacy cv filter: max difference %.6f\n", d);
+            CHECK(d < 1e-6f);
+            PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), s = add(m, 0x24, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, o, 3, 0.0f); set(m, o, 1, 50.0f); conn(m, o, 20, s, 10); conn(m, s, 20, out, 10); set(m, s, 1, 0.01f); r.eng.sync(m);
+            auto lin = r.run(60); float d2 = 0; for (size_t i = 0; i < lin.size(); ++i) d2 = std::fmax(d2, std::fabs(lin[i] - y[1][i]));
+            CHECK(d2 > 1e-4f);
         }
         {
             PatchModel m; Rig r; ModuleId o = add(m, kOsc, 0, 0), x = add(m, 0x25, 0, 1), out = add(m, kOut, 6, 3);

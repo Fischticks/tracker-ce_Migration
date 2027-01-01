@@ -369,15 +369,17 @@ constexpr BlockDescriptor kPanBlocks[] = { { "In 1", BlockRole::kInput, 10 },
 // Slew Limiter: CV in, slew rate | rising, falling lag, CV out. Option: control (linked/separate).
 // Times are the seconds a full 1.0 swing takes (linear slew).
 constexpr const char* kLinkedSeparate[] = { "Linked", "Separate" };
+constexpr const char* kSlewModes[] = { "Slew", "Filter" }; // linear rate limit, or log one-pole (ZOIA CV Filter)
 constexpr PortDescriptor kSlewPorts[] = { { 10, kIn }, { 101, kIn }, { 102, kIn }, { 103, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kSlewValues[] = {
     { 1, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
     { 2, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
     { 3, kPar, 0.1f, 0.001f, 10.0f, 0.001f, nullptr, 0, "s", kExp },
     { 4, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kLinkedSeparate, 2, "", kLin, "Control" },
+    { 5, kOpt, 0.0f, 0.0f, 1.0f, 1.0f, kSlewModes, 2, "", kLin, "Mode" },
 };
 constexpr BlockDescriptor kSlewBlocks[] = { { "In", BlockRole::kInput, 10 },
-                                            { "Rate", BlockRole::kParameter, 1, 101, 4, kWhenOff },
+                                            { "Time", BlockRole::kParameter, 1, 101, 4, kWhenOff },
                                             { "Rising", BlockRole::kParameter, 2, 102, 4, kWhenOn },
                                             { "Falling", BlockRole::kParameter, 3, 103, 4, kWhenOn },
                                             { "Out", BlockRole::kOutput, 20 } };
@@ -1102,7 +1104,7 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeNoise, 1, "Noise", 1, 1, kNoisePorts, 0, nullptr, kNoiseBlocks },
     { kTypeEnv, 1, "Env Fol", 4, 4, kEnvPorts, 3, kEnvValues, kEnvBlocks },
     { kTypeValue, 1, "Value", 2, 2, kValuePorts, 2, kValueValues, kValueBlocks },
-    { kTypeInvert, 1, "CV Inv", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
+    { kTypeInvert, 1, "Inverter", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
     { kTypeClock, 1, "Clk Div", 7, 7, kClockPorts, 5, kClockValues, kClockBlocks },
     { kTypeSeq, 1, "Seq", 12, 4, kSeqPorts, 12, kSeqValues, kSeqBlocks },
     { kTypeTrigger, 1, "Trigger", 2, 2, kTrigPorts, 0, nullptr, kTrigBlocks },
@@ -1113,25 +1115,21 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTypeDelay, 1, "Delay", 6, 6, kDelayPorts, 6, kDelayValues, kDelayBlocks },
     { kTypeMixer, 1, "Mixer", 18, 18, kMixPorts, 11, kMixValues, kMixBlocks },
     { kTypePanner, 1, "Panner", 5, 5, kPanPorts, 3, kPanValues, kPanBlocks },
-    { kTypeSlew, 1, "Slew", 5, 5, kSlewPorts, 4, kSlewValues, kSlewBlocks },
+    { kTypeSlew, 1, "Slew", 5, 5, kSlewPorts, 5, kSlewValues, kSlewBlocks },
     { kTypeMult, 1, "Multiply", 9, 9, kMultPorts, 1, kMultValues, kMultBlocks },
     { kTypeComp, 1, "Compress", 9, 9, kCompPorts, 9, kCompValues, kCompBlocks },
     { kTypeQuant, 1, "Quantize", 4, 4, kQuantPorts, 2, kQuantValues, kQuantBlocks },
     { kTypeCmp, 1, "Compare", 3, 3, kCmpPorts, 1, kCmpValues, kCmpBlocks },
     { kTypeFlip, 1, "Flip Flop", 2, 2, kFlipPorts, 0, nullptr, kFlipBlocks },
     { kTypeRect, 1, "Rectify", 2, 2, kFlipPorts, 0, nullptr, kRectBlocks },
-    { kTypeCvFilt, 1, "CV Filter", 5, 5, kCvFiltPorts, 4, kCvFiltValues, kCvFiltBlocks },
     { kTypeMidiNote, 1, "Midi Note", 10, 10, kMidiNotePorts, 7, kMidiNoteValues, kMidiNoteBlocks },
     { kTypeSteps, 1, "Steps", 3, 3, kStepsPorts, 2, kStepsValues, kStepsBlocks },
     { kTypeCvMix, 1, "CV Mixer", 11, 11, kCvMixPorts, 7, kCvMixValues, kCvMixBlocks },
     { kTypeTapCv, 1, "Tap CV", 4, 4, kTapCvPorts, 4, kTapCvValues, kTapCvBlocks },
     { kTypeCrush, 1, "Bit Crush", 3, 3, kCrushPorts, 2, kCrushValues, kCrushBlocks },
-    { kTypeAudInv, 1, "Aud Inv", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
     { kTypeBalance, 1, "Balance", 7, 7, kBalPorts, 2, kBalValues, kBalBlocks },
     { kTypeInSw, 1, "In Sw", 10, 10, kInSwPorts, 2, kSwValues, kInSwBlocks },
     { kTypeOutSw, 1, "Out Sw", 10, 10, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
-    { kTypeAudInSw, 1, "Aud InSw", 10, 10, kInSwPorts, 2, kSwValues, kInSwBlocks },
-    { kTypeAudOutSw, 1, "Aud OutSw", 10, 10, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
     { kTypeMidiCc, 1, "Midi CC", 1, 1, kMidiCcPorts, 3, kMidiCcValues, kMidiCcBlocks },
     { kTypeRingMod, 1, "Ring Mod", 6, 6, kRingPorts, 6, kRingValues, kRingBlocks },
     { kTypeTremolo, 1, "Tremolo", 7, 7, kTremPorts, 5, kTremValues, kTremBlocks },
@@ -1164,6 +1162,13 @@ constexpr ModuleTypeDescriptor kTypes[] = {
     { kTestTypeGain, 1, "test.gain", 2, 2, kGainPorts, 2, kGainValues, kGainBlocks },
     { kTestTypeSink, 1, "test.sink", 1, 1, kSinkPorts, 0, nullptr, kSinkBlocks },
     { kTestTypeWide, 1, "test.wide", 4, 4, kWidePorts, 0, nullptr, kWideBlocks },
+    // Legacy types: kept so that saved patches still load and play, but outside the catalog (after the
+    // test types) so the chooser no longer offers them. CV Filter is now Slew with Mode = Filter;
+    // Aud Inv, Aud InSw and Aud OutSw are the same as Inverter, In Sw and Out Sw.
+    { kTypeCvFilt, 1, "CV Filter", 5, 5, kCvFiltPorts, 4, kCvFiltValues, kCvFiltBlocks },
+    { kTypeAudInv, 1, "Aud Inv", 2, 2, kInvPorts, 0, nullptr, kInvBlocks },
+    { kTypeAudInSw, 1, "Aud InSw", 10, 10, kInSwPorts, 2, kSwValues, kInSwBlocks },
+    { kTypeAudOutSw, 1, "Aud OutSw", 10, 10, kOutSwPorts, 2, kSwValues, kOutSwBlocks },
 };
 
 } // namespace

@@ -856,8 +856,16 @@ void renderPanner(Ctx& c)
 
 // Slew Limiter: linear slew, the seconds a full 1.0 swing takes. Linked: one rate; separate: rising
 // and falling. Parameter slots: rate, rising, falling (read once per block).
+void renderCvFilter(Ctx& c);
+
+// Mode option (options[1]): 0 = linear slew, 1 = logarithmic one-pole filter (the ZOIA CV Filter).
 void renderSlew(Ctx& c)
 {
+    if (c.n.options[1] != 0)
+    {
+        renderCvFilter(c);
+        return;
+    }
     const bool separate = c.n.options[0] != 0;
     const float* in = c.in[0];
     const float tUp = clampf(paramValueAt(c.n.p[separate ? 1 : 0], c.cv(c.n.p[separate ? 1 : 0]), 0), 0.001f, 10.0f);
@@ -3591,9 +3599,9 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kTapCv: renderTapCv(ctx); break;
             case NodeKind::kBitCrusher: renderBitCrusher(ctx); break;
             case NodeKind::kBalance: renderBalance(ctx); break;
-            case NodeKind::kInSwitch: renderInSwitch(ctx, false); break;
+            case NodeKind::kInSwitch: renderInSwitch(ctx, true); break;
             case NodeKind::kAudInSwitch: renderInSwitch(ctx, true); break;
-            case NodeKind::kOutSwitch: renderOutSwitch(ctx, false); break;
+            case NodeKind::kOutSwitch: renderOutSwitch(ctx, true); break;
             case NodeKind::kAudOutSwitch: renderOutSwitch(ctx, true); break;
             case NodeKind::kMidiCc: renderMidiCc(ctx); break;
             case NodeKind::kRingMod: renderRingMod(ctx); break;
