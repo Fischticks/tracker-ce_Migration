@@ -55,7 +55,12 @@ ifeq ($(PLATFORM), MK66)
 COMPILER_OPTIONS+=-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 
 else ifeq ($(PLATFORM), IMX)
 COMPILER_OPTIONS+=-mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfp16-format=ieee
-DEFINES+=-DPLATFORM_IMX -DFEATURE_SYNTH
+DEFINES+=-DPLATFORM_IMX
+# The Tracker synth (.psyn plugins) is part of every Tracker build except the Modular Instrument, which drops it
+# (and the memory and code that go with it).
+ifeq ($(findstring -DMODULAR_INSTRUMENT,$(CUSTOM_DEFINES)),)
+DEFINES+=-DFEATURE_SYNTH
+endif
 else 
 $(error Invalid PLATFORM value $(PLATFORM))
 endif

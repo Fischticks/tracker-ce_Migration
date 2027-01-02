@@ -10,7 +10,9 @@ const float tempoSyncRatesShortDelay[19] = {
     8,        6,    4,      3,        2,     1.5,      1,      0.75,     0.5,     0.375,
     0.333333, 0.25, 0.1875, 0.166667, 0.125, 0.083333, 0.0625, 0.041667, 0.03125,
 };
+#ifndef MODULAR_INSTRUMENT
 extern int16_t externalRamDelayBuff[];
+#endif
 
 AUDIO_CORE_FLASH void AudioEffectShortDelay::begin(float feedback,
                                              uint32_t timeMs,
@@ -26,12 +28,18 @@ AUDIO_CORE_FLASH void AudioEffectShortDelay::begin(float feedback,
     setRate(syncRateIdx);
     setFilterFrequency(frequency);
 
+#ifndef MODULAR_INSTRUMENT
     setBuffer(externalRamDelayBuff);
     unblockUpdate();
+#endif
 }
 
 AUDIO_CORE_FLASH void AudioEffectShortDelay::setBuffer(int16_t* buffer)
 {
+#ifdef MODULAR_INSTRUMENT
+    (void)buffer; // the Modular Instrument has no Tracker delay: no delay lines
+    return;
+#endif
     pingpongDelaylineRight = &buffer[0];
     pingpongDelaylineLeft = &buffer[MAX_DELAYLINE_LENGTH];
     monoDelayline = &buffer[2 * MAX_DELAYLINE_LENGTH];
@@ -114,6 +122,9 @@ AUDIO_CORE_FLASH void AudioEffectShortDelay::setFilterFrequency(float frequency)
 
 AUDIO_CORE_FLASH void AudioEffectShortDelay::clear()
 {
+#ifdef MODULAR_INSTRUMENT
+    return; // no delay lines
+#endif
     blockUpdate();
     //    AudioNoInterrupts();
     headIdx = 0;
@@ -175,6 +186,14 @@ AUDIO_CORE_RAM void AudioEffectShortDelay::update(void)
     audio_block_t* outputRight;
 
     input = receiveReadOnly(0);
+#ifdef MODULAR_INSTRUMENT
+    // The Modular Instrument has no Tracker delay (no delay lines, nothing is sent here): drop the input and stay silent.
+    if (input != nullptr)
+    {
+        release(input);
+    }
+    return;
+#endif
 #ifdef AUDIO_NULL_IS_SILENCE
     const bool silentInput = isZeroOrMissing(input);
     if (!noRefresh && timeInSamples >= 1 && quietSamplesCount >= timeInSamples &&
@@ -251,7 +270,12 @@ AUDIO_CORE_RAM bool AudioEffectShortDelay::process(int16_t input[],
                                                int16_t outputRight[],
                                                int sampleCount)
 {
+#ifdef MODULAR_INSTRUMENT
+    (void)input; (void)outputLeft; (void)outputRight; (void)sampleCount;
+    return false;
+#else
     return processBlock<false>(input, outputLeft, outputRight, sampleCount);
+#endif
 }
 
 namespace

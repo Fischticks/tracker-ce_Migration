@@ -4,21 +4,28 @@
 #include "cr_mtb_buffer.h"
 #include <cr_section_macros.h>
 
+#ifdef MODULAR_INSTRUMENT
+// The Modular Instrument has no Tracker reverb: no reverb memory (32 KB of internal RAM and 32 KB of external RAM).
+#elif defined(PLATFORM_IMX)
 extern uint16_t externalRamReverbBuff[];
-#ifdef PLATFORM_IMX
 // Place buffer E (8 of 12 reads and 8 of 11 writes per reverb sample) in internal SRAM on i.MX.
 static uint16_t internalRamReverbBuff[16384] __attribute__((section(".noinit")));
 #else
-// On MK66 keep buffer E in external SDRAM to preserve internal heap/stack headroom.
+extern uint16_t externalRamReverbBuff[];
 static __NOINIT(EXTERNAL_RAM) uint16_t internalRamReverbBuff[16384];
 #endif
 
 AudioEffectPolyverb::AudioEffectPolyverb()
   : AudioStream(2, inputQueueArray)
 {
+#ifdef MODULAR_INSTRUMENT
+    buffer = nullptr;
+    buffer2 = nullptr;
+#else
     buffer = internalRamReverbBuff;
     buffer2 = externalRamReverbBuff;
     reverb.Init(buffer, buffer2);
+#endif
 
     reverb.SetInputGain(0.1f);
     reverb.SetDiffusion(0.625f);
@@ -51,6 +58,14 @@ AUDIO_CORE_RAM void AudioEffectPolyverb::update(void)
 {
     if (isBlockedUpdate)
         return;
+#ifdef MODULAR_INSTRUMENT
+    // No Tracker reverb in the Modular Instrument: drop the inputs and stay silent.
+    if (audio_block_t* b0 = receiveReadOnly(0))
+        release(b0);
+    if (audio_block_t* b1 = receiveReadOnly(1))
+        release(b1);
+    return;
+#endif
 
     audio_block_t* block_left;
     audio_block_t* block_right;
@@ -136,6 +151,9 @@ AUDIO_CORE_RAM void AudioEffectPolyverb::update(void)
 
 AUDIO_CORE_FLASH void AudioEffectPolyverb::reset(void)
 {
+#ifdef MODULAR_INSTRUMENT
+    return;
+#endif
     blockUpdate();
     reverb.Reset();
     unblockUpdate();

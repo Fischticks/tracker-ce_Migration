@@ -4,12 +4,14 @@ template<int voicesCount>
 MixerAndFxs<voicesCount>::MixerAndFxs()
 {
 
+#ifndef MODULAR_INSTRUMENT
     connections.push_back(new AudioConnection(
       &preFxMixer[FxType::kReverb], 0, &polyverb, (int)MixerAndFxChannelType::kLeft));
     connections.push_back(new AudioConnection(
       &preFxMixer[FxType::kReverb], 0, &polyverb, (int)MixerAndFxChannelType::kRight));
 
     connections.push_back(new AudioConnection(&preFxMixer[FxType::kDelay], &shortDelay));
+#endif
 
     for (int channel = 0; channel < (int)MixerAndFxChannelType::kChannelCount; channel++)
     {
@@ -18,6 +20,7 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
                                                   &tracksAndSendsMixer[channel],
                                                   TrackAndFxsChannels::kDryMixChannel));
 
+#ifndef MODULAR_INSTRUMENT // the Modular Instrument has no Tracker delay or reverb: nothing to connect
         connections.push_back(new AudioConnection(
           &shortDelay, channel, &tracksAndSendsMixer[channel], TrackAndFxsChannels::kDelayChannel));
 
@@ -26,6 +29,7 @@ MixerAndFxs<voicesCount>::MixerAndFxs()
 
         connections.push_back(new AudioConnection(&polyverb, channel, &polyverbRMS[channel], 0));
         connections.push_back(new AudioConnection(&shortDelay, channel, &delayRMS[channel], 0));
+#endif
         connections.push_back(
           new AudioConnection(&tracksAndSynthMixer[channel], 0, &dryMixRMS[channel], 0));
     }

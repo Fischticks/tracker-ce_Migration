@@ -7,7 +7,7 @@
 #include "mtSequencer.h"
 #include "mtStructs.h"
 
-#ifdef PLATFORM_IMX
+#if defined(PLATFORM_IMX) && defined(FEATURE_SYNTH)
 #define GUI_HANDLE_SYNTH 1
 #else
 #define GUI_HANDLE_SYNTH 0

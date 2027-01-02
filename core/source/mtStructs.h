@@ -68,10 +68,9 @@ const uint32_t SAMPLE_MEMORY_SIZE = (45 * 256 * 1024);     // 11,25 MB = 133.746
 const uint32_t EXTERAL_MEMORY_ADDRESS = 0x80000000;
 const uint32_t TOTAL_EXTERNAL_MEMORY = (64 * 1024 * 1024); // 64 MB
 #ifdef MODULAR_INSTRUMENT
-// The modular build keeps the Tracker synth initialised (the Tracker shell still expects it) but never uses it:
-// 1,920 KB .psyn arena + 256 KB SamplePool (SYNTH_SAMPLE_POOL_SIZE) + 128 KB master FX = 2,304 KB, plus 256 KB slack.
-const uint32_t PSYN_RAM_POOL_SIZE = (2560 * 1024);
-const uint32_t SYNTH_SAMPLE_POOL_SIZE = (256 * 1024);
+// The modular build has no Tracker synth (no FEATURE_SYNTH): no .psyn arena and no synth sample pool.
+const uint32_t PSYN_RAM_POOL_SIZE = 0;
+const uint32_t SYNTH_SAMPLE_POOL_SIZE = 0;
 #else
 const uint32_t PSYN_RAM_POOL_SIZE = (6 * 1024 * 1024);      // 6 MB for .psyn plugins & synth SamplePool
 const uint32_t SYNTH_SAMPLE_POOL_SIZE = (4 * 1024 * 1024);

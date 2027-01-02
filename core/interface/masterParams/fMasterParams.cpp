@@ -20,12 +20,12 @@
 #include "util_math.h"
 #ifdef FEATURE_SYNTH
 #include "Synth.h"
+#endif
 
 #ifdef MODULAR_INSTRUMENT
 #include "../../modular/audio/ModularAudio.h"
 // The mixer strips are the eight Groups of the modular instrument (always eight, whatever the Tracker's track count).
 #define getProjectActiveSampleTracks() (static_cast<uint8_t>(kSampleTracks))
-#endif
 #endif
 
 cMasterParams masterParams;
