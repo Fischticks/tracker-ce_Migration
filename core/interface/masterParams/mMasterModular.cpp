@@ -218,6 +218,24 @@ void cMasterParams::scopeDefault(uint8_t p)
     scopeShowParam(p);
 }
 
+void cMasterParams::scopeCreate()
+{
+    auto* picture = static_cast<strTrackerSpectrum*>(modular::audio::scopeSpectrum());
+    picture->init(kScopePoints, strTrackerSpectrum::PointsLimit::k600);
+    picture->spectrumType = 1;
+    strControlProperties prop;
+    prop.x = kScopeX;
+    prop.y = kScopeY;
+    prop.w = kScopeW;
+    prop.h = kScopeH;
+    prop.data = picture;
+    scopeControl = display.createControl<cSpectrum>(&prop);
+    if (scopeControl >= 0)
+    {
+        display.setControlHide(scopeControl);
+    }
+}
+
 void cMasterParams::scopeLeave()
 {
     if (!scopeShown)
@@ -305,13 +323,11 @@ void cMasterParams::showScopeScreen()
     picture->spectrumType = 1;
     if (scopeControl < 0)
     {
-        strControlProperties prop;
-        prop.x = kScopeX;
-        prop.y = kScopeY;
-        prop.w = kScopeW;
-        prop.h = kScopeH;
-        prop.data = picture;
-        scopeControl = display.createControl<cSpectrum>(&prop);
+        scopeCreate(); // normally done when the page's controls are made
+    }
+    if (scopeControl < 0)
+    {
+        return; // the display has no free control
     }
     display.setControlData(scopeControl, picture);
     display.setControlShow(scopeControl);
@@ -328,7 +344,7 @@ void cMasterParams::showScopeScreen()
 void cMasterParams::scopeUpdate()
 {
     using namespace modular::master;
-    if (!scopeShown || scope.hold || scopeTimer < kScopeRefreshMs)
+    if (!scopeShown || scopeControl < 0 || scope.hold || scopeTimer < kScopeRefreshMs)
     {
         return;
     }

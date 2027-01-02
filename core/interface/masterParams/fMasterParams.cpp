@@ -287,7 +287,6 @@ void cMasterParams::start(uint32_t options)
 {
     moduleRefresh = 1;
 #ifdef MODULAR_INSTRUMENT
-    scopeControl = -1; // created again when the scope is shown (the display destroyed the old control)
     scopeShown = false;
 #endif
 

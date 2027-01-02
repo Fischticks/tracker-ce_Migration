@@ -165,6 +165,9 @@ void cMasterParams::initDisplayControls()
     blankSpaceCover[1] = display.createControl<cLabel>(&prop2);
     prop2.x = (800 / 8) * 5 + 2;
     blankSpaceCover[2] = display.createControl<cLabel>(&prop2);
+#ifdef MODULAR_INSTRUMENT
+    scopeCreate(); // the oscilloscope picture sits right above the covers, hidden until its screen is shown
+#endif
 
     pingpongEnableData.linesCount = 2;
     pingpongEnableData.start = 0;

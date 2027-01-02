@@ -505,6 +505,7 @@ class cMasterParams : public ModuleBase
     void showScopeScreen();
     void scopeUpdate(); // called from update(): redraws the picture while the scope is shown
     void scopeLeave();  // the scope is not shown any more: the capture stops and the picture is hidden
+    void scopeCreate();
     void scopeApply();  // capture settings to the audio side
     const uint16_t* framesPlace(uint8_t i) const; // the frame positions of the eight labels (gMasterParams.cpp)
 #endif
