@@ -29,7 +29,7 @@ class PatternHost
     }
     // kQueued: the pattern starts at the next master boundary and the current one plays to its end (song mode).
     // Both buffers stay in use until boundaryCount() has moved on. Not playing: applied at once.
-    enum class Switch : uint8_t { kHotSwap, kInstant, kQueued };
+    enum class Switch : uint8_t { kHotSwap, kInstant, kQueued, kCancelQueue };
     bool request(const PatternData* pattern, const Bank* bank, Switch how)
     {
         if (pending_ != 0) return false;
@@ -41,6 +41,9 @@ class PatternHost
     }
     // Number of master boundaries that passed while playing (the start of the pattern is not counted). Read by the
     // main loop to follow the song.
+    // One pass only: at the first master boundary the pattern stops instead of starting over (play selection once).
+    // The host does not start again until `playing` has gone false.
+    void setOneShot(bool on) { __atomic_store_n(&oneShot_, static_cast<uint8_t>(on ? 1 : 0), __ATOMIC_RELEASE); }
     uint32_t boundaryCount() const { return __atomic_load_n(&boundaries_, __ATOMIC_ACQUIRE); }
     bool requestPending() const { return pending_ != 0; }
     const PatternData* activePattern() const { return pattern_; }
@@ -76,6 +79,8 @@ class PatternHost
     const Bank* queuedBank_ = nullptr;
     volatile uint32_t boundaries_ = 0;
     bool startTick_ = false;
+    volatile uint8_t oneShot_ = 0;
+    bool oneShotDone_ = false;
 };
 } // namespace modular::seq
 

@@ -88,6 +88,13 @@ void Sequencer::queue(const PatternData* pattern, const Bank* bank)
     transport_.queue(bank);
 }
 
+void Sequencer::cancelQueue()
+{
+    queuedPattern_ = nullptr;
+    queuedBank_ = nullptr;
+    transport_.queue(nullptr);
+}
+
 void Sequencer::switchInstant(const PatternData* pattern, const Bank* bank)
 {
     pattern_ = pattern;

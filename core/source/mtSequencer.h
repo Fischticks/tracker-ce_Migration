@@ -965,6 +965,24 @@ class Sequencer
     // The modular pattern reached its master boundary during a song: do what the Tracker does at the end of a pattern
     // (advance the song, make the next pattern the current one, stop at the end of the song).
     void modularSongBoundary();
+    // Queued (sequential) pattern switching from the Pattern page: armed and not playing a selection.
+    bool modularSequentialArmed() const
+    {
+        return player.isPlay && !player.selectionMode && player.sequencialSwitch_isArmed && player.sequencialSwitch_pattern > 0;
+    }
+    // The target of the sequential switch, ready to be queued (nullptr while it loads; the load is started here).
+    const strPattern* modularNextSequentialPattern(uint8_t* number);
+    // The boundary of a sequential switch: the Tracker's own sequential branch of the end-of-pattern handling.
+    void modularSequentialBoundary();
+    // The Tracker's per-row callback (arms the sequential switch, song/performance mode toggles); the modular audio
+    // calls it once per master row because the stepping code that did so is disabled.
+    void modularGlobalStep() { if (player.isPlay) player.onGlobalStep(); }
+    // Play selection / loop selection: the rows and tracks, as the Tracker's player has them.
+    bool modularSelectionPlaying() const { return player.isPlay && player.selectionMode; }
+    bool modularSelectionLooped() const { return player.selectionModeLooped; }
+    const strSelection& modularSelection() const { return player.loopSelection; }
+    // A selection played once reached its end.
+    void modularSelectionEnd();
 #endif
     uint8_t getPatternLength() { return getActualPattern()->track[0].length + 1; }
 

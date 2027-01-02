@@ -4371,6 +4371,80 @@ const Sequencer::strPattern* Sequencer::modularNextSongPattern(uint8_t* number)
     return nullptr;
 }
 
+const Sequencer::strPattern* Sequencer::modularNextSequentialPattern(uint8_t* number)
+{
+    const uint8_t target = static_cast<uint8_t>(player.sequencialSwitch_pattern);
+    if (number != nullptr)
+    {
+        *number = target;
+    }
+    if (target == 0)
+    {
+        return nullptr;
+    }
+    if (canReuseCurrentPattern(target))
+    {
+        player.sequencialSwitch_loaded = true;
+        return currentPattern;
+    }
+    if (newFileManager.isPatternPreloaded(target))
+    {
+        player.sequencialSwitch_loaded = true;
+        return bufferPattern;
+    }
+    if (!newFileManager.isPatternReadyOrLoading(target))
+    {
+        loadNextPattern(target);
+    }
+    return nullptr;
+}
+
+// The sequential branch of the Tracker's end-of-pattern handling (switchRowStep), run when the modular pattern
+// sequencer reaches the master boundary with the queued pattern already playing.
+void Sequencer::modularSequentialBoundary()
+{
+    if (!(player.isPlay && player.sequencialSwitch_isArmed && player.sequencialSwitch_loaded))
+    {
+        return;
+    }
+    player.breakPattern = 0;
+    const uint8_t target = static_cast<uint8_t>(player.sequencialSwitch_pattern);
+    const bool reuseCurrent = canReuseCurrentPattern(target);
+    if (!reuseCurrent && !newFileManager.isPatternPreloaded(target))
+    {
+        stopForMissingNextPattern();
+        return;
+    }
+    player.songMode = 0;
+    reset_actual_pos();
+    if (reuseCurrent)
+    {
+        cancelFxes();
+    }
+    else
+    {
+        switchRamPatternsNow();
+    }
+    const uint16_t pendingPattern = player.sequencialSwitch_pendingPattern;
+    sequencialSwitch_Reset();
+    if (pendingPattern > 0)
+    {
+        player.sequencialSwitch_pattern = pendingPattern;
+        player.sequencialSwitch_isArmed = true;
+    }
+    player.onPatternOrSelectionEnd();
+    player.onSongEnd();
+}
+
+void Sequencer::modularSelectionEnd()
+{
+    if (player.isPlay && player.selectionMode && !player.selectionModeLooped)
+    {
+        stop(StopContext::mainLoop);
+        player.onPatternOrSelectionEnd();
+    }
+}
+
 // The song part of the Tracker's end-of-pattern handling (switchRowStep), run when the modular pattern sequencer
 // reaches the master boundary. The next pattern was queued in the modular sequencer beforehand, so the audio is
 // already playing it; this brings the Tracker's pattern, song position and callbacks up to date.

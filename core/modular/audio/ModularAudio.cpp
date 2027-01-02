@@ -5,6 +5,7 @@
 #include "PatchEngine.h"
 #include <new>
 #include "../seq/PatternHost.h"
+#include "../seq/PatternSelection.h"
 
 #include "Audio.h"
 #include "mtAudioEngine.h"
@@ -40,6 +41,16 @@ seq::Bank* gPatternBank[2] = { nullptr, nullptr };
 uint8_t gPatternShown = 0; // the copy the audio side plays
 uint32_t gPatternHash = 0;
 uint8_t gPatternPoll = 0;
+constexpr uint8_t kSrcNone = 0, kSrcSequential = 1, kSrcSong = 2;
+uint32_t gBoundarySeen = 0;
+bool gSongQueued = false;
+uint8_t gQueuedSrc = kSrcNone;
+uint8_t gQueuedNumber = 0;
+uint32_t gQueuedHash = 0;
+uint32_t gSelectionHash = 0;
+bool gSelectionLoaded = false;
+int16_t gLastRow0 = -1;
+
 
 uint32_t hashPattern(const Sequencer::strPattern& p)
 {
@@ -137,7 +148,7 @@ class ModularAudioStream : public AudioStream
                              sequencer.modularMidiStartSerial);
         // The pattern sequencer follows the Tracker transport and tempo; its notes reach the Pattern Notes modules.
         seq::PatternEvent patternEvents[seq::kMaxBlockEvents];
-        const uint16_t patternCount = (gPatternHost != nullptr ? gPatternHost->runBlock(patternTempo(), sequencer.isPlay(),
+        const uint16_t patternCount = (gPatternHost != nullptr ? gPatternHost->runBlock(patternTempo(), (sequencer.isPlay() && (sequencer.modularSelectionPlaying() ? gSelectionLoaded : !gSelectionLoaded)),
                                                             AUDIO_BLOCK_SAMPLES, AUDIO_SAMPLE_RATE_EXACT, patternEvents,
                                                             seq::kMaxBlockEvents) : uint16_t(0));
         gEngine.setPatternEvents(patternEvents, patternCount);
@@ -146,7 +157,7 @@ class ModularAudioStream : public AudioStream
             // The pattern editor's playhead follows the modular sequencer.
             for (uint8_t t = 0; t < kAllTracks; ++t)
             {
-                sequencer.modularSetPlayhead(t, gPatternHost->playheadRow(t), gPatternHost->playheadMicroStep(t));
+                sequencer.modularSetPlayhead(t, static_cast<uint16_t>(gPatternHost->playheadRow(t) + (sequencer.modularSelectionPlaying() ? sequencer.modularSelection().firstStep : 0)), gPatternHost->playheadMicroStep(t));
             }
         }
 
@@ -179,12 +190,29 @@ AudioConnection* gInputConnections[2];
 
 } // namespace
 
-// Song following (song mode): the next pattern of the song is converted into the idle buffer and queued in the
-// host, which starts it at the master boundary; when the boundary has passed, the Tracker side catches up
-// (Sequencer::modularSongBoundary). While a pattern is queued both buffers are in use, so edits wait.
-uint32_t gBoundarySeen = 0;
-bool gSongQueued = false;
-uint32_t gQueuedHash = 0;
+// Following the Tracker's queued switches (song mode and the sequential switch of the Pattern page): the next
+// pattern is converted into the idle buffer and queued in the host, which starts it at the master boundary; when the
+// boundary has passed, the Tracker side catches up (Sequencer::modularSongBoundary / modularSequentialBoundary).
+// While a pattern is queued both buffers are in use, so edits wait. Selection play (and loop) converts the selected
+// rows into a short pattern of their own.
+uint32_t selectionSignature()
+{
+    const Sequencer::strSelection& s = sequencer.modularSelection();
+    return 0x51E1EC7u ^ (static_cast<uint32_t>(s.firstStep) << 24) ^ (static_cast<uint32_t>(s.lastStep) << 16) ^
+           (static_cast<uint32_t>(s.firstTrack) << 8) ^ static_cast<uint32_t>(s.lastTrack) ^
+           (sequencer.modularSelectionLooped() ? 0x80000000u : 0u);
+}
+
+void convertForHost(const Sequencer::strPattern& src, uint8_t buffer, bool master, bool selection)
+{
+    seq::convertTrackerPattern(src, *gPatternData[buffer], master);
+    if (selection)
+    {
+        const Sequencer::strSelection& sel = sequencer.modularSelection();
+        seq::applySelection(*gPatternData[buffer], sel.firstTrack, sel.lastTrack, sel.firstStep, sel.lastStep);
+    }
+    seq::buildBank(*gPatternData[buffer], *gPatternBank[buffer]);
+}
 
 void updatePattern()
 {
@@ -192,41 +220,108 @@ void updatePattern()
     {
         return;
     }
-    const bool song = sequencer.modularSongPlaying();
+    const bool selection = sequencer.modularSelectionPlaying();
+    const bool armed = sequencer.modularSequentialArmed();
+    const bool song = sequencer.modularSongPlaying() && !selection;
+    const uint8_t want = armed ? kSrcSequential : (song ? kSrcSong : kSrcNone);
     const uint32_t count = gPatternHost->boundaryCount();
-    if (!song)
+    if (gPatternHost->running())
     {
-        gBoundarySeen = count;
-        gSongQueued = false;
+        const int16_t row0 = static_cast<int16_t>(gPatternHost->playheadRow(0));
+        if (row0 != gLastRow0)
+        {
+            gLastRow0 = row0;
+            sequencer.modularGlobalStep(); // the Tracker's per-row callback (arms the sequential switch, ...)
+        }
     }
-    else if (count != gBoundarySeen)
+    else
+    {
+        gLastRow0 = -1;
+    }
+    if (count != gBoundarySeen)
     {
         gBoundarySeen = count;
-        if (gSongQueued)
+        if (selection)
+        {
+            sequencer.modularSelectionEnd(); // a selection played once has reached its end
+        }
+        else if (gSongQueued)
         {
             gPatternShown ^= 1; // the queued buffer is the one playing now
             gPatternHash = gQueuedHash;
+            const uint8_t src = gQueuedSrc;
             gSongQueued = false;
+            gQueuedSrc = kSrcNone;
+            if (src == kSrcSequential) sequencer.modularSequentialBoundary();
+            else sequencer.modularSongBoundary();
         }
-        sequencer.modularSongBoundary();
+        else if (song)
+        {
+            sequencer.modularSongBoundary(); // nothing was ready in time: stops like the Tracker
+        }
     }
+    if (!selection && gSelectionLoaded)
+    {
+        gSelectionLoaded = false; // the selection is over: the normal pattern is converted again below
+        gSelectionHash = 0;
+        gPatternHash = ~gPatternHash;
+    }
+    gPatternHost->setOneShot(selection && !sequencer.modularSelectionLooped());
     if (gPatternHost->requestPending())
     {
         return;
     }
-    if (song && !gSongQueued)
+    if (selection)
+    {
+        const uint32_t sig = selectionSignature() ^ hashPattern(*sequencer.getActualPattern());
+        if (!gSelectionLoaded || sig != gSelectionHash)
+        {
+            const uint8_t idle = gPatternShown ^ 1;
+            convertForHost(*sequencer.getActualPattern(), idle, false, true);
+            if (gPatternHost->request(gPatternData[idle], gPatternBank[idle], false))
+            {
+                gPatternShown = idle;
+                gSelectionHash = sig;
+                gSelectionLoaded = true;
+            }
+        }
+        return;
+    }
+    if (gSongQueued && gQueuedSrc != want)
+    {
+        // Loop pressed, the switch was cancelled or re-armed: drop what was queued (the Tracker's target changed).
+        if (gPatternHost->request(nullptr, nullptr, seq::PatternHost::Switch::kCancelQueue))
+        {
+            gSongQueued = false;
+            gQueuedSrc = kSrcNone;
+        }
+        return;
+    }
+    if (gSongQueued && gQueuedSrc == kSrcSequential && gQueuedNumber != sequencer.sequencialSwitch_GetNext())
+    {
+        if (gPatternHost->request(nullptr, nullptr, seq::PatternHost::Switch::kCancelQueue))
+        {
+            gSongQueued = false;
+            gQueuedSrc = kSrcNone;
+        }
+        return;
+    }
+    if (want != kSrcNone && !gSongQueued)
     {
         uint8_t number = 0;
-        const Sequencer::strPattern* next = sequencer.modularNextSongPattern(&number);
+        const Sequencer::strPattern* next = want == kSrcSequential ? sequencer.modularNextSequentialPattern(&number)
+                                                                   : sequencer.modularNextSongPattern(&number);
         if (next != nullptr)
         {
             const uint8_t idle = gPatternShown ^ 1;
-            seq::convertTrackerPattern(*next, *gPatternData[idle], true);
-            seq::buildBank(*gPatternData[idle], *gPatternBank[idle]);
+            const bool master = want == kSrcSong; // after a sequential switch the Tracker leaves song mode
+            convertForHost(*next, idle, master, false);
             if (gPatternHost->request(gPatternData[idle], gPatternBank[idle], seq::PatternHost::Switch::kQueued))
             {
                 gSongQueued = true;
-                gQueuedHash = hashPattern(*next) ^ 0x9E3779B9u;
+                gQueuedSrc = want;
+                gQueuedNumber = number;
+                gQueuedHash = hashPattern(*next) ^ (master ? 0x9E3779B9u : 0u);
             }
             return;
         }
@@ -239,14 +334,15 @@ void updatePattern()
     {
         return;
     }
-    const uint32_t h = hashPattern(*sequencer.getActualPattern()) ^ (song ? 0x9E3779B9u : 0u);
+    // The playing pattern needs a master boundary while a switch is pending; otherwise the tracks run free.
+    const bool master = song || armed;
+    const uint32_t h = hashPattern(*sequencer.getActualPattern()) ^ (master ? 0x9E3779B9u : 0u);
     if (h == gPatternHash)
     {
         return;
     }
     const uint8_t idle = gPatternShown ^ 1;
-    seq::convertTrackerPattern(*sequencer.getActualPattern(), *gPatternData[idle], song);
-    seq::buildBank(*gPatternData[idle], *gPatternBank[idle]);
+    convertForHost(*sequencer.getActualPattern(), idle, master, false);
     if (gPatternHost->request(gPatternData[idle], gPatternBank[idle], false))
     {
         gPatternShown = idle;

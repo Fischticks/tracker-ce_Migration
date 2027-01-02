@@ -17,7 +17,16 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
     };
     if (__atomic_load_n(&pending_, __ATOMIC_ACQUIRE) != 0)
     {
-        if (running_ && pattern_ != nullptr && reqSwitch_ == Switch::kQueued)
+        if (reqSwitch_ == Switch::kCancelQueue)
+        {
+            if (running_)
+            {
+                seq_.cancelQueue();
+            }
+            queuedPattern_ = nullptr;
+            queuedBank_ = nullptr;
+        }
+        else if (running_ && pattern_ != nullptr && reqSwitch_ == Switch::kQueued)
         {
             seq_.queue(reqPattern_, reqBank_); // pattern_ / bank_ change at the boundary
             queuedPattern_ = reqPattern_;
@@ -41,7 +50,11 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
     {
         return 0;
     }
-    if (playing && !running_)
+    if (!playing)
+    {
+        oneShotDone_ = false;
+    }
+    if (playing && !running_ && !oneShotDone_)
     {
         running_ = true;
         startTick_ = true;
@@ -70,7 +83,22 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
     const uint64_t end = static_cast<uint64_t>(frames) << 16;
     while (phase_ < end)
     {
-        emit(seq_.tick(e), static_cast<uint16_t>(phase_ >> 16));
+        const uint16_t produced = seq_.tick(e);
+        if (seq_.transport().boundary() && !startTick_ && __atomic_load_n(&oneShot_, __ATOMIC_ACQUIRE) != 0)
+        {
+            // One pass is done: count the boundary, end the sounding notes and stay stopped (the events of the new
+            // pass, produced by this tick, are dropped).
+            __atomic_store_n(&boundaries_, boundaries_ + 1, __ATOMIC_RELEASE);
+            running_ = false;
+            oneShotDone_ = true;
+            queuedPattern_ = nullptr;
+            queuedBank_ = nullptr;
+            seq_.stop();
+            emit(seq_.tick(e), static_cast<uint16_t>(phase_ >> 16));
+            phase_ = 0;
+            return n;
+        }
+        emit(produced, static_cast<uint16_t>(phase_ >> 16));
         if (seq_.transport().boundary())
         {
             if (startTick_)

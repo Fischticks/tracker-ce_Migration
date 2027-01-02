@@ -102,6 +102,7 @@ class Sequencer
     void start(const PatternData* pattern, const Bank* bank);
     void stop();
     void queue(const PatternData* pattern, const Bank* bank);
+    void cancelQueue(); // the queued pattern is dropped; the current one keeps looping
     void switchInstant(const PatternData* pattern, const Bank* bank);
     // Replace the data of the pattern being played (an edit) without ending notes: the position on the master grid
     // is kept and each track continues from the row that position maps to.

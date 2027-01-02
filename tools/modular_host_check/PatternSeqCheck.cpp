@@ -1,6 +1,7 @@
 // Host check of the pattern event layer (core/modular/seq/PatternSequencer). Not hardware validation.
 #include "PatternHost.h"
 #include "PatternSequencer.h"
+#include "PatternSelection.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -612,6 +613,58 @@ int main()
         CHECK(idle.request(b.get(), bb.get(), PatternHost::Switch::kQueued));
         idle.runBlock(120.0f, false, 128, 44100.0f, ev, kMaxBlockEvents);
         CHECK(idle.activePattern() == b.get());
+    }
+
+    // ---- cancelling a queued pattern (song Loop) and one-shot play (selection played once) ----
+    {
+        std::unique_ptr<PatternData> a(new PatternData), b(new PatternData);
+        std::unique_ptr<Bank> ba(new Bank), bb(new Bank);
+        a->cfg.masterLength = 4; a->cfg.track[0].length = 4; a->step[0][0] = note(60);
+        b->cfg.masterLength = 4; b->cfg.track[0].length = 4; b->step[0][0] = note(72);
+        buildBank(*a, *ba); buildBank(*b, *bb);
+        PatternHost host;
+        host.setPattern(a.get(), ba.get());
+        PatternEvent ev[kMaxBlockEvents];
+        int notesA = 0, notesB = 0;
+        for (int blk = 0; blk < 172 * 3 + 40; ++blk)
+        {
+            if (blk == 10) CHECK(host.request(b.get(), bb.get(), PatternHost::Switch::kQueued));
+            if (blk == 60) CHECK(host.request(nullptr, nullptr, PatternHost::Switch::kCancelQueue));
+            const uint16_t n = host.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+            for (uint16_t k = 0; k < n; ++k) { if (ev[k].on) { notesA += ev[k].note == 60; notesB += ev[k].note == 72; } }
+        }
+        CHECK(notesB == 0 && notesA >= 3 && host.activePattern() == a.get()); // Loop: the queued pattern never started
+
+        // one shot: stops at the first boundary, does not restart while `playing` stays true
+        PatternHost once;
+        once.setPattern(a.get(), ba.get());
+        once.setOneShot(true);
+        int ons = 0, offs = 0;
+        for (int blk = 0; blk < 172 * 3; ++blk)
+        {
+            const uint16_t n = once.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+            for (uint16_t k = 0; k < n; ++k) { ons += ev[k].on; offs += !ev[k].on; }
+        }
+        CHECK(ons == 1 && offs >= 1 && once.boundaryCount() == 1);
+        once.runBlock(120.0f, false, 128, 44100.0f, ev, kMaxBlockEvents);  // playing goes false: re-armed
+        once.setOneShot(false);
+        int again = 0;
+        for (int blk = 0; blk < 20; ++blk) { const uint16_t n = once.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents); for (uint16_t k = 0; k < n; ++k) again += ev[k].on; }
+        CHECK(again == 1);
+
+        // selection: rows 2..5 of tracks 1..2 become a 4-row pattern of their own
+        std::unique_ptr<PatternData> p(new PatternData);
+        p->cfg.tracks = 16; for (int t = 0; t < 16; ++t) p->cfg.track[t].length = 16;
+        for (int r = 0; r < 16; ++r) { p->step[0][r] = note(10 + r); p->step[1][r] = note(30 + r); p->step[2][r] = note(50 + r); }
+        applySelection(*p, 1, 2, 2, 5);
+        CHECK(p->cfg.masterLength == 4 && p->cfg.track[1].length == 4 && p->cfg.track[2].length == 4);
+        CHECK(p->step[1][0].note == 32 && p->step[1][3].note == 35 && p->step[1][4].note == kNoteEmpty);
+        CHECK(p->step[2][0].note == 52 && p->step[0][0].note == kNoteEmpty && p->cfg.track[0].length == 1);
+        // the selection reaches past a shorter track: the missing rows are empty
+        std::unique_ptr<PatternData> q(new PatternData);
+        q->cfg.tracks = 16; q->cfg.track[0].length = 4; for (int r = 0; r < 4; ++r) q->step[0][r] = note(20 + r);
+        applySelection(*q, 0, 0, 2, 7);
+        CHECK(q->cfg.masterLength == 6 && q->step[0][0].note == 22 && q->step[0][1].note == 23 && q->step[0][2].note == kNoteEmpty);
     }
     std::printf("pattern seq check: %d checks, %d failures\n", gChecks, gFails);
     return gFails == 0 ? 0 : 1;
