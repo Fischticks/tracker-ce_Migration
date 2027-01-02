@@ -1,4 +1,5 @@
 #include "PatcherPage.h"
+#include <type_traits>
 
 #ifdef MODULAR_INSTRUMENT
 
@@ -42,6 +43,11 @@ struct RowStore
 MODULAR_ROWS_RAM RowStore gRows;
 // Copy / Paste buffer (about 8 KB), also in external RAM; start() empties it once after boot.
 MODULAR_ROWS_RAM ui::PatcherClipboard gClipboard;
+// Anything placed in the external-RAM noinit section must be trivially constructible, otherwise a static
+// constructor writes to external RAM before it is usable and the firmware does not boot.
+static_assert(std::is_trivially_default_constructible<RowStore>::value, "RowStore must not have a constructor");
+static_assert(std::is_trivially_default_constructible<ui::PatcherClipboard>::value,
+              "PatcherClipboard must not have a constructor");
 bool gClipboardReady = false;
 } // namespace
 

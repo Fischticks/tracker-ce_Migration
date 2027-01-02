@@ -1212,13 +1212,14 @@ bool PatcherSession::copyModule()
     c.connectionCount = 0;
     c.pageName[0] = '\0';
     PatcherClipboard::Mod& m = c.mods[0];
-    m.type = rec->type;
+    m.typeId = rec->type.typeId;
+    m.typeVersion = rec->type.typeVersion;
     m.slotCount = rec->slotCount;
     m.column = le.column;
     m.row = le.row;
     for (uint8_t i = 0; i < rec->slotCount; ++i)
     {
-        m.slots[i] = rec->slots[i];
+        m.slots[i] = { rec->slots[i].key, static_cast<uint8_t>(rec->slots[i].kind), rec->slots[i].value };
     }
     const ModuleTypeDescriptor* t = typeOf(selected_);
     char text[56];
@@ -1242,13 +1243,14 @@ bool PatcherSession::copyPage()
             continue;
         }
         PatcherClipboard::Mod& m = c.mods[n];
-        m.type = rec->type;
+        m.typeId = rec->type.typeId;
+        m.typeVersion = rec->type.typeVersion;
         m.slotCount = rec->slotCount;
         m.column = le.column;
         m.row = le.row;
         for (uint8_t i = 0; i < rec->slotCount; ++i)
         {
-            m.slots[i] = rec->slots[i];
+            m.slots[i] = { rec->slots[i].key, static_cast<uint8_t>(rec->slots[i].kind), rec->slots[i].value };
         }
         ids[n++] = id;
     }
@@ -1308,7 +1310,7 @@ EditResult addFromClipboard(PatchModel& patch, const PatcherClipboard::Mod& m, u
 {
     Edit edit;
     edit.kind = EditKind::kAddModule;
-    edit.type = m.type;
+    edit.type = ModuleTypeRef{ m.typeId, m.typeVersion };
     edit.page = page;
     edit.column = column;
     edit.row = row;
@@ -1322,7 +1324,7 @@ EditResult addFromClipboard(PatchModel& patch, const PatcherClipboard::Mod& m, u
     {
         for (uint8_t i = 0; i < m.slotCount && r == EditResult::kOk; ++i)
         {
-            if ((m.slots[i].kind == ValueKind::kOption) == (pass == 0))
+            if ((m.slots[i].kind == static_cast<uint8_t>(ValueKind::kOption)) == (pass == 0))
             {
                 Edit set;
                 set.kind = EditKind::kSetValue;

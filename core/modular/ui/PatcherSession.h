@@ -65,12 +65,21 @@ struct Link
 struct PatcherClipboard
 {
     enum Kind : uint8_t { kEmpty = 0, kModule, kPage };
+    // Every member is plain data WITHOUT default member initialisers: the clipboard lives in the external-RAM
+    // noinit section, and an initialiser would make the compiler emit a static constructor that writes to
+    // external RAM at start-up (which stopped the firmware booting). See the static_assert in PatcherPage.cpp.
+    struct Slot
+    {
+        model::ValueKey key;
+        uint8_t kind; // model::ValueKind
+        float value;
+    };
     struct Mod
     {
-        model::ModuleTypeRef type;
+        uint16_t typeId, typeVersion;
         uint8_t slotCount;
         uint8_t column, row;
-        model::ValueSlot slots[model::kMaxValueSlots];
+        Slot slots[model::kMaxValueSlots];
     };
     struct Con
     {
