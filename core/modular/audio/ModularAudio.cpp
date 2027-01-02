@@ -4,6 +4,7 @@
 
 #include "PatchEngine.h"
 #include <new>
+#include <cmath>
 #include "../seq/PatternHost.h"
 #include "../seq/PatternSelection.h"
 #include "../master/MasterChain.h"
@@ -237,6 +238,37 @@ void updateGroups()
     // the master compressor (stored in the project, see master/MasterChain.h)
     const master::CompressorValues c = master::compressorValues(mtProject.values.perfTracksState);
     gEngine.setMasterCompressor(c.thresholdDb, c.ratio, c.attackMs, c.releaseMs, c.makeup, c.mix);
+
+    // saturation and limiter: the Master page's Saturation and Limiter screens (the project's values of the Tracker)
+    static uint16_t sAttack = 0, sThreshold = 0xFFFF;
+    static float sRelease = -1.0f, sCa = 0.0f, sCr = 0.0f, sThr = 1.0f;
+    static uint8_t sMode = 0xFF;
+    const uint16_t attack = mtProject.values.limiterAttack;
+    const float release = mtProject.values.limiterRelease;
+    const uint16_t threshold = mtProject.values.limiterThreshold;
+    const uint8_t mode = mtProject.values.limiterMode;
+    if (attack != sAttack || release != sRelease || threshold != sThreshold || mode != sMode)
+    {
+        sAttack = attack;
+        sRelease = release;
+        sThreshold = threshold;
+        sMode = mode;
+        const float a = attack < 1 ? 1.0f : static_cast<float>(attack);
+        const float r = release < 1.0f ? 1.0f : release;
+        if (mode == limiterModeHard)
+        {
+            sCa = a / 1000.0f; // as the Tracker's limiter: a fraction of the gap per sample
+            sCr = r / 1000.0f;
+        }
+        else
+        {
+            sCa = 1.0f - std::exp(-2.2f * (1000.0f / (44100.0f * a)));
+            sCr = 1.0f - std::exp(-2.2f * (1000.0f / (44100.0f * r)));
+        }
+        const uint32_t idx = threshold >= 32767 ? 100u : (static_cast<uint32_t>(threshold) * 100u) / 32767u;
+        sThr = static_cast<float>(limiterThresholdValues[idx]) / 32767.0f;
+    }
+    gEngine.setMasterDynamics(mtProject.values.saturationType, sThr, sCa, sCr);
 }
 
 void scopeSet(bool on, uint8_t source, uint8_t decimate)
@@ -246,6 +278,10 @@ void scopeSet(bool on, uint8_t source, uint8_t decimate)
 const int8_t* scopeData()
 {
     return gEngine.scopeData();
+}
+float limiterGain()
+{
+    return gEngine.limiterGain();
 }
 void* scopeSpectrum()
 {

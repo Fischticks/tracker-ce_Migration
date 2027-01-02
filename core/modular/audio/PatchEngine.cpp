@@ -4113,6 +4113,7 @@ void PatchEngine::begin(Work* work, float sampleRate, int16_t* delayPool)
     delayPool_ = delayPool;
     std::memset(work_, 0, sizeof(Work));
     work_->extBpm = 120.0f;
+    work_->limGain = 1.0f;
     for (uint8_t g = 0; g < kGroups; ++g)
     {
         work_->groupGain[g] = 1.0f;
@@ -4846,6 +4847,7 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
         }
     }
     masterCompressor(left, right, frames);
+    masterSaturateLimit(left, right, frames);
     for (uint32_t i = 0; i < frames; ++i)
     {
         left[i] = softClip(left[i]);
@@ -4899,6 +4901,85 @@ void PatchEngine::masterCompressor(float* left, float* right, uint32_t frames)
     }
     mcEnv_ = std::fabs(env) > 1e-12f ? env : 0.0f;
     mcGain_ = gain;
+}
+
+// Saturation (the shapes of the Tracker's mixer, on +-1.0) and the limiter (a peak limiter with a short look-ahead, the
+// gain smoothed by an attack and a release coefficient; what still overshoots is caught by the output soft clip).
+namespace
+{
+inline float saturateShape(float x, uint8_t type)
+{
+    const float a = std::fabs(x);
+    switch (type)
+    {
+        case 1: // soft clip: x - x^3 / 6.72 (its peak, 1.0, is at x = 1.497)
+        {
+            const float c = x > 1.497f ? 1.497f : (x < -1.497f ? -1.497f : x);
+            return c - c * c * c * (1.0f / 6.72f);
+        }
+        case 2: // saturate: 1.5 x - 0.5 x^3
+            return a >= 1.0f ? (x > 0 ? 1.0f : -1.0f) : 1.5f * x - 0.5f * x * x * x;
+        case 3: // overdrive
+        {
+            float y;
+            if (a > 2.0f / 3.0f) y = 1.0f;
+            else if (a > 1.0f / 3.0f) { const float t = 2.0f - 3.0f * a; y = (3.0f - t * t) / 3.0f; }
+            else y = 2.0f * a;
+            return x < 0 ? -y : y;
+        }
+        case 4: // drive+
+        {
+            float y;
+            if (a > 0.5f) y = 1.0f;
+            else if (a > 0.25f) { const float t = 2.0f - 4.0f * a; y = (4.0f - t * t * t) / 4.0f; }
+            else y = 3.0f * a;
+            return x < 0 ? -y : y;
+        }
+        default: return x; // hard clip: the output soft clip and the limiter take care of the peaks
+    }
+}
+} // namespace
+
+void PatchEngine::masterSaturateLimit(float* left, float* right, uint32_t frames)
+{
+    const uint8_t sat = work_->satType;
+    if (sat != 0)
+    {
+        for (uint32_t i = 0; i < frames; ++i)
+        {
+            left[i] = saturateShape(left[i], sat);
+            right[i] = saturateShape(right[i], sat);
+        }
+    }
+    const float thr = work_->limThreshold;
+    if (!(thr < 0.9999f) || !(thr > 0.0f))
+    {
+        limGainState_ = 1.0f;
+        work_->limGain = 1.0f;
+        return;
+    }
+    const float ca = work_->limAttack, cr = work_->limRelease;
+    float g = limGainState_, sum = 0.0f;
+    uint8_t pos = work_->limPos;
+    float* dl = work_->limDelay[0];
+    float* dr = work_->limDelay[1];
+    for (uint32_t i = 0; i < frames; ++i)
+    {
+        const float inL = left[i], inR = right[i];
+        const float peak = std::fmax(std::fabs(inL), std::fabs(inR));
+        const float target = peak > thr ? thr / peak : 1.0f;
+        g += (target < g ? ca : cr) * (target - g);
+        const float outL = dl[pos], outR = dr[pos];
+        dl[pos] = inL;
+        dr[pos] = inR;
+        pos = static_cast<uint8_t>(pos + 1 >= kLimiterLookahead ? 0 : pos + 1);
+        left[i] = outL * g;
+        right[i] = outR * g;
+        sum += g;
+    }
+    work_->limPos = pos;
+    limGainState_ = g;
+    work_->limGain = frames > 0 ? sum / static_cast<float>(frames) : 1.0f;
 }
 
 // Oscilloscope: one point per `scopeDecimate` samples (the largest excursion of the bucket), as -127..127.

@@ -649,7 +649,11 @@ void cMasterParams::showLimiterScreen()
     display.setControlHide(delayPingpongEnableList);
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
+#ifdef MODULAR_INSTRUMENT
+    display.setControlHide(limiterSidechainList); // no sidechain: the modular engine has no tracks to duck from
+#else
     display.setControlShow(limiterSidechainList);
+#endif
     display.setControlHide(saturationList);
 
     display.refreshControl(limiterSidechainList);
@@ -668,7 +672,11 @@ void cMasterParams::showLimiterScreen()
     display.setControlText(label[2], "LimiterThr");
     display.setControlText(label[3], "Gain Reduce");
     display.setControlText2(label[3], "");
+#ifdef MODULAR_INSTRUMENT
+    display.setControlText(label[4], " ");
+#else
     display.setControlText(label[4], "Sidechain");
+#endif
     display.setControlText2(label[4], " ");
     display.setControlText(label[5], " ");
     display.setControlText2(label[5], " ");
@@ -713,7 +721,9 @@ void cMasterParams::showLimiterScreen()
     showLimiterRelease();
     showLimiterThreshold();
     showLimiterGainReduce();
+#ifndef MODULAR_INSTRUMENT
     showLimiterSidechain();
+#endif
 
     frameData.placesCount = 5;
     frameData.startPlace = selectedPlaceLimiter;

@@ -725,9 +725,13 @@ static void functRight()
     }
     else if (MP->isLimiterScreen)
     {
+#ifdef MODULAR_INSTRUMENT
+        if (MP->selectedPlaceLimiter < 2) // Attack, Release, Threshold only (no sidechain column)
+#else
         if (MP->selectedPlaceLimiter == 2)
             MP->selectedPlaceLimiter = 4;
         else if (MP->selectedPlaceLimiter < MP->frameData.placesCount - 1)
+#endif
             MP->selectedPlaceLimiter++;
         MP->refreshLimiterFrame();
     }
@@ -1494,7 +1498,9 @@ void cMasterParams::switchToLimiterScreen()
     ip->setButtonObj(interfaceButton0, buttonPress, functSelectLimiterAttack);
     ip->setButtonObj(interfaceButton1, buttonPress, functSelectLimiterRelease);
     ip->setButtonObj(interfaceButton2, buttonPress, functSelectLimiterThreshold);
+#ifndef MODULAR_INSTRUMENT
     ip->setButtonObj(interfaceButton4, buttonPress, functSelectLimiterSidechain);
+#endif
     ip->setButtonObj(interfaceButton7, buttonPress, functLimiterCancel);
 
     keyboardManager.deactivateKeyboard();
@@ -1841,6 +1847,11 @@ void cMasterParams::gainReduceHandler()
 {
     constexpr uint8_t MEASURE_NUMBER = 30;
 
+#ifdef MODULAR_INSTRUMENT
+    // the modular engine's limiter (the Tracker's limiter is not in the signal path)
+    {
+        const float localAverageLevel = modular::audio::limiterGain();
+#else
     AudioEffectLimiter* limiter[AudioOutput::OutputChannels::kChannelsCount];
 
     limiter[AudioOutput::OutputChannels::kLeft] =
@@ -1855,6 +1866,7 @@ void cMasterParams::gainReduceHandler()
         float rightGainReduce =
           limiter[AudioOutput::OutputChannels::kRight]->getAverageGainChange();
         float localAverageLevel = (leftGainReduce + rightGainReduce) / 2.0f;
+#endif
 
         gainReduce.measureSum += localAverageLevel;
         gainReduce.measureCounter++;

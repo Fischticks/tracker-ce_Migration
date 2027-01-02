@@ -33,6 +33,7 @@ void updatePattern();
 
 // Master page: the level (RMS, 0..1) of a group (0..7), the signal of the Output modules sent to it.
 float groupLevel(uint8_t group);
+float limiterGain(); // average gain of the master limiter over the last block (1 = no reduction)
 
 // Master page oscilloscope: captures the master output while on (nothing is done while off). The capture is a ring of
 // kScopeSamples points; `writePos` is the next position to be written.

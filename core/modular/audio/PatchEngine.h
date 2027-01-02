@@ -261,6 +261,9 @@ inline constexpr uint8_t kGroups = 8;
 // Oscilloscope capture ring: the Master page reads it while it is shown (see PatchEngine::setScope).
 inline constexpr uint16_t kScopeSamples = 2048;
 
+// Master limiter look-ahead (samples): the signal is delayed by this much while the gain is found.
+inline constexpr uint8_t kLimiterLookahead = 32;
+
 struct Work
 {
     Compiled config[3];
@@ -299,6 +302,13 @@ struct Work
     volatile uint8_t groupUsed;         // bit g: an Output module sends to group g in the published patch
     // Master compressor (the first effect of the master chain) and the oscilloscope tap, both set by the Master page.
     volatile float mcThresholdDb, mcRatio, mcAttackMs, mcReleaseMs, mcMakeup, mcMix; // mcMix 0 = off (no work at all)
+    // Master saturation and limiter (after the compressor): set by the Master page from the project's values.
+    volatile float limThreshold;        // linear ceiling (>= 1 = the limiter is off)
+    volatile float limAttack, limRelease; // gain smoothing per sample (see the Master page)
+    volatile float limGain;             // average limiter gain of the last block (1 = no reduction)
+    volatile uint8_t satType;           // 0 hard clip (no shaping), 1 soft clip, 2 saturate, 3 overdrive, 4 drive+
+    uint8_t limPos;
+    float limDelay[2][kLimiterLookahead];
     volatile uint8_t scopeOn;           // 1 while the oscilloscope is shown: the audio side captures, otherwise it does not
     volatile uint8_t scopeSource;       // 0 = left, 1 = right, 2 = left + right
     volatile uint8_t scopeDecimate;     // one captured point per this many samples (1..64)
@@ -373,6 +383,17 @@ class PatchEngine
         work_->scopeDecimate = decimate < 1 ? 1 : decimate;
         work_->scopeOn = on ? 1 : 0;
     }
+    // Master page: saturation type and limiter (threshold as linear amplitude; attack / release as per-sample
+    // coefficients 0..1; a threshold of 1 or more switches the limiter off).
+    void setMasterDynamics(uint8_t saturationType, float threshold, float attack, float release)
+    {
+        if (work_ == nullptr) return;
+        work_->satType = saturationType;
+        work_->limThreshold = threshold;
+        work_->limAttack = attack;
+        work_->limRelease = release;
+    }
+    float limiterGain() const { return work_ != nullptr ? work_->limGain : 1.0f; }
     const int8_t* scopeData() const { return work_ != nullptr ? work_->scope : nullptr; }
     uint16_t scopeWritePos() const { return work_ != nullptr ? work_->scopeWrite : 0; }
     float groupLevel(uint8_t group) const { return work_ != nullptr && group < kGroups ? work_->groupLevel[group] : 0.0f; }
@@ -404,6 +425,8 @@ class PatchEngine
     float scopeAcc_ = 0.0f;
     uint8_t scopeCount_ = 0;
     void masterCompressor(float* left, float* right, uint32_t frames);
+    void masterSaturateLimit(float* left, float* right, uint32_t frames);
+    float limGainState_ = 1.0f;
     void captureScope(const float* left, const float* right, uint32_t frames);
 };
 

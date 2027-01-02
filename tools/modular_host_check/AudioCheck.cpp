@@ -343,6 +343,30 @@ int main()
         CHECK(r.eng.scopeWritePos() == (uint16_t)((wp + 16 * kBlockSamples / 8) % kScopeSamples));
     }
 
+    // ---- master saturation and limiter
+    {
+        PatchModel m; Rig r; ModuleId o, out; wireOscOut(m, &o, &out);
+        set(m, out, 3, 0.0f);
+        r.eng.sync(m); auto v0 = r.run(40); const float base = peak(v0, 2048); CHECK(base > 0.095f);
+        CHECK(std::fabs(r.eng.limiterGain() - 1.0f) < 1e-6f);
+        r.eng.setMasterDynamics(0, 1.0f, 0.05f, 0.001f);                    // limiter off, hard clip (no shaping)
+        auto v1 = r.run(40); CHECK(std::fabs(peak(v1, 2048) - base) < 0.002f);
+        r.eng.setMasterDynamics(0, 0.05f, 0.05f, 0.001f);                   // ceiling at half of the signal
+        auto v2 = r.run(200); const float limited = peak(v2, 20000);
+        CHECK(limited < 0.065f && limited > 0.03f && r.eng.limiterGain() < 0.8f);
+        r.eng.setMasterDynamics(0, 0.5f, 0.05f, 0.05f);                     // ceiling above the signal: gain goes back to 1
+        r.run(200); CHECK(r.eng.limiterGain() > 0.999f);
+        auto v3 = r.run(20); CHECK(std::fabs(peak(v3, 2048) - base) < 0.002f);
+        r.eng.setMasterDynamics(3, 1.0f, 0.05f, 0.05f);                     // overdrive doubles a small signal
+        auto v4 = r.run(40); CHECK(std::fabs(peak(v4, 2048) - 2.0f * base) < 0.01f);
+        r.eng.setMasterDynamics(4, 1.0f, 0.05f, 0.05f);                     // drive+ triples it
+        auto v5 = r.run(40); CHECK(std::fabs(peak(v5, 2048) - 3.0f * base) < 0.015f);
+        r.eng.setMasterDynamics(2, 1.0f, 0.05f, 0.05f);                     // saturate: 1.5 x - 0.5 x^3
+        auto v6 = r.run(40); CHECK(std::fabs(peak(v6, 2048) - (1.5f * base - 0.5f * base * base * base)) < 0.004f);
+        r.eng.setMasterDynamics(1, 1.0f, 0.05f, 0.05f);                     // soft clip: almost untouched when small
+        auto v7 = r.run(40); CHECK(std::fabs(peak(v7, 2048) - base) < 0.001f);
+    }
+
     // ---- helpers for the clock / sequencer tests
     auto edges = [](const std::vector<float>& v, float thr) {
         int n = 0; for (size_t i = 1; i < v.size(); ++i) if (v[i - 1] < thr && v[i] >= thr) ++n; return n; };
