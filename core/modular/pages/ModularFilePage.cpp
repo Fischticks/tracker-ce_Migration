@@ -3,6 +3,8 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../audio/ModularAudio.h"
+#include "../storage/LoopStore.h"
+#include "ModuleAudioFiles.h"
 #include "../pool/PoolSession.h"
 #include "../storage/PlatformFileIo.h"
 #include "core/interface.h"
@@ -51,10 +53,20 @@ bool projectNameFromPath(const std::string& fullPath, char* name, size_t size)
 }
 
 // The patch was replaced by Open or New: the engine follows it and the patcher forgets its selection.
-void patchReplaced()
+void patchReplaced(bool engineSynced = false)
 {
-    audio::sync(patch());
+    if (!engineSynced)
+    {
+        audio::sync(patch());
+    }
     patcher.notifyPatchReplaced();
+}
+
+char loopsProjectDir[96];
+const char* projectDirOf(const char* name)
+{
+    std::snprintf(loopsProjectDir, sizeof(loopsProjectDir), "%s/%s", storage::kProjectsDir, name);
+    return loopsProjectDir;
 }
 
 void failed(const char* what, StoreResult r)
@@ -77,6 +89,10 @@ bool save(const char* name)
     if (!pool::saveProjectPool(name))
     {
         mtPopups.show(1, "The sample pool was not saved.", "SD card error.");
+    }
+    if (!storage::saveLoops(storage::platformFileIo(), loopHost(), patch(), projectDirOf(name)))
+    {
+        mtPopups.show(1, "The loops were not saved.", "SD card error.");
     }
     return true;
 }
@@ -102,7 +118,13 @@ void doOpen(const char* name)
         {
             mtPopups.show(1, "The sample pool was not loaded.", "SD card error or busy.");
         }
-        patchReplaced();
+        // the loops are restored while the engine follows the patch (loadLoops syncs it)
+        const bool loopsOk = storage::loadLoops(storage::platformFileIo(), loopHost(), patch(), projectDirOf(name));
+        patchReplaced(true);
+        if (!loopsOk)
+        {
+            mtPopups.show(1, "A loop was not loaded.", "SD card error.");
+        }
     }
     PE->showDefaultScreen();
 }

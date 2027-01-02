@@ -28,6 +28,11 @@ bool popMidiOut(MidiOut* out);
 // UI thread: a UI Button module is pressed or released.
 void uiButton(model::ModuleId id, bool down);
 
+// Looper / CV Loop contents (project save and open, export).
+bool loopInfo(model::ModuleId id, PatchEngine::LoopInfo* out);
+bool loopRestoreBegin(model::ModuleId id);
+void loopRestoreApply(model::ModuleId id, uint32_t filled);
+
 // Main loop: follow edits of the Tracker pattern editor's pattern (converted for the pattern sequencer).
 void updatePattern();
 

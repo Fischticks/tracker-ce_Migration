@@ -3308,6 +3308,48 @@ void renderLoop(Ctx& c, bool cvMode)
     const float speedFixed = speedUnit != 0 ? speedAt(0.0f) : 1.0f;
     const float startSec = lenEdit ? paramValue(c.n.p[3], 0.0f) : 0.0f;
     const float lenSec = lenEdit ? paramValue(c.n.p[4], 0.0f) : 0.0f;
+    // A loop loaded from a project: keep the memory the firmware is filling, then adopt it as the recorded loop.
+    if (c.work != nullptr)
+    {
+        for (uint8_t k = 0; k < kLoopRestores; ++k)
+        {
+            LoopRestore& r = c.work->loopRestore[k];
+            if (r.id != c.n.id || r.phase == 0)
+            {
+                continue;
+            }
+            if (st.reserved == 0)
+            {
+                st.reserved = 1;
+                st.stage = 0;
+                st.pos = 0;
+                st.filled = 0;
+                st.phase = 0.0f;
+                st.fx[2] = 1.0f;
+                st.fx[6] = 0.0f;
+                st.fx[7] = 0.0f;
+                st.fx[8] = -1.0f;
+            }
+            if (r.phase == 2)
+            {
+                const uint32_t f = r.filled > cap ? cap : r.filled;
+                if (f > 1)
+                {
+                    st.stage = 2;
+                    st.pos = f;
+                    st.filled = f;
+                    st.phase = 0.0f;
+                    st.fx[4] = 0.0f;
+                    st.fx[6] = 0.0f;
+                    st.fx[8] = -1.0f;
+                    st.fx[9] = 0.0f;
+                    st.fx[10] = 0.0f;
+                }
+                r.phase = 0;
+                r.id = 0;
+            }
+        }
+    }
     if (st.reserved == 0)
     {
         st.reserved = 1;
@@ -4118,6 +4160,66 @@ void PatchEngine::begin(Work* work, float sampleRate, int16_t* delayPool)
     {
         work_->groupGain[g] = 1.0f;
         work_->groupGainNow[g] = 1.0f;
+    }
+}
+
+bool PatchEngine::loopInfo(model::ModuleId id, LoopInfo* out) const
+{
+    const Compiled* c = published();
+    if (c == nullptr || out == nullptr || delayPool_ == nullptr)
+    {
+        return false;
+    }
+    for (uint8_t i = 0; i < c->nodeCount; ++i)
+    {
+        const Node& n = c->nodes[i];
+        if (n.id != id || (n.kind != static_cast<uint8_t>(NodeKind::kLooper) && n.kind != static_cast<uint8_t>(NodeKind::kCvLoop)) ||
+            n.slot == 0xFF)
+        {
+            continue;
+        }
+        const bool cv = n.kind == static_cast<uint8_t>(NodeKind::kCvLoop);
+        const uint8_t option = n.options[0] > (cv ? 2 : 5) ? (cv ? 2 : 5) : n.options[0];
+        const uint32_t units = cv ? kCvLoopUnits[option] : kLooperUnits[option];
+        const uint32_t step = cv ? 8u : kLooperStep[option];
+        const State& st = work_->state[n.stateIndex];
+        out->data = delayPool_ + static_cast<size_t>(n.slot) * kUnitLength;
+        out->capacity = units * kUnitLength;
+        out->cv = cv;
+        out->sampleRate = static_cast<uint32_t>(sampleRate_ / static_cast<float>(step) + 0.5f);
+        out->count = (st.serial == n.stateSerial && st.reserved != 0 && st.stage == 2) ? (st.filled < out->capacity ? st.filled : out->capacity) : 0;
+        return true;
+    }
+    return false;
+}
+
+bool PatchEngine::loopRestoreBegin(model::ModuleId id)
+{
+    if (work_ == nullptr || id == model::kInvalidModuleId) return false;
+    for (uint8_t k = 0; k < kLoopRestores; ++k)
+    {
+        if (work_->loopRestore[k].id == 0 || work_->loopRestore[k].id == id)
+        {
+            work_->loopRestore[k].filled = 0;
+            work_->loopRestore[k].phase = 1;
+            __atomic_store_n(&work_->loopRestore[k].id, id, __ATOMIC_RELEASE);
+            return true;
+        }
+    }
+    return false;
+}
+
+void PatchEngine::loopRestoreApply(model::ModuleId id, uint32_t filled)
+{
+    if (work_ == nullptr) return;
+    for (uint8_t k = 0; k < kLoopRestores; ++k)
+    {
+        if (work_->loopRestore[k].id == id)
+        {
+            work_->loopRestore[k].filled = filled;
+            __atomic_store_n(&work_->loopRestore[k].phase, static_cast<uint8_t>(2), __ATOMIC_RELEASE);
+            return;
+        }
     }
 }
 

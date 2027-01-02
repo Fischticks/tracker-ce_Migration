@@ -1,4 +1,5 @@
 // Host check of the patch file format and the Modular project store (fake file system).
+#include "LoopStore.h"
 #include "PatchModel.h"
 #include "ModuleRegistry.h"
 #include "ProjectStore.h"
@@ -37,6 +38,11 @@ struct FakeIo : FileIo
     bool rename(const char* a, const char* b) override
     {
         note(a); note(b); auto it = files.find(a); if (it == files.end()) return false; files[b] = it->second; files.erase(it); return true;
+    }
+    bool readRange(const char* p, size_t off, uint8_t* b, size_t len) override
+    {
+        note(p); auto it = files.find(p); if (it == files.end() || it->second.size() < off + len) return false;
+        std::memcpy(b, it->second.data() + off, len); return true;
     }
     bool remove(const char* p) override { note(p); return files.erase(p) > 0; }
     bool removeDirWithFiles(const char* p) override
@@ -164,6 +170,49 @@ int main()
             CHECK(t.rfind("ModularProjects", 0) == 0 || t.rfind("ModularWorkspace", 0) == 0);
         CHECK(!io.touched.count("Workspace") && !io.touched.count("Projects"));
         delete p; delete q;
+    }
+    // Loop store: Looper / CV Loop contents are saved with the project as WAV files and restored into the modules
+    {
+        struct TestHost : LoopHost
+        {
+            std::map<uint16_t, std::vector<int16_t>> mem; std::map<uint16_t, uint32_t> count; std::map<uint16_t, uint32_t> applied;
+            std::vector<uint16_t> held; int syncs = 0; bool full = false;
+            bool info(ModuleId id, int16_t** d, uint32_t* cap, uint32_t* cnt, uint32_t* rate) override
+            {
+                auto it = mem.find(id); if (it == mem.end()) return false;
+                *d = it->second.data(); *cap = (uint32_t)it->second.size(); *cnt = count[id]; *rate = id == 2 ? 5512 : 44100; return true;
+            }
+            bool restoreBegin(ModuleId id) override { if (full) return false; held.push_back(id); return true; }
+            void restoreApply(ModuleId id, uint32_t f) override { applied[id] = f; }
+            void sync() override { ++syncs; }
+        };
+        FakeIo io; PatchModel* p = new PatchModel();
+        CHECK(addMod(*p, 0x4F, 0, 0) && addMod(*p, 0x50, 0, 1) && addMod(*p, 0x4F, 0, 2) && addMod(*p, 0x11, 0, 3));
+        TestHost h; h.mem[1].assign(65536, 0); h.mem[2].assign(32768, 0); h.mem[3].assign(65536, 0);
+        for (int i = 0; i < 1000; ++i) h.mem[1][i] = (int16_t)(i * 13 - 6000);
+        h.count[1] = 1000; h.mem[2][0] = 123; h.mem[2][1] = -7; h.count[2] = 2; h.count[3] = 0; // module 3 empty
+        CHECK(saveLoops(io, h, *p, "ModularProjects/X"));
+        CHECK(io.files.count("ModularProjects/X/loops/1.wav") && io.files.count("ModularProjects/X/loops/2.wav") && !io.files.count("ModularProjects/X/loops/3.wav"));
+        const auto& w = io.files["ModularProjects/X/loops/1.wav"];
+        uint32_t ns = 0, sr = 0; CHECK(w.size() == 44 + 2000 && parseWavHeader(w.data(), &ns, &sr) && ns == 1000 && sr == 44100);
+        { uint32_t n2 = 0, r2 = 0; const auto& w2 = io.files["ModularProjects/X/loops/2.wav"]; CHECK(parseWavHeader(w2.data(), &n2, &r2) && n2 == 2 && r2 == 5512); }
+        // restore into a cleared engine
+        TestHost g; g.mem[1].assign(65536, 0); g.mem[2].assign(32768, 0); g.mem[3].assign(65536, 0); g.count[1] = 0;
+        CHECK(loadLoops(io, g, *p, "ModularProjects/X"));
+        CHECK(g.syncs == 1 && g.held.size() == 2 && g.applied[1] == 1000 && g.applied[2] == 2 && !g.applied.count(3));
+        CHECK(g.mem[1] == h.mem[1] && g.mem[2][0] == 123 && g.mem[2][1] == -7);
+        // a loop longer than the module's memory is cut; a broken file reports an error and restores nothing
+        TestHost s; s.mem[1].assign(500, 0); s.mem[2].assign(32768, 0);
+        CHECK(loadLoops(io, s, *p, "ModularProjects/X") && s.applied[1] == 500);
+        io.files["ModularProjects/X/loops/2.wav"].resize(20);
+        TestHost b; b.mem[1].assign(65536, 0); b.mem[2].assign(32768, 0);
+        CHECK(!loadLoops(io, b, *p, "ModularProjects/X") && b.applied[2] == 0 && b.applied[1] == 1000);
+        // a full restore table skips the loop but the others still load
+        TestHost f2; f2.mem[1].assign(65536, 0); f2.full = true;
+        CHECK(loadLoops(io, f2, *p, "ModularProjects/X") && f2.applied.empty() && f2.syncs == 1);
+        // saving again replaces the folder: an emptied loop leaves no stale file
+        h.count[2] = 0; CHECK(saveLoops(io, h, *p, "ModularProjects/X") && !io.files.count("ModularProjects/X/loops/2.wav") && io.files.count("ModularProjects/X/loops/1.wav"));
+        delete p;
     }
     std::printf("storage check: %d checks, %d failures\n", checks, fails);
     return fails != 0;

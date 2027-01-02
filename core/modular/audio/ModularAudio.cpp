@@ -499,6 +499,10 @@ void sync(const model::PatchModel& patch)
     gEngine.sync(patch);
 }
 
+bool loopInfo(model::ModuleId id, PatchEngine::LoopInfo* out) { return gEngine.loopInfo(id, out); }
+bool loopRestoreBegin(model::ModuleId id) { return gEngine.loopRestoreBegin(id); }
+void loopRestoreApply(model::ModuleId id, uint32_t filled) { gEngine.loopRestoreApply(id, filled); }
+
 } // namespace modular::audio
 
 #endif // MODULAR_INSTRUMENT

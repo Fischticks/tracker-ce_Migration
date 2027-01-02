@@ -1637,6 +1637,20 @@ bool PatcherSession::setPage(uint8_t next)
 
 // ------------------------------------------------------------------------ pane and labels
 
+uint8_t PatcherSession::exportKind() const
+{
+    if (mode_ != Mode::kBrowse || selected_ == model::kInvalidModuleId)
+    {
+        return kExportNone;
+    }
+    const model::ModuleTypeDescriptor* t = typeOf(selected_);
+    if (t == nullptr)
+    {
+        return kExportNone;
+    }
+    return (t->typeId == 0x4F || t->typeId == 0x50) ? kExportLoop : (t->typeId == 0x5B ? kExportSample : kExportNone);
+}
+
 const char* PatcherSession::softKeyLabel(uint8_t index) const
 {
     if (index == 7)
@@ -1671,6 +1685,7 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
                 case 2: return focusedConnection() >= 0 ? "Del Con." : "Delete";
                 case 3: return "Connect";
                 case 4: return "Discon.";
+                case 5: return exportKind() != kExportNone ? "Export" : "";
                 default: return "";
             }
         case Mode::kChoose:

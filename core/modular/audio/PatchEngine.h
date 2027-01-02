@@ -264,6 +264,14 @@ inline constexpr uint16_t kScopeSamples = 2048;
 // Master limiter look-ahead (samples): the signal is delayed by this much while the gain is found.
 inline constexpr uint8_t kLimiterLookahead = 32;
 
+inline constexpr uint8_t kLoopRestores = 16;
+struct LoopRestore
+{
+    volatile model::ModuleId id; // 0 = free
+    volatile uint8_t phase;      // 1 hold, 2 apply
+    volatile uint32_t filled;    // stored samples
+};
+
 struct Work
 {
     Compiled config[3];
@@ -294,6 +302,9 @@ struct Work
     volatile uint8_t midiOutHead, midiOutTail;
     volatile model::ModuleId uiHeld[kUiButtons]; // ids of the UI Buttons being held (0 = free)
     model::ModuleId delayOwner[kPoolUnits];
+    // Looper contents loaded from a project: the firmware copies the audio into the module's pool memory and then
+    // asks the audio side to make it the module's loop (phase 1: keep the memory as it is, 2: adopt it).
+    LoopRestore loopRestore[kLoopRestores];
     // Group buses (plain data: the firmware sets the gains, the audio side publishes the levels).
     float group[kGroups][2][kBlockSamples];
     volatile float groupGain[kGroups];  // linear gain of each group (0 = muted)
@@ -393,6 +404,18 @@ class PatchEngine
         work_->limAttack = attack;
         work_->limRelease = release;
     }
+    // Looper / CV Loop contents (saved with the project, exported as audio). `data` is the module's pool memory.
+    struct LoopInfo
+    {
+        int16_t* data = nullptr;
+        uint32_t capacity = 0;   // stored samples the module can hold
+        uint32_t count = 0;      // stored samples recorded (0 when empty or still recording)
+        uint32_t sampleRate = 0; // stored samples per second
+        bool cv = false;
+    };
+    bool loopInfo(model::ModuleId id, LoopInfo* out) const;
+    bool loopRestoreBegin(model::ModuleId id);                     // after sync: keep the pool memory as loaded
+    void loopRestoreApply(model::ModuleId id, uint32_t filled);    // after the samples are in place
     float limiterGain() const { return work_ != nullptr ? work_->limGain : 1.0f; }
     const int8_t* scopeData() const { return work_ != nullptr ? work_->scope : nullptr; }
     uint16_t scopeWritePos() const { return work_ != nullptr ? work_->scopeWrite : 0; }

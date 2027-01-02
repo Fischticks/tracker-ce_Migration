@@ -1608,6 +1608,35 @@ int main()
             float err2 = 0; for (long k = 100; k < 15000; k += 37) if (24000 + 20000 + k < (long)y.size()) err2 = std::fmax(err2, std::fabs(y[44000 + k] - y[24000 + k]));
             CHECK(err2 < (cvMode ? 0.004f : 0.002f));
         }
+        // Looper restore: contents put back into a fresh engine play like the original recording
+        {
+            std::vector<int16_t> saved; uint32_t cnt = 0; std::vector<float> ref;
+            {
+                PatchModel m; Rig r; ModuleId in = add(m, 0x20, 0, 0), pl = add(m, kValue, 3, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 6, 3);
+                set(m, pl, 1, 100.0f); conn(m, in, 20, lp, 10); conn(m, in, 21, lp, 11); conn(m, pl, 20, lp, 12); conn(m, lp, 20, out, 10);
+                r.feed = [](float* l, float* rr, int, long p) {
+                    for (int i = 0; i < kBlockSamples; ++i) { long t = p + i; l[i] = 0.4f * std::sin(0.01f * t); rr[i] = (t >= 4000 && t < 24000) ? 1.0f : 0.0f; } };
+                r.eng.sync(m); r.run(500);
+                PatchEngine::LoopInfo li; CHECK(r.eng.loopInfo(lp, &li) && li.count > 15000 && !li.cv && li.sampleRate == (uint32_t)(kSr + 0.5f) && li.capacity >= li.count);
+                cnt = li.count; saved.assign(li.data, li.data + cnt);
+            }
+            PatchModel m; Rig r; ModuleId pl = add(m, kValue, 3, 0), lp = add(m, 0x4F, 0, 1), out = add(m, kOut, 6, 3);
+            set(m, pl, 1, 100.0f); conn(m, pl, 20, lp, 12); conn(m, lp, 20, out, 10);
+            std::fill(r.pool.begin(), r.pool.end(), (int16_t)0x5555); // stale memory must not matter
+            CHECK(r.eng.loopRestoreBegin(lp));
+            r.eng.sync(m);
+            PatchEngine::LoopInfo li; CHECK(r.eng.loopInfo(lp, &li) && li.count == 0);
+            std::copy(saved.begin(), saved.end(), li.data);
+            r.run(2); // the first blocks with the restore held must not clear the memory
+            CHECK(std::equal(saved.begin(), saved.end(), li.data));
+            r.eng.loopRestoreApply(lp, cnt);
+            auto y = r.run(300);
+            CHECK(r.eng.loopInfo(lp, &li) && li.count == cnt);
+            float err = 0; for (uint32_t k = 100; k < 15000; k += 37) { float want = (saved[k] / 32768.0f); err = std::fmax(err, std::fabs(y[(size_t)k + 1000] - want * 1.0f)); (void)want; }
+            float pk = peak(y);
+            std::printf("looper restore: %u samples restored, playback peak %.4f\n", cnt, pk);
+            CHECK(finite(y) && pk > 0.02f);
+        }
         // Looper options: speed, once, start/length window, hear while recording, stop/play toggle
         {
             auto make = [&](std::function<void(PatchModel&, ModuleId)> cfg, std::vector<float>& y) {

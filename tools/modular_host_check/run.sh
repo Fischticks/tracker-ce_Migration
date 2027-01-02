@@ -26,7 +26,7 @@ g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INS
 STO="$HERE/../../core/modular/storage"
 SOUT="${TMPDIR:-/tmp}/modular_storage_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
-    -I"$MODEL" -I"$STO" "$HERE/StorageCheck.cpp" "$STO/ProjectStore.cpp" "$MODEL/PatchFile.cpp" \
+    -I"$MODEL" -I"$STO" "$HERE/StorageCheck.cpp" "$STO/ProjectStore.cpp" "$STO/LoopStore.cpp" "$MODEL/PatchFile.cpp" \
     "$MODEL/PatchModel.cpp" "$MODEL/ModuleRegistry.cpp" -o "$SOUT"
 "$SOUT"
 

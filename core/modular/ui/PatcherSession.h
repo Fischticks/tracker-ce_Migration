@@ -172,6 +172,11 @@ class PatcherSession
 
     uint8_t chooserIndex() const { return chooser_; }
 
+    // What the selected module can export through soft key 6 (Browse mode): 0 nothing, 1 a recorded loop (Looper,
+    // CV Loop), 2 a sample pool slot (Sampler).
+    enum ExportKind : uint8_t { kExportNone = 0, kExportLoop = 1, kExportSample = 2 };
+    uint8_t exportKind() const;
+
   private:
     const model::ModuleTypeDescriptor* typeOf(model::ModuleId id) const;
     bool endpointCell(model::ModuleId module, model::PortKey port, uint8_t* page, uint8_t* column,

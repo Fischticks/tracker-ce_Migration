@@ -7,6 +7,7 @@
 #include "../storage/PageFile.h"
 #include "../storage/PlatformFileIo.h"
 #include "../ui/PatcherGridControl.h"
+#include "ModuleAudioFiles.h"
 #include "ModularPages.h"
 #include "core/interface.h"
 #include "core/interfacePopups.h"
@@ -205,6 +206,11 @@ void PatcherPage::onSoftKey(uint8_t index)
         {
             importPageFile();
         }
+        return;
+    }
+    if (index == 5 && session.mode() == ui::Mode::kBrowse && !session.pageSelecting() && session.exportKind() != ui::PatcherSession::kExportNone)
+    {
+        exportModuleAudio(session.selectedModule(), session.exportKind() == ui::PatcherSession::kExportSample, &patcher);
         return;
     }
     session.softKey(index);
