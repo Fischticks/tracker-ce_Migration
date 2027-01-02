@@ -120,6 +120,10 @@ class PatcherSession
     bool copyKey();
     bool pasteKey();
     bool deleteKey(bool shift);
+    // Page export / import (files): fill `out` from the current page (false when it is empty), or build the
+    // content of `in` on the current page, which must be empty. Both set a status message.
+    bool exportPage(PatcherClipboard* out);
+    bool importPage(const PatcherClipboard& in);
 
     // ---- state ----
     Mode mode() const { return mode_; }
@@ -203,8 +207,10 @@ class PatcherSession
     bool setPage(uint8_t page);
     bool copyModule();
     bool copyPage();
+    bool fillFromPage(PatcherClipboard& c);
     bool pasteModule();
     bool pastePage();
+    bool buildPage(const PatcherClipboard& c);
     bool clearPage();
     void rollback(const model::ModuleId* added, uint8_t count);
 

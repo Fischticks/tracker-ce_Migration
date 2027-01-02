@@ -1,10 +1,12 @@
 // Host checks for the block patcher: registry block model and PatcherSession interaction.
 #include "PatcherSession.h"
+#include "../../core/modular/storage/PageFile.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 using namespace modular::model;
 using namespace modular::ui;
+namespace storage = modular::storage;
 static int fails = 0, checks = 0;
 #define CHECK(c) do { ++checks; if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++fails; } } while (0)
 
@@ -119,7 +121,7 @@ int main()
     char name[24], val[24];
     tap(s, 1, 0); // Freq
     rowText(s, 0, name, val);
-    CHECK(std::strcmp(name, "Freq") == 0 && std::strcmp(val, "440Hz") == 0);
+    CHECK(std::strcmp(name, "Freq") == 0 && std::strcmp(val, "440.0Hz") == 0);
     rowText(s, 2, name, val);
     CHECK(std::strcmp(name, "Duty") == 0 && std::strcmp(val, "50%") == 0);
     rowText(s, 4, name, val); // the option row
@@ -142,29 +144,25 @@ int main()
     CHECK(s.resetToDefault()); wave = -1; m.getValue(oscId, 3, &wave); CHECK(wave == 3.0f);
     CHECK(!s.resetToDefault()); // already at the default
 
-    // ---- encoder: exponential parameter moves by a fraction of the range; linear by step ----
+    // ---- encoder: Osc frequency moves 0.1 Hz per slow detent, 1 Hz per detent when turned faster, 100 Hz with Shift ----
     tap(s, 1, 0); // Freq
     float f0 = 0; m.getValue(oscId, 1, &f0);
-    CHECK(s.encoder(10));
-    float f1 = 0; m.getValue(oscId, 1, &f1);
-    CHECK(f1 == f0 + 100.0f); // linear Hz: 10 detents at once = 100 Hz (faster turning jumps further)
-    CHECK(s.encoder(-10));
-    float f2 = 0; m.getValue(oscId, 1, &f2);
-    CHECK(std::fabs(f2 - f0) / f0 < 0.02f);
+    CHECK(f0 == 440.0f);
+    float fv = 0;
+    CHECK(s.encoder(1)); m.getValue(oscId, 1, &fv); CHECK(std::fabs(fv - 440.1f) < 1e-3f);        // slow: 0.1 Hz
+    CHECK(s.encoder(1)); m.getValue(oscId, 1, &fv); CHECK(std::fabs(fv - 440.2f) < 1e-3f);
+    CHECK(s.encoder(-2)); m.getValue(oscId, 1, &fv); CHECK(std::fabs(fv - 438.0f) < 1e-3f);      // faster: 1 Hz per detent (snaps to whole Hz)
+    CHECK(s.encoder(10)); m.getValue(oscId, 1, &fv); CHECK(std::fabs(fv - 448.0f) < 1e-3f);
+    s.setFine(true);
+    CHECK(s.encoder(1)); m.getValue(oscId, 1, &fv); CHECK(std::fabs(fv - 500.0f) < 1e-3f);       // Shift: 100 Hz (snaps to multiples of 100)
+    CHECK(s.encoder(-3)); m.getValue(oscId, 1, &fv); CHECK(std::fabs(fv - 200.0f) < 1e-3f);
+    s.setFine(false);
+    { char n2[24], v2[24]; s.paneRow(static_cast<uint8_t>(s.paneCursor()), n2, 24, v2, 24); CHECK(std::strcmp(v2, "200.0Hz") == 0); }
     CHECK(s.encoder(3)); CHECK(s.resetToDefault()); { float fd = 0; m.getValue(oscId, 1, &fd); CHECK(fd == 440.0f); } // Delete on Freq
-    CHECK(s.encoder(1)); float fs1 = 0; m.getValue(oscId, 1, &fs1); CHECK(fs1 == f0 + 1.0f); // slow turning: one Hz
-    CHECK(s.encoder(200));
+    CHECK(s.encoder(30000));
     float fmax = 0; m.getValue(oscId, 1, &fmax); CHECK(fmax == 23999.0f);
-    // fine key: exponential parameters move 1/2000 of the range per detent instead of 1/200
-    tap(s, 1, 0); CHECK(s.encoder(-400));
-    float fa = 0; m.getValue(oscId, 1, &fa);
-    s.setFine(true); CHECK(s.encoder(10)); s.setFine(false);
-    float fb = 0; m.getValue(oscId, 1, &fb);
-    CHECK(fb > fa && fb < fa * 1.2f);                                  // 10 fine detents: well under 2 semitones
-    float fcoarse;
-    s.encoder(-400); CHECK(s.encoder(10)); m.getValue(oscId, 1, &fcoarse);
-    CHECK(fcoarse > fb * 1.3f);
-    { char n2[24], v2[24]; s.paneRow(static_cast<uint8_t>(s.paneCursor()), n2, 24, v2, 24); CHECK(std::strstr(v2, "Hz") != nullptr); }
+    CHECK(s.encoder(-30000)); m.getValue(oscId, 1, &fv); CHECK(fv == 27.5f);
+    CHECK(s.resetToDefault());
     for (int i = 0; i < 400; ++i) s.encoder(1);
     tap(s, 3, 0); // Duty (linear)
     CHECK(s.encoder(5)); float duty = 0; m.getValue(oscId, 2, &duty); CHECK(duty == 55.0f);
@@ -310,7 +308,7 @@ int main()
 
     // ---- page selector: one button, hold it and press a pad ----
     gotoPage(s, 0);
-    CHECK(std::strcmp(s.softKeyLabel(7), "Page 1") == 0 && std::strcmp(s.softKeyLabel(6), "") == 0);
+    CHECK(std::strcmp(s.softKeyLabel(7), "Page 1") == 0 && std::strcmp(s.softKeyLabel(6), "Import") == 0 && std::strcmp(s.softKeyLabel(5), "Export") == 0);
     CHECK(s.softKey(7) && s.pageSelecting());
     CHECK(!s.arrow(Arrow::kDown) && !s.encoder(1) && !s.softKey(0));   // only the pads work while it is held
     CHECK(s.padLevel(0) == 3 && s.padLevel(1) == 0 && s.padLevel(2) == 0 && s.pageHasModules(0));  // current page lit; empty pages dark
@@ -484,6 +482,47 @@ int main()
         s3.softKeyReleased(7);
         CHECK(m3.checkInvariants());
         gotoPage(s3, 0); CHECK(s3.pageHasModules(0));
+    }
+
+    // ---- page files: export, serialise, corrupt, import ----
+    {
+        PatchModel ma; PatcherSession sa(ma);
+        CHECK(place(sa, kLfo, 0, 0)); const ModuleId l = sa.selectedModule();
+        CHECK(place(sa, kOsc, 0, 1)); const ModuleId o = sa.selectedModule();
+        Edit e; e.kind = EditKind::kSetValue; e.moduleId = o; e.key = 1; e.value = 0.25f; CHECK(ma.apply(e) == EditResult::kOk);
+        Edit c; c.kind = EditKind::kConnect; c.connection.srcModule = l; c.connection.dstModule = o; c.connection.strength = -0.5f;
+        { const ModuleTypeDescriptor* lt = catalogAt(kLfo); const ModuleTypeDescriptor* ot = catalogAt(kOsc);
+          for (uint8_t i = 0; i < lt->portCount; ++i) if (lt->ports[i].direction == PortDirection::kOutput) { c.connection.srcPort = lt->ports[i].key; break; }
+          for (uint8_t i = 0; i < ot->portCount; ++i) if (ot->ports[i].direction == PortDirection::kInput) { c.connection.dstPort = ot->ports[i].key; break; } }
+        CHECK(ma.apply(c) == EditResult::kOk);
+        Edit nm; nm.kind = EditKind::kSetPageName; nm.page = 0; std::strcpy(nm.name, "Bass voice"); CHECK(ma.apply(nm) == EditResult::kOk);
+
+        static PatcherClipboard out, back;
+        out.kind = PatcherClipboard::kEmpty; back.kind = PatcherClipboard::kEmpty;
+        { PatchModel mE; PatcherSession sE(mE); CHECK(!sE.exportPage(&out) && out.kind == PatcherClipboard::kEmpty); } // empty page
+        CHECK(sa.exportPage(&out) && out.kind == PatcherClipboard::kPage && out.moduleCount == 2 && out.connectionCount == 1);
+        uint8_t buf[storage::kMaxPageFileBytes];
+        const size_t n = storage::serializePage(out, buf, sizeof(buf));
+        CHECK(n > 16 && n < sizeof(buf));
+        { uint8_t tiny[20]; CHECK(storage::serializePage(out, tiny, sizeof(tiny)) == 0); }
+        CHECK(storage::deserializePage(buf, n, &back) == storage::PageFileResult::kOk && back.moduleCount == 2 &&
+              back.connectionCount == 1 && std::strcmp(back.pageName, "Bass voice") == 0);
+        PatchModel mb; PatcherSession sb(mb);
+        CHECK(sb.importPage(back) && mb.moduleCount() == 2 && mb.connectionCount() == 1 && std::fabs(mb.connectionAt(0).strength + 0.5f) < 1e-6f);
+        CHECK(std::strcmp(mb.pageName(0), "Bass voice") == 0 && mb.checkInvariants());
+        CHECK(!sb.importPage(back) && mb.moduleCount() == 2); // not empty: refused
+        // corruption is caught and leaves the patch alone
+        { uint8_t bad[storage::kMaxPageFileBytes]; std::memcpy(bad, buf, n); bad[n - 3] ^= 0x40;
+          PatcherClipboard t; t.kind = PatcherClipboard::kEmpty;
+          CHECK(storage::deserializePage(bad, n, &t) == storage::PageFileResult::kBadChecksum && t.kind == PatcherClipboard::kEmpty);
+          CHECK(storage::deserializePage(buf, 10, &t) == storage::PageFileResult::kTooShort);
+          CHECK(storage::deserializePage(buf, n - 1, &t) == storage::PageFileResult::kTooShort);
+          std::memcpy(bad, buf, n); bad[0] = 'X'; CHECK(storage::deserializePage(bad, n, &t) == storage::PageFileResult::kBadMagic); }
+        // a page whose module type is unknown rolls back completely
+        { PatcherClipboard t = back; t.mods[1].typeId = 0x7FFF; PatchModel mc; PatcherSession sc(mc);
+          CHECK(!sc.importPage(t) && mc.moduleCount() == 0 && mc.connectionCount() == 0); }
+        // exported page 2 imports onto another page of a patch that has modules elsewhere
+        { gotoPage(sb, 3); CHECK(sb.importPage(back) && mb.moduleCount() == 4 && mb.checkInvariants()); }
     }
     CHECK(m.checkInvariants());
 

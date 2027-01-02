@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace modular::storage
 {
@@ -24,7 +25,10 @@ namespace modular::storage
 inline constexpr const char* kProjectsDir = "ModularProjects";
 inline constexpr const char* kWorkspaceDir = "ModularWorkspace";
 inline constexpr const char* kPatchFileName = "patch.mdp";
-inline constexpr size_t kMaxProjectName = 30;
+inline constexpr size_t kMaxProjectName = 30; // one path component (the project folder's name)
+// A project is identified by its path below /ModularProjects: "Name" or "Folder/Sub/Name" (at most 4 levels).
+inline constexpr size_t kMaxProjectPath = 64;
+inline constexpr int kMaxProjectDepth = 4;
 
 class FileIo
 {
@@ -55,8 +59,9 @@ class ProjectStore
   public:
     ProjectStore(FileIo& io, model::PatchModel& patch) : io_(io), patch_(patch) {}
 
-    // Valid project name: 1..30 printable characters, none of  / \ : * ? " < > |, not starting
-    // with '.', no trailing space or dot.
+    // Valid project name: a path of 1..4 components separated by '/', at most 64 characters in all; each
+    // component is 1..30 printable characters, none of  \ : * ? " < > |, not starting with '.', no trailing
+    // space or dot. "Folder/My Song" is a project inside the folder Folder.
     static bool validName(const char* name);
 
     StoreResult saveProject(const char* name);   // becomes the current project on success
@@ -77,6 +82,12 @@ class ProjectStore
 
     // "" when untitled.
     const char* currentName() const { return name_; }
+    // The project's own folder name (the last path component).
+    const char* currentLeaf() const
+    {
+        const char* slash = std::strrchr(name_, '/');
+        return slash != nullptr ? slash + 1 : name_;
+    }
     bool hasName() const { return name_[0] != '\0'; }
     // True when the patch differs from the last save/load of the project.
     bool modified() const { return patch_.revision() != savedRevision_; }
@@ -91,10 +102,10 @@ class ProjectStore
 
     FileIo& io_;
     model::PatchModel& patch_;
-    char name_[kMaxProjectName + 1] = {};
+    char name_[kMaxProjectPath + 1] = {};
     uint32_t savedRevision_ = 0;
     uint32_t workspaceRevision_ = 0;
-    char recent_[kRecentMax][kMaxProjectName + 1] = {};
+    char recent_[kRecentMax][kMaxProjectPath + 1] = {};
     int recentCount_ = 0;
 };
 

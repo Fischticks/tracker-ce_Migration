@@ -81,7 +81,7 @@ constexpr BlockDescriptor kOutputBlocks[] = {
 // Oscillator: frequency, FM input*, duty cycle*, audio out. Options: waveform, FM in, duty cycle.
 constexpr PortDescriptor kOscPorts[] = { { 101, kIn }, { 10, kIn }, { 102, kIn }, { 20, kOut } };
 constexpr ValueDescriptor kOscValues[] = {
-    { 1, kPar, 440.0f, 27.5f, 23999.0f, 1.0f, nullptr, 0, "Hz", kLin },
+    { 1, kPar, 440.0f, 27.5f, 23999.0f, 0.1f, nullptr, 0, "Hz", kLin }, // encoder: see PatcherSession::encoder (0.1 / 1 / 100 Hz)
     { 2, kPar, 50.0f, 0.0f, 100.0f, 1.0f, nullptr, 0, "%", kLin },
     { 3, kOpt, 3.0f, 0.0f, 3.0f, 1.0f, kWaveChoices, 4, "", kLin, "Wave" },
     { 4, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "FM In" },

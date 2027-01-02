@@ -40,6 +40,10 @@ class PatcherPage : public ModuleBase
     void onDelete();
     void onCopy();
     void onToggleInteraction();
+    // Soft keys 6 / 7 (Browse mode): export the current page to a file, import a page file onto the current page.
+    void exportPageFile();
+    void importPageFile();
+    void applyImportedPage(); // builds the page just read from a file on the current page
     // The patch was replaced (File page: Open or New); selection and cursor refer to old modules.
     void notifyPatchReplaced() { resetPending = true; }
 

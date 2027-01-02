@@ -16,20 +16,36 @@ bool ProjectStore::validName(const char* name)
     {
         return false;
     }
-    const size_t n = std::strlen(name);
-    if (n == 0 || n > kMaxProjectName || name[0] == '.' || name[n - 1] == ' ' || name[n - 1] == '.')
+    const size_t total = std::strlen(name);
+    if (total == 0 || total > kMaxProjectPath)
     {
         return false;
     }
-    for (size_t i = 0; i < n; ++i)
+    int depth = 0;
+    const char* part = name;
+    while (true)
     {
-        const unsigned char c = static_cast<unsigned char>(name[i]);
-        if (c < 0x20 || c == 0x7F || std::strchr("/\\:*?\"<>|", c) != nullptr)
+        const char* end = std::strchr(part, '/');
+        const size_t n = end != nullptr ? static_cast<size_t>(end - part) : std::strlen(part);
+        if (n == 0 || n > kMaxProjectName || part[0] == '.' || part[n - 1] == ' ' || part[n - 1] == '.' ||
+            ++depth > kMaxProjectDepth)
         {
             return false;
         }
+        for (size_t i = 0; i < n; ++i)
+        {
+            const unsigned char c = static_cast<unsigned char>(part[i]);
+            if (c < 0x20 || c == 0x7F || std::strchr("\\:*?\"<>|", c) != nullptr)
+            {
+                return false;
+            }
+        }
+        if (end == nullptr)
+        {
+            return true;
+        }
+        part = end + 1;
     }
-    return true;
 }
 
 void ProjectStore::setName(const char* name)
@@ -93,7 +109,7 @@ StoreResult ProjectStore::saveProject(const char* name)
         return StoreResult::kBadName;
     }
     char dir[96], file[128];
-    std::snprintf(dir, sizeof(dir), "%s/%s", kProjectsDir, name);
+    std::snprintf(dir, sizeof(dir), "%s/%s", kProjectsDir, name); // makeDir creates the parent folders
     std::snprintf(file, sizeof(file), "%s/%s", dir, kPatchFileName);
     if (!io_.makeDir(kProjectsDir, false) || !io_.makeDir(dir, false))
     {
@@ -204,7 +220,7 @@ void ProjectStore::saveRecent()
     {
         return;
     }
-    char text[kRecentMax * (kMaxProjectName + 1) + 1];
+    char text[kRecentMax * (kMaxProjectPath + 1) + 1];
     size_t n = 0;
     for (int i = 0; i < recentCount_; ++i)
     {
@@ -220,7 +236,7 @@ void ProjectStore::loadRecent()
     recentCount_ = 0;
     char path[96];
     std::snprintf(path, sizeof(path), "%s/recent.txt", kWorkspaceDir);
-    char text[kRecentMax * (kMaxProjectName + 1) + 1] = {};
+    char text[kRecentMax * (kMaxProjectPath + 1) + 1] = {};
     size_t n = 0;
     if (!io_.exists(path) || !io_.readAll(path, reinterpret_cast<uint8_t*>(text), sizeof(text) - 1, &n))
     {
@@ -294,11 +310,11 @@ StoreResult ProjectStore::loadWorkspace()
     {
         return r;
     }
-    char nm[kMaxProjectName + 1] = {};
+    char nm[kMaxProjectPath + 1] = {};
     size_t n = 0;
-    if (io_.exists(meta) && io_.readAll(meta, reinterpret_cast<uint8_t*>(nm), kMaxProjectName, &n))
+    if (io_.exists(meta) && io_.readAll(meta, reinterpret_cast<uint8_t*>(nm), kMaxProjectPath, &n))
     {
-        nm[n < kMaxProjectName ? n : kMaxProjectName] = '\0';
+        nm[n < kMaxProjectPath ? n : kMaxProjectPath] = '\0';
     }
     setName(validName(nm) ? nm : "");
     // A restored workspace counts as unsaved work unless it is untitled and empty.

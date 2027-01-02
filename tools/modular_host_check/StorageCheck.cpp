@@ -107,12 +107,21 @@ int main()
         CHECK(b->deserialize(unk.data(), unk.size()) == PatchModel::LoadResult::kUnknownType && bytes(*b) == before);
         delete a; delete b;
     }
+    {   // projects can live in sub-folders of ModularProjects
+        PatchModel* p = new PatchModel(); FakeIo io; ProjectStore st(io, *p); fill(*p);
+        CHECK(st.saveProject("Jams/2027/Take 1") == StoreResult::kOk && std::strcmp(st.currentName(), "Jams/2027/Take 1") == 0 &&
+              std::strcmp(st.currentLeaf(), "Take 1") == 0 && io.files.count("ModularProjects/Jams/2027/Take 1/patch.mdp"));
+        CHECK(st.loadProject("Jams/2027/Take 1") == StoreResult::kOk && st.recentCount() == 1 && std::strcmp(st.recentName(0), "Jams/2027/Take 1") == 0);
+        CHECK(st.saveProject("Top") == StoreResult::kOk && std::strcmp(st.currentLeaf(), "Top") == 0);
+        CHECK(st.deleteProject("Jams/2027/Take 1") == StoreResult::kOk && !io.files.count("ModularProjects/Jams/2027/Take 1/patch.mdp"));
+        delete p;
+    }
     {   // project store
         PatchModel* p = new PatchModel(); FakeIo io; ProjectStore st(io, *p);
-        CHECK(!ProjectStore::validName("") && !ProjectStore::validName("a/b") && !ProjectStore::validName(".hid") &&
+        CHECK(!ProjectStore::validName("") && !ProjectStore::validName("a//b") && !ProjectStore::validName("/a") && !ProjectStore::validName("a/") && !ProjectStore::validName("a/.hid") && !ProjectStore::validName("a/b./c") && !ProjectStore::validName("a/b/c/d/e") && ProjectStore::validName("a/b/c/d") && !ProjectStore::validName(".hid") &&
               !ProjectStore::validName("x.") && !ProjectStore::validName("a:b") && !ProjectStore::validName("0123456789012345678901234567890") &&
               ProjectStore::validName("My Patch 01") && ProjectStore::validName("Bass-Line_2"));
-        CHECK(st.saveProject("../evil") == StoreResult::kBadName);
+        CHECK(st.saveProject("../evil") == StoreResult::kBadName && st.saveProject("a/../evil") == StoreResult::kBadName);
         fill(*p); CHECK(st.modified() && !st.hasName());
         CHECK(st.saveProject("Song One") == StoreResult::kOk && !st.modified() && std::strcmp(st.currentName(), "Song One") == 0);
         CHECK(io.files.count("ModularProjects/Song One/patch.mdp") && !io.files.count("ModularProjects/Song One/patch.mdp.tmp"));

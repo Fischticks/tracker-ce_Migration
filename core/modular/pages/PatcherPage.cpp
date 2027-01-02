@@ -4,10 +4,13 @@
 #ifdef MODULAR_INSTRUMENT
 
 #include "../audio/ModularAudio.h"
+#include "../storage/PageFile.h"
 #include "../storage/PlatformFileIo.h"
 #include "../ui/PatcherGridControl.h"
 #include "ModularPages.h"
 #include "core/interface.h"
+#include "core/interfacePopups.h"
+#include "fileBrowser/GlobalFileBrowser.h"
 #include "core/songTimer.h"
 #include "mtConfig.h"
 #include "mtPadsBacklight.h"
@@ -15,6 +18,9 @@
 
 #include <cstdio>
 #include <cstring>
+#include <functional>
+#include <new>
+#include <string>
 
 namespace modular::pages
 {
@@ -49,6 +55,9 @@ static_assert(std::is_trivially_default_constructible<RowStore>::value, "RowStor
 static_assert(std::is_trivially_default_constructible<ui::PatcherClipboard>::value,
               "PatcherClipboard must not have a constructor");
 bool gClipboardReady = false;
+// Page being exported / imported (its own buffer: Copy's clipboard stays as it was).
+MODULAR_ROWS_RAM ui::PatcherClipboard gPageFile;
+static_assert(std::is_trivially_default_constructible<ui::PatcherClipboard>::value, "gPageFile must not have a constructor");
 } // namespace
 
 PatcherPage::PatcherPage()
@@ -183,7 +192,115 @@ void PatcherPage::onToggleInteraction()
     showMode();
 }
 
-void PatcherPage::onSoftKey(uint8_t index) { session.softKey(index); }
+void PatcherPage::onSoftKey(uint8_t index)
+{
+    if ((index == 5 || index == 6) && session.mode() == ui::Mode::kBrowse && !session.pageSelecting())
+    {
+        if (index == 5)
+        {
+            exportPageFile();
+        }
+        else
+        {
+            importPageFile();
+        }
+        return;
+    }
+    session.softKey(index);
+}
+
+// ---------------------------------------------------------------------------- page files
+
+namespace
+{
+const char* relativePath(const std::string& fullPath)
+{
+    return (!fullPath.empty() && fullPath[0] == '/') ? fullPath.c_str() + 1 : fullPath.c_str();
+}
+
+void openPageBrowser(bool save, const char* defaultName, std::function<void(const std::string&)> onConfirm)
+{
+    storage::platformFileIo().makeDir(storage::kPagesDir, false);
+    GlobalFileBrowserConfig cfg;
+    cfg.mode = save ? GlobalFileBrowserConfig::Mode::kSaveGenericFile : GlobalFileBrowserConfig::Mode::kLoadGenericFile;
+    cfg.title = save ? "Export Page" : "Import Page";
+    cfg.initialDirectory = std::string("/") + storage::kPagesDir;
+    cfg.defaultFileName = defaultName;
+    cfg.extensionFilter = storage::kPageExtension;
+    cfg.contextKey = "modular_pages";
+    cfg.maxNameLength = 16;
+    cfg.returnModule = &patcher;
+    cfg.returnModuleOptions = 0;
+    cfg.onConfirm = std::move(onConfirm);
+    openGlobalFileBrowser(cfg);
+}
+} // namespace
+
+void PatcherPage::exportPageFile()
+{
+    if (!storage::cardInserted())
+    {
+        mtPopups.show(1, "No SD card.", "");
+        return;
+    }
+    if (!session.exportPage(&gPageFile))
+    {
+        return; // the session says why (empty page)
+    }
+    char name[20];
+    const char* pageName = patch().pageName(session.page());
+    std::snprintf(name, sizeof(name), "%s", pageName[0] != '\0' ? pageName : "Page");
+    openPageBrowser(true, name, [](const std::string& fullPath)
+    {
+        uint8_t* buf = new (std::nothrow) uint8_t[storage::kMaxPageFileBytes];
+        bool ok = false;
+        if (buf != nullptr)
+        {
+            const size_t n = storage::serializePage(gPageFile, buf, storage::kMaxPageFileBytes);
+            ok = n != 0 && storage::platformFileIo().writeAll(relativePath(fullPath), buf, n);
+            delete[] buf;
+        }
+        if (!ok)
+        {
+            mtPopups.show(1, "Could not export the page.", "SD card error.");
+        }
+    });
+}
+
+void PatcherPage::applyImportedPage() { session.importPage(gPageFile); }
+
+void PatcherPage::importPageFile()
+{
+    if (!storage::cardInserted())
+    {
+        mtPopups.show(1, "No SD card.", "");
+        return;
+    }
+    if (session.pageHasModules(session.page()))
+    {
+        session.importPage(gPageFile); // not empty: the session refuses and says so (gPageFile is not read)
+        return;
+    }
+    openPageBrowser(false, "", [](const std::string& fullPath)
+    {
+        uint8_t* buf = new (std::nothrow) uint8_t[storage::kMaxPageFileBytes];
+        size_t n = 0;
+        bool read = false;
+        if (buf != nullptr)
+        {
+            read = storage::platformFileIo().readAll(relativePath(fullPath), buf, storage::kMaxPageFileBytes, &n);
+        }
+        if (!read || storage::deserializePage(buf, n, &gPageFile) != storage::PageFileResult::kOk)
+        {
+            mtPopups.show(1, "Not a valid page file.", "");
+        }
+        else
+        {
+            patcher.applyImportedPage();
+        }
+        delete[] buf;
+    });
+}
 void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(index); }
 void PatcherPage::onFine(bool fine) { session.setFine(fine); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }

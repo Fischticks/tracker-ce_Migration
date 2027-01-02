@@ -29,7 +29,7 @@ ModularFilePage* PE = &filePage;
 void openBrowser(bool save);
 void performPending();
 
-// "/ModularProjects/My Song" -> "My Song", only when the parent folder is ModularProjects.
+// "/ModularProjects/Jams/My Song" -> "Jams/My Song": the project path below /ModularProjects, at any depth.
 bool projectNameFromPath(const std::string& fullPath, char* name, size_t size)
 {
     std::string p = fullPath;
@@ -41,12 +41,12 @@ bool projectNameFromPath(const std::string& fullPath, char* name, size_t size)
     {
         p.pop_back();
     }
-    const size_t slash = p.rfind('/');
-    if (slash == std::string::npos || p.substr(0, slash) != storage::kProjectsDir)
+    const std::string root = std::string(storage::kProjectsDir) + "/";
+    if (p.compare(0, root.size(), root) != 0)
     {
         return false;
     }
-    std::snprintf(name, size, "%s", p.c_str() + slash + 1);
+    std::snprintf(name, size, "%s", p.c_str() + root.size());
     return storage::ProjectStore::validName(name);
 }
 
@@ -153,7 +153,7 @@ void functSaveChangesSave()
     PE->showDefaultScreen();
     if (store().hasName())
     {
-        char name[storage::kMaxProjectName + 1];
+        char name[storage::kMaxProjectPath + 1];
         std::snprintf(name, sizeof(name), "%s", store().currentName());
         if (save(name))
         {
@@ -201,7 +201,7 @@ void functSaveProject()
         openBrowser(true);
         return;
     }
-    char name[storage::kMaxProjectName + 1];
+    char name[storage::kMaxProjectPath + 1];
     std::snprintf(name, sizeof(name), "%s", store().currentName());
     if (save(name))
     {
@@ -244,7 +244,7 @@ void openBrowser(bool saveAs)
     // Only projects directly inside /ModularProjects can be deleted, and never the open one.
     cfg.canDelete = [](const std::string& fullPath, bool, bool isPackage, std::string& deny) -> bool
     {
-        char name[storage::kMaxProjectName + 1];
+        char name[storage::kMaxProjectPath + 1];
         if (!isPackage || !projectNameFromPath(fullPath, name, sizeof(name)))
         {
             deny = "Only Modular projects can be deleted here.";
@@ -259,7 +259,7 @@ void openBrowser(bool saveAs)
     };
     cfg.onDelete = [](const std::string& fullPath, bool, bool) -> bool
     {
-        char name[storage::kMaxProjectName + 1];
+        char name[storage::kMaxProjectPath + 1];
         return projectNameFromPath(fullPath, name, sizeof(name)) &&
                store().deleteProject(name) == StoreResult::kOk;
     };
@@ -281,7 +281,7 @@ void openBrowser(bool saveAs)
         }
         cfg.onConfirm = [](const std::string& fullPath)
         {
-            char name[storage::kMaxProjectName + 1];
+            char name[storage::kMaxProjectPath + 1];
             if (!projectNameFromPath(fullPath, name, sizeof(name)))
             {
                 mtPopups.show(1, "Modular projects must be inside", "the ModularProjects folder.");
@@ -294,11 +294,18 @@ void openBrowser(bool saveAs)
     {
         cfg.mode = GlobalFileBrowserConfig::Mode::kSaveFolderPackage;
         cfg.title = "Save Project As";
-        cfg.defaultFileName = store().hasName() ? store().currentName() : "New Project";
-        cfg.maxNameLength = storage::kMaxProjectName;
+        cfg.defaultFileName = store().hasName() ? store().currentLeaf() : "New Project";
+        if (store().hasName() && std::strchr(store().currentName(), '/') != nullptr)
+        {
+            // Start in the folder the project came from.
+            std::string dir = std::string("/") + storage::kProjectsDir + "/" + store().currentName();
+            dir.erase(dir.rfind('/'));
+            cfg.initialDirectory = dir;
+        }
+        cfg.maxNameLength = storage::kMaxProjectName; // the folder's own name; the browser lets you create folders and save inside them
         cfg.onConfirm = [](const std::string& fullPath)
         {
-            char name[storage::kMaxProjectName + 1];
+            char name[storage::kMaxProjectPath + 1];
             if (!projectNameFromPath(fullPath, name, sizeof(name)))
             {
                 PE->pending = ModularFilePage::Pending::kNone;
@@ -363,7 +370,7 @@ void ModularFilePage::showDefaultScreen()
 {
     titleBar->show(true);
     titleBar->setTitle("File");
-    std::snprintf(titleName, sizeof(titleName), "%s", store().hasName() ? store().currentName() : "New Project");
+    std::snprintf(titleName, sizeof(titleName), "%s", store().hasName() ? store().currentLeaf() : "New Project");
     titleBar->showRightLabel(true);
     titleBar->setRightLabel(titleName);
 
@@ -412,7 +419,7 @@ void ModularFilePage::showSaveLastWindow()
         display.setAddControlStyle(label[i], controlStyleBackground);
     }
 
-    std::snprintf(currentInfo, sizeof(currentInfo), "\"%s\"?", store().hasName() ? store().currentName() : "New Project");
+    std::snprintf(currentInfo, sizeof(currentInfo), "\"%s\"?", store().hasName() ? store().currentLeaf() : "New Project");
     mtPopups.showInfoPopup("Do you want to save the changes to ", currentInfo);
 
     for (uint8_t i = 0; i < 8; i++)

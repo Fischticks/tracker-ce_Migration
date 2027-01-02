@@ -789,7 +789,17 @@ bool PatcherSession::encoder(int delta)
         return false;
     }
     float next;
-    if (vd->law == ValueLaw::kExp && vd->kind == ValueKind::kParameter)
+    if (t->typeId == 0x11 && vd->key == 1) // Osc frequency
+    {
+        // Slow turning (one detent per event) moves 0.1 Hz, faster turning moves 1 Hz per detent, and Shift moves
+        // 100 Hz per detent. Each result snaps to its step, so 440 + one Shift detent is 500.
+        const int magnitude = delta < 0 ? -delta : delta;
+        const float step = fine_ ? 100.0f : (magnitude == 1 ? 0.1f : 1.0f);
+        next = v + static_cast<float>(delta) * step;
+        next = std::round(next / step) * step;
+        next = std::round(next * 10.0f) / 10.0f; // no 0.1 Hz noise from float steps
+    }
+    else if (vd->law == ValueLaw::kExp && vd->kind == ValueKind::kParameter)
     {
         // 1/200 of the range per detent (1/2000 while the fine key is held), rounded to three
         // (four) significant digits.
@@ -1228,9 +1238,8 @@ bool PatcherSession::copyModule()
     return true;
 }
 
-bool PatcherSession::copyPage()
+bool PatcherSession::fillFromPage(PatcherClipboard& c)
 {
-    PatcherClipboard& c = *clip_;
     ModuleId ids[kMaxModules];
     uint8_t n = 0;
     for (uint8_t slot = 0; slot < kMaxModules; ++slot)
@@ -1257,7 +1266,7 @@ bool PatcherSession::copyPage()
     if (n == 0)
     {
         setMessage("This page is empty");
-        return true;
+        return false;
     }
     c.kind = PatcherClipboard::kPage;
     c.moduleCount = n;
@@ -1283,11 +1292,25 @@ bool PatcherSession::copyPage()
             d.flags = cr.flags;
         }
     }
+    return true;
+}
+
+bool PatcherSession::copyPage()
+{
+    if (!fillFromPage(*clip_))
+    {
+        return true;
+    }
     char text[56];
     snprintf(text, sizeof(text), "Copied page %u (%u modules, %u links)", static_cast<unsigned>(page_ + 1),
-             static_cast<unsigned>(n), static_cast<unsigned>(c.connectionCount));
+             static_cast<unsigned>(clip_->moduleCount), static_cast<unsigned>(clip_->connectionCount));
     setMessage(text);
     return true;
+}
+
+bool PatcherSession::exportPage(PatcherClipboard* out)
+{
+    return out != nullptr && fillFromPage(*out);
 }
 
 void PatcherSession::rollback(const ModuleId* added, uint8_t count)
@@ -1406,12 +1429,19 @@ bool PatcherSession::pastePage()
         setMessage("Copy a page first (Page held + Copy)");
         return true;
     }
+    buildPage(*clip_);
+    return true;
+}
+
+bool PatcherSession::importPage(const PatcherClipboard& in) { return buildPage(in); }
+
+bool PatcherSession::buildPage(const PatcherClipboard& c)
+{
     if (pageHasModules(page_))
     {
         setMessage("Page is not empty: pick an empty page");
-        return true;
+        return false;
     }
-    const PatcherClipboard& c = *clip_;
     ModuleId added[kMaxModules];
     uint8_t n = 0;
     EditResult r = EditResult::kOk;
@@ -1439,7 +1469,7 @@ bool PatcherSession::pastePage()
     {
         rollback(added, n);
         setMessage(r == EditResult::kModelFull ? "Not enough room in the patch" : resultText(r));
-        return true;
+        return false;
     }
     if (c.pageName[0] != '\0')
     {
@@ -1525,7 +1555,7 @@ bool PatcherSession::setPage(uint8_t next)
 
 const char* PatcherSession::softKeyLabel(uint8_t index) const
 {
-    if (index == 6)
+    if (index == 6 && !(mode_ == Mode::kBrowse && !pageSelect_))
     {
         return "";
     }
@@ -1544,6 +1574,8 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
                 case 2: return focusedConnection() >= 0 ? "Del Con." : "Delete";
                 case 3: return "Connect";
                 case 4: return "Discon.";
+                case 5: return "Export";
+                case 6: return "Import";
                 default: return "";
             }
         case Mode::kChoose:
