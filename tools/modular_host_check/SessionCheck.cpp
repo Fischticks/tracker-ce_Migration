@@ -19,8 +19,9 @@ static bool place(PatcherSession& s, int typeIndex, int col, int row)
     s.padReleased(pad(col, row));
     s.softKey(0); // Add
     if (s.mode() != Mode::kChoose) return false;
-    while (s.chooserIndex() < typeIndex) s.arrow(Arrow::kDown);
-    while (s.chooserIndex() > typeIndex) s.arrow(Arrow::kUp);
+    const int position = catalogDisplayPosition(static_cast<uint8_t>(typeIndex)); // the chooser lists by category
+    while (s.chooserIndex() < position) s.arrow(Arrow::kDown);
+    while (s.chooserIndex() > position) s.arrow(Arrow::kUp);
     s.softKey(0); // Place
     return s.mode() == Mode::kBrowse && s.selectedModule() != kInvalidModuleId;
 }
@@ -432,7 +433,34 @@ int main()
         PatchModel m2; PatcherSession s2(m2);
         s2.padPressed(pad(0, 0)); s2.padReleased(pad(0, 0)); s2.softKey(0);
         CHECK(s2.paneRowCount() == catalogCount());
-        s2.paneRow(1, name, 24, val, 24); CHECK(std::strcmp(name, "Osc") == 0 && std::strcmp(val, "4 blocks") == 0);
+        // by category (Interface, Analysis, Audio, CV, Effects), alphabetical inside a category
+        s2.paneRow(0, name, 24, val, 24); CHECK(std::strcmp(val, "Interface 1") != 0 && std::strncmp(val, "Interface", 9) == 0);
+        uint8_t lastCat = 0; bool ordered = true; char prev[24] = "";
+        for (uint8_t p = 0; p < catalogCount(); ++p)
+        {
+            const uint8_t c = static_cast<uint8_t>(catalogDisplayCategory(p));
+            s2.paneRow(p, name, 24, val, 24);
+            if (c < lastCat) ordered = false;
+            if (c == lastCat && p > 0 && strcasecmp(prev, name) > 0) ordered = false;
+            lastCat = c; std::snprintf(prev, sizeof prev, "%s", name);
+        }
+        CHECK(ordered);
+        CHECK(categoryFirstPosition(ModuleCategory::kInterface) == 0);
+        uint8_t seenTypes = 0; for (uint8_t p = 0; p < catalogCount(); ++p) seenTypes += catalogDisplayAt(p) != nullptr;
+        CHECK(seenTypes == catalogCount());
+        for (uint8_t i = 0; i < catalogCount(); ++i) CHECK(catalogDisplayAt(catalogDisplayPosition(i)) == catalogAt(i));
+        // Shift + Down jumps to the start of the next category, Shift + Up to the start of this one, then the previous
+        s2.setFine(true);
+        s2.arrow(Arrow::kDown); CHECK(s2.chooserIndex() == categoryFirstPosition(ModuleCategory::kAnalysis));
+        s2.arrow(Arrow::kDown); CHECK(s2.chooserIndex() == categoryFirstPosition(ModuleCategory::kAudio));
+        s2.setFine(false); s2.arrow(Arrow::kDown); s2.setFine(true);
+        CHECK(s2.chooserIndex() == categoryFirstPosition(ModuleCategory::kAudio) + 1);
+        s2.arrow(Arrow::kUp); CHECK(s2.chooserIndex() == categoryFirstPosition(ModuleCategory::kAudio));
+        s2.arrow(Arrow::kUp); CHECK(s2.chooserIndex() == categoryFirstPosition(ModuleCategory::kAnalysis));
+        for (int k = 0; k < 6; ++k) s2.arrow(Arrow::kDown);
+        CHECK(s2.chooserIndex() == categoryFirstPosition(ModuleCategory::kEffects)); // the last category stays put
+        CHECK(s2.insertKey() && s2.chooserIndex() == 0);                                // Shift + Insert = top
+        s2.setFine(false); s2.arrow(Arrow::kDown); CHECK(!s2.insertKey() && s2.chooserIndex() == 1);
     }
 
     // ---- clipboard: module copy / paste, Shift + Delete, page copy / paste / clear ----

@@ -39,6 +39,7 @@ class PatcherPage : public ModuleBase
     void onEncoder(int16_t delta);
     void onDelete();
     void onCopy();
+    void onInsert();
     void onToggleInteraction();
     // Soft keys 6 / 7 (Browse mode): export the current page to a file, import a page file onto the current page.
     void exportPageFile();

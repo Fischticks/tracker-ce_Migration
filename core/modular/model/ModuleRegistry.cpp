@@ -1482,6 +1482,141 @@ const ModuleTypeDescriptor* catalogAt(uint8_t index)
     return (index < catalogCount()) ? &kTypes[index] : nullptr;
 }
 
+// ------------------------------------------------------------------------------------------ categories
+const char* categoryName(ModuleCategory category)
+{
+    static const char* const names[static_cast<int>(ModuleCategory::kCount)] = { "Interface", "Analysis", "Audio", "CV",
+                                                                                  "Effects" };
+    const int i = static_cast<int>(category);
+    return (i >= 0 && i < static_cast<int>(ModuleCategory::kCount)) ? names[i] : "";
+}
+
+ModuleCategory categoryOf(uint16_t typeId)
+{
+    switch (typeId)
+    {
+        case kTypeOutput: case kTypeAudioIn: case kTypeMidiNote: case kTypeMidiCc: case kTypeMidiBend:
+        case kTypeMidiPress: case kTypeMidiCcOut: case kTypeMidiPcOut: case kTypeMidiNoteOut:
+        case kTypeMidiClockOut: case kTypeUiButton: case kTypePatternNotes: case kTypeTrkClk:
+            return ModuleCategory::kInterface;
+        case kTypeEnv: case kTypeOnset: case kTypePitchDet:
+            return ModuleCategory::kAnalysis;
+        case kTypeLfo: case kTypeAdsr: case kTypeValue: case kTypeClock: case kTypeSeq: case kTypeTrigger:
+        case kTypeSampleHold: case kTypeRandom: case kTypeSlew: case kTypeMult: case kTypeQuant: case kTypeCmp:
+        case kTypeFlip: case kTypeRect: case kTypeSteps: case kTypeCvMix: case kTypeTapCv: case kTypeCvDelay:
+        case kTypeCvLoop: case kTypeRhythm: case kTypeCvFilt:
+            return ModuleCategory::kCv;
+        case kTypeComp: case kTypeRingMod: case kTypeTremolo: case kTypePhaser: case kTypeChorus:
+        case kTypeFlanger: case kTypeReverb: case kTypeVibrato: case kTypeGate: case kTypeEnvFilter:
+        case kTypeFuzz: case kTypeOverdrive: case kTypeCabinet: case kTypeModDelay: case kTypeToneControl:
+            return ModuleCategory::kEffects;
+        default:
+            return ModuleCategory::kAudio;
+    }
+}
+
+namespace
+{
+// Display order of the catalog: category, then name (no case). Built on first use.
+constexpr uint8_t kMaxCatalog = 96;
+uint8_t gDisplayOrder[kMaxCatalog];
+uint8_t gDisplayPosition[kMaxCatalog];
+uint8_t gCategoryFirst[static_cast<int>(ModuleCategory::kCount)];
+bool gDisplayBuilt = false;
+
+int lowerCompare(const char* a, const char* b)
+{
+    while (*a != '\0' && *b != '\0')
+    {
+        int ca = *a, cb = *b;
+        ca = (ca >= 'A' && ca <= 'Z') ? ca + 32 : ca;
+        cb = (cb >= 'A' && cb <= 'Z') ? cb + 32 : cb;
+        if (ca != cb)
+        {
+            return ca - cb;
+        }
+        ++a;
+        ++b;
+    }
+    return static_cast<int>(static_cast<unsigned char>(*a)) - static_cast<int>(static_cast<unsigned char>(*b));
+}
+
+bool listedBefore(uint8_t a, uint8_t b)
+{
+    const int ca = static_cast<int>(categoryOf(kTypes[a].typeId)), cb = static_cast<int>(categoryOf(kTypes[b].typeId));
+    if (ca != cb)
+    {
+        return ca < cb;
+    }
+    return lowerCompare(kTypes[a].name, kTypes[b].name) < 0;
+}
+
+void buildDisplayOrder()
+{
+    if (gDisplayBuilt)
+    {
+        return;
+    }
+    const uint8_t n = catalogCount() < kMaxCatalog ? catalogCount() : kMaxCatalog;
+    for (uint8_t i = 0; i < n; ++i)
+    {
+        gDisplayOrder[i] = i;
+    }
+    for (uint8_t i = 1; i < n; ++i) // insertion sort: the catalog is small and this runs once
+    {
+        const uint8_t v = gDisplayOrder[i];
+        int j = i - 1;
+        while (j >= 0 && listedBefore(v, gDisplayOrder[j]))
+        {
+            gDisplayOrder[j + 1] = gDisplayOrder[j];
+            --j;
+        }
+        gDisplayOrder[j + 1] = v;
+    }
+    for (uint8_t c = 0; c < static_cast<uint8_t>(ModuleCategory::kCount); ++c)
+    {
+        gCategoryFirst[c] = 0;
+    }
+    int last = -1;
+    for (uint8_t p = 0; p < n; ++p)
+    {
+        gDisplayPosition[gDisplayOrder[p]] = p;
+        const int c = static_cast<int>(categoryOf(kTypes[gDisplayOrder[p]].typeId));
+        if (c != last)
+        {
+            gCategoryFirst[c] = p;
+            last = c;
+        }
+    }
+    gDisplayBuilt = true;
+}
+} // namespace
+
+const ModuleTypeDescriptor* catalogDisplayAt(uint8_t position)
+{
+    buildDisplayOrder();
+    return position < catalogCount() && position < kMaxCatalog ? &kTypes[gDisplayOrder[position]] : nullptr;
+}
+
+uint8_t catalogDisplayPosition(uint8_t registryIndex)
+{
+    buildDisplayOrder();
+    return registryIndex < catalogCount() && registryIndex < kMaxCatalog ? gDisplayPosition[registryIndex] : 0;
+}
+
+ModuleCategory catalogDisplayCategory(uint8_t position)
+{
+    const ModuleTypeDescriptor* t = catalogDisplayAt(position);
+    return t != nullptr ? categoryOf(t->typeId) : ModuleCategory::kAudio;
+}
+
+uint8_t categoryFirstPosition(ModuleCategory category)
+{
+    buildDisplayOrder();
+    const int c = static_cast<int>(category);
+    return c >= 0 && c < static_cast<int>(ModuleCategory::kCount) ? gCategoryFirst[c] : 0;
+}
+
 int findBlockForPort(const ModuleTypeDescriptor& type, PortKey port)
 {
     for (uint8_t i = 0; i < type.blockCount; ++i)

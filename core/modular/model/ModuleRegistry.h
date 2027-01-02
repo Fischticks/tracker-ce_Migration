@@ -127,6 +127,24 @@ inline bool isTestType(uint16_t typeId) { return typeId >= 0xFF00; }
 uint8_t catalogCount();
 const ModuleTypeDescriptor* catalogAt(uint8_t index);
 
+// The chooser lists the catalog by category, as the ZOIA does (Interface, Analysis, Audio, CV, Effects), and
+// alphabetically inside a category. Positions are display positions; catalogAt() keeps the registry order.
+enum class ModuleCategory : uint8_t
+{
+    kInterface,
+    kAnalysis,
+    kAudio,
+    kCv,
+    kEffects,
+    kCount
+};
+const char* categoryName(ModuleCategory category);
+ModuleCategory categoryOf(uint16_t typeId);
+const ModuleTypeDescriptor* catalogDisplayAt(uint8_t position);
+uint8_t catalogDisplayPosition(uint8_t registryIndex);        // where catalogAt(registryIndex) is listed
+ModuleCategory catalogDisplayCategory(uint8_t position);
+uint8_t categoryFirstPosition(ModuleCategory category);       // first listed position of a category
+
 // Index of the block that carries `port` (including a parameter's CV port) / `value`, or -1.
 int findBlockForPort(const ModuleTypeDescriptor& type, PortKey port);
 int findBlockForValue(const ModuleTypeDescriptor& type, ValueKey value);

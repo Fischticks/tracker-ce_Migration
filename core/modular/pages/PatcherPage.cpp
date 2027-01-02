@@ -120,6 +120,7 @@ static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 static void functDelete(uint8_t) { patcher.onDelete(); }
 static void functCopy(uint8_t) { patcher.onCopy(); }
 static void functRec(uint8_t) { patcher.onToggleInteraction(); }
+static void functInsert(uint8_t) { patcher.onInsert(); }
 // Play starts and stops the Tracker transport, which drives the pattern sequencer (Pattern Notes modules).
 static void functPlay(uint8_t)
 {
@@ -309,6 +310,8 @@ void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
 // module, and with the page button held it asks to clear the page.
 void PatcherPage::onDelete() { session.deleteKey(!interaction); }
 // Copy copies the selected module (the page with the page button held); Shift + Copy pastes (as in the Pattern editor).
+void PatcherPage::onInsert() { session.insertKey(); }
+
 void PatcherPage::onCopy()
 {
     if (session.fine())
@@ -359,6 +362,7 @@ void PatcherPage::start(uint32_t options)
     ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
     ip->setButtonObj(interfaceButtonCopy, buttonPress, functCopy);
     ip->setButtonObj(interfaceButtonRec, buttonPress, functRec);
+    ip->setButtonObj(interfaceButtonInsert, buttonPress, functInsert);
     ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlay);
     ip->setPotObj(interfacePot0, functEncoder);
     ip->setPadsGlobal(functPads);
@@ -377,6 +381,7 @@ void PatcherPage::stop()
     ip->clearButton(interfaceButtonDelete);
     ip->clearButton(interfaceButtonCopy);
     ip->clearButton(interfaceButtonRec);
+    ip->clearButton(interfaceButtonInsert);
     ip->clearButton(interfaceButtonPlay);
     releaseUiButton();
     titleBar->setTitleAccent(false);

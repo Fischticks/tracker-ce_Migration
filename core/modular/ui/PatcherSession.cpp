@@ -279,7 +279,7 @@ uint8_t PatcherSession::padLevel(uint8_t pad) const
             {
                 return 3;
             }
-            const ModuleTypeDescriptor* t = catalogAt(chooser_);
+            const ModuleTypeDescriptor* t = catalogDisplayAt(chooser_);
             if (cursorValid_ && t != nullptr && !b.occupied &&
                 ((wrapCellMask(cursorColumn_, cursorRow_, presentBlockCount(nullptr, *t)) >> pad) & 1u) != 0)
             {
@@ -743,6 +743,40 @@ bool PatcherSession::arrow(Arrow direction)
     {
         int n = catalogCount();
         int next = static_cast<int>(chooser_) + step;
+        if (fine_ && (direction == Arrow::kUp || direction == Arrow::kDown) && n > 0)
+        {
+            // Shift + Up / Down: jump between the categories (Up goes to the start of this category first)
+            const int current = static_cast<int>(catalogDisplayCategory(chooser_));
+            if (step > 0)
+            {
+                next = chooser_;
+                for (int c = current + 1; c < static_cast<int>(ModuleCategory::kCount); ++c)
+                {
+                    const int first = categoryFirstPosition(static_cast<ModuleCategory>(c));
+                    if (first > chooser_)
+                    {
+                        next = first;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                const int first = categoryFirstPosition(static_cast<ModuleCategory>(current));
+                if (chooser_ > first)
+                {
+                    next = first;
+                }
+                else if (current > 0)
+                {
+                    next = categoryFirstPosition(static_cast<ModuleCategory>(current - 1));
+                }
+                else
+                {
+                    next = 0;
+                }
+            }
+        }
         if (n > 0)
         {
             chooser_ = static_cast<uint8_t>(next < 0 ? 0 : (next >= n ? n - 1 : next));
@@ -771,6 +805,18 @@ bool PatcherSession::arrow(Arrow direction)
     {
         focus_ = static_cast<uint8_t>(blockAtOrdinal(patch_.findModule(selected_), *t, row_));
     }
+    touch();
+    return true;
+}
+
+// Shift + Insert (Home): back to the top of the module list while choosing a module.
+bool PatcherSession::insertKey()
+{
+    if (!fine_ || mode_ != Mode::kChoose)
+    {
+        return false;
+    }
+    chooser_ = 0;
     touch();
     return true;
 }
@@ -962,7 +1008,7 @@ bool PatcherSession::resetToDefault()
 
 bool PatcherSession::placeChosenModule()
 {
-    const ModuleTypeDescriptor* t = catalogAt(chooser_);
+    const ModuleTypeDescriptor* t = catalogDisplayAt(chooser_);
     if (t == nullptr || !cursorValid_)
     {
         return false;
@@ -1763,11 +1809,12 @@ void PatcherSession::paneRow(uint8_t row, char* name, size_t nameSize, char* val
     name[0] = value[0] = '\0';
     if (mode_ == Mode::kChoose)
     {
-        const ModuleTypeDescriptor* t = catalogAt(row);
+        const ModuleTypeDescriptor* t = catalogDisplayAt(row);
         if (t != nullptr)
         {
             snprintf(name, nameSize, "%s", t->name);
-            snprintf(value, valueSize, "%u blocks", static_cast<unsigned>(presentBlockCount(nullptr, *t)));
+            snprintf(value, valueSize, "%s %u", categoryName(categoryOf(t->typeId)),
+                     static_cast<unsigned>(presentBlockCount(nullptr, *t)));
         }
         return;
     }
@@ -1858,7 +1905,7 @@ const char* PatcherSession::statusLine() const
     }
     switch (mode_)
     {
-        case Mode::kChoose: return "Up/Down or knob: choose. Place to add.";
+        case Mode::kChoose: return "Up/Down/knob: choose. Shift+Up/Down: category. Shift+Insert: top";
         case Mode::kMove: return "Press pads to position the block, then Place";
         case Mode::kConnect: return "Press a block to connect to";
         case Mode::kDisconnect: return "Press a block to disconnect from";
