@@ -71,6 +71,12 @@ void cMasterParams::initDisplayControls()
         label[i] = display.createControl<cLabel>(&prop2);
     }
 
+#ifdef MODULAR_INSTRUMENT
+    // The display draws controls in the reverse of their creation order, so the oscilloscope picture is created
+    // before the background and the covers it has to appear above. Hidden until its screen is shown.
+    scopeCreate();
+#endif
+
     prop2.text = nullptr;
     prop2.colors = nullptr;
     prop2.value = 255; // 84
@@ -165,9 +171,6 @@ void cMasterParams::initDisplayControls()
     blankSpaceCover[1] = display.createControl<cLabel>(&prop2);
     prop2.x = (800 / 8) * 5 + 2;
     blankSpaceCover[2] = display.createControl<cLabel>(&prop2);
-#ifdef MODULAR_INSTRUMENT
-    scopeCreate(); // the oscilloscope picture sits right above the covers, hidden until its screen is shown
-#endif
 
     pingpongEnableData.linesCount = 2;
     pingpongEnableData.start = 0;
