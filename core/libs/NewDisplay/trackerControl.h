@@ -34,6 +34,11 @@ struct strTrackerPattern
     int16_t playheadPosition; // linia odtwarzania - wartosc stepa (0-xxx)
     int8_t playheadStartTrack;
     int8_t playheadEndTrack;
+#ifdef MODULAR_INSTRUMENT
+    // Modular Instrument: every track has its own playhead row (tracks run at their own length and speed).
+    bool perTrackPlayhead = false;
+    int16_t trackPlayhead[kTrackCount] = {};
+#endif
 
     int8_t selectState;   // 1 = kursor ; 2 = kursor + zaznaczenie
     int8_t selectedParam; // wybrany do modyfikacji parametr (0-4)

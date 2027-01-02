@@ -10,6 +10,9 @@
 #include "mtSequencer.h"
 #include "mtStructs.h"
 #include "sampleRecorder/sampleRecorder.h"
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "quantizeSettings.h"
+#endif
 
 #include "configEditor/configEditor.h"
 #include "core/songTimer.h"
@@ -2801,6 +2804,20 @@ AUDIO_CORE_RAM void Sequencer::loadNextPattern(uint8_t patternNumber)
     newFileManager.loadWorkspacePattern(patternNumber);
 }
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+// Shift + Pattern -> Quantize "Note Off": only the Note Off marker written to the pattern is optional; the note is
+// always released and the recording state always cleaned up.
+static inline bool noteOffMarkerEnabled()
+{
+    return quantizeSettings::values.noteOff;
+}
+#else
+static inline bool noteOffMarkerEnabled()
+{
+    return true;
+}
+#endif
+
 uint8_t Sequencer::getDestRecordingStep(uint8_t track, bool quantize, bool noteOff)
 {
     int destPos = player.track[track].actual_pos;
@@ -2814,9 +2831,129 @@ uint8_t Sequencer::getDestRecordingStep(uint8_t track, bool quantize, bool noteO
     {
         destPos = (destPos + 1) % (getActualPattern()->track[0].length + 1);
     }
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    else if (noteOff && player.track[track].recQuantFwdSteps > 0)
+    {
+        // The note-on was moved forward by Quantize. A Note Off placed on one of the steps it skipped (or on its own
+        // step) would sit before the note, so it goes to the step after the note instead.
+        const int len = getActualPattern()->track[0].length + 1;
+        const int on = player.track[track].recNoteOnStepIdx;
+        if (((on - destPos + len) % len) <= player.track[track].recQuantFwdSteps)
+        {
+            destPos = (on + 1) % len;
+        }
+    }
+#endif
 
     return destPos;
 }
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+// Position of the incoming note = 48 * step + (uStep - 1) ticks from the pattern start. Quantize moves it
+// Strength % of the way to the nearest grid position (ties forward); the result is written as a step plus a
+// micromove, even if the Microtiming Detection recording option is off.
+void Sequencer::quantizeNoteOn(uint8_t track, uint8_t& destStep, int8_t& micromove, uint8_t& fwdSteps)
+{
+    const int32_t len = getActualPattern()->track[0].length + 1;
+    const int32_t total = len * quantizeGrid::kTicksPerStep;
+    const int32_t step0 = player.track[track].actual_pos;
+    const int32_t u = player.track[track].uStep < 1 ? 1 : player.track[track].uStep;
+
+    int32_t p = quantizeGrid::positionFromPlayer(step0, u);
+    if (p < 0 || p >= total)
+    {
+        p = total - 1;
+    }
+
+    const quantizeGrid::Nearest n =
+      quantizeGrid::nearest(p, quantizeSettings::effectiveInterval(), total);
+    const int32_t r =
+      quantizeGrid::applyStrength(p, n.target, quantizeSettings::effectiveStrength(), total);
+
+    destStep = (uint8_t)quantizeGrid::stepOf(r);
+    micromove = quantizeGrid::micromoveForOffset(quantizeGrid::offsetOf(r));
+    fwdSteps = (n.target > p && quantizeSettings::effectiveStrength() > 0)
+                 ? (uint8_t)((destStep - step0 + len) % len)
+                 : 0;
+}
+
+// Step Quantize: manual note/instrument entry snaps to the grid position nearest the cursor step (ties forward).
+// Instrument-pad recording can opt in to use the incoming physical position instead. The exact next grid position is
+// remembered in stepQuant so divisions not aligned to physical steps remain exact. Step Quantize uses full strength;
+// the Strength control applies to ordinary Live Record Quantize.
+bool Sequencer::stepQuantizeTarget(uint8_t track,
+                                   uint8_t cursorStep,
+                                   uint8_t& destStep,
+                                   int8_t& micromove,
+                                   bool allowRecording,
+                                   bool rememberAdvance)
+{
+    const bool recordingTarget = allowRecording && isRec();
+    if (!quantizeSettings::effectiveStepQuantize() || (!isEditMode() && !recordingTarget))
+    {
+        return false;
+    }
+
+    const int32_t total = (getActualPattern()->track[track].length + 1) * quantizeGrid::kTicksPerStep;
+    const int32_t interval = quantizeSettings::effectiveInterval();
+
+    int32_t p;
+    if (recordingTarget)
+    {
+        // Live instrument-pad edits follow the actual incoming position, not the editor cursor's remembered chain.
+        const int32_t u = player.track[track].uStep < 1 ? 1 : player.track[track].uStep;
+        p = quantizeGrid::positionFromPlayer(player.track[track].actual_pos, u);
+        if (p < 0 || p >= total)
+        {
+            p = total - 1;
+        }
+        p = quantizeGrid::nearest(p, interval, total).wrapped;
+    }
+    else if (stepQuant.remembered.usableAt(cursorStep, interval, total))
+    {
+        p = stepQuant.remembered.pos;
+    }
+    else
+    {
+        p = quantizeGrid::nearest(cursorStep * quantizeGrid::kTicksPerStep, interval, total).wrapped;
+    }
+
+    destStep = (uint8_t)quantizeGrid::stepOf(p);
+    micromove = quantizeGrid::micromoveForOffset(quantizeGrid::offsetOf(p));
+    if (rememberAdvance)
+    {
+        stepQuant.nextPos = quantizeGrid::next(p, interval, total);
+        stepQuant.interval = interval;
+        stepQuant.total = total;
+        stepQuant.pending = true;
+    }
+    return true;
+}
+
+bool Sequencer::takeStepQuantizeAdvance(uint8_t& cursorStep)
+{
+    if (!stepQuant.pending)
+    {
+        return false;
+    }
+    stepQuant.pending = false;
+    stepQuant.remembered.set(stepQuant.nextPos, stepQuant.interval, stepQuant.total);
+    cursorStep = (uint8_t)quantizeGrid::stepOf(stepQuant.nextPos);
+    return true;
+}
+
+void Sequencer::cancelStepQuantizeAdvance()
+{
+    stepQuant.pending = false;
+}
+
+void Sequencer::invalidateStepQuantizePosition()
+{
+    stepQuant.remembered.invalidate();
+    stepQuant.pending = false;
+}
+#endif
+
 
 uint8_t Sequencer::recMicrotiming()
 {
@@ -2947,9 +3084,53 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
             }
         }
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+        // Clear stale editor state for this live event. Only the first eligible armed track may
+        // establish the cursor's pending advance; other armed tracks still quantize their own writes.
+        bool stepQuantizeAdvanceCaptured = false;
+        if (padInstrumentEdit && !isAnticipatedBeat1 && quantizeSettings::effectiveStepQuantize())
+        {
+            cancelStepQuantizeAdvance();
+        }
+#endif
+
         for (int tr = startTrack; tr < endTrack; tr++)
         {
             uint8_t destinationStep = isAnticipatedBeat1 ? 0 : getDestRecordingStep(tr, !recMicrotiming());
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            bool quantApplied = false;
+            int8_t quantMicromove = -1;
+            uint8_t quantFwd = 0;
+            bool stepQuantizedInstrument = false;
+            int8_t stepQuantizedInstrumentMicromove = -1;
+
+            // When Step Quantize is active, instrument-pad recording follows its full-strength grid.
+            // Otherwise, the existing Live Record Quantize behavior remains unchanged.
+            const bool useStepQuantizeForInstrument =
+              padInstrumentEdit && !isAnticipatedBeat1 && quantizeSettings::effectiveStepQuantize();
+            if (!isAnticipatedBeat1 && quantizeSettings::values.quantize &&
+                !useStepQuantizeForInstrument)
+            {
+                quantizeNoteOn(tr, destinationStep, quantMicromove, quantFwd);
+                quantApplied = true;
+            }
+
+            if (useStepQuantizeForInstrument && isRecArmedOnTrack(tr))
+            {
+                uint8_t quantizedDestination = destinationStep;
+                if (stepQuantizeTarget(tr,
+                                       destinationStep,
+                                       quantizedDestination,
+                                       stepQuantizedInstrumentMicromove,
+                                       true,
+                                       !stepQuantizeAdvanceCaptured))
+                {
+                    destinationStep = quantizedDestination;
+                    stepQuantizedInstrument = true;
+                    stepQuantizeAdvanceCaptured = true;
+                }
+            }
+#endif
 
             strPattern::strTrack::strStep* step = &currentPattern->track[tr].step[destinationStep];
 
@@ -3008,7 +3189,18 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
 
                     player.track[tr].recOpen = 1;
                     player.track[tr].recNoteOnStepIdx = destinationStep;
-
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                    player.track[tr].recQuantFwdSteps = quantApplied ? quantFwd : 0;
+                    if (stepQuantizedInstrument)
+                    {
+                        step->micromove = stepQuantizedInstrumentMicromove;
+                    }
+                    else if (quantApplied)
+                    {
+                        step->micromove = quantMicromove;
+                    }
+                    else
+#endif
                     if (recMicrotiming())
                     {
                         step->micromove =
@@ -3114,14 +3306,33 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
                     mtInterface.isPatternScreenActive() &&
                     mtPopups.getStepPopupState() == stepPopupNone)
                 {
+                    uint8_t entryStep = sel->firstStep;
+                    int8_t entryMicromove = -2; // -2: not Step Quantized
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                    {
+                        uint8_t sqStep;
+                        int8_t sqMicromove;
+                        if (stepQuantizeTarget(trackIdx, sel->firstStep, sqStep, sqMicromove))
+                        {
+                            entryStep = sqStep;
+                            entryMicromove = sqMicromove;
+                        }
+                    }
+#endif
                     strPattern::strTrack::strStep* step =
-                      &currentPattern->track[trackIdx].step[sel->firstStep];
+                      &currentPattern->track[trackIdx].step[entryStep];
 
+                    // Step Quantize controls placement only. Preserve ordinary manual note-entry
+                    // behavior when the snapped destination already contains a note or FX.
                     newFileManager.storePatternUndoRevision();
 
                     step->note = note;
                     step->instrument = changeInstrumentInSpecificOrder(
                       mtProject.values.lastUsedInstrument, 0, !isSampleTrack(trackIdx));
+                    if (entryMicromove != -2)
+                    {
+                        step->micromove = entryMicromove;
+                    }
 
                     wasChangeInPattern = true;
 
@@ -3236,7 +3447,7 @@ void Sequencer::handleNoteOff(byte channel, // pochodzenie grida np. GRID_OUTSID
                         player.track[tr].noteOpen = 0;
                     }
 
-                    if (wasRecOpen && !padInstrumentEdit && !player.preRecMetronomeActive)
+                    if (wasRecOpen && !padInstrumentEdit && !player.preRecMetronomeActive && noteOffMarkerEnabled())
                     {
                         uint8_t destinationStep = getDestRecordingStep(tr, !recMicrotiming(), true);
                         strPattern::strTrack::strStep* step =
@@ -3308,7 +3519,7 @@ void Sequencer::handleNoteOff(byte channel, // pochodzenie grida np. GRID_OUTSID
                         continue;
                     }
 
-                    if (tr < getProjectMaxTracks() && wasRecOpen && !player.preRecMetronomeActive)
+                    if (tr < getProjectMaxTracks() && wasRecOpen && !player.preRecMetronomeActive && noteOffMarkerEnabled())
                     {
                         strPattern::strTrack::strStep* step =
                           &currentPattern->track[tr].step[destinationStep];

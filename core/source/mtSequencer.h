@@ -7,6 +7,9 @@
 #include "mtMidi.h"
 #include "mtStructs.h"
 #include "scales.h"
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+#include "quantizeGrid.h"
+#endif
 #include "util_math.h"
 #include <stdint.h>
 
@@ -462,6 +465,9 @@ class Sequencer
             bool noteOpen = 0;
             uint8_t recOpen = 0;
             uint8_t recNoteOnStepIdx = 0;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+            uint8_t recQuantFwdSteps = 0; // steps the open note was moved forward by Quantize (Note Off guard)
+#endif
 
             int16_t noteSource = -1;
 
@@ -840,7 +846,11 @@ class Sequencer
     void setSelectionMicromoveByPad(int16_t pad);
     void changeSelectionVolume(int16_t value);
     void setSelectionVolumeByPad(int16_t pad);
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    void setSelectionInstrument(int16_t value, bool advanceCursor = false);
+#else
     void setSelectionInstrument(int16_t value);
+#endif
     void setSelectionNote(int16_t value);
 
     void setStepRepeater(uint8_t track, int8_t stepRepeat);
@@ -937,6 +947,7 @@ class Sequencer
 #ifdef MODULAR_INSTRUMENT
     // The modular pattern sequencer (core/modular/seq) plays the patterns; the Tracker sequencer only keeps the
     // transport state and the editor's playhead, which the modular audio mirrors here.
+    int16_t modularGetPlayhead(uint8_t track) const { return track < kAllTracks ? player.track[track].actual_pos : 0; }
     void modularSetPlayhead(uint8_t track, uint16_t row, uint8_t microStep)
     {
         if (track < kAllTracks)
@@ -1048,6 +1059,33 @@ class Sequencer
     uint8_t recMicrotiming();
     uint8_t recVelocity();
     uint8_t getDestRecordingStep(uint8_t track, bool quantize, bool noteOff = false);
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    // Shift + Pattern -> Quantize: destination step and micromove (-1 = none) for a note played on `track` now.
+    void quantizeNoteOn(uint8_t track, uint8_t& destStep, int8_t& micromove, uint8_t& fwdSteps);
+
+  public:
+    // Step Quantize target for manual entry; allowRecording uses the live physical position for instrument-pad recording.
+    // The cursor moves to the next grid position when the editor calls takeStepQuantizeAdvance().
+    bool stepQuantizeTarget(uint8_t track,
+                            uint8_t cursorStep,
+                            uint8_t& destStep,
+                            int8_t& micromove,
+                            bool allowRecording = false,
+                            bool rememberAdvance = true);
+    bool takeStepQuantizeAdvance(uint8_t& cursorStep);
+    void cancelStepQuantizeAdvance();
+    void invalidateStepQuantizePosition(); // the cursor was moved by something other than a quantized note
+
+  private:
+    struct strStepQuantize
+    {
+        quantizeGrid::RememberedPosition remembered; // exact grid position the cursor stands on
+        bool pending = false; // a quantized entry was placed; nextPos is where the cursor goes next
+        int32_t nextPos = 0;
+        int32_t interval = 0; // grid nextPos belongs to
+        int32_t total = 0;
+    } stepQuant;
+#endif
 
     uint8_t getNextArpNote(strPlayer::strPlayerTrack* playerRow);
 

@@ -95,7 +95,7 @@ plus-modular:
 	@echo " Building MODULAR INSTRUMENT for Tracker+ (IMX) - $(MODULAR_PLUS_POSTFIX) ($(BUILD_TAG))"
 	@echo "=================================================================="
 	rm -rf "$(CORE_DIR)/build-IMX-PLUS" "$(IMX_DIR)/build-PLUS"
-	$(MAKE) plus CUSTOM_DEFINES="$(CUSTOM_DEFINES) -DMODULAR_INSTRUMENT" PLUS_POSTFIX="$(MODULAR_PLUS_POSTFIX)"
+	$(MAKE) plus CUSTOM_DEFINES="$(CUSTOM_DEFINES) -DMODULAR_INSTRUMENT -DMOD_SHIFT_PATTERN_QUANTIZE" PLUS_POSTFIX="$(MODULAR_PLUS_POSTFIX)"
 	@mkdir -p "$(OUT_DIR)/modular"
 	@mv "$(OUT_DIR)/TrackerPlus_$(MODULAR_PLUS_POSTFIX).ptf" "$(OUT_DIR)/modular/"
 	@cp "$(IMX_DIR)/build-PLUS/TrackerPlus.axf" "$(OUT_DIR)/modular/TrackerPlus_$(MODULAR_PLUS_POSTFIX).axf"

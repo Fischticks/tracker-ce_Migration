@@ -1194,7 +1194,11 @@ void Sequencer::changeSelectionInstrument(int16_t value)
         }
     }
 }
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+void Sequencer::setSelectionInstrument(int16_t value, bool advanceCursor)
+#else
 void Sequencer::setSelectionInstrument(int16_t value)
+#endif
 {
     assert(value < kTotalInstrumentsCount);
 
@@ -1202,6 +1206,26 @@ void Sequencer::setSelectionInstrument(int16_t value)
     bool isSingleSel = isSingleSelection(sel);
     if (!isSelectionCorrect(sel))
         return;
+
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    cancelStepQuantizeAdvance();
+    int8_t stepQuantizedMicromove = -2; // -2: not Step Quantized
+    if (isSingleSel)
+    {
+        uint8_t quantizedStep;
+        int8_t quantizedMicromove;
+        if (stepQuantizeTarget(sel->firstTrack,
+                               sel->firstStep,
+                               quantizedStep,
+                               quantizedMicromove,
+                               false,
+                               advanceCursor))
+        {
+            stepQuantizedMicromove = quantizedMicromove;
+            sel->firstStep = sel->lastStep = quantizedStep;
+        }
+    }
+#endif
 
     newFileManager.storePatternUndoRevision();
 
@@ -1223,6 +1247,13 @@ void Sequencer::setSelectionInstrument(int16_t value)
                     if (step->isNoteEmpty())
                     {
                         step->note = STEP_NOTE_DEFAULT;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                        // A sample instrument creates a new default note here; apply its grid offset.
+                        if (stepQuantizedMicromove != -2)
+                        {
+                            step->micromove = stepQuantizedMicromove;
+                        }
+#endif
                         somethingWasChanged = true;
                     }
 
@@ -1279,6 +1310,23 @@ void Sequencer::setSelectionNote(int16_t value)
     if (!isSelectionCorrect(sel))
         return;
 
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    cancelStepQuantizeAdvance();
+    int8_t sqMicromove = -2; // -2: not Step Quantized
+    if (isSingleSelection(sel))
+    {
+        uint8_t sqStep;
+        int8_t mm;
+        if (stepQuantizeTarget(sel->firstTrack, sel->firstStep, sqStep, mm))
+        {
+            sqMicromove = mm;
+            // Step Quantize selects the note destination; ordinary note-entry overwrite behavior
+            // still applies when that destination already contains a note or FX.
+            sel->firstStep = sel->lastStep = sqStep;
+        }
+    }
+#endif
+
     bool somethingWasChanged = false;
     newFileManager.storePatternUndoRevision();
 
@@ -1299,6 +1347,12 @@ void Sequencer::setSelectionNote(int16_t value)
                     mtProject.values.lastUsedInstrument = step->instrument;
                 }
                 step->note = value;
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                if (sqMicromove != -2)
+                {
+                    step->micromove = sqMicromove;
+                }
+#endif
 
                 somethingWasChanged = true;
             }

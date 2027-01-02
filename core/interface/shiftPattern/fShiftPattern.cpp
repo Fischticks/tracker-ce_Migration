@@ -246,10 +246,6 @@ void cShiftPattern::resetSelectedValue(uint8_t column)
     selectedPlace = column;
     if (category == categoryQuantize)
     {
-        if (!isQuantizeColumnEditable(column))
-        {
-            return;
-        }
         quantizeSettings::Values& v = quantizeSettings::values;
         const quantizeSettings::Values defaults;
         switch (column)
@@ -493,7 +489,8 @@ static void functDeleteAction(uint8_t state)
         return;
     }
 
-    // Delete resets the control whose physical column button is being held.
+    // Tracker convention: Delete restores the default of the selected field. A column button that is held
+    // names the field instead (and selects it), so it also works without moving the selection first.
     for (uint8_t column = 1; column < 8; column++)
     {
         if (mtInterface.getPlatform()->getButtons()->isButtonPressed(interfaceButton0 + column))
@@ -502,6 +499,7 @@ static void functDeleteAction(uint8_t state)
             return;
         }
     }
+    SP->resetSelectedValue(SP->selectedPlace);
 }
 
 static void functMenu(uint8_t state)

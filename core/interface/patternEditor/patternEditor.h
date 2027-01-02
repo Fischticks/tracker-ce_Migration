@@ -54,7 +54,11 @@ class cPatternEditor : public ModuleBase
 
     void focusOnActual();
     void moveCursorByStep();
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+    void moveCursorByStep(uint8_t, bool useStepQuantize = true);
+#else
     void moveCursorByStep(uint8_t);
+#endif
     void moveCursorByStepParallel();
 
     void refreshPatternFromOutsideModule();
@@ -178,6 +182,10 @@ class cPatternEditor : public ModuleBase
     //----------------------------------
     // Funct
     uint16_t lastPatternPosition;
+#ifdef MODULAR_INSTRUMENT
+    int16_t lastTrackPlayhead[strTrackerPattern::kTrackCount] = {};
+    bool trackPlayheadChanged();
+#endif
     uint8_t refreshPlayheadOnScreen();
 
     uint16_t lastShownPatternOnTitleBar = 0;

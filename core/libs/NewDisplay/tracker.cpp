@@ -520,6 +520,64 @@ void cTracker::playHead()
         return;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    if (tracks->perTrackPlayhead)
+    {
+        // One playhead row per track column, each at the track's own position.
+        const uint8_t activeTracksPT =
+          (tracks->tracksCount > 0 && tracks->tracksCount <= strTrackerPattern::kTrackCount)
+            ? tracks->tracksCount
+            : strTrackerPattern::kTrackCount;
+        for (int16_t t = tracks->firstVisibleTrack;
+             t < tracks->firstVisibleTrack + columnsCount && t < activeTracksPT;
+             ++t)
+        {
+            const int16_t pos = tracks->trackPlayhead[t];
+            if (!(pos > tracks->actualStep - 8 && pos < tracks->actualStep + 8))
+            {
+                continue;
+            }
+            const uint8_t rowPT = pos - (tracks->actualStep - 8);
+            const uint16_t py1 = posY + stepHight * (rowPT - 1);
+            const uint16_t py2 = posY + stepHight * rowPT;
+            const int16_t px1 = leftOffset + (t - tracks->firstVisibleTrack) * tracksWidth + 1;
+            const int16_t maxPx2 =
+              std::min<int16_t>(800 - rightOffset - 1, leftOffset + columnsCount * tracksWidth - 1);
+            int16_t px2 = leftOffset + (t + 1 - tracks->firstVisibleTrack) * tracksWidth;
+            px2 = px2 > maxPx2 ? maxPx2 : px2;
+            if (px2 <= px1)
+            {
+                continue;
+            }
+            const uint16_t pw = px2 - px1;
+            if (style & controlStyleGradient)
+            {
+                API_SAVE_CONTEXT();
+                API_SCISSOR_XY(px1, py1 - 11);
+                API_SCISSOR_SIZE(pw, 11);
+                API_CMD_GRADIENT(0, py1 - 11, colors[1], 0, py1, colors[13]);
+                API_RESTORE_CONTEXT();
+
+                API_SAVE_CONTEXT();
+                API_SCISSOR_XY(px1, py2);
+                API_SCISSOR_SIZE(pw, 11);
+                API_CMD_GRADIENT(0, py2, colors[13], 0, py2 + 11, colors[1]);
+                API_RESTORE_CONTEXT();
+            }
+            else
+            {
+                API_COLOR(colors[13]);
+                API_LINE_WIDTH(16);
+                API_BEGIN(RECTS);
+                API_VERTEX2F(px1, py1);
+                API_VERTEX2F(px1 + pw, py2);
+                API_END();
+            }
+        }
+        return;
+    }
+#endif
+
     if (tracks->playheadPosition > tracks->actualStep - 8 &&
         tracks->playheadPosition < tracks->actualStep + 8)
     {
