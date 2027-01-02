@@ -305,9 +305,9 @@ void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(inde
 void PatcherPage::onFine(bool fine) { session.setFine(fine); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
 void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
-// Delete restores the focused value's default (Tracker convention); Shift + Delete deletes the module, and with
-// the page button held Delete (twice) clears the page.
-void PatcherPage::onDelete() { session.deleteKey(session.fine()); }
+// Delete restores the focused value's default (Tracker convention); with a module's pad held it deletes the
+// module, and with the page button held it asks to clear the page.
+void PatcherPage::onDelete() { session.deleteKey(!interaction); }
 // Copy copies the selected module (the page with the page button held); Shift + Copy pastes (as in the Pattern editor).
 void PatcherPage::onCopy()
 {

@@ -453,7 +453,12 @@ int main()
         tap(s2, 0, 2); s2.pasteKey();                                     // cursor cell chosen
         CHECK(m2.moduleCount() == 3);
         CHECK(m2.getLayout(s2.selectedModule(), &le) && le.column == 0 && le.row == 2);
-        CHECK(s2.deleteKey(true)); CHECK(m2.moduleCount() == 2);          // Shift + Delete removes the selected module
+        CHECK(s2.deleteKey(true) && m2.moduleCount() == 3);              // nothing held: Delete only restores a default
+        s2.padPressed(pad(0, 2));                                         // hold the module's pad ...
+        CHECK(s2.holding());
+        s2.deleteKey(false); CHECK(m2.moduleCount() == 3);                        // (module delete switched off, e.g. Interaction mode)
+        CHECK(s2.deleteKey(true)); CHECK(m2.moduleCount() == 2);          // ... and Delete removes that module
+        s2.padReleased(pad(0, 2)); CHECK(!s2.holding());
         CHECK(m2.checkInvariants());
 
         // page copy: two modules and a link, paste onto an empty page
@@ -475,11 +480,16 @@ int main()
         CHECK(m3.checkInvariants());
         s3.softKey(7); s3.pasteKey(); s3.softKeyReleased(7);              // page 2 no longer empty
         CHECK(m3.moduleCount() == 4);
-        // clearing needs two Delete presses, and any other key cancels the first
-        s3.softKey(7); s3.deleteKey(false); CHECK(m3.moduleCount() == 4);
-        s3.arrow(Arrow::kDown); s3.deleteKey(false); CHECK(m3.moduleCount() == 4);
-        s3.deleteKey(false); CHECK(m3.moduleCount() == 2 && m3.connectionCount() == 1);
-        s3.softKeyReleased(7);
+        // clearing the page asks first: Cancel keeps it, Clear removes the page's modules and their links
+        s3.softKey(7); CHECK(s3.deleteKey(true)); s3.softKeyReleased(7);
+        CHECK(s3.mode() == Mode::kConfirmClear && m3.moduleCount() == 4);
+        CHECK(std::strcmp(s3.softKeyLabel(0), "Clear") == 0 && std::strcmp(s3.softKeyLabel(2), "Cancel") == 0);
+        s3.padPressed(pad(5, 3)); s3.arrow(Arrow::kDown); s3.encoder(1);  // everything but the soft keys is ignored
+        CHECK(s3.mode() == Mode::kConfirmClear && m3.moduleCount() == 4);
+        s3.softKey(2); CHECK(s3.mode() == Mode::kBrowse && m3.moduleCount() == 4);
+        s3.softKey(7); s3.deleteKey(true); s3.softKeyReleased(7);
+        s3.softKey(0); CHECK(s3.mode() == Mode::kBrowse && m3.moduleCount() == 2 && m3.connectionCount() == 1);
+        s3.softKey(7); CHECK(s3.deleteKey(true) && s3.mode() == Mode::kBrowse); s3.softKeyReleased(7); // already empty
         CHECK(m3.checkInvariants());
         gotoPage(s3, 0); CHECK(s3.pageHasModules(0));
     }

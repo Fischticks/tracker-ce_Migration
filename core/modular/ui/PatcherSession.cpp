@@ -350,7 +350,10 @@ bool PatcherSession::padPressed(uint8_t pad)
     {
         return false;
     }
-    confirmClear_ = false;
+    if (mode_ == Mode::kConfirmClear)
+    {
+        return false; // answer with the soft keys
+    }
     if (pageSelect_)
     {
         return setPage(pad);
@@ -416,6 +419,7 @@ bool PatcherSession::padPressed(uint8_t pad)
                 return true;
             }
             return finishLink(b);
+        case Mode::kConfirmClear: return false;
     }
     return false;
 }
@@ -638,8 +642,7 @@ bool PatcherSession::softKeyReleased(uint8_t index)
 
 bool PatcherSession::softKey(uint8_t index)
 {
-    confirmClear_ = false;
-    if (index == 7)
+    if (index == 7 && mode_ != Mode::kConfirmClear)
     {
         pageSelect_ = true;
         heldPad_ = 0xFF;
@@ -659,6 +662,10 @@ bool PatcherSession::softKey(uint8_t index)
             moveValid_ = false;
             setMessage("Cancelled");
             return true;
+        }
+        if (mode_ == Mode::kConfirmClear && index == 0)
+        {
+            return clearPage();
         }
         if (mode_ == Mode::kChoose && index == 0)
         {
@@ -701,7 +708,10 @@ bool PatcherSession::softKey(uint8_t index)
 
 bool PatcherSession::arrow(Arrow direction)
 {
-    confirmClear_ = false;
+    if (mode_ == Mode::kConfirmClear)
+    {
+        return false;
+    }
     if (pageSelect_)
     {
         return false;
@@ -745,7 +755,6 @@ bool PatcherSession::arrow(Arrow direction)
 
 bool PatcherSession::encoder(int delta)
 {
-    confirmClear_ = false;
     if (delta == 0 || pageSelect_)
     {
         return false;
@@ -1161,7 +1170,6 @@ bool PatcherSession::copyKey()
         setMessage("No clipboard");
         return true;
     }
-    confirmClear_ = false;
     if (mode_ != Mode::kBrowse)
     {
         return false;
@@ -1176,7 +1184,6 @@ bool PatcherSession::pasteKey()
         setMessage("No clipboard");
         return true;
     }
-    confirmClear_ = false;
     if (mode_ != Mode::kBrowse)
     {
         return false;
@@ -1189,7 +1196,7 @@ bool PatcherSession::pasteKey()
     return pageSelect_ ? pastePage() : pasteModule();
 }
 
-bool PatcherSession::deleteKey(bool shift)
+bool PatcherSession::deleteKey(bool allowModuleDelete)
 {
     if (mode_ != Mode::kBrowse)
     {
@@ -1197,12 +1204,12 @@ bool PatcherSession::deleteKey(bool shift)
     }
     if (pageSelect_)
     {
-        return clearPage();
+        return askClearPage();
     }
-    confirmClear_ = false;
-    if (shift)
+    if (allowModuleDelete && holding() && selected_ != kInvalidModuleId)
     {
-        return focusedConnection() >= 0 ? deleteConnectionRow() : deleteSelected();
+        heldPad_ = 0xFF; // the hold is over: the module it pointed at is gone
+        return deleteSelected();
     }
     return resetToDefault();
 }
@@ -1486,22 +1493,31 @@ bool PatcherSession::buildPage(const PatcherClipboard& c)
     return true;
 }
 
-// Page button held + Delete: the first press asks, the second clears every module on the page.
-bool PatcherSession::clearPage()
+// Page button held + Delete asks first (Clear / Cancel soft keys); Clear removes every module on the page.
+bool PatcherSession::askClearPage()
 {
-    if (!pageHasModules(page_))
+    unsigned n = 0;
+    for (uint8_t slot = 0; slot < kMaxModules; ++slot)
     {
-        confirmClear_ = false;
+        const ModuleId id = patch_.moduleIdAtSlot(slot);
+        LayoutEntry le;
+        n += (id != kInvalidModuleId && patch_.getLayout(id, &le) && le.page == page_) ? 1u : 0u;
+    }
+    if (n == 0)
+    {
         setMessage("This page is already empty");
         return true;
     }
-    if (!confirmClear_)
-    {
-        confirmClear_ = true;
-        setMessage("Press Delete again to clear this page");
-        return true;
-    }
-    confirmClear_ = false;
+    mode_ = Mode::kConfirmClear;
+    char text[56];
+    snprintf(text, sizeof(text), "Clear page %u (%u module%s)?", static_cast<unsigned>(page_ + 1), n, n == 1 ? "" : "s");
+    setMessage(text);
+    return true;
+}
+
+bool PatcherSession::clearPage()
+{
+    mode_ = Mode::kBrowse;
     ModuleId ids[kMaxModules];
     uint8_t n = 0;
     for (uint8_t slot = 0; slot < kMaxModules; ++slot)
@@ -1581,6 +1597,8 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
         case Mode::kChoose:
         case Mode::kMove:
             return index == 0 ? "Place" : (index == 2 ? "Cancel" : "");
+        case Mode::kConfirmClear:
+            return index == 0 ? "Clear" : (index == 2 ? "Cancel" : "");
         default: return index == 2 ? "Cancel" : "";
     }
 }

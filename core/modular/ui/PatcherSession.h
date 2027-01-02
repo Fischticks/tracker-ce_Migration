@@ -37,7 +37,8 @@ enum class Mode : uint8_t
     kChoose,     // choosing a module type to place at the selected empty cell
     kMove,       // latch: pads choose the new place of the module, Place confirms
     kConnect,    // next block pad press completes a connection
-    kDisconnect  // next block pad press removes the connection to it
+    kDisconnect, // next block pad press removes the connection to it
+    kConfirmClear // Page held + Delete asked to clear the page: Clear confirms, Cancel abandons
 };
 
 struct BlockInfo
@@ -114,12 +115,13 @@ class PatcherSession
     // Delete key (as in Tracker CE): restores the focused parameter, option or connection strength to its default.
     bool resetToDefault();
     // Clipboard keys. Copy / Paste act on the selected module; with the page button held they act on the
-    // whole page. Shift + Delete deletes the selected module; with the page button held, Delete twice clears the page.
+    // whole page. Delete with a module's pad held deletes the module (allowModuleDelete false: never); with the
+    // page button held, Delete asks to clear the page (Clear / Cancel soft keys). Otherwise Delete restores defaults.
     // The clipboard is owned by the caller (nullptr: the keys report "No clipboard").
     void setClipboard(PatcherClipboard* clipboard) { clip_ = clipboard; }
     bool copyKey();
     bool pasteKey();
-    bool deleteKey(bool shift);
+    bool deleteKey(bool allowModuleDelete);
     // Page export / import (files): fill `out` from the current page (false when it is empty), or build the
     // content of `in` on the current page, which must be empty. Both set a status message.
     bool exportPage(PatcherClipboard* out);
@@ -211,6 +213,7 @@ class PatcherSession
     bool pasteModule();
     bool pastePage();
     bool buildPage(const PatcherClipboard& c);
+    bool askClearPage();
     bool clearPage();
     void rollback(const model::ModuleId* added, uint8_t count);
 
@@ -230,7 +233,6 @@ class PatcherSession
     bool pageSelect_ = false; // the page button is held: pads pick the page
     uint8_t chooser_ = 0;
     PatcherClipboard* clip_ = nullptr;
-    bool confirmClear_ = false; // Delete was pressed once with the page button held
     bool moveValid_ = false; // a target pad has been chosen in Move mode
     uint8_t moveColumn_ = 0; // the pad pressed: where the focused block goes
     uint8_t moveRow_ = 0;
