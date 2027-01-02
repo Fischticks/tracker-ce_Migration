@@ -23,7 +23,11 @@ extern "C"
 
 namespace
 {
+#ifdef DEV_CONSOLE_SMALL_BUFFER
+constexpr uint32_t kTxBufferSize = 2048; // diagnostic builds of the modular firmware, whose SRAM_DTC is nearly full
+#else
 constexpr uint32_t kTxBufferSize = 4096; // must be a power of two
+#endif
 constexpr uint32_t kTxBufferMask = kTxBufferSize - 1;
 constexpr size_t kFormatBufferSize = 256;
 constexpr size_t kLineBufferSize = 96;
