@@ -3278,10 +3278,10 @@ static void functCopyPaste(uint8_t state)
             {
                 sendPasteSelection();
                 sequencer.pasteFromBuffer(getSelectedElement());
-                #ifdef MOD_SHIFT_PATTERN_QUANTIZE
-        PTE->moveCursorByStep(sequencer.getCopySelectionHeight() - 1, false);
+#ifdef MOD_SHIFT_PATTERN_QUANTIZE
+                PTE->moveCursorByStep(sequencer.getCopySelectionHeight() - 1, false);
 #else
-        PTE->moveCursorByStep(sequencer.getCopySelectionHeight() - 1);
+                PTE->moveCursorByStep(sequencer.getCopySelectionHeight() - 1);
 #endif
 
                 newFileManager.setActualPatternStructChanged();

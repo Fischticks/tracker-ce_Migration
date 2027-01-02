@@ -60,6 +60,33 @@ struct Link
     bool focused;          // the connection whose strength the knob edits
 };
 
+// What Copy took: one module, or a whole page (its modules, where they sit, and the connections between
+// them). Plain data with no constructor, so the owner can place it in external RAM (about 8 KB).
+struct PatcherClipboard
+{
+    enum Kind : uint8_t { kEmpty = 0, kModule, kPage };
+    struct Mod
+    {
+        model::ModuleTypeRef type;
+        uint8_t slotCount;
+        uint8_t column, row;
+        model::ValueSlot slots[model::kMaxValueSlots];
+    };
+    struct Con
+    {
+        uint8_t src, dst; // indexes into mods
+        model::PortKey srcPort, dstPort;
+        float strength;
+        uint8_t flags;
+    };
+    Kind kind;
+    uint8_t moduleCount;
+    uint16_t connectionCount;
+    char pageName[model::kPageNameCapacity];
+    Mod mods[model::kMaxModules];
+    Con cons[model::kMaxConnections];
+};
+
 class PatcherSession
 {
   public:
@@ -77,6 +104,13 @@ class PatcherSession
     bool encoder(int delta);
     // Delete key (as in Tracker CE): restores the focused parameter, option or connection strength to its default.
     bool resetToDefault();
+    // Clipboard keys. Copy / Paste act on the selected module; with the page button held they act on the
+    // whole page. Shift + Delete deletes the selected module; with the page button held, Delete twice clears the page.
+    // The clipboard is owned by the caller (nullptr: the keys report "No clipboard").
+    void setClipboard(PatcherClipboard* clipboard) { clip_ = clipboard; }
+    bool copyKey();
+    bool pasteKey();
+    bool deleteKey(bool shift);
 
     // ---- state ----
     Mode mode() const { return mode_; }
@@ -158,6 +192,12 @@ class PatcherSession
     void repairSelection();
     bool deleteSelected();
     bool setPage(uint8_t page);
+    bool copyModule();
+    bool copyPage();
+    bool pasteModule();
+    bool pastePage();
+    bool clearPage();
+    void rollback(const model::ModuleId* added, uint8_t count);
 
     model::PatchModel& patch_;
     Mode mode_ = Mode::kBrowse;
@@ -174,6 +214,8 @@ class PatcherSession
     bool fine_ = false;
     bool pageSelect_ = false; // the page button is held: pads pick the page
     uint8_t chooser_ = 0;
+    PatcherClipboard* clip_ = nullptr;
+    bool confirmClear_ = false; // Delete was pressed once with the page button held
     bool moveValid_ = false; // a target pad has been chosen in Move mode
     uint8_t moveColumn_ = 0; // the pad pressed: where the focused block goes
     uint8_t moveRow_ = 0;

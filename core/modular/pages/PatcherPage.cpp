@@ -40,6 +40,9 @@ struct RowStore
     char valueBuf[ui::kMaxPaneRows][24];
 };
 MODULAR_ROWS_RAM RowStore gRows;
+// Copy / Paste buffer (about 8 KB), also in external RAM; start() empties it once after boot.
+MODULAR_ROWS_RAM ui::PatcherClipboard gClipboard;
+bool gClipboardReady = false;
 } // namespace
 
 PatcherPage::PatcherPage()
@@ -100,6 +103,7 @@ static void functLeft(uint8_t) { patcher.onArrow(ui::Arrow::kLeft); }
 static void functRight(uint8_t) { patcher.onArrow(ui::Arrow::kRight); }
 static void functEncoder(int16_t value) { patcher.onEncoder(value); }
 static void functDelete(uint8_t) { patcher.onDelete(); }
+static void functCopy(uint8_t) { patcher.onCopy(); }
 static void functRec(uint8_t) { patcher.onToggleInteraction(); }
 // Play starts and stops the Tracker transport, which drives the pattern sequencer (Pattern Notes modules).
 static void functPlay(uint8_t)
@@ -178,7 +182,21 @@ void PatcherPage::onSoftKeyRelease(uint8_t index) { session.softKeyReleased(inde
 void PatcherPage::onFine(bool fine) { session.setFine(fine); }
 void PatcherPage::onArrow(ui::Arrow direction) { session.arrow(direction); }
 void PatcherPage::onEncoder(int16_t delta) { session.encoder(delta); }
-void PatcherPage::onDelete() { session.resetToDefault(); }
+// Delete restores the focused value's default (Tracker convention); Shift + Delete deletes the module, and with
+// the page button held Delete (twice) clears the page.
+void PatcherPage::onDelete() { session.deleteKey(session.fine()); }
+// Copy copies the selected module (the page with the page button held); Shift + Copy pastes (as in the Pattern editor).
+void PatcherPage::onCopy()
+{
+    if (session.fine())
+    {
+        session.pasteKey();
+    }
+    else
+    {
+        session.copyKey();
+    }
+}
 
 // ------------------------------------------------------------------------------------ module
 
@@ -186,6 +204,12 @@ void PatcherPage::start(uint32_t options)
 {
     (void)options;
     moduleRefresh = 1;
+    if (!gClipboardReady)
+    {
+        gClipboard.kind = ui::PatcherClipboard::kEmpty;
+        gClipboardReady = true;
+    }
+    session.setClipboard(&gClipboard);
     songTimer.hide();
     ensureWorkspaceRestored();
     if (resetPending)
@@ -210,6 +234,7 @@ void PatcherPage::start(uint32_t options)
     ip->setButtonObj(interfaceButtonLeft, buttonPress, functLeft);
     ip->setButtonObj(interfaceButtonRight, buttonPress, functRight);
     ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
+    ip->setButtonObj(interfaceButtonCopy, buttonPress, functCopy);
     ip->setButtonObj(interfaceButtonRec, buttonPress, functRec);
     ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlay);
     ip->setPotObj(interfacePot0, functEncoder);
@@ -227,6 +252,7 @@ void PatcherPage::stop()
         store().autosaveWorkspace(); // working copy; a failure is not fatal
     }
     ip->clearButton(interfaceButtonDelete);
+    ip->clearButton(interfaceButtonCopy);
     ip->clearButton(interfaceButtonRec);
     ip->clearButton(interfaceButtonPlay);
     releaseUiButton();

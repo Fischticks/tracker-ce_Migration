@@ -38,6 +38,7 @@ class PatcherPage : public ModuleBase
     void onArrow(ui::Arrow direction);
     void onEncoder(int16_t delta);
     void onDelete();
+    void onCopy();
     void onToggleInteraction();
     // The patch was replaced (File page: Open or New); selection and cursor refer to old modules.
     void notifyPatchReplaced() { resetPending = true; }

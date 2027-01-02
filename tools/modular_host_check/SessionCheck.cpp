@@ -433,6 +433,58 @@ int main()
         CHECK(s2.paneRowCount() == catalogCount());
         s2.paneRow(1, name, 24, val, 24); CHECK(std::strcmp(name, "Osc") == 0 && std::strcmp(val, "4 blocks") == 0);
     }
+
+    // ---- clipboard: module copy / paste, Shift + Delete, page copy / paste / clear ----
+    {
+        PatchModel m2; PatcherSession s2(m2); PatcherClipboard clip; clip.kind = PatcherClipboard::kEmpty;
+        CHECK(s2.pasteKey()); CHECK(m2.moduleCount() == 0);              // no clipboard set: message only
+        s2.setClipboard(&clip);
+        s2.pasteKey(); CHECK(m2.moduleCount() == 0);                      // nothing copied yet
+        CHECK(place(s2, kOsc, 0, 0));
+        const ModuleId o1 = s2.selectedModule();
+        Edit e; e.kind = EditKind::kSetValue; e.moduleId = o1; e.key = 1; e.value = 0.5f;
+        CHECK(m2.apply(e) == EditResult::kOk);
+        s2.copyKey();
+        CHECK(clip.kind == PatcherClipboard::kModule);
+        s2.pasteKey();                                                    // no cursor: first free place
+        CHECK(m2.moduleCount() == 2);
+        const ModuleId o2 = s2.selectedModule();
+        CHECK(o2 != o1);
+        float x = 0; m2.getValue(o2, 1, &x); CHECK(x == 0.5f);            // values carried over
+        LayoutEntry le; CHECK(m2.getLayout(o2, &le) && le.column == 4 && le.row == 0); // Osc is 4 wide
+        tap(s2, 0, 2); s2.pasteKey();                                     // cursor cell chosen
+        CHECK(m2.moduleCount() == 3);
+        CHECK(m2.getLayout(s2.selectedModule(), &le) && le.column == 0 && le.row == 2);
+        CHECK(s2.deleteKey(true)); CHECK(m2.moduleCount() == 2);          // Shift + Delete removes the selected module
+        CHECK(m2.checkInvariants());
+
+        // page copy: two modules and a link, paste onto an empty page
+        PatchModel m3; PatcherSession s3(m3); s3.setClipboard(&clip);
+        CHECK(place(s3, kLfo, 0, 0)); const ModuleId l = s3.selectedModule();
+        CHECK(place(s3, kOsc, 0, 1)); const ModuleId o = s3.selectedModule();
+        Edit c; c.kind = EditKind::kConnect; c.connection.srcModule = l; c.connection.dstModule = o;
+        { const ModuleTypeDescriptor* lt = catalogAt(kLfo); const ModuleTypeDescriptor* ot = catalogAt(kOsc);
+          for (uint8_t i = 0; i < lt->portCount; ++i) if (lt->ports[i].direction == PortDirection::kOutput) { c.connection.srcPort = lt->ports[i].key; break; }
+          for (uint8_t i = 0; i < ot->portCount; ++i) if (ot->ports[i].direction == PortDirection::kInput) { c.connection.dstPort = ot->ports[i].key; break; } }
+        c.connection.strength = 0.5f;
+        CHECK(m3.apply(c) == EditResult::kOk);
+        s3.softKey(7); s3.copyKey(); s3.softKeyReleased(7);
+        CHECK(clip.kind == PatcherClipboard::kPage && clip.moduleCount == 2 && clip.connectionCount == 1);
+        gotoPage(s3, 1);
+        s3.softKey(7); s3.pasteKey(); s3.softKeyReleased(7);
+        CHECK(m3.moduleCount() == 4 && m3.connectionCount() == 2);
+        CHECK(std::fabs(m3.connectionAt(1).strength - 0.5f) < 1e-6f && m3.connectionAt(1).srcModule != l);
+        CHECK(m3.checkInvariants());
+        s3.softKey(7); s3.pasteKey(); s3.softKeyReleased(7);              // page 2 no longer empty
+        CHECK(m3.moduleCount() == 4);
+        // clearing needs two Delete presses, and any other key cancels the first
+        s3.softKey(7); s3.deleteKey(false); CHECK(m3.moduleCount() == 4);
+        s3.arrow(Arrow::kDown); s3.deleteKey(false); CHECK(m3.moduleCount() == 4);
+        s3.deleteKey(false); CHECK(m3.moduleCount() == 2 && m3.connectionCount() == 1);
+        s3.softKeyReleased(7);
+        CHECK(m3.checkInvariants());
+        gotoPage(s3, 0); CHECK(s3.pageHasModules(0));
+    }
     CHECK(m.checkInvariants());
 
     std::printf("session check: %d checks, %d failures\n", checks, fails);

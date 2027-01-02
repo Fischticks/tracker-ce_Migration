@@ -350,6 +350,7 @@ bool PatcherSession::padPressed(uint8_t pad)
     {
         return false;
     }
+    confirmClear_ = false;
     if (pageSelect_)
     {
         return setPage(pad);
@@ -637,6 +638,7 @@ bool PatcherSession::softKeyReleased(uint8_t index)
 
 bool PatcherSession::softKey(uint8_t index)
 {
+    confirmClear_ = false;
     if (index == 7)
     {
         pageSelect_ = true;
@@ -699,6 +701,7 @@ bool PatcherSession::softKey(uint8_t index)
 
 bool PatcherSession::arrow(Arrow direction)
 {
+    confirmClear_ = false;
     if (pageSelect_)
     {
         return false;
@@ -742,6 +745,7 @@ bool PatcherSession::arrow(Arrow direction)
 
 bool PatcherSession::encoder(int delta)
 {
+    confirmClear_ = false;
     if (delta == 0 || pageSelect_)
     {
         return false;
@@ -1135,6 +1139,354 @@ bool PatcherSession::finishLink(const BlockInfo& target)
     {
         setMessage(resultText(r));
     }
+    return true;
+}
+
+// ------------------------------------------------------------------------------------ clipboard keys
+
+bool PatcherSession::copyKey()
+{
+    if (clip_ == nullptr)
+    {
+        setMessage("No clipboard");
+        return true;
+    }
+    confirmClear_ = false;
+    if (mode_ != Mode::kBrowse)
+    {
+        return false;
+    }
+    return pageSelect_ ? copyPage() : copyModule();
+}
+
+bool PatcherSession::pasteKey()
+{
+    if (clip_ == nullptr)
+    {
+        setMessage("No clipboard");
+        return true;
+    }
+    confirmClear_ = false;
+    if (mode_ != Mode::kBrowse)
+    {
+        return false;
+    }
+    if (clip_->kind == PatcherClipboard::kEmpty)
+    {
+        setMessage("Nothing copied yet");
+        return true;
+    }
+    return pageSelect_ ? pastePage() : pasteModule();
+}
+
+bool PatcherSession::deleteKey(bool shift)
+{
+    if (mode_ != Mode::kBrowse)
+    {
+        return false;
+    }
+    if (pageSelect_)
+    {
+        return clearPage();
+    }
+    confirmClear_ = false;
+    if (shift)
+    {
+        return focusedConnection() >= 0 ? deleteConnectionRow() : deleteSelected();
+    }
+    return resetToDefault();
+}
+
+bool PatcherSession::copyModule()
+{
+    const ModuleRecord* rec = patch_.findModule(selected_);
+    LayoutEntry le;
+    if (rec == nullptr || !patch_.getLayout(selected_, &le))
+    {
+        setMessage("Select a module block first");
+        return true;
+    }
+    PatcherClipboard& c = *clip_;
+    c.kind = PatcherClipboard::kModule;
+    c.moduleCount = 1;
+    c.connectionCount = 0;
+    c.pageName[0] = '\0';
+    PatcherClipboard::Mod& m = c.mods[0];
+    m.type = rec->type;
+    m.slotCount = rec->slotCount;
+    m.column = le.column;
+    m.row = le.row;
+    for (uint8_t i = 0; i < rec->slotCount; ++i)
+    {
+        m.slots[i] = rec->slots[i];
+    }
+    const ModuleTypeDescriptor* t = typeOf(selected_);
+    char text[56];
+    snprintf(text, sizeof(text), "Copied %s", t != nullptr ? t->name : "module");
+    setMessage(text);
+    return true;
+}
+
+bool PatcherSession::copyPage()
+{
+    PatcherClipboard& c = *clip_;
+    ModuleId ids[kMaxModules];
+    uint8_t n = 0;
+    for (uint8_t slot = 0; slot < kMaxModules; ++slot)
+    {
+        const ModuleId id = patch_.moduleIdAtSlot(slot);
+        LayoutEntry le;
+        const ModuleRecord* rec = patch_.findModule(id);
+        if (id == kInvalidModuleId || rec == nullptr || !patch_.getLayout(id, &le) || le.page != page_)
+        {
+            continue;
+        }
+        PatcherClipboard::Mod& m = c.mods[n];
+        m.type = rec->type;
+        m.slotCount = rec->slotCount;
+        m.column = le.column;
+        m.row = le.row;
+        for (uint8_t i = 0; i < rec->slotCount; ++i)
+        {
+            m.slots[i] = rec->slots[i];
+        }
+        ids[n++] = id;
+    }
+    if (n == 0)
+    {
+        setMessage("This page is empty");
+        return true;
+    }
+    c.kind = PatcherClipboard::kPage;
+    c.moduleCount = n;
+    c.connectionCount = 0;
+    snprintf(c.pageName, sizeof(c.pageName), "%s", patch_.pageName(page_));
+    for (uint16_t i = 0; i < patch_.connectionCount(); ++i)
+    {
+        const ConnectionRecord& cr = patch_.connectionAt(i);
+        int a = -1, b = -1;
+        for (uint8_t k = 0; k < n; ++k)
+        {
+            a = cr.srcModule == ids[k] ? k : a;
+            b = cr.dstModule == ids[k] ? k : b;
+        }
+        if (a >= 0 && b >= 0)
+        {
+            PatcherClipboard::Con& d = c.cons[c.connectionCount++];
+            d.src = static_cast<uint8_t>(a);
+            d.dst = static_cast<uint8_t>(b);
+            d.srcPort = cr.srcPort;
+            d.dstPort = cr.dstPort;
+            d.strength = cr.strength;
+            d.flags = cr.flags;
+        }
+    }
+    char text[56];
+    snprintf(text, sizeof(text), "Copied page %u (%u modules, %u links)", static_cast<unsigned>(page_ + 1),
+             static_cast<unsigned>(n), static_cast<unsigned>(c.connectionCount));
+    setMessage(text);
+    return true;
+}
+
+void PatcherSession::rollback(const ModuleId* added, uint8_t count)
+{
+    for (uint8_t i = 0; i < count; ++i)
+    {
+        Edit edit;
+        edit.kind = EditKind::kRemoveModule;
+        edit.moduleId = added[i];
+        patch_.apply(edit);
+    }
+}
+
+namespace
+{
+// Adds clipboard module `m` with its origin at (column, row) on `page`; options first (they change the layout),
+// then parameters. On any failure the partly built module is removed again.
+EditResult addFromClipboard(PatchModel& patch, const PatcherClipboard::Mod& m, uint8_t page, uint8_t column,
+                            uint8_t row, ModuleId* outId)
+{
+    Edit edit;
+    edit.kind = EditKind::kAddModule;
+    edit.type = m.type;
+    edit.page = page;
+    edit.column = column;
+    edit.row = row;
+    EditResult r = patch.apply(edit);
+    if (r != EditResult::kOk)
+    {
+        return r;
+    }
+    const ModuleId id = patch.lastAddedModuleId();
+    for (int pass = 0; pass < 2 && r == EditResult::kOk; ++pass)
+    {
+        for (uint8_t i = 0; i < m.slotCount && r == EditResult::kOk; ++i)
+        {
+            if ((m.slots[i].kind == ValueKind::kOption) == (pass == 0))
+            {
+                Edit set;
+                set.kind = EditKind::kSetValue;
+                set.moduleId = id;
+                set.key = m.slots[i].key;
+                set.value = m.slots[i].value;
+                r = patch.apply(set);
+            }
+        }
+    }
+    if (r != EditResult::kOk)
+    {
+        Edit remove;
+        remove.kind = EditKind::kRemoveModule;
+        remove.moduleId = id;
+        patch.apply(remove);
+        return r;
+    }
+    *outId = id;
+    return EditResult::kOk;
+}
+} // namespace
+
+bool PatcherSession::pasteModule()
+{
+    if (clip_->kind != PatcherClipboard::kModule)
+    {
+        setMessage("Hold Page to paste a copied page");
+        return true;
+    }
+    const PatcherClipboard::Mod& m = clip_->mods[0];
+    ModuleId id = kInvalidModuleId;
+    EditResult r = EditResult::kPlacementOverlap;
+    if (cursorValid_)
+    {
+        r = addFromClipboard(patch_, m, page_, cursorColumn_, cursorRow_, &id);
+    }
+    else
+    {
+        // No cell chosen: the first free place on this page, reading order.
+        for (uint8_t row = 0; row < kGridRows && id == kInvalidModuleId; ++row)
+        {
+            for (uint8_t col = 0; col < kGridColumns; ++col)
+            {
+                r = addFromClipboard(patch_, m, page_, col, row, &id);
+                if (r == EditResult::kOk || (r != EditResult::kPlacementOverlap && r != EditResult::kPlacementOutOfGrid))
+                {
+                    break;
+                }
+            }
+            if (r != EditResult::kOk && r != EditResult::kPlacementOverlap && r != EditResult::kPlacementOutOfGrid)
+            {
+                break;
+            }
+        }
+    }
+    if (r != EditResult::kOk)
+    {
+        setMessage(r == EditResult::kPlacementOverlap || r == EditResult::kPlacementOutOfGrid
+                     ? "No room for the module here"
+                     : resultText(r));
+        return true;
+    }
+    selected_ = id;
+    focus_ = 0;
+    row_ = 0;
+    cursorValid_ = false;
+    const ModuleTypeDescriptor* t = typeOf(id);
+    char text[56];
+    snprintf(text, sizeof(text), "Pasted %s", t != nullptr ? t->name : "module");
+    setMessage(text);
+    return true;
+}
+
+bool PatcherSession::pastePage()
+{
+    if (clip_->kind != PatcherClipboard::kPage)
+    {
+        setMessage("Copy a page first (Page held + Copy)");
+        return true;
+    }
+    if (pageHasModules(page_))
+    {
+        setMessage("Page is not empty: pick an empty page");
+        return true;
+    }
+    const PatcherClipboard& c = *clip_;
+    ModuleId added[kMaxModules];
+    uint8_t n = 0;
+    EditResult r = EditResult::kOk;
+    for (uint8_t i = 0; i < c.moduleCount && r == EditResult::kOk; ++i)
+    {
+        r = addFromClipboard(patch_, c.mods[i], page_, c.mods[i].column, c.mods[i].row, &added[n]);
+        if (r == EditResult::kOk)
+        {
+            ++n;
+        }
+    }
+    for (uint16_t i = 0; i < c.connectionCount && r == EditResult::kOk; ++i)
+    {
+        Edit edit;
+        edit.kind = EditKind::kConnect;
+        edit.connection.srcModule = added[c.cons[i].src];
+        edit.connection.srcPort = c.cons[i].srcPort;
+        edit.connection.dstModule = added[c.cons[i].dst];
+        edit.connection.dstPort = c.cons[i].dstPort;
+        edit.connection.strength = c.cons[i].strength;
+        edit.connection.flags = c.cons[i].flags;
+        r = patch_.apply(edit);
+    }
+    if (r != EditResult::kOk)
+    {
+        rollback(added, n);
+        setMessage(r == EditResult::kModelFull ? "Not enough room in the patch" : resultText(r));
+        return true;
+    }
+    if (c.pageName[0] != '\0')
+    {
+        Edit name;
+        name.kind = EditKind::kSetPageName;
+        name.page = page_;
+        snprintf(name.name, sizeof(name.name), "%s", c.pageName);
+        patch_.apply(name);
+    }
+    clearSelection();
+    char text[56];
+    snprintf(text, sizeof(text), "Pasted page (%u modules)", static_cast<unsigned>(n));
+    setMessage(text);
+    return true;
+}
+
+// Page button held + Delete: the first press asks, the second clears every module on the page.
+bool PatcherSession::clearPage()
+{
+    if (!pageHasModules(page_))
+    {
+        confirmClear_ = false;
+        setMessage("This page is already empty");
+        return true;
+    }
+    if (!confirmClear_)
+    {
+        confirmClear_ = true;
+        setMessage("Press Delete again to clear this page");
+        return true;
+    }
+    confirmClear_ = false;
+    ModuleId ids[kMaxModules];
+    uint8_t n = 0;
+    for (uint8_t slot = 0; slot < kMaxModules; ++slot)
+    {
+        const ModuleId id = patch_.moduleIdAtSlot(slot);
+        LayoutEntry le;
+        if (id != kInvalidModuleId && patch_.getLayout(id, &le) && le.page == page_)
+        {
+            ids[n++] = id;
+        }
+    }
+    rollback(ids, n); // removing each module also removes its connections
+    clearSelection();
+    char text[56];
+    snprintf(text, sizeof(text), "Cleared page %u (%u modules)", static_cast<unsigned>(page_ + 1),
+             static_cast<unsigned>(n));
+    setMessage(text);
     return true;
 }
 
