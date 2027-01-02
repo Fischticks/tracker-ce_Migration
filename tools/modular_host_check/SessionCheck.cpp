@@ -310,7 +310,7 @@ int main()
     gotoPage(s, 0);
     CHECK(std::strcmp(s.softKeyLabel(7), "Page 1") == 0 && std::strcmp(s.softKeyLabel(6), "Import") == 0 && std::strcmp(s.softKeyLabel(5), "Export") == 0);
     CHECK(s.softKey(7) && s.pageSelecting());
-    CHECK(!s.arrow(Arrow::kDown) && !s.encoder(1) && !s.softKey(0));   // only the pads work while it is held
+    CHECK(!s.arrow(Arrow::kDown) && !s.encoder(1));   // only the pads work while it is held
     CHECK(s.padLevel(0) == 3 && s.padLevel(1) == 0 && s.padLevel(2) == 0 && s.pageHasModules(0));  // current page lit; empty pages dark
     CHECK(s.padPressed(47) && s.page() == 47 && s.pageSelecting() && s.padLevel(47) == 3);
     CHECK(std::strcmp(s.softKeyLabel(7), "Page 48") == 0);
@@ -471,26 +471,56 @@ int main()
           for (uint8_t i = 0; i < ot->portCount; ++i) if (ot->ports[i].direction == PortDirection::kInput) { c.connection.dstPort = ot->ports[i].key; break; } }
         c.connection.strength = 0.5f;
         CHECK(m3.apply(c) == EditResult::kOk);
-        s3.softKey(7); s3.copyKey(); s3.softKeyReleased(7);
+        s3.softKey(7); CHECK(std::strcmp(s3.softKeyLabel(0), "Copy") == 0 && std::strcmp(s3.softKeyLabel(1), "Paste") == 0 && std::strcmp(s3.softKeyLabel(2), "Delete") == 0 && std::strcmp(s3.softKeyLabel(3), "") == 0 && std::strcmp(s3.softKeyLabel(5), "") == 0 && std::strcmp(s3.softKeyLabel(6), "") == 0 && std::strcmp(s3.softKeyLabel(7), "Page 1") == 0); s3.copyKey(); CHECK(clip.kind != PatcherClipboard::kPage); s3.softKey(0); s3.softKeyReleased(7);
         CHECK(clip.kind == PatcherClipboard::kPage && clip.moduleCount == 2 && clip.connectionCount == 1);
         gotoPage(s3, 1);
-        s3.softKey(7); s3.pasteKey(); s3.softKeyReleased(7);
+        s3.softKey(7); s3.pasteKey(); CHECK(m3.moduleCount() == 2); s3.softKey(1); s3.softKeyReleased(7);
         CHECK(m3.moduleCount() == 4 && m3.connectionCount() == 2);
         CHECK(std::fabs(m3.connectionAt(1).strength - 0.5f) < 1e-6f && m3.connectionAt(1).srcModule != l);
         CHECK(m3.checkInvariants());
-        s3.softKey(7); s3.pasteKey(); s3.softKeyReleased(7);              // page 2 no longer empty
+        s3.softKey(7); s3.softKey(1); s3.softKeyReleased(7);              // page 2 no longer empty
         CHECK(m3.moduleCount() == 4);
         // clearing the page asks first: Cancel keeps it, Clear removes the page's modules and their links
-        s3.softKey(7); CHECK(s3.deleteKey(true)); s3.softKeyReleased(7);
+        s3.softKey(7); CHECK(!s3.deleteKey(true) && s3.mode() == Mode::kBrowse); s3.softKey(2); s3.softKeyReleased(7);
         CHECK(s3.mode() == Mode::kConfirmClear && m3.moduleCount() == 4);
         CHECK(std::strcmp(s3.softKeyLabel(0), "Clear") == 0 && std::strcmp(s3.softKeyLabel(2), "Cancel") == 0);
         s3.padPressed(pad(5, 3)); s3.arrow(Arrow::kDown); s3.encoder(1);  // everything but the soft keys is ignored
         CHECK(s3.mode() == Mode::kConfirmClear && m3.moduleCount() == 4);
         s3.softKey(2); CHECK(s3.mode() == Mode::kBrowse && m3.moduleCount() == 4);
-        s3.softKey(7); s3.deleteKey(true); s3.softKeyReleased(7);
+        s3.softKey(7); s3.softKey(2); s3.softKeyReleased(7);
         s3.softKey(0); CHECK(s3.mode() == Mode::kBrowse && m3.moduleCount() == 2 && m3.connectionCount() == 1);
-        s3.softKey(7); CHECK(s3.deleteKey(true) && s3.mode() == Mode::kBrowse); s3.softKeyReleased(7); // already empty
+        s3.softKey(7); s3.softKey(2); CHECK(s3.mode() == Mode::kBrowse); s3.softKeyReleased(7); // already empty
         CHECK(m3.checkInvariants());
+
+        // links to modules on other pages are never part of a page copy or export, and stay where they were
+        {
+            PatchModel mx; PatcherSession sx(mx); static PatcherClipboard cx; cx.kind = PatcherClipboard::kEmpty; sx.setClipboard(&cx);
+            CHECK(place(sx, kLfo, 0, 0)); const ModuleId a = sx.selectedModule();
+            CHECK(place(sx, kOsc, 0, 1)); const ModuleId b = sx.selectedModule();
+            gotoPage(sx, 1);
+            CHECK(place(sx, kOsc, 0, 0)); const ModuleId far = sx.selectedModule();
+            Edit e1; e1.kind = EditKind::kConnect; e1.connection.strength = 1.0f;
+            { const ModuleTypeDescriptor* lt = catalogAt(kLfo); const ModuleTypeDescriptor* ot = catalogAt(kOsc);
+              for (uint8_t i = 0; i < lt->portCount; ++i) if (lt->ports[i].direction == PortDirection::kOutput) { e1.connection.srcPort = lt->ports[i].key; break; }
+              for (uint8_t i = 0; i < ot->portCount; ++i) if (ot->ports[i].direction == PortDirection::kInput) { e1.connection.dstPort = ot->ports[i].key; break; } }
+            e1.connection.srcModule = a; e1.connection.dstModule = b; CHECK(mx.apply(e1) == EditResult::kOk);  // inside page 1
+            e1.connection.dstModule = far; CHECK(mx.apply(e1) == EditResult::kOk);                            // page 1 -> page 2
+            CHECK(mx.connectionCount() == 2);
+            gotoPage(sx, 0);
+            sx.softKey(7); sx.softKey(0); sx.softKeyReleased(7);
+            CHECK(cx.kind == PatcherClipboard::kPage && cx.moduleCount == 2 && cx.connectionCount == 1);      // only the internal link
+            static PatcherClipboard ex; ex.kind = PatcherClipboard::kEmpty;
+            CHECK(sx.exportPage(&ex) && ex.connectionCount == 1);
+            gotoPage(sx, 2); sx.softKey(7); sx.softKey(1); sx.softKeyReleased(7);
+            CHECK(mx.moduleCount() == 5 && mx.connectionCount() == 3);                                        // 2 originals + 1 internal copy
+            for (uint16_t i = 0; i < mx.connectionCount(); ++i)
+            {
+                LayoutEntry l1, l2;
+                CHECK(mx.getLayout(mx.connectionAt(i).srcModule, &l1) && mx.getLayout(mx.connectionAt(i).dstModule, &l2));
+                if (mx.connectionAt(i).srcModule != a) CHECK(l1.page == l2.page);                              // the copy never links across pages
+            }
+            CHECK(mx.checkInvariants());
+        }
         gotoPage(s3, 0); CHECK(s3.pageHasModules(0));
     }
 

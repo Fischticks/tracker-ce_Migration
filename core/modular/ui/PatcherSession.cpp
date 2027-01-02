@@ -650,7 +650,29 @@ bool PatcherSession::softKey(uint8_t index)
         touch();
         return true;
     }
-    if (pageSelect_ || index == 6)
+    if (pageSelect_ && mode_ == Mode::kBrowse)
+    {
+        // Page actions: while the page button is held soft keys 1-3 are Copy, Paste and Delete.
+        if (clip_ == nullptr && index <= 1)
+        {
+            setMessage("No clipboard");
+            return true;
+        }
+        switch (index)
+        {
+            case 0: return copyPage();
+            case 1:
+                if (clip_->kind == PatcherClipboard::kEmpty)
+                {
+                    setMessage("Nothing copied yet");
+                    return true;
+                }
+                return pastePage();
+            case 2: return askClearPage();
+            default: return false;
+        }
+    }
+    if (index == 6)
     {
         return false;
     }
@@ -1174,7 +1196,7 @@ bool PatcherSession::copyKey()
     {
         return false;
     }
-    return pageSelect_ ? copyPage() : copyModule();
+    return pageSelect_ ? false : copyModule(); // with the page button held, Copy is a soft key (Page actions)
 }
 
 bool PatcherSession::pasteKey()
@@ -1193,7 +1215,7 @@ bool PatcherSession::pasteKey()
         setMessage("Nothing copied yet");
         return true;
     }
-    return pageSelect_ ? pastePage() : pasteModule();
+    return pageSelect_ ? false : pasteModule();
 }
 
 bool PatcherSession::deleteKey(bool allowModuleDelete)
@@ -1204,7 +1226,7 @@ bool PatcherSession::deleteKey(bool allowModuleDelete)
     }
     if (pageSelect_)
     {
-        return askClearPage();
+        return false; // Page actions are soft keys while the page button is held
     }
     if (allowModuleDelete && holding() && selected_ != kInvalidModuleId)
     {
@@ -1571,14 +1593,19 @@ bool PatcherSession::setPage(uint8_t next)
 
 const char* PatcherSession::softKeyLabel(uint8_t index) const
 {
-    if (index == 6 && !(mode_ == Mode::kBrowse && !pageSelect_))
-    {
-        return "";
-    }
     if (index == 7)
     {
         snprintf(pageLabel_, sizeof(pageLabel_), "Page %u", static_cast<unsigned>(page_ + 1));
         return pageLabel_;
+    }
+    if (pageSelect_ && mode_ == Mode::kBrowse)
+    {
+        // Page button held: Page actions on the first three keys, the rest blank.
+        return index == 0 ? "Copy" : (index == 1 ? "Paste" : (index == 2 ? "Delete" : ""));
+    }
+    if (index == 6 && mode_ != Mode::kBrowse)
+    {
+        return "";
     }
     switch (mode_)
     {

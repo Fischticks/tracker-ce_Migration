@@ -114,9 +114,9 @@ class PatcherSession
     bool encoder(int delta);
     // Delete key (as in Tracker CE): restores the focused parameter, option or connection strength to its default.
     bool resetToDefault();
-    // Clipboard keys. Copy / Paste act on the selected module; with the page button held they act on the
-    // whole page. Delete with a module's pad held deletes the module (allowModuleDelete false: never); with the
-    // page button held, Delete asks to clear the page (Clear / Cancel soft keys). Otherwise Delete restores defaults.
+    // Clipboard keys. Copy / Shift + Copy (paste) act on the selected module. Delete with a module's pad held
+    // deletes the module (allowModuleDelete false: never); otherwise Delete restores defaults. With the page button
+    // held the keys do nothing: soft keys 1-3 are Copy / Paste / Delete of the whole page (Delete asks Clear / Cancel).
     // The clipboard is owned by the caller (nullptr: the keys report "No clipboard").
     void setClipboard(PatcherClipboard* clipboard) { clip_ = clipboard; }
     bool copyKey();
