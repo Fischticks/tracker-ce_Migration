@@ -82,7 +82,7 @@ const hModule Interface::modules[modulesCount] = {
     &modular::pages::performance, // 9
     &modular::pages::info,        // 10
     &modular::pages::browser,     // 11
-    &modular::pages::master,      // 12
+    &masterParams,                // 12 (Tracker CE Master page: Groups, Master chain)
     &modular::pages::fileManager, // 13
 };
 #else

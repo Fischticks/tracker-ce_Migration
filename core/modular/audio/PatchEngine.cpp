@@ -1574,6 +1574,14 @@ void renderOutput(Ctx& c, float* left, float* right)
     const bool gainCtl = c.n.options[1] != 0; // Gain Ctl off: fixed 0 dB
     const float* cvGain = gainCtl ? c.cv(gain) : nullptr;
     float g = 0.0f;
+    // Group option: 0 = the master bus, 1..8 = a group bus (mixed into the master after its gain, see render()).
+    const uint8_t groupOpt = c.n.options[2];
+    if (groupOpt > 0 && groupOpt <= kGroups && c.work != nullptr)
+    {
+        left = c.work->group[groupOpt - 1][0];
+        right = c.work->group[groupOpt - 1][1];
+        __atomic_fetch_or(&c.work->groupUsed, static_cast<uint8_t>(1u << (groupOpt - 1)), __ATOMIC_RELAXED);
+    }
     for (uint32_t i = 0; i < c.frames; ++i)
     {
         if ((i % kControlRate) == 0)
@@ -4105,6 +4113,11 @@ void PatchEngine::begin(Work* work, float sampleRate, int16_t* delayPool)
     delayPool_ = delayPool;
     std::memset(work_, 0, sizeof(Work));
     work_->extBpm = 120.0f;
+    for (uint8_t g = 0; g < kGroups; ++g)
+    {
+        work_->groupGain[g] = 1.0f;
+        work_->groupGainNow[g] = 1.0f;
+    }
 }
 
 void PatchEngine::midiNote(uint8_t channel, uint8_t note, uint8_t velocity, bool on)
@@ -4636,6 +4649,18 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
 
     const Compiled& c = work_->config[idx];
 
+    {
+        // group buses: clear the ones the previous block used; the Output modules mark the ones they feed
+        const uint8_t used = work_->groupUsed;
+        work_->groupUsed = 0;
+        for (uint8_t g = 0; g < kGroups; ++g)
+        {
+            if ((used & (1u << g)) != 0)
+            {
+                std::memset(work_->group[g], 0, sizeof(work_->group[g]));
+            }
+        }
+    }
     advanceClock(frames);
     MidiEvent events[kMidiRing];
     uint8_t eventCount = 0;
@@ -4789,12 +4814,114 @@ void PatchEngine::render(float* left, float* right, uint32_t frames)
             case NodeKind::kCompressor: renderCompressor(ctx); break;
         }
     }
+    {
+        // groups: gain (ramped over the block, so a change does not click) and level, then into the master bus
+        const uint8_t used = work_->groupUsed;
+        const float invFrames = frames > 0 ? 1.0f / static_cast<float>(frames) : 0.0f;
+        for (uint8_t g = 0; g < kGroups; ++g)
+        {
+            if ((used & (1u << g)) == 0)
+            {
+                work_->groupLevel[g] = 0.0f;
+                continue;
+            }
+            const float target = work_->groupGain[g];
+            const float from = work_->groupGainNow[g];
+            const float step = (target - from) * invFrames;
+            float gain = from;
+            float sum = 0.0f;
+            const float* gl = work_->group[g][0];
+            const float* gr = work_->group[g][1];
+            for (uint32_t i = 0; i < frames; ++i)
+            {
+                gain += step;
+                const float l = gl[i] * gain;
+                const float r = gr[i] * gain;
+                left[i] += l;
+                right[i] += r;
+                sum += l * l + r * r;
+            }
+            work_->groupGainNow[g] = target;
+            work_->groupLevel[g] = std::sqrt(sum * 0.5f * invFrames);
+        }
+    }
+    masterCompressor(left, right, frames);
     for (uint32_t i = 0; i < frames; ++i)
     {
         left[i] = softClip(left[i]);
         right[i] = softClip(right[i]);
     }
+    if (work_->scopeOn != 0)
+    {
+        captureScope(left, right, frames);
+    }
     __atomic_store_n(&work_->blocksRendered, work_->blocksRendered + 1, __ATOMIC_RELAXED);
+}
+
+// The compressor of the master chain: stereo-linked peak detector, soft gain changes every 8 samples (as the
+// Compressor module), parallel mix with the dry signal. Nothing at all happens while the mix is 0.
+void PatchEngine::masterCompressor(float* left, float* right, uint32_t frames)
+{
+    const float mix = work_->mcMix;
+    if (!(mix > 0.0005f))
+    {
+        mcEnv_ = 0.0f;
+        mcGain_ = 1.0f;
+        return;
+    }
+    const float thr = work_->mcThresholdDb;
+    const float ratio = work_->mcRatio;
+    const float makeup = work_->mcMakeup;
+    const float ca = 1.0f - std::exp(-1.0f / (std::fmax(0.05f, work_->mcAttackMs) * 0.001f * sampleRate_));
+    const float cr = 1.0f - std::exp(-1.0f / (std::fmax(1.0f, work_->mcReleaseMs) * 0.001f * sampleRate_));
+    const float slope = 1.0f - 1.0f / std::fmax(1.0f, ratio);
+    float env = mcEnv_, gain = mcGain_;
+    for (uint32_t seg = 0; seg < frames; seg += 8)
+    {
+        const uint32_t end = seg + 8 < frames ? seg + 8 : frames;
+        for (uint32_t i = seg; i < end; ++i)
+        {
+            const float det = std::fmax(std::fabs(left[i]), std::fabs(right[i]));
+            env += (det > env ? ca : cr) * (det - env);
+        }
+        const float levelDb = 6.0205999f * fastLog2(env + 1e-9f);
+        const float over = levelDb - thr;
+        const float target = over > 0.0f ? fastExp2(-over * slope * 0.16609640f) : 1.0f;
+        const float step = (target - gain) * 0.125f;
+        for (uint32_t i = seg; i < end; ++i)
+        {
+            gain += step;
+            const float wet = gain * makeup;
+            left[i] += (wet - 1.0f) * mix * left[i];
+            right[i] += (wet - 1.0f) * mix * right[i];
+        }
+        gain = target;
+    }
+    mcEnv_ = std::fabs(env) > 1e-12f ? env : 0.0f;
+    mcGain_ = gain;
+}
+
+// Oscilloscope: one point per `scopeDecimate` samples (the largest excursion of the bucket), as -127..127.
+void PatchEngine::captureScope(const float* left, const float* right, uint32_t frames)
+{
+    const uint8_t decimate = work_->scopeDecimate < 1 ? 1 : work_->scopeDecimate;
+    const uint8_t source = work_->scopeSource;
+    uint16_t w = work_->scopeWrite;
+    for (uint32_t i = 0; i < frames; ++i)
+    {
+        const float v = source == 0 ? left[i] : (source == 1 ? right[i] : 0.5f * (left[i] + right[i]));
+        if (std::fabs(v) >= std::fabs(scopeAcc_)) scopeAcc_ = v;
+        if (++scopeCount_ >= decimate)
+        {
+            int q = static_cast<int>(scopeAcc_ * 127.0f);
+            q = q > 127 ? 127 : (q < -127 ? -127 : q);
+            work_->scope[w] = static_cast<int8_t>(q);
+            w = static_cast<uint16_t>((w + 1) % kScopeSamples);
+            scopeAcc_ = 0.0f;
+            scopeCount_ = 0;
+        }
+    }
+    work_->scopeWrite = w;
 }
 
 } // namespace modular::audio

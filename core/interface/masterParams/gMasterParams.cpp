@@ -7,6 +7,11 @@
 #include <cmath>
 #include <masterParams/masterParams.h>
 
+#ifdef MODULAR_INSTRUMENT
+// The mixer strips are the eight Groups of the modular instrument (always eight, whatever the Tracker's track count).
+#define getProjectActiveSampleTracks() (static_cast<uint8_t>(kSampleTracks))
+#endif
+
 static const uint16_t framesPlaces[8][4] = {
     { 0 + 1, 31, 800 / 8 - 3, 391 },
     { (800 / 8) * 1 + 1, 31, 800 / 8 - 3, 391 },
@@ -262,9 +267,17 @@ void cMasterParams::showMasterScreen()
     titleBar->setTitle("Master 1/3");
 
     display.setControlText(label[0], "Volume");
+    #ifdef MODULAR_INSTRUMENT
+    display.setControlText(label[1], "Compress");
+#else
     display.setControlText(label[1], "Reverb");
+#endif
     display.setControlText2(label[1], " ");
+    #ifdef MODULAR_INSTRUMENT
+    display.setControlText(label[2], "Scope");
+#else
     display.setControlText(label[2], "Delay");
+#endif
     display.setControlText2(label[2], " ");
     display.setControlText(label[3], "Limiter");
     display.setControlText2(label[3], "");
@@ -349,8 +362,19 @@ void cMasterParams::showMasterScreen()
     lightUpPadBoard();
 }
 
+#ifdef MODULAR_INSTRUMENT
+const uint16_t* cMasterParams::framesPlace(uint8_t i) const
+{
+    return &framesPlaces[i < 8 ? i : 0][0];
+}
+#endif
+
 void cMasterParams::showReverbScreen()
 {
+#ifdef MODULAR_INSTRUMENT
+    showCompressorScreen(); // the Reverb screen is the Compressor in the modular instrument
+    return;
+#endif
     display.setControlHide(saturationList);
 
     for (uint8_t i = 0; i < 8; i++)
@@ -442,6 +466,10 @@ void cMasterParams::showReverbScreen()
 
 void cMasterParams::showDelayScreen()
 {
+#ifdef MODULAR_INSTRUMENT
+    showScopeScreen(); // the Delay screen is the Oscilloscope in the modular instrument
+    return;
+#endif
     display.setControlShow(delayPingpongEnableList);
     display.setControlShow(delaySyncEnableList);
     display.setControlShow(delaySyncRateList);

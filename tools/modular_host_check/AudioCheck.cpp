@@ -300,6 +300,49 @@ int main()
         r.eng.sync(m); auto v = r.run(20); CHECK(peak(v, 512) > 0.095f);
     }
 
+    // ---- Output Group option: the signal leaves the master bus, reaches it through the group gain, group level is published
+    {
+        PatchModel m; Rig r; ModuleId o, out; wireOscOut(m, &o, &out);
+        set(m, out, 3, 0.0f);
+        r.eng.sync(m); auto v0 = r.run(20); const float master = peak(v0, 512); CHECK(master > 0.095f);
+        CHECK(r.eng.groupLevel(0) == 0.0f);
+        set(m, out, 4, 1.0f); // Group 1
+        r.eng.sync(m); auto v1 = r.run(20);
+        CHECK(std::fabs(peak(v1, 512) - master) < 0.002f);      // default gain 1.0: the same level
+        CHECK(r.eng.groupLevel(0) > 0.05f && r.eng.groupLevel(1) == 0.0f);
+        r.eng.setGroupGain(0, 0.5f);
+        auto v2 = r.run(20); CHECK(std::fabs(peak(v2, 512) - master * 0.5f) < 0.004f);
+        r.eng.setGroupGain(0, 0.0f);
+        r.run(4); auto v3 = r.run(10); CHECK(peak(v3) == 0.0f && r.eng.groupLevel(0) == 0.0f);
+        set(m, out, 4, 0.0f); r.eng.setGroupGain(0, 1.0f); // back to Master
+        r.eng.sync(m); auto v4 = r.run(20); CHECK(std::fabs(peak(v4, 512) - master) < 0.002f && r.eng.groupLevel(0) == 0.0f);
+    }
+
+    // ---- master compressor and oscilloscope tap
+    {
+        PatchModel m; Rig r; ModuleId o, out; wireOscOut(m, &o, &out);
+        set(m, out, 3, 0.0f);
+        r.eng.sync(m); auto v0 = r.run(40); const float base = peak(v0, 2048); CHECK(base > 0.095f);
+        r.eng.setMasterCompressor(-40.0f, 8.0f, 5.0f, 100.0f, 1.0f, 1.0f);
+        auto v1 = r.run(200); const float squashed = peak(v1, 20000); CHECK(squashed < base * 0.5f && squashed > 0.0f);
+        r.eng.setMasterCompressor(-40.0f, 8.0f, 5.0f, 100.0f, 1.0f, 0.0f); // mix 0: off again
+        auto v2 = r.run(40); CHECK(std::fabs(peak(v2, 512) - base) < 0.002f);
+        r.eng.setMasterCompressor(0.0f, 2.0f, 5.0f, 100.0f, 1.0f, 1.0f);   // threshold above the signal: untouched
+        auto v3 = r.run(80); CHECK(std::fabs(peak(v3, 1024) - base) < 0.003f);
+        r.eng.setMasterCompressor(-40.0f, 8.0f, 5.0f, 100.0f, 4.0f, 0.5f); // makeup and a half mix
+        auto v4 = r.run(200); CHECK(peak(v4, 20000) > squashed);
+        r.eng.setMasterCompressor(0.0f, 2.0f, 5.0f, 100.0f, 1.0f, 0.0f);
+        // scope: nothing is captured while it is off, a capture holds the waveform while it is on
+        CHECK(r.eng.scopeWritePos() == 0);
+        r.eng.setScope(true, 0, 1); r.run(20);
+        CHECK(r.eng.scopeWritePos() == (20 * kBlockSamples) % kScopeSamples);
+        int mx = 0; for (int i = 0; i < kScopeSamples; ++i) mx = std::max(mx, (int)std::abs(r.eng.scopeData()[i]));
+        CHECK(mx > 10 && mx <= 127);
+        r.eng.setScope(false, 0, 1); const uint16_t wp = r.eng.scopeWritePos(); r.run(10); CHECK(r.eng.scopeWritePos() == wp);
+        r.eng.setScope(true, 2, 8); r.run(16); // decimated: 16 blocks give 16 * 128 / 8 points
+        CHECK(r.eng.scopeWritePos() == (uint16_t)((wp + 16 * kBlockSamples / 8) % kScopeSamples));
+    }
+
     // ---- helpers for the clock / sequencer tests
     auto edges = [](const std::vector<float>& v, float thr) {
         int n = 0; for (size_t i = 1; i < v.size(); ++i) if (v[i - 1] < thr && v[i] >= thr) ++n; return n; };

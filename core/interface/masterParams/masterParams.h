@@ -5,6 +5,9 @@
 #include "mtKeyboardManager.h"
 
 #include "mtStructs.h"
+#ifdef MODULAR_INSTRUMENT
+#include "../../modular/master/MasterChain.h"
+#endif
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
@@ -480,6 +483,31 @@ class cMasterParams : public ModuleBase
     void refreshOtherMixerVolume();
 
     void hideControlUnderMenu();
+
+#ifdef MODULAR_INSTRUMENT
+    // ---- modular instrument: the Reverb screen is the Compressor, the Delay screen is the Oscilloscope
+    // (mMasterModular.cpp). The compressor lives in the project (see modular/master/MasterChain.h).
+    void compressorChange(uint8_t param, int16_t delta);
+    void compressorDefault(uint8_t param);
+    void compressorShow(uint8_t param);
+    void showCompressorScreen();
+    char compressorVal[modular::master::kCompressorParams][12];
+
+    modular::master::ScopeSettings scope;
+    hControl scopeControl = -1; // created when the scope is first shown
+    bool scopeShown = false;
+    elapsedMillis scopeTimer;
+    char scopeVal[5][12];
+    char scopeTitle[40];
+    void scopeChange(uint8_t param, int16_t delta);
+    void scopeDefault(uint8_t param);
+    void scopeShowParam(uint8_t param);
+    void showScopeScreen();
+    void scopeUpdate(); // called from update(): redraws the picture while the scope is shown
+    void scopeLeave();  // the scope is not shown any more: the capture stops and the picture is hidden
+    void scopeApply();  // capture settings to the audio side
+    const uint16_t* framesPlace(uint8_t i) const; // the frame positions of the eight labels (gMasterParams.cpp)
+#endif
 };
 
 extern cMasterParams masterParams;

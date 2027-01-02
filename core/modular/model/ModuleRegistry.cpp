@@ -49,6 +49,9 @@ constexpr const char* kWaveChoices[] = { "Square", "Tri", "Saw", "Sine" };
 constexpr const char* kLfoWaveChoices[] = { "Square", "Sine", "Tri", "Saw", "Ramp", "Random" };
 constexpr const char* kRangeChoices[] = { "0 to 1", "-1 to 1" };
 constexpr const char* kOffOn[] = { "Off", "On" };
+// Output module target: the master bus, or one of the eight groups of the Master page.
+constexpr const char* kGroupChoices[] = { "Master", "Group 1", "Group 2", "Group 3", "Group 4",
+                                          "Group 5", "Group 6", "Group 7", "Group 8" };
 constexpr const char* kChannelsChoices[] = { "Both", "Left", "Right" };
 constexpr const char* kVcaChannels[] = { "1", "2" };
 constexpr const char* kClockInputChoices[] = { "Tempo", "Tap" };
@@ -72,6 +75,7 @@ constexpr ValueDescriptor kOutputValues[] = {
     { 1, kPar, 0.0f, -100.0f, 20.0f, 1.0f, nullptr, 0, "dB", kLin },
     { 2, kOpt, 0.0f, 0.0f, 2.0f, 1.0f, kChannelsChoices, 3, "", kLin, "Channels" },
     { 3, kOpt, 1.0f, 0.0f, 1.0f, 1.0f, kOffOn, 2, "", kLin, "Gain Ctl" },
+    { 4, kOpt, 0.0f, 0.0f, 8.0f, 1.0f, kGroupChoices, 9, "", kLin, "Group" },
 };
 constexpr BlockDescriptor kOutputBlocks[] = {
     { "In L", BlockRole::kInput, 10, 0, 2, 0x3 },   // channels: both or left
@@ -1375,7 +1379,7 @@ constexpr uint16_t kTypeOutput = 0x10, kTypeOsc = 0x11, kTypeLfo = 0x12, kTypeSv
 
 // Real types first, then the test descriptors. The UI catalog is the leading run of real types.
 constexpr ModuleTypeDescriptor kTypes[] = {
-    { kTypeOutput, 1, "Output", 3, 3, kOutputPorts, 3, kOutputValues, kOutputBlocks },
+    { kTypeOutput, 1, "Output", 3, 3, kOutputPorts, 4, kOutputValues, kOutputBlocks },
     { kTypeOsc, 1, "Osc", 4, 4, kOscPorts, 5, kOscValues, kOscBlocks },
     { kTypeLfo, 1, "LFO", 7, 7, kLfoPorts, 10, kLfoValues, kLfoBlocks },
     { kTypeSvf, 1, "SV Filter", 6, 6, kSvfPorts, 5, kSvfValues, kSvfBlocks },

@@ -46,3 +46,9 @@ PSOUT="${TMPDIR:-/tmp}/modular_patternseq_check"
 g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
     -I"$SEQ" "$HERE/PatternSeqCheck.cpp" "$SEQ/PatternSequencer.cpp" "$SEQ/PatternTiming.cpp" "$SEQ/PatternHost.cpp" "$SEQ/PatternSelection.cpp" -o "$PSOUT"
 "$PSOUT"
+
+MST="$HERE/../../core/modular/master"
+MOUT="${TMPDIR:-/tmp}/modular_master_check"
+g++ -std=gnu++20 -O1 -g -Wall -Wextra -fsanitize=address,undefined -DMODULAR_INSTRUMENT \
+    -I"$MST" "$HERE/MasterCheck.cpp" "$MST/MasterChain.cpp" -o "$MOUT"
+"$MOUT"

@@ -31,6 +31,17 @@ void uiButton(model::ModuleId id, bool down);
 // Main loop: follow edits of the Tracker pattern editor's pattern (converted for the pattern sequencer).
 void updatePattern();
 
+// Master page: the level (RMS, 0..1) of a group (0..7), the signal of the Output modules sent to it.
+float groupLevel(uint8_t group);
+
+// Master page oscilloscope: captures the master output while on (nothing is done while off). The capture is a ring of
+// kScopeSamples points; `writePos` is the next position to be written.
+void scopeSet(bool on, uint8_t source, uint8_t decimate);
+const int8_t* scopeData();
+uint16_t scopeWritePos();
+// The waveform control's data for the picture (strTrackerSpectrum; the Master page fills it).
+void* scopeSpectrum();
+
 } // namespace modular::audio
 
 #endif // MODULAR_INSTRUMENT

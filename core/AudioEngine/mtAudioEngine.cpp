@@ -413,6 +413,8 @@ void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* m
 
     constexpr int kTracksAndSendsMixerInputIdx = 3;
 
+#ifndef MODULAR_INSTRUMENT
+    // (the modular instrument has its own line input module; this mixer input carries the modular stream instead)
     connections.push_back(
       new AudioConnection(input->getStereoToMono(),
                           AudioInput::InputChannels::kLeft,
@@ -424,6 +426,9 @@ void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* m
                           AudioInput::InputChannels::kRight,
                           mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kRight),
                           kTracksAndSendsMixerInputIdx));
+#else
+    (void)kTracksAndSendsMixerInputIdx;
+#endif
 }
 
 void audioEngine::connectVoiceToOutput(AudioVoice* voice, AudioOutput* output, int idx)
@@ -853,6 +858,9 @@ void audioEngine::refreshAllSends()
 
 void audioEngine::refreshLineInStreamVolume()
 {
+#ifdef MODULAR_INSTRUMENT
+    return; // mixer input 3 carries the modular stream at unity gain
+#endif
     if (mtProject.values.lineInMute)
     {
         tracksAndFxsMixer[(int)MixerAndFxChannelType::kLeft]->gain(3, AMP_MUTED);
@@ -869,6 +877,10 @@ void audioEngine::refreshLineInStreamVolume()
 
 void audioEngine::forceLineInStreamVolume(uint8_t value)
 {
+#ifdef MODULAR_INSTRUMENT
+    (void)value;
+    return;
+#endif
     tracksAndFxsMixer[(int)MixerAndFxChannelType::kLeft]->gain(3, mixAmpLogValues[value]);
     tracksAndFxsMixer[(int)MixerAndFxChannelType::kRight]->gain(3, mixAmpLogValues[value]);
 }

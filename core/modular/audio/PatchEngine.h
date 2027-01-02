@@ -255,6 +255,12 @@ struct SampleRef
 using SampleLookup = bool (*)(uint8_t slot, SampleRef* out);
 void setSampleLookup(SampleLookup lookup);
 
+// Groups of the Master page: an Output module can send to one of eight group buses instead of the master bus.
+inline constexpr uint8_t kGroups = 8;
+
+// Oscilloscope capture ring: the Master page reads it while it is shown (see PatchEngine::setScope).
+inline constexpr uint16_t kScopeSamples = 2048;
+
 struct Work
 {
     Compiled config[3];
@@ -285,6 +291,19 @@ struct Work
     volatile uint8_t midiOutHead, midiOutTail;
     volatile model::ModuleId uiHeld[kUiButtons]; // ids of the UI Buttons being held (0 = free)
     model::ModuleId delayOwner[kPoolUnits];
+    // Group buses (plain data: the firmware sets the gains, the audio side publishes the levels).
+    float group[kGroups][2][kBlockSamples];
+    volatile float groupGain[kGroups];  // linear gain of each group (0 = muted)
+    float groupGainNow[kGroups];        // the gain applied at the end of the last block (for the ramp)
+    volatile float groupLevel[kGroups]; // RMS of the group's signal (after its gain), last block
+    volatile uint8_t groupUsed;         // bit g: an Output module sends to group g in the published patch
+    // Master compressor (the first effect of the master chain) and the oscilloscope tap, both set by the Master page.
+    volatile float mcThresholdDb, mcRatio, mcAttackMs, mcReleaseMs, mcMakeup, mcMix; // mcMix 0 = off (no work at all)
+    volatile uint8_t scopeOn;           // 1 while the oscilloscope is shown: the audio side captures, otherwise it does not
+    volatile uint8_t scopeSource;       // 0 = left, 1 = right, 2 = left + right
+    volatile uint8_t scopeDecimate;     // one captured point per this many samples (1..64)
+    volatile uint16_t scopeWrite;       // next write position in scope[]
+    int8_t scope[kScopeSamples];        // captured master output (-127..127), a ring
 };
 
 // Output calibration: a module signal of +-1 leaves the Output module at 0 dB gain as this
@@ -329,6 +348,35 @@ class PatchEngine
     // (overwritten). Produces silence before the first sync().
     void render(float* left, float* right, uint32_t frames);
 
+    // Master page: the linear gain of a group (0 = muted) and its level (RMS, after the gain).
+    void setGroupGain(uint8_t group, float gain)
+    {
+        if (work_ != nullptr && group < kGroups) work_->groupGain[group] = gain;
+    }
+    // Master page: the compressor (mix 0 = off; ratio as n:1; makeup as a linear gain).
+    void setMasterCompressor(float thresholdDb, float ratio, float attackMs, float releaseMs, float makeupLinear, float mix)
+    {
+        if (work_ == nullptr) return;
+        work_->mcThresholdDb = thresholdDb;
+        work_->mcRatio = ratio;
+        work_->mcAttackMs = attackMs;
+        work_->mcReleaseMs = releaseMs;
+        work_->mcMakeup = makeupLinear;
+        work_->mcMix = mix;
+    }
+    // Master page: oscilloscope capture of the master output. Off = no work in the audio callback. `decimate` keeps
+    // one point per that many samples (the peak of the bucket), so slower time bases cost the same.
+    void setScope(bool on, uint8_t source, uint8_t decimate)
+    {
+        if (work_ == nullptr) return;
+        work_->scopeSource = source;
+        work_->scopeDecimate = decimate < 1 ? 1 : decimate;
+        work_->scopeOn = on ? 1 : 0;
+    }
+    const int8_t* scopeData() const { return work_ != nullptr ? work_->scope : nullptr; }
+    uint16_t scopeWritePos() const { return work_ != nullptr ? work_->scopeWrite : 0; }
+    float groupLevel(uint8_t group) const { return work_ != nullptr && group < kGroups ? work_->groupLevel[group] : 0.0f; }
+
     uint32_t blocksRendered() const { return work_ ? work_->blocksRendered : 0; }
     // Compiled snapshot most recently published (test access).
     const Compiled* published() const;
@@ -351,6 +399,12 @@ class PatchEngine
     double publishedTick_ = 0.0;  // the timeline as the nodes of this block see it
     float publishedReset_ = 0.0f;
     float tickRate_ = 0.0f;      // ticks per sample
+    // master compressor state and oscilloscope bucket
+    float mcEnv_ = 0.0f, mcGain_ = 1.0f;
+    float scopeAcc_ = 0.0f;
+    uint8_t scopeCount_ = 0;
+    void masterCompressor(float* left, float* right, uint32_t frames);
+    void captureScope(const float* left, const float* right, uint32_t frames);
 };
 
 } // namespace modular::audio

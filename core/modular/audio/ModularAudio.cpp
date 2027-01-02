@@ -6,11 +6,15 @@
 #include <new>
 #include "../seq/PatternHost.h"
 #include "../seq/PatternSelection.h"
+#include "../master/MasterChain.h"
+#include "spectrumControl.h"
+#include <type_traits>
 
 #include "Audio.h"
 #include "mtAudioEngine.h"
 #include "mtSequencer.h"
 #include "mtStructs.h"
+#include "ampLogarythmicValues.h"
 #include "../seq/TrackerPatternAdapter.h"
 
 namespace modular::audio
@@ -19,8 +23,6 @@ namespace modular::audio
 namespace
 {
 
-// Final mixer slots 2 and 3 are unused legacy slots (see AudioOutput::FinalMixInputs).
-constexpr int kModularInstrumentMixerInput = 2;
 
 // Working memory lives in external RAM (space reserved out of sample memory, see mtStructs.h).
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) Work gWork;
@@ -33,7 +35,11 @@ __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) int16_t gDe
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternMem[2][sizeof(seq::PatternData)];
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternBankMem[2][sizeof(seq::Bank)];
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternHostMem[sizeof(seq::PatternHost)];
-static_assert(sizeof(Work) + sizeof(gDelayPool) + sizeof(gPatternMem) + sizeof(gPatternBankMem) + sizeof(gPatternHostMem) + 128 <=
+// The oscilloscope picture of the Master page (the Tracker's waveform control reads it); filled only while shown.
+__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) strTrackerSpectrum gScopeSpectrum;
+static_assert(std::is_trivially_default_constructible<strTrackerSpectrum>::value,
+              "the scope picture sits in external RAM noinit and must not need a static constructor");
+static_assert(sizeof(Work) + sizeof(gScopeSpectrum) + sizeof(gDelayPool) + sizeof(gPatternMem) + sizeof(gPatternBankMem) + sizeof(gPatternHostMem) + 128 <=
                 MODULAR_ENGINE_RESERVE,
               "engine working memory exceeds the reserved space");
 seq::PatternData* gPatternData[2] = { nullptr, nullptr };
@@ -214,8 +220,43 @@ void convertForHost(const Sequencer::strPattern& src, uint8_t buffer, bool maste
     seq::buildBank(*gPatternData[buffer], *gPatternBank[buffer]);
 }
 
+float groupLevel(uint8_t group)
+{
+    return gEngine.groupLevel(group);
+}
+
+// The Master page's group volumes and mutes (stored in the project as the Tracker's track volumes and mutes).
+void updateGroups()
+{
+    for (uint8_t g = 0; g < kGroups; ++g)
+    {
+        gEngine.setGroupGain(g, mtProject.values.trackMute[g] != 0 ? 0.0f : mixAmpLogValues[mtProject.values.trackVolume[g]]);
+    }
+    // the master compressor (stored in the project, see master/MasterChain.h)
+    const master::CompressorValues c = master::compressorValues(mtProject.values.perfTracksState);
+    gEngine.setMasterCompressor(c.thresholdDb, c.ratio, c.attackMs, c.releaseMs, c.makeup, c.mix);
+}
+
+void scopeSet(bool on, uint8_t source, uint8_t decimate)
+{
+    gEngine.setScope(on, source, decimate);
+}
+const int8_t* scopeData()
+{
+    return gEngine.scopeData();
+}
+void* scopeSpectrum()
+{
+    return &gScopeSpectrum;
+}
+uint16_t scopeWritePos()
+{
+    return gEngine.scopeWritePos();
+}
+
 void updatePattern()
 {
+    updateGroups();
     if (gPatternHost == nullptr)
     {
         return;
@@ -374,13 +415,14 @@ void begin()
     gInputConnections[0] = new AudioConnection(line, 0, &gStream, 0);
     gInputConnections[1] = new AudioConnection(line, 1, &gStream, 1);
 
-    AudioOutput* output = engine.getAudioOutput();
+    // The modular stream takes the place of the Tracker's line-in input of the master mixer, so it passes through the
+    // Tracker's master chain (limiter, EQ, bass, stereo, saturation) like the Tracker's own tracks.
+    constexpr int kMasterMixerModularInput = 3;
     for (int channel = 0; channel < AudioOutput::OutputChannels::kChannelsCount; ++channel)
     {
-        auto* mixer = output->getFinalMixer(static_cast<AudioOutput::OutputChannels>(channel));
-        mixer->gain(kModularInstrumentMixerInput, 1.0f);
-        gConnections[channel] =
-          new AudioConnection(&gStream, channel, mixer, kModularInstrumentMixerInput);
+        auto* mixer = engine.getMixerAndFx()->getTracksAndSendsMixer(static_cast<MixerAndFxChannelType>(channel));
+        mixer->gain(kMasterMixerModularInput, 1.0f);
+        gConnections[channel] = new AudioConnection(&gStream, channel, mixer, kMasterMixerModularInput);
     }
 }
 

@@ -20,6 +20,12 @@
 #include "util_math.h"
 #ifdef FEATURE_SYNTH
 #include "Synth.h"
+
+#ifdef MODULAR_INSTRUMENT
+#include "../../modular/audio/ModularAudio.h"
+// The mixer strips are the eight Groups of the modular instrument (always eight, whatever the Tracker's track count).
+#define getProjectActiveSampleTracks() (static_cast<uint8_t>(kSampleTracks))
+#endif
 #endif
 
 cMasterParams masterParams;
@@ -186,6 +192,10 @@ void cMasterParams::update()
         gainReduceHandler();
     }
 
+#ifdef MODULAR_INSTRUMENT
+    scopeUpdate(); // the oscilloscope picture (nothing happens while it is not shown)
+#endif
+
     // gdyby byla taka potrzeba mozna sprobowac tu odswiezac rowniez levele, a obliczac w kazdej
     // petli
     if (refreshTimer < 50)
@@ -287,8 +297,10 @@ void cMasterParams::start(uint32_t options)
         displayType = displayMode::masterValues;
     else if (moduleMode == 2)
         displayType = displayMode::mixer;
+#ifndef MODULAR_INSTRUMENT
     else if (moduleMode == 3)
         displayType = displayMode::mixerDelayReverb;
+#endif
 
     //--------------------------------------------------------------------
     // ustawienie funkcji
@@ -355,6 +367,9 @@ void cMasterParams::start(uint32_t options)
 
 void cMasterParams::stop()
 {
+#ifdef MODULAR_INSTRUMENT
+    scopeLeave(); // the capture of the oscilloscope stops with the page
+#endif
     sequencer.stopManualNotes();
     moduleRefresh = 0;
 }
@@ -527,6 +542,12 @@ static void functEncoder(int16_t value)
         return;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    if (MP->isDelayScreen)
+    {
+        MP->scopeChange(MP->selectedPlaceDelay, interfaceGlobals.invertValForList ? -value : value);
+    }
+#else
     if (MP->isDelayScreen)
     {
         switch (MP->selectedPlaceDelay)
@@ -545,6 +566,13 @@ static void functEncoder(int16_t value)
             default: break;
         }
     }
+#endif
+#ifdef MODULAR_INSTRUMENT
+    else if (MP->isReverbScreen)
+    {
+        MP->compressorChange(MP->selectedPlaceReverb, value);
+    }
+#else
     else if (MP->isReverbScreen)
     {
         switch (MP->selectedPlaceReverb)
@@ -557,6 +585,7 @@ static void functEncoder(int16_t value)
             default: break;
         }
     }
+#endif
     else if (MP->isLimiterScreen)
     {
         switch (MP->selectedPlaceLimiter)
@@ -603,10 +632,12 @@ static void functLeft()
         if (MP->selectedPlaceDelay > 0)
             MP->selectedPlaceDelay--;
 
+#ifndef MODULAR_INSTRUMENT
         if ((MP->selectedPlaceDelay == 2) && !(mtProject.values.delayParams & 0b01000000))
             MP->selectedPlaceDelay = 1;
         else if ((MP->selectedPlaceDelay == 3) && (mtProject.values.delayParams & 0b01000000))
             MP->selectedPlaceDelay = 2;
+#endif
 
         MP->refreshDelayFrame();
     }
@@ -667,10 +698,12 @@ static void functRight()
         if (MP->selectedPlaceDelay < MP->frameData.placesCount - 1)
             MP->selectedPlaceDelay++;
 
+#ifndef MODULAR_INSTRUMENT
         if ((MP->selectedPlaceDelay == 2) && !(mtProject.values.delayParams & 0b01000000))
             MP->selectedPlaceDelay = 3;
         else if ((MP->selectedPlaceDelay == 3) && (mtProject.values.delayParams & 0b01000000))
             MP->selectedPlaceDelay = 4;
+#endif
 
         MP->refreshDelayFrame();
     }
@@ -767,6 +800,12 @@ static void functUp()
         return;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    if (MP->isDelayScreen)
+    {
+        MP->scopeChange(MP->selectedPlaceDelay, 1);
+    }
+#else
     if (MP->isDelayScreen)
     {
         switch (MP->selectedPlaceDelay)
@@ -781,6 +820,13 @@ static void functUp()
             default: break;
         }
     }
+#endif
+#ifdef MODULAR_INSTRUMENT
+    else if (MP->isReverbScreen)
+    {
+        MP->compressorChange(MP->selectedPlaceReverb, 1);
+    }
+#else
     else if (MP->isReverbScreen)
     {
         switch (MP->selectedPlaceReverb)
@@ -793,6 +839,7 @@ static void functUp()
             default: break;
         }
     }
+#endif
     else if (MP->isLimiterScreen)
     {
         switch (MP->selectedPlaceLimiter)
@@ -872,6 +919,12 @@ static void functDown()
         return;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    if (MP->isDelayScreen)
+    {
+        MP->scopeChange(MP->selectedPlaceDelay, -1);
+    }
+#else
     if (MP->isDelayScreen)
     {
         switch (MP->selectedPlaceDelay)
@@ -886,6 +939,13 @@ static void functDown()
             default: break;
         }
     }
+#endif
+#ifdef MODULAR_INSTRUMENT
+    else if (MP->isReverbScreen)
+    {
+        MP->compressorChange(MP->selectedPlaceReverb, -1);
+    }
+#else
     else if (MP->isReverbScreen)
     {
         switch (MP->selectedPlaceReverb)
@@ -898,6 +958,7 @@ static void functDown()
             default: break;
         }
     }
+#endif
     else if (MP->isLimiterScreen)
     {
         switch (MP->selectedPlaceLimiter)
@@ -978,6 +1039,12 @@ static void functDelete()
         return;
     }
 
+#ifdef MODULAR_INSTRUMENT
+    if (MP->isDelayScreen)
+    {
+        MP->scopeDefault(MP->selectedPlaceDelay);
+    }
+#else
     if (MP->isDelayScreen)
     {
         switch (MP->selectedPlaceDelay)
@@ -992,6 +1059,13 @@ static void functDelete()
             default: break;
         }
     }
+#endif
+#ifdef MODULAR_INSTRUMENT
+    else if (MP->isReverbScreen)
+    {
+        MP->compressorDefault(MP->selectedPlaceReverb);
+    }
+#else
     else if (MP->isReverbScreen)
     {
         switch (MP->selectedPlaceReverb)
@@ -1004,6 +1078,7 @@ static void functDelete()
             default: break;
         }
     }
+#endif
     else if (MP->isLimiterScreen)
     {
         switch (MP->selectedPlaceLimiter)
@@ -1146,6 +1221,18 @@ static void functSwitchModule(uint8_t button)
 void cMasterParams::switchScreen()
 {
     selectedPlace = 0;
+#ifdef MODULAR_INSTRUMENT
+    // Master values <-> Groups (the Delay/Reverb mixer is not part of the modular instrument)
+    if (displayType == displayMode::masterValues)
+    {
+        switchToMixer();
+    }
+    else
+    {
+        switchToMaster();
+    }
+    return;
+#endif
 
     if (displayType == displayMode::masterValues)
     {
@@ -1198,6 +1285,9 @@ void cMasterParams::returnToScreen()
 }
 void cMasterParams::switchToMaster()
 {
+#ifdef MODULAR_INSTRUMENT
+    scopeLeave();
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1222,6 +1312,9 @@ void cMasterParams::switchToMaster()
 }
 void cMasterParams::switchToMixer()
 {
+#ifdef MODULAR_INSTRUMENT
+    scopeLeave();
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
 
     ip->setButtonObj(interfaceButton0, functSoloMuteTrack);
@@ -1277,8 +1370,43 @@ void cMasterParams::switchToMixerDelayReverb()
     showMixerDelayReverbScreen();
 }
 
+#ifdef MODULAR_INSTRUMENT
+static void functSelectScope0();
+static void functSelectScope1();
+static void functSelectScope2();
+static void functSelectScope3();
+static void functSelectScope4();
+static void functScopeBack();
+static void functSelectComp0();
+static void functSelectComp1();
+static void functSelectComp2();
+static void functSelectComp3();
+static void functSelectComp4();
+static void functSelectComp5();
+static void functCompBack();
+#endif
+
 void cMasterParams::switchToDelayScreen()
 {
+#ifdef MODULAR_INSTRUMENT
+    ip->clearButtonsRange(interfaceButton0, interfaceButton7);
+    ip->clearButton(interfaceButtonShift);
+
+    ip->setButtonObj(interfaceButton0, buttonPress, functSelectScope0);
+    ip->setButtonObj(interfaceButton1, buttonPress, functSelectScope1);
+    ip->setButtonObj(interfaceButton2, buttonPress, functSelectScope2);
+    ip->setButtonObj(interfaceButton3, buttonPress, functSelectScope3);
+    ip->setButtonObj(interfaceButton4, buttonPress, functSelectScope4);
+    ip->setButtonObj(interfaceButton7, buttonPress, functScopeBack);
+
+    keyboardManager.deactivateKeyboard();
+
+    showScopeScreen();
+
+    displayType = displayMode::masterValues;
+    isDelayScreen = true;
+    return;
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1301,6 +1429,26 @@ void cMasterParams::switchToDelayScreen()
 
 void cMasterParams::switchToReverbScreen()
 {
+#ifdef MODULAR_INSTRUMENT
+    ip->clearButtonsRange(interfaceButton0, interfaceButton7);
+    ip->clearButton(interfaceButtonShift);
+
+    ip->setButtonObj(interfaceButton0, buttonPress, functSelectComp0);
+    ip->setButtonObj(interfaceButton1, buttonPress, functSelectComp1);
+    ip->setButtonObj(interfaceButton2, buttonPress, functSelectComp2);
+    ip->setButtonObj(interfaceButton3, buttonPress, functSelectComp3);
+    ip->setButtonObj(interfaceButton4, buttonPress, functSelectComp4);
+    ip->setButtonObj(interfaceButton5, buttonPress, functSelectComp5);
+    ip->setButtonObj(interfaceButton7, buttonPress, functCompBack);
+
+    keyboardManager.deactivateKeyboard();
+
+    showCompressorScreen();
+
+    displayType = displayMode::masterValues;
+    isReverbScreen = true;
+    return;
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1321,6 +1469,9 @@ void cMasterParams::switchToReverbScreen()
 
 void cMasterParams::switchToLimiterScreen()
 {
+#ifdef MODULAR_INSTRUMENT
+    scopeLeave();
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1340,6 +1491,9 @@ void cMasterParams::switchToLimiterScreen()
 
 void cMasterParams::switchToEqualizerScreen()
 {
+#ifdef MODULAR_INSTRUMENT
+    scopeLeave();
+#endif
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1495,6 +1649,38 @@ static void functReverbCancel()
     MP->switchToMaster();
 }
 
+#ifdef MODULAR_INSTRUMENT
+static void selectScope(uint8_t n)
+{
+    MP->selectedPlaceDelay = n;
+    MP->refreshDelayFrame();
+}
+static void functSelectScope0() { selectScope(0); }
+static void functSelectScope1() { selectScope(1); }
+static void functSelectScope2() { selectScope(2); }
+static void functSelectScope3() { selectScope(3); }
+static void functSelectScope4() { selectScope(4); }
+static void functScopeBack()
+{
+    MP->switchToMaster();
+}
+static void selectComp(uint8_t n)
+{
+    MP->selectedPlaceReverb = n;
+    MP->refreshReverbFrame();
+}
+static void functSelectComp0() { selectComp(0); }
+static void functSelectComp1() { selectComp(1); }
+static void functSelectComp2() { selectComp(2); }
+static void functSelectComp3() { selectComp(3); }
+static void functSelectComp4() { selectComp(4); }
+static void functSelectComp5() { selectComp(5); }
+static void functCompBack()
+{
+    MP->switchToMaster();
+}
+#endif
+
 // limiter screen
 static void functSelectLimiterAttack()
 {
@@ -1558,11 +1744,15 @@ static void functEqualizerCancel()
 
 void cMasterParams::calcTrackLevel(uint8_t n)
 {
+#ifdef MODULAR_INSTRUMENT
+    const float localTrackLevel = modular::audio::groupLevel(n); // the group's own level (RMS, as the Tracker's tracks)
+#else
     float localTrackLevel = instrumentPlayer[n].getRMSValue();
     if (localTrackLevel == -1.0f)
     {
         return;
     }
+#endif
 
     calcLevel(&trackLevel[n], localTrackLevel);
 }
