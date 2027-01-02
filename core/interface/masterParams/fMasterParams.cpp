@@ -286,6 +286,10 @@ void cMasterParams::update()
 void cMasterParams::start(uint32_t options)
 {
     moduleRefresh = 1;
+#ifdef MODULAR_INSTRUMENT
+    scopeControl = -1; // created again when the scope is shown (the display destroyed the old control)
+    scopeShown = false;
+#endif
 
     //	displayType = display_t::masterValues;
 
@@ -369,6 +373,7 @@ void cMasterParams::stop()
 {
 #ifdef MODULAR_INSTRUMENT
     scopeLeave(); // the capture of the oscilloscope stops with the page
+    scopeControl = -1; // the display destroys the page's controls on leaving: the handle is stale from here on
 #endif
     sequencer.stopManualNotes();
     moduleRefresh = 0;

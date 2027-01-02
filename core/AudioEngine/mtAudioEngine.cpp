@@ -413,7 +413,7 @@ void audioEngine::connectInputToMixer(AudioInput* input, MixerAndFxs<kVoices>* m
 
     constexpr int kTracksAndSendsMixerInputIdx = 3;
 
-#ifndef MODULAR_INSTRUMENT
+#if 1 // BISECT 34b: was #ifndef MODULAR_INSTRUMENT
     // (the modular instrument has its own line input module; this mixer input carries the modular stream instead)
     connections.push_back(
       new AudioConnection(input->getStereoToMono(),
@@ -858,7 +858,7 @@ void audioEngine::refreshAllSends()
 
 void audioEngine::refreshLineInStreamVolume()
 {
-#ifdef MODULAR_INSTRUMENT
+#if 0 // BISECT 34b
     return; // mixer input 3 carries the modular stream at unity gain
 #endif
     if (mtProject.values.lineInMute)
@@ -877,7 +877,7 @@ void audioEngine::refreshLineInStreamVolume()
 
 void audioEngine::forceLineInStreamVolume(uint8_t value)
 {
-#ifdef MODULAR_INSTRUMENT
+#if 0 // BISECT 34b
     (void)value;
     return;
 #endif

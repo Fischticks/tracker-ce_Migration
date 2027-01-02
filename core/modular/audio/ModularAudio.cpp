@@ -35,6 +35,9 @@ __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) int16_t gDe
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternMem[2][sizeof(seq::PatternData)];
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternBankMem[2][sizeof(seq::Bank)];
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPatternHostMem[sizeof(seq::PatternHost)];
+// Final mixer slots 2 and 3 are unused legacy slots (see AudioOutput::FinalMixInputs).
+constexpr int kModularInstrumentMixerInput = 2;
+
 // The oscilloscope picture of the Master page (the Tracker's waveform control reads it); filled only while shown.
 __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) strTrackerSpectrum gScopeSpectrum;
 static_assert(std::is_trivially_default_constructible<strTrackerSpectrum>::value,
@@ -415,14 +418,14 @@ void begin()
     gInputConnections[0] = new AudioConnection(line, 0, &gStream, 0);
     gInputConnections[1] = new AudioConnection(line, 1, &gStream, 1);
 
-    // The modular stream takes the place of the Tracker's line-in input of the master mixer, so it passes through the
-    // Tracker's master chain (limiter, EQ, bass, stereo, saturation) like the Tracker's own tracks.
-    constexpr int kMasterMixerModularInput = 3;
+    // BISECT CANDIDATE (Stage 34b): the stream goes back to the final mixer slot of Stage 32 while the boot hang is
+    // being diagnosed; the Tracker master chain (limiter, EQ) is therefore bypassed for the moment.
+    AudioOutput* output = engine.getAudioOutput();
     for (int channel = 0; channel < AudioOutput::OutputChannels::kChannelsCount; ++channel)
     {
-        auto* mixer = engine.getMixerAndFx()->getTracksAndSendsMixer(static_cast<MixerAndFxChannelType>(channel));
-        mixer->gain(kMasterMixerModularInput, 1.0f);
-        gConnections[channel] = new AudioConnection(&gStream, channel, mixer, kMasterMixerModularInput);
+        auto* mixer = output->getFinalMixer(static_cast<AudioOutput::OutputChannels>(channel));
+        mixer->gain(kModularInstrumentMixerInput, 1.0f);
+        gConnections[channel] = new AudioConnection(&gStream, channel, mixer, kModularInstrumentMixerInput);
     }
 }
 
