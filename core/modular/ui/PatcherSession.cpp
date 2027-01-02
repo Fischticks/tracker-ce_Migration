@@ -1600,8 +1600,16 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
     }
     if (pageSelect_ && mode_ == Mode::kBrowse)
     {
-        // Page button held: Page actions on the first three keys, the rest blank.
-        return index == 0 ? "Copy" : (index == 1 ? "Paste" : (index == 2 ? "Delete" : ""));
+        // Page button held: Page actions (Copy, Paste, Delete) and the page files (Export, Import).
+        switch (index)
+        {
+            case 0: return "Copy";
+            case 1: return "Paste";
+            case 2: return "Delete";
+            case 5: return "Export";
+            case 6: return "Import";
+            default: return "";
+        }
     }
     if (index == 6 && mode_ != Mode::kBrowse)
     {
@@ -1617,8 +1625,6 @@ const char* PatcherSession::softKeyLabel(uint8_t index) const
                 case 2: return focusedConnection() >= 0 ? "Del Con." : "Delete";
                 case 3: return "Connect";
                 case 4: return "Discon.";
-                case 5: return "Export";
-                case 6: return "Import";
                 default: return "";
             }
         case Mode::kChoose:

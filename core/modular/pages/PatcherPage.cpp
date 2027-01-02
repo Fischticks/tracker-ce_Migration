@@ -194,7 +194,7 @@ void PatcherPage::onToggleInteraction()
 
 void PatcherPage::onSoftKey(uint8_t index)
 {
-    if ((index == 5 || index == 6) && session.mode() == ui::Mode::kBrowse && !session.pageSelecting())
+    if ((index == 5 || index == 6) && session.mode() == ui::Mode::kBrowse && session.pageSelecting())
     {
         if (index == 5)
         {

@@ -405,8 +405,14 @@ void cMasterParams::setMasterScreenFunct()
     ip->setButtonObj(interfaceButtonDelete, buttonPress, functDelete);
 
     ip->setButtonObj(interfaceButton0, functSelectVolume);
+#ifdef MODULAR_INSTRUMENT
+    // Scope (the delay screen's place) on the second key, Compress (the reverb screen's place) on the third
+    ip->setButtonObj(interfaceButton1, buttonPress, functSwitchToDelayWindow);
+    ip->setButtonObj(interfaceButton2, buttonPress, functSwitchToReverbWindow);
+#else
     ip->setButtonObj(interfaceButton1, buttonPress, functSwitchToReverbWindow);
     ip->setButtonObj(interfaceButton2, buttonPress, functSwitchToDelayWindow);
+#endif
     ip->setButtonObj(interfaceButton3, buttonPress, functSwitchToLimiterScreen);
     ip->setButtonObj(interfaceButton4, buttonPress, functSwitchToEqualizerScreen);
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectSaturation);
@@ -1296,8 +1302,14 @@ void cMasterParams::switchToMaster()
     ip->clearButton(interfaceButtonShift);
 
     ip->setButtonObj(interfaceButton0, functSelectVolume);
+#ifdef MODULAR_INSTRUMENT
+    // Scope (the delay screen's place) on the second key, Compress (the reverb screen's place) on the third
+    ip->setButtonObj(interfaceButton1, buttonPress, functSwitchToDelayWindow);
+    ip->setButtonObj(interfaceButton2, buttonPress, functSwitchToReverbWindow);
+#else
     ip->setButtonObj(interfaceButton1, buttonPress, functSwitchToReverbWindow);
     ip->setButtonObj(interfaceButton2, buttonPress, functSwitchToDelayWindow);
+#endif
     ip->setButtonObj(interfaceButton3, buttonPress, functSwitchToLimiterScreen);
     ip->setButtonObj(interfaceButton4, buttonPress, functSwitchToEqualizerScreen);
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectSaturation);

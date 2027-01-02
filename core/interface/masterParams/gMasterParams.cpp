@@ -274,13 +274,13 @@ void cMasterParams::showMasterScreen()
 
     display.setControlText(label[0], "Volume");
     #ifdef MODULAR_INSTRUMENT
-    display.setControlText(label[1], "Compress");
+    display.setControlText(label[1], "Scope");
 #else
     display.setControlText(label[1], "Reverb");
 #endif
     display.setControlText2(label[1], " ");
     #ifdef MODULAR_INSTRUMENT
-    display.setControlText(label[2], "Scope");
+    display.setControlText(label[2], "Compress");
 #else
     display.setControlText(label[2], "Delay");
 #endif

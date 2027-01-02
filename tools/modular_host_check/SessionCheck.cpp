@@ -308,8 +308,11 @@ int main()
 
     // ---- page selector: one button, hold it and press a pad ----
     gotoPage(s, 0);
-    CHECK(std::strcmp(s.softKeyLabel(7), "Page 1") == 0 && std::strcmp(s.softKeyLabel(6), "Import") == 0 && std::strcmp(s.softKeyLabel(5), "Export") == 0);
+    CHECK(std::strcmp(s.softKeyLabel(7), "Page 1") == 0 && std::strcmp(s.softKeyLabel(6), "") == 0 && std::strcmp(s.softKeyLabel(5), "") == 0);
     CHECK(s.softKey(7) && s.pageSelecting());
+    // Export and Import sit on the same keys among the Page actions while Page is held
+    CHECK(std::strcmp(s.softKeyLabel(5), "Export") == 0 && std::strcmp(s.softKeyLabel(6), "Import") == 0 &&
+          std::strcmp(s.softKeyLabel(0), "Copy") == 0);
     CHECK(!s.arrow(Arrow::kDown) && !s.encoder(1));   // only the pads work while it is held
     CHECK(s.padLevel(0) == 3 && s.padLevel(1) == 0 && s.padLevel(2) == 0 && s.pageHasModules(0));  // current page lit; empty pages dark
     CHECK(s.padPressed(47) && s.page() == 47 && s.pageSelecting() && s.padLevel(47) == 3);
@@ -471,7 +474,7 @@ int main()
           for (uint8_t i = 0; i < ot->portCount; ++i) if (ot->ports[i].direction == PortDirection::kInput) { c.connection.dstPort = ot->ports[i].key; break; } }
         c.connection.strength = 0.5f;
         CHECK(m3.apply(c) == EditResult::kOk);
-        s3.softKey(7); CHECK(std::strcmp(s3.softKeyLabel(0), "Copy") == 0 && std::strcmp(s3.softKeyLabel(1), "Paste") == 0 && std::strcmp(s3.softKeyLabel(2), "Delete") == 0 && std::strcmp(s3.softKeyLabel(3), "") == 0 && std::strcmp(s3.softKeyLabel(5), "") == 0 && std::strcmp(s3.softKeyLabel(6), "") == 0 && std::strcmp(s3.softKeyLabel(7), "Page 1") == 0); s3.copyKey(); CHECK(clip.kind != PatcherClipboard::kPage); s3.softKey(0); s3.softKeyReleased(7);
+        s3.softKey(7); CHECK(std::strcmp(s3.softKeyLabel(0), "Copy") == 0 && std::strcmp(s3.softKeyLabel(1), "Paste") == 0 && std::strcmp(s3.softKeyLabel(2), "Delete") == 0 && std::strcmp(s3.softKeyLabel(3), "") == 0 && std::strcmp(s3.softKeyLabel(5), "Export") == 0 && std::strcmp(s3.softKeyLabel(6), "Import") == 0 && std::strcmp(s3.softKeyLabel(7), "Page 1") == 0); s3.copyKey(); CHECK(clip.kind != PatcherClipboard::kPage); s3.softKey(0); s3.softKeyReleased(7);
         CHECK(clip.kind == PatcherClipboard::kPage && clip.moduleCount == 2 && clip.connectionCount == 1);
         gotoPage(s3, 1);
         s3.softKey(7); s3.pasteKey(); CHECK(m3.moduleCount() == 2); s3.softKey(1); s3.softKeyReleased(7);
