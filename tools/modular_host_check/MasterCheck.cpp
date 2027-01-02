@@ -54,8 +54,13 @@ int main()
     CHECK(out[299] == 127 || out[299] == -127 || std::abs(out[299]) <= 127);
     int clamp = 0; for (int i = 0; i < 300; ++i) clamp += std::abs(out[i]) == 127;
     CHECK(clamp > 0);
-    CHECK(scopeDecimation(0) == 1 && scopeDecimation(6) == 64 && scopeGainFactor(4) == 16);
-    CHECK(std::fabs(scopeMsPerScreen(0, 600, 44100.0f) - 13.6054f) < 0.01f);
+    CHECK(scopeDecimation(0) == 1 && scopeDecimation(1) == 1 && scopeDecimation(2) == 1 && scopeDecimation(5) == 8 &&
+          scopeDecimation(8) == 64);
+    CHECK(scopeGainFactor(4) == 16 && scopeGainFactor(5) == 32);
+    CHECK(scopePointCount(0) == 150 && scopePointCount(1) == 300 && scopePointCount(2) == 600 && scopePointCount(8) == 600);
+    CHECK(std::fabs(scopeMsPerScreen(2, 600, 44100.0f) - 13.6054f) < 0.01f);
+    CHECK(std::fabs(scopeMsPerScreen(0, 600, 44100.0f) - 3.4014f) < 0.01f);
+    CHECK(ScopeSettings().time == 5);
     std::printf("master check: %d checks, %d failures\n", checks, fails);
     return fails != 0;
 }

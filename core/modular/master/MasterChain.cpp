@@ -25,7 +25,7 @@ constexpr Spec kSpec[kCompressorParams] = {
 constexpr float kRatios[4] = { 2.0f, 4.0f, 8.0f, 20.0f };
 constexpr float kAttacks[6] = { 1.0f, 3.0f, 5.0f, 10.0f, 20.0f, 40.0f };
 constexpr float kReleases[6] = { 40.0f, 80.0f, 160.0f, 320.0f, 640.0f, 1280.0f };
-constexpr uint8_t kTimes[kScopeTimes] = { 1, 2, 4, 8, 16, 32, 64 };
+constexpr uint8_t kTimes[kScopeTimes] = { 1, 2, 4, 8, 16, 32, 64, 128, 255 }; // quarter samples per pixel (255 = 64)
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 } // namespace
@@ -105,10 +105,28 @@ const char* scopeTriggerName(uint8_t v)
     static const char* const n[kScopeTriggers] = { "Free", "Rising", "Falling" };
     return n[v < kScopeTriggers ? v : 0];
 }
-uint8_t scopeDecimation(uint8_t time) { return kTimes[time < kScopeTimes ? time : 0]; }
+namespace
+{
+// samples per pixel in quarters
+int quarters(uint8_t time)
+{
+    const uint8_t t = kTimes[time < kScopeTimes ? time : 0];
+    return t == 255 ? 256 : t;
+}
+} // namespace
+uint8_t scopeDecimation(uint8_t time)
+{
+    const int q = quarters(time);
+    return static_cast<uint8_t>(q < 4 ? 1 : q / 4);
+}
+uint16_t scopePointCount(uint8_t time)
+{
+    const int q = quarters(time);
+    return static_cast<uint16_t>(q >= 4 ? kScopePixels : kScopePixels * q / 4);
+}
 float scopeMsPerScreen(uint8_t time, uint16_t points, float sampleRate)
 {
-    return 1000.0f * static_cast<float>(scopeDecimation(time)) * static_cast<float>(points) / sampleRate;
+    return 1000.0f * 0.25f * static_cast<float>(quarters(time)) * static_cast<float>(points) / sampleRate;
 }
 uint8_t scopeGainFactor(uint8_t gain) { return static_cast<uint8_t>(1u << (gain < kScopeGains ? gain : 0)); }
 

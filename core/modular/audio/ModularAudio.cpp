@@ -7,7 +7,6 @@
 #include "../seq/PatternHost.h"
 #include "../seq/PatternSelection.h"
 #include "../master/MasterChain.h"
-#include "spectrumControl.h"
 #include <type_traits>
 
 #include "Audio.h"
@@ -39,8 +38,8 @@ __attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) uint8_t gPa
 constexpr int kModularInstrumentMixerInput = 2;
 
 // The oscilloscope picture of the Master page (the Tracker's waveform control reads it); filled only while shown.
-__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) strTrackerSpectrum gScopeSpectrum;
-static_assert(std::is_trivially_default_constructible<strTrackerSpectrum>::value,
+__attribute__((section(".noinit.$EXTERNAL_RAM"), aligned(32), used)) master::ScopeImage gScopeSpectrum;
+static_assert(std::is_trivially_default_constructible<master::ScopeImage>::value,
               "the scope picture sits in external RAM noinit and must not need a static constructor");
 static_assert(sizeof(Work) + sizeof(gScopeSpectrum) + sizeof(gDelayPool) + sizeof(gPatternMem) + sizeof(gPatternBankMem) + sizeof(gPatternHostMem) + 128 <=
                 MODULAR_ENGINE_RESERVE,
