@@ -179,9 +179,59 @@ AudioConnection* gInputConnections[2];
 
 } // namespace
 
+// Song following (song mode): the next pattern of the song is converted into the idle buffer and queued in the
+// host, which starts it at the master boundary; when the boundary has passed, the Tracker side catches up
+// (Sequencer::modularSongBoundary). While a pattern is queued both buffers are in use, so edits wait.
+uint32_t gBoundarySeen = 0;
+bool gSongQueued = false;
+uint32_t gQueuedHash = 0;
+
 void updatePattern()
 {
-    if (gPatternHost == nullptr || gPatternHost->requestPending())
+    if (gPatternHost == nullptr)
+    {
+        return;
+    }
+    const bool song = sequencer.modularSongPlaying();
+    const uint32_t count = gPatternHost->boundaryCount();
+    if (!song)
+    {
+        gBoundarySeen = count;
+        gSongQueued = false;
+    }
+    else if (count != gBoundarySeen)
+    {
+        gBoundarySeen = count;
+        if (gSongQueued)
+        {
+            gPatternShown ^= 1; // the queued buffer is the one playing now
+            gPatternHash = gQueuedHash;
+            gSongQueued = false;
+        }
+        sequencer.modularSongBoundary();
+    }
+    if (gPatternHost->requestPending())
+    {
+        return;
+    }
+    if (song && !gSongQueued)
+    {
+        uint8_t number = 0;
+        const Sequencer::strPattern* next = sequencer.modularNextSongPattern(&number);
+        if (next != nullptr)
+        {
+            const uint8_t idle = gPatternShown ^ 1;
+            seq::convertTrackerPattern(*next, *gPatternData[idle], true);
+            seq::buildBank(*gPatternData[idle], *gPatternBank[idle]);
+            if (gPatternHost->request(gPatternData[idle], gPatternBank[idle], seq::PatternHost::Switch::kQueued))
+            {
+                gSongQueued = true;
+                gQueuedHash = hashPattern(*next) ^ 0x9E3779B9u;
+            }
+            return;
+        }
+    }
+    if (gSongQueued)
     {
         return;
     }
@@ -189,13 +239,13 @@ void updatePattern()
     {
         return;
     }
-    const uint32_t h = hashPattern(*sequencer.getActualPattern());
+    const uint32_t h = hashPattern(*sequencer.getActualPattern()) ^ (song ? 0x9E3779B9u : 0u);
     if (h == gPatternHash)
     {
         return;
     }
     const uint8_t idle = gPatternShown ^ 1;
-    seq::convertTrackerPattern(*sequencer.getActualPattern(), *gPatternData[idle]);
+    seq::convertTrackerPattern(*sequencer.getActualPattern(), *gPatternData[idle], song);
     seq::buildBank(*gPatternData[idle], *gPatternBank[idle]);
     if (gPatternHost->request(gPatternData[idle], gPatternBank[idle], false))
     {

@@ -61,7 +61,7 @@ void writePatternSettings(::Sequencer::strPattern& target, const PatternSettings
     packSettings(settings, reinterpret_cast<uint8_t*>(&target.tempoRezerwa));
 }
 
-void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& out)
+void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& out, bool songMode)
 {
     out = PatternData();
     out.cfg.tracks = kAllTracks;
@@ -107,6 +107,10 @@ void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& o
                 d.fx[f] = convertFx(s.fx[f].type, s.fx[f].value);
             }
         }
+    }
+    if (songMode && out.cfg.masterLength == 0)
+    {
+        out.cfg.masterLength = out.cfg.track[0].length;
     }
 }
 } // namespace modular::seq

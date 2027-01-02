@@ -577,6 +577,42 @@ int main()
         CHECK(!host.requestPending() && host.activePattern() == a.get());
     }
 
+
+    // ---- song following: queued pattern starts at the master boundary, boundaries are counted ----
+    {
+        std::unique_ptr<PatternData> a(new PatternData), b(new PatternData);
+        std::unique_ptr<Bank> ba(new Bank), bb(new Bank);
+        a->cfg.masterLength = 4; a->cfg.track[0].length = 4; a->step[0][0] = note(60);
+        b->cfg.masterLength = 4; b->cfg.track[0].length = 4; b->step[0][0] = note(72);
+        buildBank(*a, *ba); buildBank(*b, *bb);
+        PatternHost host;
+        host.setPattern(a.get(), ba.get());
+        PatternEvent ev[kMaxBlockEvents];
+        // one master period of 4 rows = 4 * 48 ticks at 120 BPM = 22050 samples = about 172 blocks of 128
+        int notesA = 0, notesB = 0;
+        uint32_t seen = 0;
+        int blocks = 0;
+        bool queued = false;
+        uint32_t boundaryAtSwitch = 0;
+        for (; blocks < 172 * 4 + 40; ++blocks)
+        {
+            if (blocks == 10) { CHECK(host.request(b.get(), bb.get(), PatternHost::Switch::kQueued)); queued = true; }
+            const uint16_t n = host.runBlock(120.0f, true, 128, 44100.0f, ev, kMaxBlockEvents);
+            for (uint16_t k = 0; k < n; ++k) { if (ev[k].on) { if (ev[k].note == 60) ++notesA; if (ev[k].note == 72) ++notesB; } }
+            if (blocks == 5) CHECK(host.boundaryCount() == 0);              // the start of the pattern is not a boundary
+            if (host.boundaryCount() != seen) { seen = host.boundaryCount(); if (boundaryAtSwitch == 0) boundaryAtSwitch = static_cast<uint32_t>(blocks); }
+        }
+        (void)queued;
+        CHECK(notesA == 1);                                              // the queued pattern waited for the boundary
+        CHECK(notesB >= 3 && host.activePattern() == b.get());           // then it played, loop after loop
+        CHECK(host.boundaryCount() >= 4 && boundaryAtSwitch >= 170 && boundaryAtSwitch <= 175);
+        // stopped: a queued request is applied at once
+        PatternHost idle;
+        idle.setPattern(a.get(), ba.get());
+        CHECK(idle.request(b.get(), bb.get(), PatternHost::Switch::kQueued));
+        idle.runBlock(120.0f, false, 128, 44100.0f, ev, kMaxBlockEvents);
+        CHECK(idle.activePattern() == b.get());
+    }
     std::printf("pattern seq check: %d checks, %d failures\n", gChecks, gFails);
     return gFails == 0 ? 0 : 1;
 }

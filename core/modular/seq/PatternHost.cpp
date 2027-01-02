@@ -17,13 +17,24 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
     };
     if (__atomic_load_n(&pending_, __ATOMIC_ACQUIRE) != 0)
     {
-        if (running_ && pattern_ != nullptr)
+        if (running_ && pattern_ != nullptr && reqSwitch_ == Switch::kQueued)
         {
-            if (reqInstant_) seq_.switchInstant(reqPattern_, reqBank_);
-            else seq_.hotSwap(reqPattern_, reqBank_);
+            seq_.queue(reqPattern_, reqBank_); // pattern_ / bank_ change at the boundary
+            queuedPattern_ = reqPattern_;
+            queuedBank_ = reqBank_;
         }
-        pattern_ = reqPattern_;
-        bank_ = reqBank_;
+        else
+        {
+            if (running_ && pattern_ != nullptr)
+            {
+                if (reqSwitch_ == Switch::kInstant) seq_.switchInstant(reqPattern_, reqBank_);
+                else seq_.hotSwap(reqPattern_, reqBank_);
+            }
+            pattern_ = reqPattern_;
+            bank_ = reqBank_;
+            queuedPattern_ = nullptr;
+            queuedBank_ = nullptr;
+        }
         __atomic_store_n(&pending_, static_cast<uint8_t>(0), __ATOMIC_RELEASE);
     }
     if (pattern_ == nullptr || bank_ == nullptr)
@@ -33,12 +44,17 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
     if (playing && !running_)
     {
         running_ = true;
+        startTick_ = true;
+        queuedPattern_ = nullptr;
+        queuedBank_ = nullptr;
         seq_.start(pattern_, bank_);
         phase_ = 0; // the first tick (the pattern's first row) is at the first sample
     }
     else if (!playing && running_)
     {
         running_ = false;
+        queuedPattern_ = nullptr;
+        queuedBank_ = nullptr;
         seq_.stop();
         emit(seq_.tick(e), 0); // the note-offs
         return n;
@@ -55,6 +71,24 @@ uint16_t PatternHost::runBlock(float bpm, bool playing, uint32_t frames, float s
     while (phase_ < end)
     {
         emit(seq_.tick(e), static_cast<uint16_t>(phase_ >> 16));
+        if (seq_.transport().boundary())
+        {
+            if (startTick_)
+            {
+                startTick_ = false; // the pattern's own start is not a boundary of a running pattern
+            }
+            else
+            {
+                if (queuedPattern_ != nullptr)
+                {
+                    pattern_ = queuedPattern_;
+                    bank_ = queuedBank_;
+                    queuedPattern_ = nullptr;
+                    queuedBank_ = nullptr;
+                }
+                __atomic_store_n(&boundaries_, boundaries_ + 1, __ATOMIC_RELEASE);
+            }
+        }
         phase_ += perTick > 0 ? perTick : 1;
     }
     phase_ -= end;

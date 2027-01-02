@@ -15,7 +15,9 @@ namespace modular::seq
 // The settings stored in the pattern's unused header bytes (see PatternSettings.h).
 void readPatternSettings(const ::Sequencer::strPattern& source, PatternSettings& out);
 void writePatternSettings(::Sequencer::strPattern& target, const PatternSettings& settings);
-void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& out);
+// songMode: a pattern played by the song has to end, so a pattern whose master length is infinite gets the length of
+// its first track as its master length (one pass, as in the Tracker). Patterns with a master length keep it.
+void convertTrackerPattern(const ::Sequencer::strPattern& source, PatternData& out, bool songMode = false);
 } // namespace modular::seq
 
 #endif

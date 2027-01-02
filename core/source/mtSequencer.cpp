@@ -4343,3 +4343,65 @@ int instrumentIdxToSynthIdx(int instrumentIdx)
     assert(isSynthInstrument(instrumentIdx));
     return instrumentIdxToMidiChannel(instrumentIdx) - 1;
 }
+
+#ifdef MODULAR_INSTRUMENT
+const Sequencer::strPattern* Sequencer::modularNextSongPattern(uint8_t* number)
+{
+    const uint8_t next = newFileManager.getNextSongPattern();
+    if (number != nullptr)
+    {
+        *number = next;
+    }
+    if (next == 0)
+    {
+        return nullptr;
+    }
+    if (canReuseCurrentPattern(next))
+    {
+        return currentPattern; // the same pattern again
+    }
+    if (newFileManager.isPatternPreloaded(next))
+    {
+        return bufferPattern;
+    }
+    if (!newFileManager.isPatternReadyOrLoading(next))
+    {
+        loadNextPattern(next);
+    }
+    return nullptr;
+}
+
+// The song part of the Tracker's end-of-pattern handling (switchRowStep), run when the modular pattern sequencer
+// reaches the master boundary. The next pattern was queued in the modular sequencer beforehand, so the audio is
+// already playing it; this brings the Tracker's pattern, song position and callbacks up to date.
+void Sequencer::modularSongBoundary()
+{
+    if (!modularSongPlaying())
+    {
+        return;
+    }
+    player.breakPattern = 0;
+    const uint8_t nextPattern = newFileManager.getNextSongPattern();
+    const bool reuseCurrent = canReuseCurrentPattern(nextPattern);
+    if (!reuseCurrent && !newFileManager.isPatternPreloaded(nextPattern))
+    {
+        stopForMissingNextPattern();
+        return;
+    }
+    const bool isNextPatternAvailable = newFileManager.switchNextPatternInSong();
+    reset_actual_pos();
+    if (reuseCurrent)
+    {
+        cancelFxes();
+    }
+    else
+    {
+        switchRamPatternsNow();
+    }
+    player.onPatternOrSelectionEnd();
+    if (!isNextPatternAvailable)
+    {
+        player.onSongEnd();
+    }
+}
+#endif

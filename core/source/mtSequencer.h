@@ -957,6 +957,14 @@ class Sequencer
             player.track[track].actual_pos_absolute = static_cast<int16_t>(row);
         }
     }
+    // Song mode: the modular sequencer follows the song. True while a song is playing.
+    bool modularSongPlaying() const { return player.isPlay && player.songMode && !player.selectionModeLooped; }
+    // The next pattern of the song, ready to be queued: its data, or nullptr while it is still being loaded (the
+    // load is started here) or when the song has no next pattern. `number` receives its number.
+    const strPattern* modularNextSongPattern(uint8_t* number);
+    // The modular pattern reached its master boundary during a song: do what the Tracker does at the end of a pattern
+    // (advance the song, make the next pattern the current one, stop at the end of the song).
+    void modularSongBoundary();
 #endif
     uint8_t getPatternLength() { return getActualPattern()->track[0].length + 1; }
 

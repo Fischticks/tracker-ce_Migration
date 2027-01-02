@@ -25,13 +25,23 @@ class PatternHost
     // previous request has not been taken yet; the caller must not touch the data of a pending or active request.
     bool request(const PatternData* pattern, const Bank* bank, bool instant)
     {
+        return request(pattern, bank, instant ? Switch::kInstant : Switch::kHotSwap);
+    }
+    // kQueued: the pattern starts at the next master boundary and the current one plays to its end (song mode).
+    // Both buffers stay in use until boundaryCount() has moved on. Not playing: applied at once.
+    enum class Switch : uint8_t { kHotSwap, kInstant, kQueued };
+    bool request(const PatternData* pattern, const Bank* bank, Switch how)
+    {
         if (pending_ != 0) return false;
         reqPattern_ = pattern;
         reqBank_ = bank;
-        reqInstant_ = instant;
+        reqSwitch_ = how;
         __atomic_store_n(&pending_, static_cast<uint8_t>(1), __ATOMIC_RELEASE);
         return true;
     }
+    // Number of master boundaries that passed while playing (the start of the pattern is not counted). Read by the
+    // main loop to follow the song.
+    uint32_t boundaryCount() const { return __atomic_load_n(&boundaries_, __ATOMIC_ACQUIRE); }
     bool requestPending() const { return pending_ != 0; }
     const PatternData* activePattern() const { return pattern_; }
 
@@ -61,7 +71,11 @@ class PatternHost
     volatile uint8_t pending_ = 0;
     const PatternData* reqPattern_ = nullptr;
     const Bank* reqBank_ = nullptr;
-    bool reqInstant_ = false;
+    Switch reqSwitch_ = Switch::kHotSwap;
+    const PatternData* queuedPattern_ = nullptr; // a kQueued request waiting for its boundary
+    const Bank* queuedBank_ = nullptr;
+    volatile uint32_t boundaries_ = 0;
+    bool startTick_ = false;
 };
 } // namespace modular::seq
 

@@ -74,7 +74,7 @@ const hModule Interface::modules[modulesCount] = {
     &sampleImporter,              // 1 (Tracker CE Sample Load page, pool slots)
     &patternEditor,              // 2 (Tracker CE Pattern page; plays through the modular pattern sequencer)
     &modular::pages::samplePlay,  // 3
-    &modular::pages::song,        // 4
+    &songEditor,                  // 4 (Tracker CE Song page; the song drives the modular pattern sequencer)
     &modular::pages::patcher,     // 5 (Params button)
     &sampleEditor,                // 6 (Tracker CE Sample Edit page)
     &configEditor,                // 7
